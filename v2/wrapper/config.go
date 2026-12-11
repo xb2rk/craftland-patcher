@@ -76,15 +76,6 @@ const (
 	staleLockAge     = 60 * time.Second
 	lockPollInterval = 250 * time.Millisecond
 
-	// TODO(skeleton): heartbeat not implemented. v1 touches the lock mtime
-	// every lockHeartbeatInterval from a goroutine so staleLockAge can
-	// distinguish a live holder from an orphan. The skeleton keeps the
-	// constant and the stale-reclaim behaviour, but a holder running
-	// longer than staleLockAge without heartbeating can have its lock
-	// reclaimed by a waiter. Port the heartbeat goroutine before any
-	// live serve use.
-	lockHeartbeatInterval = 10 * time.Second
-
 	waitStableEgenTimeout = 3 * time.Second
 	waitStableEgenPoll    = 250 * time.Millisecond
 
@@ -102,6 +93,13 @@ const (
 
 	fpIndexVersion = 1
 )
+
+// lockHeartbeatInterval is how often the lock holder touches the lock
+// mtime (see cacheLock in lock.go) so waiters can reclaim an orphaned
+// lock after staleLockAge without ever stealing a live holder's lock.
+// It is a var, as in v1 (fccompile-wrapper/config.go), so tests can
+// shorten it (and restore it); the production default is 10s.
+var lockHeartbeatInterval = 10 * time.Second
 
 // defaultBoundary is the multipart boundary passed to isolated
 // (merge/stub) compiles when the invocation carries no -bnd (v1 value).

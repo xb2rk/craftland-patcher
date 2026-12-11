@@ -13,28 +13,37 @@ import (
 // Per-project cache lock: <cacheRoot>/locks/<lockNameForCwd(cwd)>.
 // Same naming and O_EXCL create protocol as v1 (acquireCacheLock).
 //
-// TODO(skeleton): no heartbeat goroutine (see lockHeartbeatInterval in
-// config.go). v1 refreshed the lock mtime every 10s so waiters could
-// reclaim an orphaned lock after staleLockAge without ever stealing a
-// live holder's lock. Without it, a holder running longer than
-// staleLockAge (e.g. a slow full compile) can lose its lock to a
-// waiter. Accepted for the skeleton only; port the v1 heartbeat before
-// any live serve use.
+// cacheLock is a heartbeat-refreshed file lock (v1 parity): the holder
+// touches the lock mtime every lockHeartbeatInterval from a goroutine
+// so waiters can distinguish a live holder from an orphaned lock
+// (holder killed without cleanup) within staleLockAge, and never
+// reclaim a live holder's lock however long the compile runs.
 
 type cacheLock struct {
 	path     string
 	once     sync.Once
 	released bool
+	stop     chan struct{}
+	done     chan struct{}
 }
 
-// Release removes the lock file. It is idempotent: runCanonical
+// Release stops the heartbeat goroutine (closing stop and waiting for
+// done), then removes the lock file. It is idempotent: runCanonical
 // releases explicitly before delegating in shadow mode and also defers
-// a release as a safety net.
+// a release as a safety net. (v1's Release is not idempotent; v2 keeps
+// its sync.Once guard so the double-release paths above cannot panic
+// on a second close of stop.)
 func (l *cacheLock) Release() {
 	if l == nil {
 		return
 	}
 	l.once.Do(func() {
+		if l.stop != nil {
+			close(l.stop)
+		}
+		if l.done != nil {
+			<-l.done
+		}
 		_ = os.Remove(l.path)
 		l.released = true
 	})
@@ -48,7 +57,7 @@ func lockNameForCwd(cwd string) string {
 }
 
 // acquireCacheLock waits for the per-project lock file, reclaiming it
-// when its mtime is older than staleLockAge, giving up after
+// when no heartbeat has touched it for staleLockAge, giving up after
 // lockWaitTimeout. Returns the lock, the waited duration, and success.
 func acquireCacheLock(lockPath string) (*cacheLock, time.Duration, bool) {
 	return acquireCacheLockTimeout(lockPath, lockWaitTimeout, staleLockAge, lockPollInterval)
@@ -68,7 +77,33 @@ func acquireCacheLockTimeout(lockPath string, timeout, staleAge, poll time.Durat
 		if err == nil {
 			fmt.Fprintln(f, time.Now().Format(time.RFC3339))
 			f.Close()
-			return &cacheLock{path: lockPath}, time.Since(start), true
+			lk := &cacheLock{path: lockPath, stop: make(chan struct{}), done: make(chan struct{})}
+			// Capture the interval here (not inside the goroutine) so a
+			// test shortening lockHeartbeatInterval and restoring it
+			// right after acquire races with nothing and the running
+			// heartbeat keeps the interval it was started with. v1
+			// reads the var inside the goroutine; production behaviour
+			// (10s ticker) is identical either way.
+			interval := lockHeartbeatInterval
+			if interval <= 0 {
+				// v1 would panic in time.NewTicker; fall back to the
+				// production default instead of crashing the holder.
+				interval = 10 * time.Second
+			}
+			go func() {
+				defer close(lk.done)
+				ticker := time.NewTicker(interval)
+				defer ticker.Stop()
+				for {
+					select {
+					case <-lk.stop:
+						return
+					case now := <-ticker.C:
+						_ = os.Chtimes(lk.path, now, now)
+					}
+				}
+			}()
+			return lk, time.Since(start), true
 		}
 		if staleAge > 0 {
 			if info, err2 := os.Stat(lockPath); err2 == nil && time.Since(info.ModTime()) > staleAge {
