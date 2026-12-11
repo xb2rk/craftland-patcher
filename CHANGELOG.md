@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0.1 (2026-12-12) — R&D spin-off: REA ID allocation, đo parallel-iso trên project thật, fuzz bắt lỗi tràn số
+
+- REA trên compiler thật (chi tiết `docs/REA-2026-12-12.md`): ID số là counter+seed-map chứ không path-hash; member ID chuỗi là `file:line:col` position-addressed; `_TopologicalSort` gieo hàng đợi theo thứ tự duyệt map (ID của tên mới liên-file có thể hoán vị); map ở `GenPreCompileAssembly` chỉ đổi thứ tự ghi `.fccb`. M2 (append-interface) khả thi có điều kiện — đợt này mới vào ở dạng phân loại quan sát `interfaceAppendOnly`/`interfaceAddedMembers` trong shadow detail (verdict vẫn fallback).
+- Đo trên bản sao PVZ: cold-compile ~59s nằm ở preprocessing toàn bộ closure (~0,19s/output), không phải khởi động. Parallel-iso **không bật mặc định**: oracle loại 3/3 lượt trên project thật (logic-type ≥100000 không tên → canonical `#<số>` lệch generation), chậm thêm 47–66% trước khi fallback. Thêm env `FCC_V2_PARALLEL_ISO_DEBUG=1` để dump hai bản canonical khi bị loại.
+- Fuzz `FuzzWireRoundTrip` (mới) bắt được panic tràn số trong `parseFields` với input lỗi độ dài khổng lồ — đã sửa điều kiện biên sang unsigned (hành vi với input hợp lệ giữ nguyên; lệch biệt có chủ đích duy nhất so với body v1-verbatim, corpus giữ ở `wrapper/testdata/fuzz/`). Fuzz 30s PASS sau sửa.
+- Refactor tiếp: tách `graphpair_transform.go` khỏi `graphpair.go` (728→369 dòng); thêm `canon_test.go` (gồm test ghim hành vi fallback logic-type) — coverage 57,1% → 58,5%.
+- Công cụ không cần editor: `scripts/headless_spawn.py` (spawn canonical trên bản sao staging) và `tools/analyze_build_log.py` (phân tích thời gian từ FE log).
+
 ## v2.0.0 (2026-12-12) — refactor toàn repo, đã qua live-trial trên editor thật
 
 Live-trial evidence (máy dev, project thật): shadow soak đúng thiết kế (mọi

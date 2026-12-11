@@ -55,7 +55,14 @@ func parseFields(data []byte) []RawField {
 		case 2:
 			ln, ni2 := parseVarint(data, i)
 			i = ni2
-			if i+int(ln) > len(data) {
+			// Unsigned comparison: int(ln) overflows negative for huge
+			// lengths from malformed input (fuzz-found 2026-12-12: made
+			// go panic in make() below). For every length that fits the
+			// remaining bytes this is exactly the old guard; only the
+			// malformed-overflow case changes (return prefix fields
+			// instead of panicking). This is the one deliberate
+			// divergence from the v1-verbatim body.
+			if ln > uint64(len(data)-i) {
 				return out
 			}
 			payload := make([]byte, ln)

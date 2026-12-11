@@ -169,6 +169,25 @@ func compileShardsConcurrently(cwd string, vals map[string]string, hasFlags map[
 	return results
 }
 
+// dumpCanonDebug writes both canonical forms of a rejected graph to
+// <cacheRoot>/parallel-canon-debug/ for offline diffing, but only when
+// FCC_V2_PARALLEL_ISO_DEBUG=1. Best-effort: failures are silent and the
+// verdict path is unaffected. Added after the real-project A/B showed
+// canon-mismatch on every parallel attempt (2026-12-12 measurement)
+// while the fake-compiler staging test passes the same oracle.
+func dumpCanonDebug(cacheRoot, rel, finalCanon, isoCanon string) {
+	if os.Getenv(envParallelIsoDebug) != "1" {
+		return
+	}
+	dir := filepath.Join(cacheRoot, "parallel-canon-debug")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	base := strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(rel)
+	_ = os.WriteFile(filepath.Join(dir, base+".final.txt"), []byte(finalCanon), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, base+".iso.txt"), []byte(isoCanon), 0o644)
+}
+
 // dirFileNames returns the sorted non-dir entry names of dir.
 func dirFileNames(dir string) ([]string, bool) {
 	entries, err := os.ReadDir(dir)
@@ -523,6 +542,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 			gf := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
 			canonFinal := canonGraphStr(gf, mapsP, prevPropNames, prevEventByID)
 			if canonFinal != info.isoCanon[rel] {
+				dumpCanonDebug(cacheRoot, rel, canonFinal, info.isoCanon[rel])
 				return fail("canon-mismatch:" + rel)
 			}
 		}

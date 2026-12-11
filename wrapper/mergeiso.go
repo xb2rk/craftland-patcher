@@ -409,6 +409,13 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		gi := decodeMsg(unwrapBlob(readFileBytes(pg)), "Graph")
 		ga := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
 		if !interfaceSetsEqual(gi, ga) {
+			// Classification only (see interfaceAppendOnly): append-only
+			// interface growth is measured in shadow detail for the
+			// future M2 serving path; the verdict stays fail-closed.
+			if appendOnly, added := interfaceAppendOnly(ga, gi); appendOnly {
+				detail["interfaceAppendOnly"] = true
+				detail["interfaceAddedMembers"] = added
+			}
 			return "", nil, nil, verdictFallbackInterfaceChanged, detail
 		}
 		if hasUnknownFields(gi) {

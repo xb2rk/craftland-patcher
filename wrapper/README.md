@@ -49,7 +49,10 @@ gates.Decide → serve/runner/store → observe.
 | `store.go` | Snapshot store, v1 layout (`compiled/`, `editorGen/`, `meta.json` incl. `SymbolBad`, `GenerationToken`, `hashes.json`, `stdout.bin`/`stderr.bin`, optional `contracts-normalized.json`); atomic commit via unique stage dir → park old → rename → drop old, one 500ms retry; **scoped prune** after commit keeps the newest `snapshotPruneKeepPerCwd` (3) snapshots per project and drops only this key's own stage/old leftovers | main.go `storeSnapshot` — stage name is now unique per process (v1's fixed `.stage`); prune is scoped per project (v1's global prune could delete another project's in-flight stage — design §0.9/§5.4) |
 | `serve.go` | HIT execution only: when needed, restore the snapshot's preserved editorGen over the live one BEFORE serving (token-mismatch restore and/or equal-length suffix remap; remap then operates on the preserved copy), clear+copy compiled out, byte-remap registration IDs in the output, verify manifest, replay captured stdout/stderr; v1 reasons `hit:egen-restore` / `hit:copy-failed` / `hit:copy-manifest-load`, plus v2-only `hit:regtoken-restore-failed` (and reuse of `hit:reggate` for a non-restorable token mismatch on direct serve calls) | main.go HIT tail + `remapIDInDir` |
 | `merge.go` | Merge-serve orchestration (design §1.1 mergeiso role): `tryMergeServe` pre-gates P1–P10, stub attempt, isolated compile, `mergeFromIso` post-gates + manifest rewrite, `mergeEligibility` (M1–M5), contract-norm/diff helpers; v1 verdicts and detail fields verbatim | serve.go `tryMergeServe`/`mergeFromIso` + main.go contract/diff helpers (real-exe path threaded explicitly, design §1.3) |
-| `graphpair.go` | Paired-walk ID mapping (`collectPairs`) and iso→prev graph transform (`transformGraph`), generation maps, interface-set equality | merge.go verbatim |
+| `graphpair.go` | Paired-walk ID mapping (`collectPairs`), interface-set equality + append-only classification (`interfaceAppendOnly`, shadow-detail observability for future M2) | merge.go verbatim |
+| `graphpair_transform.go` | Iso→prev graph transform (`transformGraph`, `flatMaps`) — mechanical split from graphpair.go | merge.go verbatim |
+| `stage_parse.go` | Pure FCG text parsers for stub generation (comment stripping, signature parsing, safe-witness, enum scan) — mechanical split from stage.go | stubgen.go verbatim |
+| `paralleliso_plan.go` | Shard partitioning (`buildIsoShardPlans`) + canonical manifest oracle helpers — mechanical split from paralleliso.go | **New** |
 | `stubserve.go` | Stub-sliced isolated compile: `makeStubGen`, canonical-form comparators, `stageAndCompileStub`, `tryStubServeAttempt`, `runStubShadow` probe | stubgen.go + stubshadow.go |
 | `paralleliso.go` | Opt-in parallel isolated compiles for disjoint changed-graph sets (design §4 / research §3.4 M4): connected-component partitioning over transitive `ScriptDepend` reachability, bounded concurrent shard compiles (stub-sliced or full), per-shard `mergeFromIso` gates, prev-space union of blobs + manifest entries, canonical oracle with sequential fallback (see "Parallel isolated compile" below) | **New.** Reuses `stageAndCompileStub` (stage.go), `mergeFromIso` (mergeiso.go), `closureBFS` (manifest.go) and `canonGraphStr` (canon.go) unchanged in behaviour |
 | `wire.go` / `schemas.go` | Protobuf wire codec + field tables — the protocol definition, **byte-identical to v1** (attribution header only) | unchanged |
@@ -283,7 +286,17 @@ binaries:
 
 Set `FCC_V2_PARALLEL_ISO=1` to enable parallel isolated compiles in
 merge-serve (serve mode only; unset or any other value keeps the
-sequential stub/full path exactly as before). Worker bound:
+sequential stub/full path exactly as before).
+
+> **Real-project A/B verdict (2026-12-12, PVZ staging copy, see
+> `docs/REA-2026-12-12.md` §3): DO NOT enable by default.** On two
+> disjoint real file pairs the canonical oracle rejected the parallel
+> result 3/3 times (`canon-mismatch`, traced to unnamed logic-type IDs
+> ≥100000 whose `#<num>` canonical form is generation-local) and the
+> spawn fell back to sequential, costing +47–66% wall time. The
+> fake-compiler staging test passes the oracle because the fake has no
+> unnamed logic types. Set `FCC_V2_PARALLEL_ISO_DEBUG=1` to dump both
+> canonical forms to `<cacheRoot>/parallel-canon-debug/` on rejection. Worker bound:
 `parallelIsoWorkers() = min(maxParallelIsoWorkers, NumCPU)` with
 `maxParallelIsoWorkers = 4` (config const) — each shard is a separate
 compiler OS process (the real compiler is single-threaded internally),

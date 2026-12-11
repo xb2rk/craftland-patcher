@@ -166,6 +166,47 @@ func TestTransformGraphField17PropSpace(t *testing.T) {
 	}
 }
 
+func TestInterfaceAppendOnly(t *testing.T) {
+	mkGraph := func(vars []string, funcs []string) *Msg {
+		m := &Msg{V: map[int][]any{graphFieldID: {"g1"}, graphFieldName: {"G"}}}
+		for _, n := range vars {
+			m.V[graphFieldVariables] = append(m.V[graphFieldVariables],
+				msgOf(map[int][]any{varDefFieldID: {"id-" + n}, varDefFieldName: {n}}))
+		}
+		for _, n := range funcs {
+			m.V[graphFieldFunctions] = append(m.V[graphFieldFunctions],
+				msgOf(map[int][]any{funcCallerFieldID: {"id-" + n}, funcCallerFieldName: {n}}))
+		}
+		return m
+	}
+	prev := mkGraph([]string{"a"}, []string{"F"})
+	// Pure append in both lists.
+	iso := mkGraph([]string{"a", "b"}, []string{"F", "G"})
+	if ok, added := interfaceAppendOnly(prev, iso); !ok || added != 2 {
+		t.Errorf("append-only = (%v,%d), want (true,2)", ok, added)
+	}
+	// Equal sets are not append.
+	if ok, _ := interfaceAppendOnly(prev, prev); ok {
+		t.Error("identical interfaces must not classify as append-only")
+	}
+	// Removal is not append.
+	isoRemoved := mkGraph([]string{}, []string{"F"})
+	if ok, _ := interfaceAppendOnly(prev, isoRemoved); ok {
+		t.Error("removal must not classify as append-only")
+	}
+	// Rename (same count, different name) is not append.
+	isoRenamed := mkGraph([]string{"a"}, []string{"F2"})
+	if ok, _ := interfaceAppendOnly(prev, isoRenamed); ok {
+		t.Error("rename must not classify as append-only")
+	}
+	// Different graph identity is never append.
+	other := mkGraph([]string{"a", "b"}, []string{"F"})
+	other.V[graphFieldName] = []any{"Other"}
+	if ok, _ := interfaceAppendOnly(prev, other); ok {
+		t.Error("different graph name must not classify as append-only")
+	}
+}
+
 func TestInterfaceSetsEqual(t *testing.T) {
 	a := msgOf(map[int][]any{
 		graphFieldVariables: {varDef("v1", "x", 1)},

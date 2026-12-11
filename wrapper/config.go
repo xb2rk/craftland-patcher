@@ -33,6 +33,11 @@ const (
 	// Default OFF (unset or any value other than "1"): merge-serve uses
 	// the sequential stub/full isolated compile exactly as before.
 	envParallelIso = "FCC_V2_PARALLEL_ISO"
+	// envParallelIsoDebug dumps both canonical forms to
+	// <cacheRoot>/parallel-canon-debug/ when the parallel oracle rejects
+	// a shard (canon-mismatch), so the differing field can be diffed
+	// offline. Default OFF; never affects the verdict.
+	envParallelIsoDebug = "FCC_V2_PARALLEL_ISO_DEBUG"
 )
 
 // maxParallelIsoWorkers bounds concurrent shard compiler processes.
