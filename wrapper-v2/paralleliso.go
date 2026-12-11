@@ -647,7 +647,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	if finalSD == nil {
 		return fail(verdictFallbackManifestShape)
 	}
-	for _, info := range infos {
+	for infoIdx, info := range infos {
 		sd := manifestSD(info.manifest)
 		if sd == nil {
 			return fail(verdictFallbackManifestShape)
@@ -656,6 +656,21 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		for _, gid := range info.plan.ChangedGIDs {
 			entry, has := sd[gid].(map[string]any)
 			if !has {
+				// Singleton graphs (no ScriptDepend edges) have no entry
+				// in prev, iso or merged manifests alike: nothing to copy.
+				// Absent only here while present in the final manifest is
+				// a real inconsistency and still fails closed below.
+				if _, hasFinal := finalSD[gid]; !hasFinal {
+					continue
+				}
+				keys := make([]string, 0, len(sd))
+				for k := range sd {
+					keys = append(keys, k)
+					if len(keys) >= 6 {
+						break
+					}
+				}
+				detail["parallelIsoManifestMiss"] = truncateStr(fmt.Sprintf("info=%d gid=%q sdKeys=%v total=%d", infoIdx, gid, keys, len(sd)), 300)
 				return fail(verdictFallbackManifestEntryMissing)
 			}
 			if pInfo, ok := g2pInfo[gid]; ok && pInfo != g2p[gid] {

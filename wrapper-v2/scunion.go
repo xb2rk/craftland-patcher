@@ -201,18 +201,26 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 }
 
 // extractSourceSCEntries scans one source file for double-quoted
-// string literals and returns them in StringCollection entry form.
-// Position col is the 0-based byte offset of the opening quote in
-// its line, matching the compiler convention (verified against
-// prev-generation SC entries). Line comments, block comments and
-// single-quoted char literals are skipped. Escape decoding covers
-// the n, t and r escapes; any other escape keeps the escaped char
-// verbatim. Mismatches against prev SC fail closed downstream.
+// string literals that the compiler collects into StringCollection:
+// non-empty literals outside function bodies (file-scope consts,
+// typed declarations and initializer tables), excluding import
+// path literals. Position col is the 0-based byte offset of the
+// opening quote in its line, matching the compiler convention
+// (verified against all 731 prev-generation SC entries of DigAPet).
+// Line comments, block comments and single-quoted char literals are
+// skipped. Escape decoding covers the n, t and r escapes; any other
+// escape keeps the escaped char verbatim. Mismatches against prev
+// SC fail closed downstream.
 func extractSourceSCEntries(data []byte, relPath string) []scEntry {
 	rel := normalizeSCFile(relPath)
 	var out []scEntry
 	line := 1
 	lineStart := 0
+	depth := 0
+	inFunc := false
+	funcDepth := 0
+	pendingFunc := false
+	atLineStart := true
 	i := 0
 	for i < len(data) {
 		c := data[i]
@@ -221,25 +229,32 @@ func extractSourceSCEntries(data []byte, relPath string) []scEntry {
 			line++
 			i++
 			lineStart = i
+			atLineStart = true
 		case c == 47 && i+1 < len(data) && data[i+1] == 47:
+			atLineStart = false
 			for i < len(data) && data[i] != 10 {
 				i++
 			}
 		case c == 47 && i+1 < len(data) && data[i+1] == 42:
+			atLineStart = false
 			i += 2
 			for i+1 < len(data) && !(data[i] == 42 && data[i+1] == 47) {
 				if data[i] == 10 {
 					line++
 					i++
 					lineStart = i
+					atLineStart = true
 				} else {
 					i++
+					atLineStart = false
 				}
 			}
 			if i+1 < len(data) {
 				i += 2
+				atLineStart = false
 			}
 		case c == 39:
+			atLineStart = false
 			i++
 			for i < len(data) && data[i] != 39 && data[i] != 10 {
 				if data[i] == 92 {
@@ -253,6 +268,20 @@ func extractSourceSCEntries(data []byte, relPath string) []scEntry {
 		case c == 34:
 			col := i - lineStart
 			startLine := line
+			segBytes := data[lineStart : lineStart+col]
+			for len(segBytes) > 0 && (segBytes[len(segBytes)-1] == 32 || segBytes[len(segBytes)-1] == 9) {
+				segBytes = segBytes[:len(segBytes)-1]
+			}
+			word := ""
+			for j := len(segBytes) - 1; j >= 0; j-- {
+				cc := segBytes[j]
+				if (cc >= 97 && cc <= 122) || (cc >= 65 && cc <= 90) || (cc >= 48 && cc <= 57) || cc == 95 {
+					word = string(cc) + word
+				} else {
+					break
+				}
+			}
+			isImport := word == "import" || word == "from"
 			i++
 			var sb strings.Builder
 			for i < len(data) && data[i] != 34 && data[i] != 10 {
@@ -276,24 +305,47 @@ func extractSourceSCEntries(data []byte, relPath string) []scEntry {
 			if i < len(data) && data[i] == 34 {
 				i++
 			}
-			segBytes := data[lineStart : lineStart+col]
-			for len(segBytes) > 0 && (segBytes[len(segBytes)-1] == 32 || segBytes[len(segBytes)-1] == 9) {
-				segBytes = segBytes[:len(segBytes)-1]
+			atLineStart = false
+			if !inFunc && !isImport && sb.Len() > 0 {
+				out = append(out, scEntry{Input: sb.String(), Position: fmt.Sprintf("%s:%d:%d", rel, startLine, col)})
 			}
-			word := ""
-			for j := len(segBytes) - 1; j >= 0; j-- {
-				cc := segBytes[j]
+		case c == 123:
+			depth++
+			if pendingFunc {
+				inFunc = true
+				funcDepth = depth
+				pendingFunc = false
+			}
+			i++
+			atLineStart = false
+		case c == 125:
+			depth--
+			if inFunc && depth < funcDepth {
+				inFunc = false
+			}
+			pendingFunc = false
+			i++
+			atLineStart = false
+		case (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c == 95:
+			j := i
+			for j < len(data) {
+				cc := data[j]
 				if (cc >= 97 && cc <= 122) || (cc >= 65 && cc <= 90) || (cc >= 48 && cc <= 57) || cc == 95 {
-					word = string(cc) + word
+					j++
 				} else {
 					break
 				}
 			}
-			if word != "import" && word != "from" {
-				out = append(out, scEntry{Input: sb.String(), Position: fmt.Sprintf("%s:%d:%d", rel, startLine, col)})
+			if atLineStart && string(data[i:j]) == "func" {
+				pendingFunc = true
 			}
+			i = j
+			atLineStart = false
+		case c == 32 || c == 9 || c == 13:
+			i++
 		default:
 			i++
+			atLineStart = false
 		}
 	}
 	return out

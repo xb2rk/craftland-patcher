@@ -121,7 +121,7 @@ func TestSCUnionRealSplitOK(t *testing.T) {
 			{Input: "c1", Position: "./Assets/Contracts/K.fcc:1:20"},
 		},
 	}
-	bad, reason := scUnionCheck(prev, false, shards, scTestStaged())
+	bad, reason, _ := scUnionCheck(prev, false, shards, scTestStaged())
 	if bad != -1 || reason != "" {
 		t.Fatalf("scUnionCheck = (%d, %q), want (-1, \"\")", bad, reason)
 	}
@@ -138,7 +138,7 @@ func TestSCUnionSubsetNewLiteral(t *testing.T) {
 			{Input: "new", Position: "./Assets/Scripts/B.fcg:9:1"},
 		},
 	}
-	bad, reason := scUnionCheck(prev, false, shards, scTestStaged())
+	bad, reason, _ := scUnionCheck(prev, false, shards, scTestStaged())
 	if bad != 1 || reason != "subset" {
 		t.Fatalf("scUnionCheck = (%d, %q), want (1, \"subset\")", bad, reason)
 	}
@@ -152,7 +152,7 @@ func TestSCUnionMissingStagedLiteral(t *testing.T) {
 		{{Input: "a1", Position: "./Assets/Scripts/A.fcg:10:5"}}, // a2 dropped
 		{{Input: "b1", Position: "./Assets/Scripts/B.fcg:7:3"}},
 	}
-	bad, reason := scUnionCheck(prev, false, shards, scTestStaged())
+	bad, reason, _ := scUnionCheck(prev, false, shards, scTestStaged())
 	if bad != -1 || reason != "union" {
 		t.Fatalf("scUnionCheck = (%d, %q), want (-1, \"union\")", bad, reason)
 	}
@@ -165,7 +165,7 @@ func TestSCUnionLineShiftedSubset(t *testing.T) {
 		{{Input: "a1", Position: "./Assets/Scripts/A.fcg:11:5"}}, // was 10:5
 		{{Input: "b1", Position: "./Assets/Scripts/B.fcg:7:3"}},
 	}
-	bad, reason := scUnionCheck(prev, false, shards, scTestStaged())
+	bad, reason, _ := scUnionCheck(prev, false, shards, scTestStaged())
 	if bad != 0 || reason != "subset" {
 		t.Fatalf("scUnionCheck = (%d, %q), want (0, \"subset\")", bad, reason)
 	}
@@ -175,15 +175,15 @@ func TestSCUnionLineShiftedSubset(t *testing.T) {
 func TestSCUnionFake(t *testing.T) {
 	prev := []scEntry{{Input: "x"}, {Input: "y"}}
 	equal := [][]scEntry{{{Input: "x"}}, {{Input: "y"}, {Input: "x"}}}
-	if bad, reason := scUnionCheck(prev, true, equal, nil); bad != -1 || reason != "" {
+	if bad, reason, _ := scUnionCheck(prev, true, equal, nil); bad != -1 || reason != "" {
 		t.Fatalf("fake equal: (%d, %q), want (-1, \"\")", bad, reason)
 	}
 	missing := [][]scEntry{{{Input: "x"}}}
-	if bad, reason := scUnionCheck(prev, true, missing, nil); bad != -1 || reason != "union" {
+	if bad, reason, _ := scUnionCheck(prev, true, missing, nil); bad != -1 || reason != "union" {
 		t.Fatalf("fake missing: (%d, %q), want (-1, \"union\")", bad, reason)
 	}
 	extra := [][]scEntry{{{Input: "x"}, {Input: "y"}, {Input: "z"}}}
-	if bad, reason := scUnionCheck(prev, true, extra, nil); bad != -1 || reason != "union" {
+	if bad, reason, _ := scUnionCheck(prev, true, extra, nil); bad != -1 || reason != "union" {
 		t.Fatalf("fake extra: (%d, %q), want (-1, \"union\")", bad, reason)
 	}
 }
