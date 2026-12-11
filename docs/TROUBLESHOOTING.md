@@ -1,0 +1,56 @@
+# Troubleshooting — triệu chứng → marker → thành phần nghi ngờ → bước kiểm tra đầu tiên
+
+Hai nguồn log chính mà repo dùng để chuẩn đoán:
+
+- **Log FE của editor**: `%APPDATA%\\FE\\logs` (file mới nhất theo mtime, hoặc `--log <path>` để chỉ định đúng log của phiên — file gộp cả ngày `2026_12_11.log` chứa nhiều phiên, số đếm là toàn file; chỉ tính risk trong cửa sổ timestamp của lượt Run, xem [RUNBOOK mục 5](../asar-patches/acceptance/RUNBOOK.md)).
+- **Shadow-log của wrapper**: `shadow-log.jsonl` trong cache root (`%LOCALAPPDATA%\\craftland-fccompile-cache`, fallback `<exeDir>/.fc-cache`). Trường `verdict` là hợp đồng ngoài (`HIT`, `PASS`, `baseline-stored`, các `fallback-*` — định nghĩa tại `fccompile-wrapper/verdict.go`).
+
+Checker đi kèm: `asar-patches/acceptance/check_logs.py` (cổng suffix trên đĩa + đếm mẫu log) và `check_packages.py` (snapshot/compare `Cache/packages` + `Cache/Atlas`). Cả hai chỉ đọc. Nguyên tắc chung: `fallback-*` trong shadow-log **không** phải lỗi — nó nghĩa là wrapper đã chọn full compile cho an toàn; chỉ truy nguyên nhân khi editor/game báo lỗi thật.
+
+## Bảng xử lý
+
+| # | Triệu chứng | Marker trong log | Thành phần nghi ngờ trước | Bước kiểm tra đầu tiên |
+|---|---|---|---|---|
+| 1 | Game báo **no prefab registered toàn bộ** + thiếu script đăng ký, dù compiler thật chạy bình thường | FE log: risk flags `no prefab registered`, `Map not initialized` (phải bằng 0 trong cửa sổ Run); `check_logs.py` cho `VERDICT: MISMATCH`. Shadow-log có thể vẫn `PASS`/`HIT` ở các lượt trước đó | **Lệch suffix đăng ký** giữa hai generation: code đang chạy dùng suffix cũ trong khi export/compile đã dùng suffix mới (wrapper serve graph cũ, Unity không tìm thấy script `EDITOR_GEN_RESOURCE_REGISTERATION_ID...`). Xem mục "Mất đăng ký prefab" bên dưới | Chạy `python asar-patches\\acceptance\\check_logs.py --project <ProjectCopy>` — **chưa được Run** khi không `MATCH`. Đóng/mở lại project copy để compile/export chạy trên một generation mới rồi kiểm tra lại. Không sửa tay suffix trong bất kỳ file nào |
+| 2 | Mở editor: **sprite/texture hỏng** (trống/rách) sau khi cài asar gộp; stock thì bình thường | FE log: risk flag `Failed to read cache` > 0 trong cửa sổ Run được coi là FAIL của vòng đó (RUNBOOK mục 5). Không có marker riêng trong shadow-log (lỗi nằm ở asar, không ở compiler) | **RAM cache của cache-server** (TTL 60s / header immutable đã vá vào `background.js`) phục vụ file đã bị import/export ghi đè ngay trong lúc load — kể cả bản validate bằng size+mtime. Đây là thủ phạm đã kết luận ở ma trận mục 21 đo lường (xem mục "Sprite hỏng do RAM cache") | Rollback asar về `app.asar.stock-d3105967` để xác nhận stock sạch, rồi khoanh vùng bằng biến thể (`--only`/`--exclude`, mục 3 của [UPDATE-STUDIO](UPDATE-STUDIO.md)) thay vì đoán. Các spec cache đã ở `specs/superseded/` — không đưa lại vào tập build |
+| 3 | Editor **đóng băng khi minimize** cửa sổ (mở lại mới chạy tiếp) | Không phải marker log: đây là cấu hình cửa sổ Electron trong `background.js`. Dấu hiệu nhận biết trong repo là spec `no-throttle` (`a.backgroundThrottling=!1` đặt cạnh `a.contextIsolation=!1`) | **Throttling nền của Electron shell** — window bị minimize bị throttle khiến renderer đứng hình | Kiểm tra asar đang cài có chứa patch `no-throttle` không: build thử `--only no-throttle` trên stock hiện tại và đối chiếu hash/extract của file đã vá trong `out-spec/extracted/`; nếu bản live thiếu patch này thì đây là ứng viên đầu tiên. Repo chỉ ghi nhận ở mức spec + changelog ("cho thông khi minimize") — tiêu đề spec ghi rõ "(minimize freeze)" |
+| 4 | **WebGL context lost** trong lúc editor/game đang chạy | ⚠️ **Repo chưa lưu bằng chứng/marker cụ thể cho sự cố này** trong reports hay đo lường (tìm "context" trong các báo cáo chỉ ra đúng một tên hàm vô liên quan ở mục 1 đo lường). Không có chuỗi marker đã kiểm chứng để trích dẫn | Chưa kết luận được trong phạm vi repo. Nghi ngờ theo thứ tự kiểm tra: shell WebGL của editor (phía `app.asar`/Electron) trước, **sau khi loại trừ wrapper compiler** | Bước đầu bắt buộc: tái hiện trên **stock asar + compiler thật** (rollback cả hai artifact). Nếu stock cũng tái hiện thì loại wrapper/asar đã vá khỏi diện nghi ngờ và ghi lại marker thật quan sát được trong FE log vào mục này trước khi viết khuyến nghị tiếp theo. Không quy cho wrapper chỉ vì trùng thời điểm |
+| 5 | Biên dịch báo **"new file stream error"**, wrapper có vẻ chạy lại compiler nhiều lần | Log wrapper (`logf`, hiện khi `FCC_WRAPPER_DEBUG` bật): `stream error (attempt N failed); waiting, re-preparing, retrying`. Chuỗi gốc trong output compiler: `new file stream error` | Đường **FULL delegate** của wrapper (`fullCompile` trong `main.go`): retry tối đa theo backoff 1s rồi 2,5s, mỗi lần retry đều `prepRoot` lại trước khi gọi lại compiler thật | Kiểm tra chuỗi `new file stream error` có trong stdout/stderr của lượt delegate không và exit code cuối của compiler thật có về 0 sau retry không. Nếu hết retry vẫn lỗi hoặc wrapper exit 3: kiểm tra `fccompile_external.real.exe` (fallback `fccompile.exe`) có nằm cạnh wrapper không — thiếu cả hai wrapper exit 3 |
+| 6 | Mọi lượt biên dịch đều chậm như full compile, không thấy `HIT`/`PASS` | Shadow-log toàn `fallback-*` (đặc biệt `fallback-registration-changed`) | Registration gate cố ý chặn merge sau khi chạm file `.prefab`/`.ui`/`.scene`/`.fab` (`RegHash` đổi) hoặc suffix đổi generation — hành vi thiết kế, không phải hỏng | Đối chiếu shadow-log với thao tác vừa làm: nếu vừa sửa file prefab/UI/scene thì full compile là đúng kỳ vọng (xem sandbox R2 mục 19 đo lường). Nếu không sửa gì mà vẫn fallback liên tục: chạy cổng suffix (mục 1) và kiểm tra `RegHash` trong `meta.json` của snapshot |
+| 7 | Sau cập nhật Studio/compiler, merge không còn hoạt động (toàn full compile) | Shadow-log xuất hiện nhiều `fallback-unknown-field` / `fallback-manifest-shape` / `fallback-unmapped` mới | **Protocol compiler đổi** làm sai bảng `Schemas`/số field cứng, hoặc manifest thêm trường ID mới — xem điểm giòn tại [REFACTOR-NOTES mục 4](../fccompile-wrapper/REFACTOR-NOTES.md) | Đi theo [UPDATE-COMPILER](UPDATE-COMPILER.md): đo đa thế hệ, rà Schemas + field 17 + manifest + editorGen, sandbox xanh rồi mới bật lại merge. Trước mắt xoá cache wrapper để baseline sạch |
+| 8 | Log editor ngập dòng `Send UpdateResourceByData` | FE log: đếm `Send UpdateResourceByData` tăng vọt (phiên 2026-12-11 ghi 2188 dòng warn này) | Patch `warn-off` chưa có trong asar đang cài (stock vẫn warn per-resource) | Đây là **thông tin, không phải FAIL** mặc định: checker chỉ đếm để đối chiếu trước/sau theo spec của từng candidate; candidate gộp kỳ vọng warn giảm về 0 ở vòng 2 (RUNBOOK mục 5). Kiểm tra bản live có spec `warn-off` (`--only warn-off`) nếu cần tắt |
+
+## Các sự cố đã gặp — kể lại có đối chứng
+
+### Mất đăng ký prefab do lệch suffix (2026-12-11, project QA)
+
+- **Hiện tượng**: wrapper `PASS` ở các lượt 11:00/11:05 nhưng game báo không có prefab nào được đăng ký + thiếu script `EDITOR_GEN_RESOURCE_REGISTERATION_ID`; compiler thật chạy một mình thì bình thường (mục 19 đo lường).
+- **Nguyên nhân gốc**: hậu tố của `EDITOR_GEN_RESOURCE_REGISTERATION_ID...` được tái suy từ tập asset đăng ký hiện tại và **đổi theo generation** (snapshot cũ `e6ghyqsjh` vs mới `b9i45r6yk`). Wrapper serve cho Unity graph cũ trong khi export dùng suffix mới nên Unity không tìm thấy script đăng ký. `egenFingerprint` không bắt được vì file symbol trên đĩa chưa kịp cập nhật.
+- **Khắc phục đã làm**: thêm registration gate (`regGateOK`) chặn HIT/MERGE khi suffix lệch hoặc `RegHash` lệch; snapshot cũ chưa có `RegHash` bị coi là lệch để ép một lượt full compile dựng lại. Sandbox đối chứng R0–R4 (mục 19): sửa `.fcg` thường PASS, chạm 1 file `.prefab` → full compile, giả lập đổi suffix → full compile.
+- **Phòng ngừa vận hành**: cổng suffix trong RUNBOOK mục 3 chạy trước **mỗi** lần Run (kể cả vòng không sửa gì), bằng file trên đĩa chứ không dựa vào log.
+
+### Sprite hỏng do RAM cache (ma trận khoanh vùng mục 20–21)
+
+- **Hiện tượng**: bản gộp đầy đủ (`8e1d6f3a...`) làm hỏng sprite/texture khi mở editor; stock bình thường. Tier-3-only (`64f3faf1...`, vẫn chạy cùng wrapper) thì sạch — loại Tier-3 khỏi diện nghi ngờ ngay từ vòng đầu.
+- **Khoanh vùng**: no-tier3 hỏng, access-only (RAM+header) hỏng, headers-only trên profile sạch thì sạch, ram-only TTL hỏng, kể cả final2 stat-validated bằng size+mtime vẫn hỏng; final3 không-cache (`baee1c59...`) sạch theo xác nhận của người dùng. Bảng đầy đủ tại [UPDATE-STUDIO mục 3](UPDATE-STUDIO.md).
+- **Kết luận**: mọi dạng RAM cache đều không an toàn trong editor này — file cache bị import/export ghi đè ngay trong lúc load, và mtime/size có thể trùng lặp khi ghi đè nhanh nên validate không cứu được. Cache-server giữ nguyên cơ chế phục vụ gốc của stock; các spec cache chuyển vào `superseded/` (xem [ADR-004](decisions/ADR-004-reject-cache-server.md)).
+
+### Đóng băng khi minimize (backgroundThrottling)
+
+Bằng chứng trong repo dừng ở hai chỗ: tiêu đề spec `no-throttle` — "Disable Electron background throttling for editor windows (minimize freeze)" — neo vào đúng dòng cấu hình cửa sổ `a.contextIsolation=!1;` trong `background.js`, và dòng changelog của final3 "cho thong khi minimize". Repo không lưu marker log hay số đo riêng cho sự cố này, nên bảng trên chỉ cho bước kiểm tra cấu hình chứ không khẳng định cơ chế sâu hơn.
+
+### WebGL context lost
+
+Như ghi ở dòng 4 của bảng: sự cố này được nhắc tới ở cấp yêu cầu tài liệu nhưng **không có bằng chứng trong repo** (không marker, không số đo, không ma trận khoanh vùng trong reports/đo lường). Tài liệu này không bịa marker hay nguyên nhân; khi sự cố được tái hiện có kiểm soát, cần bổ sung vào đây: điều kiện tái hiện (stock hay đã vá), chuỗi log thật trong FE log, và kết quả khoanh vùng — rồi mới nâng thành khuyến nghị chính thức.
+
+### fccompile stream error retry
+
+Hành vi retry là **thiết kế có chủ ý** trong `fullCompile` (`main.go`): chỉ khi output gộp chứa đúng chuỗi `new file stream error` mới retry (backoff 1s, 2,5s), mỗi lần đều `prepRoot` lại; lỗi khác kết thúc ngay. Đây là cơ chế tự phục hồi khi delegate gặp luồng file mới chưa ổn định, không phải dấu hiệu wrapper hỏng. Nếu retry hết mà compiler thật vẫn trả exit khác 0, wrapper truyền nguyên exit code đó ra ngoài (đã kiểm chứng ở sandbox mục 15: file mới lỗi import → full compile exit 1 đúng kỳ vọng, wrapper không nuốt lỗi).
+
+## Thứ tự kiểm tra nhanh khi có sự cố chưa rõ
+
+1. Đọc `shadow-log.jsonl` của lượt gần nhất: `HIT`/`PASS`/`fallback-*` nào, có `fallback-registration-changed` không.
+2. Chạy cổng suffix (`check_logs.py --project`) trước khi Run bất cứ thứ gì.
+3. Đối chiếu FE log trong cửa sổ thời gian của lượt Run: risk flags (`Failed to read cache`, `no prefab registered`, `Map not initialized`, dòng `[tier3] ... failed`) phải bằng 0 mới coi vòng đó đạt.
+4. Nếu nghi asar: rollback khoán về stock đã biết sạch rồi khoanh vùng bằng biến thể — không kết luận khi nhiều patch cùng lúc (bài học mục 20–21).
+5. Nếu nghi wrapper: tắt đường tắt tương ứng (`FCC_STUB_SERVE=0` để loại stub-serve) hoặc xoá cache root để ép baseline sạch, rồi đối chiếu lại shadow-log. Env var chi tiết tại [fccompile-wrapper/README.md](../fccompile-wrapper/README.md).
