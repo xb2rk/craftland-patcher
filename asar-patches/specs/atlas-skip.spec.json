@@ -1,6 +1,6 @@
 {
   "id": "atlas-skip",
-  "title": "Skip redundant GIF atlas rebuild: do not repack merged_image.png when image_info.json unchanged; do not re-crunch WebGL PVR when PVR is at least as new as the png (editorview O/M). v2: same content guard in buildAtlasEntity (1370 packaging path, GetSaved unreliable for cache-loaded instances).",
+  "title": "Skip redundant GIF atlas rebuild: do not repack merged_image.png when image_info.json unchanged; do not re-crunch WebGL PVR when PVR is at least as new as the png (editorview O/M). v2: same content guard in buildAtlasEntity (1370 packaging path, GetSaved unreliable for cache-loaded instances). v3: GIF frame-extraction guards in GD N() and editorview B() (reuse extracted frames when source copy is fresh, frame count matches, atlas png exists).",
   "risk": "medium",
   "files": [
     {
@@ -14,6 +14,11 @@
         {
           "find": "async function M(e,t=!1){const a=r.V.Get(s.Ol),i=a.JoinPath(e,\"WebGL\",\"merged_image.pvr\");if(!t&&a.ExistsSync(i))return i;",
           "replace": "async function M(e,t=!1){const a=r.V.Get(s.Ol),i=a.JoinPath(e,\"WebGL\",\"merged_image.pvr\");try{const __sp=a.ExistsSync(i)?a.StatSync(i):null,__sn=__sp?x(e):null;if(__sp&&__sn){const __sa=a.StatSync(__sn);if(__sa&&__sp.mtimeMs>=__sa.mtimeMs)return i}}catch(_){}if(!t&&a.ExistsSync(i))return i;",
+          "count": 1
+        },
+        {
+          "find": "S=A.map((e=>\"number\"===typeof e.delay?e.delay:100));if(p){",
+          "replace": "S=A.map((e=>\"number\"===typeof e.delay?e.delay:100));let __fh=false;try{const __ss=g.StatSync(f),__sc=g.StatSync(T),__fr=g.ReaddirSync(E),__au=(t.AtlasUUID||\"\").split(\".\").pop(),__ap=g.JoinPath(h.CurrentProjectFolder,\"Cache\",\"Atlas\",__au,\"merged_image.png\");__fh=!!(__ss&&__sc&&__sc.mtimeMs>=__ss.mtimeMs&&__fr&&__fr.length===A.length&&__au&&g.ExistsSync(__ap))}catch(_){}if(p||__fh){",
           "count": 1
         }
       ]
@@ -34,6 +39,11 @@
         {
           "find": "if(o<=0||u<=0)return console.error(`image merge: invalid canvas size ${o}x${u}: `+r),!1;const p=new c.O({width:o,height:u});",
           "replace": "if(o<=0||u<=0)return console.error(`image merge: invalid canvas size ${o}x${u}: `+r),!1;try{const __png=n.JoinPath(e,\"merged_image.png\"),__aj=n.JoinPath(e,\"atlas.json\");if(n.ExistsSync(__png)&&n.ExistsSync(__aj)){const __ps=n.StatSync(__png);const __ao=JSON.parse(n.ReadFileSync(__aj,\"utf8\"));const __map={};for(const __si of __ao.spriteInfos||[])__map[__si.fileId]=__si;let __ok=((__ao.spriteInfos||[]).length===(i.imageInfos||[]).length);if(__ok)for(const __s of i.imageInfos||[]){const __ss=n.StatSync(__s.path),__os=__map[__s.fileId];if(!__ss||__ss.mtimeMs>__ps.mtimeMs||!__os||__os.x!==__s.x||__os.y!==__s.y||__os.width!==__s.width||__os.height!==__s.height){__ok=false;break}}if(__ok)return n.ExistsSync(__png)}}catch(_){}const p=new c.O({width:o,height:u});",
+          "count": 1
+        },
+        {
+          "find": "I=P.map((e=>\"number\"===typeof e.delay?e.delay:100));if(d){",
+          "replace": "I=P.map((e=>\"number\"===typeof e.delay?e.delay:100));let __fh=false;try{const __ss=A.StatSync(y),__sc=A.StatSync(_),__fr=A.ReaddirSync(k),__au=(t.AtlasUUID||\"\").split(\".\").pop(),__ap=A.JoinPath(h.CurrentProjectFolder,\"Cache\",\"Atlas\",__au,\"merged_image.png\");__fh=!!(__ss&&__sc&&__sc.mtimeMs>=__ss.mtimeMs&&__fr&&__fr.length===P.length&&__au&&A.ExistsSync(__ap))}catch(_){}if(d||__fh){",
           "count": 1
         }
       ]

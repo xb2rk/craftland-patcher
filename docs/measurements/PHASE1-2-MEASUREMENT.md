@@ -448,3 +448,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Baselines after final10 session: a-an28 all 16:06:48; frames 16:06:01.
 - Pending: swap final11 on close; open (expect no audio import, frames NOT re-extracted -> frame mtimes frozen) + Run x2 (a-an28 png/pvr frozen at 16:06:48, GIF correct).
 
+## 39. final11 live: audio+compile confirmed; frame-extraction guard (final12) (2026-12-11)
+
+- final11 session: ZERO audio imports; compile HIT 806-1233ms all spawns; first-spawn FE-log pair 30.1s is editorview scene-load skew (spawn logged at open-time compile request, exit processed after Unity bundle loading), not wrapper cold compile.
+- Atlas still rebuilt (16:13:35) because GIF frames re-extracted at open (16:12:32): GIF importers (GD N / editorview B) take cached branch only when caller flag d/p set from CheckCacheUpToDate - central fix alone did not flip their caller path.
+- Frame guards added in both copies: reuse cached branch when source.gif copy mtime >= source mtime AND frame count matches parsed frame count AND atlas merged_image.png exists. Harness F 5/5.
+- Hash forensics: 74310.v = md5(nb(meta)+size+mtimeMs) (not content). dc guard v2 used u.v in module 77677 where u is encode/decode module -> threw -> caught -> full work; reverted to mtime condition (valid once frames stop regenerating).
+- Candidate app.final12.asar DA704700...; node --check GD/editorview OK. Baselines after final11 session: frames 16:12:32, a-an28 all 16:13:35/36, audio .info still 15:55:38.
+- Pending: swap final12; open + 2 Runs; verify frames frozen 16:12:32, atlas frozen 16:13:35/36, no audio import, GIF correct.
+
