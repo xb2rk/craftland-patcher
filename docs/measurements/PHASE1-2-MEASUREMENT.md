@@ -581,3 +581,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Soak protocol: user runs editor normally (DigAPet + PVZ); target >=100 paired spawns; then analyze agreement + divergences before any serve-mode trial. Rollback anytime: restore fccompile_external_v121.exe over live exe (v1.0.21), shadow-v2 logging stops.
 - Known soak cost: v2 shadow compute adds latency per spawn (cold fpindex ~12s first DigAPet spawn, index-warm expected <<1s). If editor spawns feel slow during soak, that overhead is the measurement instrument, not a regression - v1 behavior underneath is unchanged.
 
+## 57. GIF white resolved: editor LoadImage cannot decode PVR + missing-file compounding (2026-12-11 evening)
+
+- PVZ GIF atlas: preview picker animated fine (decodes source .gif frames directly) while UI material rendered white. User-authored spec gif-png-material (committed 2e5eeba) identifies the mechanism: editor GIF material loads texture via Unity LoadImage from CacheServerUrl .../WebGL/merged_image.pvr, and LoadImage cannot decode PVR containers - texture bind fails -> white. Game builds use pck-embedded PVR through the normal pipeline (unaffected).
+- Compounding factor found during investigation: after PVR backup-isolation, editor never regenerated the missing PVR on scene load (M() only runs from U() on GIF import/refresh; B() cached branch short-circuits), so fetches 404'd. PVR regenerated at 18:38:53 under stock (post-restore) is byte-identical to parallel-batch file (sha a3f807ca...) - parallel crunch corruption DISPROVEN for this atlas.
+- Live app.asar was found restored to stock (d3105967...) at check time (user session 2e5eeba) - none of the final13 patches active. Candidate final14 (8846056E...) = current specs incl. gif-png-material, built and syntax-verified, awaiting editor close to swap.
+- Fake-compiler identity verified: stub exe 5,088,768 B sha 73a47379... vs real compiler 11,980,288 B a5d003dd... - distinct binaries, no confusion in staging layouts.
+- Repo pushed to GitHub (xb2rk/craftland-patcher): main + tags v1.0.x, LFS 59MB. Restructure to V2 layout deferred until parity soak + loader/GIF trials pass (docs/RESTRUCTURE-PLAN.md).
+- V2 serve smoke (DigAPet manual spawn): baseline-stored then HIT 0.7s (hashMs 39 warm fpindex) - v2 serve path live-equivalent on first real spawns.
+
