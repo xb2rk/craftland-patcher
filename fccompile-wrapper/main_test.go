@@ -249,8 +249,8 @@ func TestRegFingerprintV3(t *testing.T) {
 	fp := func(dir string) string { return regFingerprint(dir, egenOf(dir)) }
 	ui1 := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[10,20],"labelText":"hello","luaScripts":[{"fileId":"f1","fileType":"ugcscript"}]}}`
 	ui2 := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[99,1],"labelText":"changed","luaScripts":[{"fileId":"f2","fileType":"ugcscript"}]}}`
-	s1 := `{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDabc123def","G":{"Name":"EResKey","Items":[{"Value":"a"}]}}`
-	s2 := `{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDzz999yyyy","G":{"Name":"EResKey","Items":[{"Value":"b"}]}}`
+	s1 := `{"NameSpace":{"Name":"ns","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Enums":[{"Name":"EResKey","Items":[{"Value":"a"}]}],"Graphs":[{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDabc123def","Name":"Res","Props":[{"ID":"EDITOR_GEN_Resourceui","Name":"UI"}]}}}]}`
+	s2 := `{"NameSpace":{"Name":"ns","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Enums":[{"Name":"EResKey","Items":[{"Value":"b"}]}],"Graphs":[{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDabc123def","Name":"Res","Props":[{"ID":"EDITOR_GEN_Resourceui","Name":"UI"}]}}}]}`
 	f0 := fp(mkProj(ui1, s1))
 	if fp(mkProj(ui2, s1)) != f0 {
 		t.Fatal("UI content edit with same symbol must keep reg fingerprint")
@@ -258,7 +258,7 @@ func TestRegFingerprintV3(t *testing.T) {
 	if fp(mkProj(ui1, s2)) == f0 {
 		t.Fatal("symbol content change must change reg fingerprint")
 	}
-	s1b := `{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDqq111wwww","G":{"Name":"EResKey","Items":[{"Value":"a"}]}}`
+	s1b := `{"NameSpace":{"Name":"ns","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Enums":[{"Name":"EResKey","Items":[{"Value":"a"}]}],"Graphs":[{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDqq111wwww","Name":"Res","Props":[{"ID":"EDITOR_GEN_Resourceui","Name":"UI"}]}}}]}`
 	if fp(mkProj(ui1, s1b)) != fp(mkProj(ui1, s1)) {
 		t.Fatal("suffix-only symbol change must keep reg fingerprint")
 	}
@@ -345,9 +345,10 @@ func TestAcquireCacheLockStaleAndHeartbeat(t *testing.T) {
 	}
 }
 
-// TestRegFingerprintCanonical: editor-format vs compiler-format symbol
-// serializations (key order, array order) hash equal; content change differs.
-func TestRegFingerprintCanonical(t *testing.T) {
+// TestRegFingerprintSkeleton: editor-format vs compiler-format symbol
+// serializations (key order, array order, numeric IDs, UIDSeed) hash equal;
+// member renames differ.
+func TestRegFingerprintSkeleton(t *testing.T) {
 	mk := func(sym string) string {
 		dir := t.TempDir()
 		egen := filepath.Join(dir, "Temp", "UGCLanguage", "editorGen")
@@ -363,11 +364,11 @@ func TestRegFingerprintCanonical(t *testing.T) {
 		d := mk(sym)
 		return regFingerprint(d, filepath.Join(d, "Temp", "UGCLanguage", "editorGen"))
 	}
-	base := fp(`{"B":{"Items":[{"Value":"b"},{"Value":"a"}],"Name":"EResKey"},"A":1}`)
-	if fp(`{"A":1,"B":{"Name":"EResKey","Items":[{"Value":"a"},{"Value":"b"}]}}`) != base {
-		t.Fatal("reordered serialization must hash equal")
+	base := fp(`{"NameSpace":{"Name":"ns","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"Name":"Player","ID":14,"Props":[{"ID":100008,"Name":"Arg0"}]},{"Name":"Collider","ID":165,"Props":[]}],"Events":[{"ID":100007,"Name":"OnTappedButton"}],"Enums":[{"ID":-5,"Name":"EResFCG","Items":[]}]}}]}`)
+	if fp(`{"FileSpaces":[{"Symbol":{"Enums":[{"Items":[],"Name":"EResFCG","ID":777}],"Events":[{"Name":"OnTappedButton","ID":42}],"Components":[{"Props":[],"ID":900,"Name":"Collider"},{"Props":[{"Name":"Arg0","ID":555}],"ID":901,"Name":"Player"}]},"Path":"EditorGenLib.fcc"}],"NameSpace":{"UIDSeed":200000,"ID":9,"Name":"ns"}}`) != base {
+		t.Fatal("reordered/re-ided serialization must hash equal")
 	}
-	if fp(`{"A":1,"B":{"Name":"EResKey","Items":[{"Value":"a"},{"Value":"CHANGED"}]}}`) == base {
-		t.Fatal("symbol content change must hash differ")
+	if fp(`{"NameSpace":{"Name":"ns","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"Name":"Player","ID":14,"Props":[{"ID":100008,"Name":"ArgRenamed"}]},{"Name":"Collider","ID":165,"Props":[]}],"Events":[{"ID":100007,"Name":"OnTappedButton"}],"Enums":[{"ID":-5,"Name":"EResFCG","Items":[]}]}}]}`) == base {
+		t.Fatal("member rename must hash differ")
 	}
 }

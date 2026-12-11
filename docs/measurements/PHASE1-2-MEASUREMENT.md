@@ -529,3 +529,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Fix: symbolCanonicalHash - suffix-normalize, JSON-parse, recursively sort arrays by canonical element form (maps sorted by Go marshal), hash the canonical bytes. Parse failure falls back to raw normalized bytes. TestRegFingerprintCanonical pins reorder-equality and content-change inequality.
 - Expected: one transition full compile per project (canonical hash differs from stored raw hash), then stable HITs across editor/compiler serialization flip-flop. Spawn pairs after transition are the verification (PVZ next two Runs).
 
+## 49. PVZ reggate every spawn: editor/compiler ID divergence -> skeleton fingerprint (1.0.17) (2026-12-11)
+
+- PVZ under reg3/canonical (1.0.13-1.0.16): gate-blocked on EVERY spawn (27-78s), never HIT, despite snapshot/current symbols being raw-equal whenever compared within one writer lineage. DigAPet HITs intermittently under same builds.
+- Mechanism: meta RegHash is computed after compile from the compiler-written EditorGenSymbol.json; next spawn computes from editor-written regeneration. The two writers assign numeric IDs (Components/Props/Events, UIDSeed base) by their own iteration orders - semantic content identical, ID VALUES permuted. Canonical byte hashing (1.0.16) cannot converge differing ID values.
+- Fix: symbolSkeletonHash - namespace name + per-FileSpace sorted (section -> sorted entry names with sorted member names from Props/Funcs/Vars/Items/Params/Members), all IDs dropped. Verified offline: skeleton(snapshot)==skeleton(current) for PVZ; TestRegFingerprintSkeleton pins reorder+re-ID equality and member-rename inequality; TestRegFingerprintV3 fixtures updated to real schema.
+- Safety: HIT still requires egenFingerprint (.fcc generation) match and good current symbol for bad-snapshot allowance; skeleton equality means registration names/structure unchanged. One transition full compile per project to re-baseline skeleton hashes.
+- Pending live check: PVZ next two spawns - expect one transition full (gate-blocked/full-stored) then HIT.
+

@@ -1,4 +1,8 @@
 # Changelog
+## v1.0.17 (2026-12-11)
+
+- RegHash symbol component is now a name skeleton (namespace + per-file-space sorted section entries with sorted member names; all numeric/editor IDs and UIDSeed dropped). Editor vs compiler serializations of identical registrations converge; PVZ reggate loop (full compile every spawn) fixed by construction. One transition full compile per project.
+
 ## v1.0.16 (2026-12-11)
 
 - RegHash symbol component is now canonical: JSON-parsed, suffix-normalized, arrays sorted by canonical form, marshaled with sorted keys. Editor-format vs compiler-format symbol serializations of identical content now match (PVZ was gate-blocked on every spawn by serializer flip-flop). One transition full compile per project to re-baseline canonical hashes.
