@@ -387,3 +387,14 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Harness (harness_cachesever_diag.js, actual patched handler): atlas GET 200+diag; Range ignored full-body (stock semantics) with rng recorded; non-atlas not logged; stat-throw still 200; torn-read stat divergence recorded. ALL PASS (diag line itself skipped when stat-after throws - acceptable for diagnostic).
 - Pending: user closes editor -> swap diag in -> user runs load/edit-sprite/repack/reload cycle -> restore final6 -> analyze CACHEDIAG lines in FE log.
 
+## 33. Diagnostic cycle results: atlas rebuild-on-open/run for active atlas (2026-12-11)
+
+- Project PlantsVsZombiesFCC-ui-sync-qa, diag session 15:38-15:42. CACHEDIAG: 1 atlas PVR at open (15:38:50, 4.19MB, s1==s2, no Range/conditional) + 4 atlas WebGL.pck at Run (15:42:29, all s1==s2, rng=- inm=-). No torn reads observed.
+- Disk mtimes prove repeated atlas work with ZERO user edits: atlas a-an28uud65d5 merged_image.png rewritten 15:42:06 and PVR crunched 15:42:08 at Run; same PVR also rewritten ~15:38:48 at project open. Other atlases (begnrm/srdrve/utjqq) untouched (png/pvr mtimes days old); all .pck keep 11:17 mtimes (SaveOrDelete skipped identical bytes).
+- So at open and at Run the ACTIVE atlas png is rebuilt and PVR crunched again despite unchanged inputs; other atlases are not. Suspect chain: editorview buildAtlas rewrites png on demand at scene load, then snapshot-compare (zZ) in packageAtlas forces PVR regen. Step 3 target: skip png/PVR rewrite when textureFileInfo md5 matches (guard exists for PVR via l-flag but png rewrite happens earlier).
+- 724 texture PVR load-cache requests at open (Cache/<hash>/webgl-noresize/*.pvr) - normal scene texture streaming, plain GETs.
+- final6 missing-filter verdict: NOT effective for this channel - 847 is missing! lines in diag session (userLogWarning(locKey,params) formatted later; guard saw raw locKey). Needs logger-format-stage filter or locKey discovery. Deferred (log noise only).
+- Wrapper 1.0.7 shadow records live: HIT ms=1329 regRemapped=true regRemapFiles=188 (15:34:39); HIT ms=2621 remapped 188 (15:41:16, other project). Wrapper HIT is ~1-3s; earlier 28.6s spawn->exit gap was editor-side log skew, not wrapper.
+- Audio: no import/conversion lines in diag session log; audio import cost (if any) is Unity import pipeline, separate from cache serving. Not addressed by atlas-cache work.
+- Restored final6 (FCECEF7F...) live after cycle. Diag candidate retained at out-spec2/app.diag.asar.
+
