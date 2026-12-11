@@ -83,34 +83,34 @@ func genMaps(compiledDir string) GenMaps {
 		return gm
 	}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".fccb") {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), extFCCB) {
 			continue
 		}
 		asm := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
-		tt := msgFirst(asm, 1)
+		tt := msgFirst(asm, assemblyFieldCustomTypeMap)
 		if tt != nil {
-			for _, t := range msgList(tt, 1) {
-				if id, ok1 := msgVar(t, 4); ok1 {
-					if nm := msgStr(t, 5); nm != "" {
+			for _, t := range msgList(tt, typeTreeFieldTypeMap) {
+				if id, ok1 := msgVar(t, ugcTypeFieldID); ok1 {
+					if nm := msgStr(t, ugcTypeFieldName); nm != "" {
 						gm.TypeByID[id] = nm
 					}
 				}
 			}
 		}
-		for _, en := range msgList(asm, 2) {
-			tid, ok := msgVar(en, 1)
+		for _, en := range msgList(asm, assemblyFieldCustomEnumData) {
+			tid, ok := msgVar(en, enumTypeFieldTypeID)
 			if !ok {
 				continue
 			}
 			rev := map[uint64]string{}
-			for _, it := range msgList(en, 3) {
-				if vv := msgFirst(it, 2); vv != nil {
-					if iv, ok2 := msgVar(vv, 5); ok2 {
-						rev[iv] = msgStr(it, 1)
+			for _, it := range msgList(en, enumTypeFieldItemData) {
+				if vv := msgFirst(it, enumItemFieldValue); vv != nil {
+					if iv, ok2 := msgVar(vv, varValueFieldIntValue); ok2 {
+						rev[iv] = msgStr(it, enumItemFieldName)
 					}
 				}
 			}
-			gm.EnumByTID[tid] = EnumInfo{Name: msgStr(en, 4), Rev: rev}
+			gm.EnumByTID[tid] = EnumInfo{Name: msgStr(en, enumTypeFieldName), Rev: rev}
 		}
 	}
 	return gm
@@ -160,28 +160,28 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 			return
 		}
 		if enumName != "" {
-			for i, x := range vi.V[5] {
-				if i < len(vf.V[5]) {
+			for i, x := range vi.V[varValueFieldIntValue] {
+				if i < len(vf.V[varValueFieldIntValue]) {
 					if xv, ok1 := x.(uint64); ok1 {
-						if yv, ok2 := vf.V[5][i].(uint64); ok2 {
+						if yv, ok2 := vf.V[varValueFieldIntValue][i].(uint64); ok2 {
 							addPair("enum:"+enumName, xv, yv, path+"/IntValue")
 						}
 					}
 				}
 			}
 		}
-		for i := 0; i < len(msgList(vi, 2)) && i < len(msgList(vf, 2)); i++ {
-			walkVV(msgList(vi, 2)[i], msgList(vf, 2)[i], path+"/ListValue", enumName)
+		for i := 0; i < len(msgList(vi, varValueFieldListValue)) && i < len(msgList(vf, varValueFieldListValue)); i++ {
+			walkVV(msgList(vi, varValueFieldListValue)[i], msgList(vf, varValueFieldListValue)[i], path+"/ListValue", enumName)
 		}
-		if a, b := msgFirst(vi, 3), msgFirst(vf, 3); a != nil && b != nil {
+		if a, b := msgFirst(vi, varValueFieldFuncValue), msgFirst(vf, varValueFieldFuncValue); a != nil && b != nil {
 			walkFunc(a, b, path+"/FuncValue")
 		}
-		if a, b := msgFirst(vi, 14), msgFirst(vf, 14); a != nil && b != nil {
-			for i := 0; i < len(msgList(a, 1)) && i < len(msgList(b, 1)); i++ {
-				walkVV(msgList(a, 1)[i], msgList(b, 1)[i], path+"/MapKeys", enumName)
+		if a, b := msgFirst(vi, varValueFieldMapValue), msgFirst(vf, varValueFieldMapValue); a != nil && b != nil {
+			for i := 0; i < len(msgList(a, mapValueFieldKeys)) && i < len(msgList(b, mapValueFieldKeys)); i++ {
+				walkVV(msgList(a, mapValueFieldKeys)[i], msgList(b, mapValueFieldKeys)[i], path+"/MapKeys", enumName)
 			}
-			for i := 0; i < len(msgList(a, 2)) && i < len(msgList(b, 2)); i++ {
-				walkVV(msgList(a, 2)[i], msgList(b, 2)[i], path+"/MapValues", enumName)
+			for i := 0; i < len(msgList(a, mapValueFieldValues)) && i < len(msgList(b, mapValueFieldValues)); i++ {
+				walkVV(msgList(a, mapValueFieldValues)[i], msgList(b, mapValueFieldValues)[i], path+"/MapValues", enumName)
 			}
 		}
 	}
@@ -198,26 +198,26 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 		if vi == nil || vf == nil {
 			return
 		}
-		for i, x := range vi.V[17] {
-			if i < len(vf.V[17]) {
+		for i, x := range vi.V[varValueFieldInt64Value] {
+			if i < len(vf.V[varValueFieldInt64Value]) {
 				if xv, ok1 := x.(uint64); ok1 {
 					if _, known := isoIndex[xv]; known {
-						if yv, ok2 := vf.V[17][i].(uint64); ok2 {
+						if yv, ok2 := vf.V[varValueFieldInt64Value][i].(uint64); ok2 {
 							addPair(space, xv, yv, path+"/Field17ID")
 						}
 					}
 				}
 			}
 		}
-		for i := 0; i < len(msgList(vi, 2)) && i < len(msgList(vf, 2)); i++ {
-			pairField17IDs(msgList(vi, 2)[i], msgList(vf, 2)[i], path+"/ListValue", space, isoIndex)
+		for i := 0; i < len(msgList(vi, varValueFieldListValue)) && i < len(msgList(vf, varValueFieldListValue)); i++ {
+			pairField17IDs(msgList(vi, varValueFieldListValue)[i], msgList(vf, varValueFieldListValue)[i], path+"/ListValue", space, isoIndex)
 		}
-		if a, b := msgFirst(vi, 14), msgFirst(vf, 14); a != nil && b != nil {
-			for i := 0; i < len(msgList(a, 1)) && i < len(msgList(b, 1)); i++ {
-				pairField17IDs(msgList(a, 1)[i], msgList(b, 1)[i], path+"/MapKeys", space, isoIndex)
+		if a, b := msgFirst(vi, varValueFieldMapValue), msgFirst(vf, varValueFieldMapValue); a != nil && b != nil {
+			for i := 0; i < len(msgList(a, mapValueFieldKeys)) && i < len(msgList(b, mapValueFieldKeys)); i++ {
+				pairField17IDs(msgList(a, mapValueFieldKeys)[i], msgList(b, mapValueFieldKeys)[i], path+"/MapKeys", space, isoIndex)
 			}
-			for i := 0; i < len(msgList(a, 2)) && i < len(msgList(b, 2)); i++ {
-				pairField17IDs(msgList(a, 2)[i], msgList(b, 2)[i], path+"/MapValues", space, isoIndex)
+			for i := 0; i < len(msgList(a, mapValueFieldValues)) && i < len(msgList(b, mapValueFieldValues)); i++ {
+				pairField17IDs(msgList(a, mapValueFieldValues)[i], msgList(b, mapValueFieldValues)[i], path+"/MapValues", space, isoIndex)
 			}
 		}
 	}
@@ -225,68 +225,68 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 		if fi == nil || ff == nil {
 			return
 		}
-		if a, ok1 := msgVar(fi, 3); ok1 {
-			if b, ok2 := msgVar(ff, 3); ok2 {
+		if a, ok1 := msgVar(fi, funcCallerFieldType); ok1 {
+			if b, ok2 := msgVar(ff, funcCallerFieldType); ok2 {
 				addPair("sigtype", a, b, path+"/Type")
 			}
 		}
-		if a, ok1 := msgVar(fi, 9); ok1 {
-			if b, ok2 := msgVar(ff, 9); ok2 {
+		if a, ok1 := msgVar(fi, funcCallerFieldReturnType); ok1 {
+			if b, ok2 := msgVar(ff, funcCallerFieldReturnType); ok2 {
 				addPair("rtype", a, b, path+"/ReturnType")
 			}
 		}
-		for i, x := range msgPacked(fi, 7) {
-			if ylist := msgPacked(ff, 7); i < len(ylist) {
+		for i, x := range msgPacked(fi, funcCallerFieldParamTypes) {
+			if ylist := msgPacked(ff, funcCallerFieldParamTypes); i < len(ylist) {
 				addPair("defparam", x, ylist[i], path+"/ParamTypes")
 			}
 		}
-		for i, x := range msgList(fi, 8) {
-			if i >= len(msgList(ff, 8)) {
+		for i, x := range msgList(fi, funcCallerFieldDefParamInfos) {
+			if i >= len(msgList(ff, funcCallerFieldDefParamInfos)) {
 				break
 			}
-			y := msgList(ff, 8)[i]
-			if a, ok1 := msgVar(x, 2); ok1 {
-				if b, ok2 := msgVar(y, 2); ok2 {
+			y := msgList(ff, funcCallerFieldDefParamInfos)[i]
+			if a, ok1 := msgVar(x, funcDefParamFieldType); ok1 {
+				if b, ok2 := msgVar(y, funcDefParamFieldType); ok2 {
 					addPair("defparam", a, b, path+"/DefParam.Type")
 				}
 			}
-			if a, ok1 := msgVar(x, 3); ok1 {
-				if b, ok2 := msgVar(y, 3); ok2 {
+			if a, ok1 := msgVar(x, funcDefParamFieldOutType); ok1 {
+				if b, ok2 := msgVar(y, funcDefParamFieldOutType); ok2 {
 					addPair("defparam", a, b, path+"/DefParam.OutType")
 				}
 			}
 		}
 		replSpace := ""
-		if strings.Contains(msgStr(fi, 2), "ReplicationData") {
+		if strings.Contains(msgStr(fi, funcCallerFieldName), "ReplicationData") {
 			replSpace = "prop"
-		} else if strings.Contains(msgStr(fi, 2), "DispatchEventToEntity") || strings.Contains(msgStr(fi, 2), "BroadcastCustomEvent") {
+		} else if strings.Contains(msgStr(fi, funcCallerFieldName), "DispatchEventToEntity") || strings.Contains(msgStr(fi, funcCallerFieldName), "BroadcastCustomEvent") {
 			replSpace = "event"
 		}
-		pts := msgPacked(fi, 7)
-		for i, x := range msgList(fi, 4) {
-			if i >= len(msgList(ff, 4)) {
+		pts := msgPacked(fi, funcCallerFieldParamTypes)
+		for i, x := range msgList(fi, funcCallerFieldParams) {
+			if i >= len(msgList(ff, funcCallerFieldParams)) {
 				break
 			}
 			en := ""
 			if i < len(pts) {
 				en = mapsI.TypeByID[pts[i]]
-			} else if i < len(msgList(fi, 8)) {
-				if dt, ok := msgVar(msgList(fi, 8)[i], 2); ok {
+			} else if i < len(msgList(fi, funcCallerFieldDefParamInfos)) {
+				if dt, ok := msgVar(msgList(fi, funcCallerFieldDefParamInfos)[i], funcDefParamFieldType); ok {
 					en = mapsI.TypeByID[dt]
 				}
 			}
-			walkVV(x, msgList(ff, 4)[i], path+"/Params", en)
+			walkVV(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", en)
 			if replSpace == "prop" {
-				pairField17IDs(x, msgList(ff, 4)[i], path+"/Params", "prop", isoPropByID)
+				pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "prop", isoPropByID)
 			} else if replSpace == "event" {
-				pairField17IDs(x, msgList(ff, 4)[i], path+"/Params", "event", isoEventByID)
+				pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "event", isoEventByID)
 			}
 		}
 		pairSubs := func(listI, listF []*Msg) {
 			groupOf := func(list []*Msg) map[string][]*Msg {
 				groups := map[string][]*Msg{}
 				for _, e := range list {
-					nm := msgStr(e, 2)
+					nm := msgStr(e, funcCallerFieldName)
 					groups[nm] = append(groups[nm], e)
 				}
 				return groups
@@ -303,7 +303,7 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 				}
 			}
 		}
-		pairSubs(msgList(fi, 5), msgList(ff, 5))
+		pairSubs(msgList(fi, funcCallerFieldSubCallerData), msgList(ff, funcCallerFieldSubCallerData))
 	}
 	byID := func(dec *Msg, field int) map[string]*Msg {
 		out := map[string]*Msg{}
@@ -318,25 +318,25 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 		}
 		return out
 	}
-	vi2, va2 := byID(isoG, 3), byID(prevG, 3)
+	vi2, va2 := byID(isoG, graphFieldVariables), byID(prevG, graphFieldVariables)
 	for k := range vi2 {
 		if y, ok := va2[k]; ok {
 			x := vi2[k]
-			if a, ok1 := msgVar(x, 3); ok1 {
-				if b, ok2 := msgVar(y, 3); ok2 {
+			if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
+				if b, ok2 := msgVar(y, varDefFieldTypeID); ok2 {
 					addPair("vartype", a, b, "Var.TypeID")
 				}
 			}
 			en := ""
-			if a, ok1 := msgVar(x, 3); ok1 {
+			if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
 				en = mapsI.TypeByID[a]
 			}
-			if a, b := msgFirst(x, 4), msgFirst(y, 4); a != nil && b != nil {
+			if a, b := msgFirst(x, varDefFieldValue), msgFirst(y, varDefFieldValue); a != nil && b != nil {
 				walkVV(a, b, "Var.Value", en)
 			}
 		}
 	}
-	fi2, fa2 := byID(isoG, 4), byID(prevG, 4)
+	fi2, fa2 := byID(isoG, graphFieldFunctions), byID(prevG, graphFieldFunctions)
 	for k := range fi2 {
 		if y, ok := fa2[k]; ok {
 			walkFunc(fi2[k], y, "Func")
@@ -346,8 +346,8 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 	var rpairs []rulePair
 	{
 		ruleCaller := func(r *Msg) (string, string) {
-			if c := msgFirst(r, 2); c != nil {
-				return msgStr(c, 1), msgStr(c, 2)
+			if c := msgFirst(r, ruleFieldCallerData); c != nil {
+				return msgStr(c, funcCallerFieldID), msgStr(c, funcCallerFieldName)
 			}
 			return "", ""
 		}
@@ -355,8 +355,8 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 			id, nm := ruleCaller(r)
 			return normMemberID(id) + "|" + nm
 		}
-		isoRules := msgList(isoG, 2)
-		prevRules := msgList(prevG, 2)
+		isoRules := msgList(isoG, graphFieldRules)
+		prevRules := msgList(prevG, graphFieldRules)
 		byNormI := map[string]*Msg{}
 		byNormF := map[string]*Msg{}
 		uniq := true
@@ -407,12 +407,12 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 	}
 	for _, pr := range rpairs {
 		x, y := pr.iso, pr.prev
-		if a, ok1 := msgVar(x, 1); ok1 {
-			if b, ok2 := msgVar(y, 1); ok2 {
+		if a, ok1 := msgVar(x, ruleFieldEventType); ok1 {
+			if b, ok2 := msgVar(y, ruleFieldEventType); ok2 {
 				addPair("event", a, b, "Rule.EventType")
 			}
 		}
-		if a, b := msgFirst(x, 2), msgFirst(y, 2); a != nil && b != nil {
+		if a, b := msgFirst(x, ruleFieldCallerData), msgFirst(y, ruleFieldCallerData); a != nil && b != nil {
 			walkFunc(a, b, "Rule.Caller")
 		}
 	}
@@ -494,7 +494,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 		out := &Msg{V: map[int][]any{}, U: v.U}
 		for num, vals := range v.V {
 			switch num {
-			case 5:
+			case varValueFieldIntValue:
 				if enumName != "" {
 					mp := flat["enum:"+enumName]
 					nv := make([]any, len(vals))
@@ -514,7 +514,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 				} else {
 					out.V[num] = vals
 				}
-			case 2:
+			case varValueFieldListValue:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if sub, ok := x.(*Msg); ok {
@@ -524,7 +524,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 3:
+			case varValueFieldFuncValue:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if sub, ok := x.(*Msg); ok {
@@ -534,12 +534,12 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 14:
+			case varValueFieldMapValue:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if mv, ok := x.(*Msg); ok {
 						nmv := &Msg{V: map[int][]any{}}
-						for _, fld := range []int{1, 2} {
+						for _, fld := range []int{mapValueFieldKeys, mapValueFieldValues} {
 							var lst []any
 							for _, e := range mv.V[fld] {
 								if sub, ok2 := e.(*Msg); ok2 {
@@ -558,7 +558,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 17:
+			case varValueFieldInt64Value:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if u, ok := x.(uint64); ok {
@@ -598,7 +598,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 		out := &Msg{V: map[int][]any{}, U: f.U}
 		for num, vals := range f.V {
 			switch num {
-			case 3:
+			case funcCallerFieldType:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if u, ok := x.(uint64); ok {
@@ -613,7 +613,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 9:
+			case funcCallerFieldReturnType:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if u, ok := x.(uint64); ok {
@@ -628,7 +628,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 7:
+			case funcCallerFieldParamTypes:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if lst, ok := x.([]uint64); ok {
@@ -647,13 +647,13 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 8:
+			case funcCallerFieldDefParamInfos:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if sub, ok := x.(*Msg); ok {
 						ns := &Msg{V: map[int][]any{}, U: sub.U}
 						for fn2, fvals := range sub.V {
-							if fn2 == 2 || fn2 == 3 {
+							if fn2 == funcDefParamFieldType || fn2 == funcDefParamFieldOutType {
 								nl := make([]any, len(fvals))
 								for j, y := range fvals {
 									if u, ok2 := y.(uint64); ok2 {
@@ -678,7 +678,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 5:
+			case funcCallerFieldSubCallerData:
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if sub, ok := x.(*Msg); ok {
@@ -688,22 +688,22 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 					}
 				}
 				out.V[num] = nv
-			case 4:
+			case funcCallerFieldParams:
 				replSpace := ""
-				if strings.Contains(msgStr(f, 2), "ReplicationData") {
+				if strings.Contains(msgStr(f, funcCallerFieldName), "ReplicationData") {
 					replSpace = "prop"
-				} else if strings.Contains(msgStr(f, 2), "DispatchEventToEntity") || strings.Contains(msgStr(f, 2), "BroadcastCustomEvent") {
+				} else if strings.Contains(msgStr(f, funcCallerFieldName), "DispatchEventToEntity") || strings.Contains(msgStr(f, funcCallerFieldName), "BroadcastCustomEvent") {
 					replSpace = "event"
 				}
-				pts := msgPacked(f, 7)
+				pts := msgPacked(f, funcCallerFieldParamTypes)
 				nv := make([]any, len(vals))
 				for i, x := range vals {
 					if sub, ok := x.(*Msg); ok {
 						en := ""
 						if i < len(pts) {
 							en = mapsI.TypeByID[pts[i]]
-						} else if i < len(msgList(f, 8)) {
-							if dt, ok := msgVar(msgList(f, 8)[i], 2); ok {
+						} else if i < len(msgList(f, funcCallerFieldDefParamInfos)) {
+							if dt, ok := msgVar(msgList(f, funcCallerFieldDefParamInfos)[i], funcDefParamFieldType); ok {
 								en = mapsI.TypeByID[dt]
 							}
 						}
@@ -722,13 +722,13 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 	out := &Msg{V: map[int][]any{}, U: isoG.U}
 	for num, vals := range isoG.V {
 		switch num {
-		case 3:
+		case graphFieldVariables:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
 				if sub, ok := x.(*Msg); ok {
 					ns := &Msg{V: map[int][]any{}, U: sub.U}
 					for fn2, fvals := range sub.V {
-						if fn2 == 3 {
+						if fn2 == varDefFieldTypeID {
 							nl := make([]any, len(fvals))
 							for j, y := range fvals {
 								if u, ok2 := y.(uint64); ok2 {
@@ -743,9 +743,9 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 								}
 							}
 							ns.V[fn2] = nl
-						} else if fn2 == 4 {
+						} else if fn2 == varDefFieldValue {
 							en := ""
-							if tid, ok1 := msgVar(sub, 3); ok1 {
+							if tid, ok1 := msgVar(sub, varDefFieldTypeID); ok1 {
 								en = mapsI.TypeByID[tid]
 							}
 							var lst []any
@@ -767,7 +767,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 				}
 			}
 			out.V[num] = nv
-		case 4:
+		case graphFieldFunctions:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
 				if sub, ok := x.(*Msg); ok {
@@ -777,13 +777,13 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 				}
 			}
 			out.V[num] = nv
-		case 2:
+		case graphFieldRules:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
 				if sub, ok := x.(*Msg); ok {
 					ns := &Msg{V: map[int][]any{}, U: sub.U}
 					for fn2, fvals := range sub.V {
-						if fn2 == 1 {
+						if fn2 == ruleFieldEventType {
 							nl := make([]any, len(fvals))
 							for j, y := range fvals {
 								if u, ok2 := y.(uint64); ok2 {
@@ -798,7 +798,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 								}
 							}
 							ns.V[fn2] = nl
-						} else if fn2 == 2 {
+						} else if fn2 == ruleFieldCallerData {
 							var lst []any
 							for _, e := range fvals {
 								if sub2, ok2 := e.(*Msg); ok2 {
@@ -834,7 +834,7 @@ func interfaceSetsEqual(a, b *Msg) bool {
 		}
 		return s
 	}
-	for _, f := range []int{3, 4} {
+	for _, f := range []int{graphFieldVariables, graphFieldFunctions} {
 		sa, sb := setOf(a, f), setOf(b, f)
 		if len(sa) != len(sb) {
 			return false
@@ -845,5 +845,5 @@ func interfaceSetsEqual(a, b *Msg) bool {
 			}
 		}
 	}
-	return msgStr(a, 1) == msgStr(b, 1) && msgStr(a, 5) == msgStr(b, 5)
+	return msgStr(a, graphFieldID) == msgStr(b, graphFieldID) && msgStr(a, graphFieldName) == msgStr(b, graphFieldName)
 }

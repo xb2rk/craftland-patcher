@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var debugLog = os.Getenv("FCC_WRAPPER_DEBUG") != ""
+var debugLog = os.Getenv(envWrapperDebug) != ""
 
 func logf(format string, a ...interface{}) {
 	if debugLog {
@@ -24,12 +24,13 @@ func logf(format string, a ...interface{}) {
 }
 
 type Meta struct {
-	Key       string
-	Cwd       string
-	ParentPID int
-	Time      string
-	Exit      int
-	RegHash   string
+	Key          string
+	Cwd          string
+	ParentPID    int
+	Time         string
+	Exit         int
+	RegHash      string
+	CompilerHash string
 }
 
 func hashFileHex(path string) (string, error) {
@@ -43,6 +44,57 @@ func hashFileHex(path string) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+type compilerHashCacheEntry struct {
+	size        int64
+	modTimeNano int64
+	hash        string
+}
+
+var compilerHashCache = map[string]compilerHashCacheEntry{}
+
+// compilerHashOf returns the SHA-256 hex of the file at path, cached in
+// compilerHashCache keyed by path and invalidated when the file's
+// size or mtime changes. Empty string means the file could not be read;
+// callers must treat that as a mismatch, never as equal.
+func compilerHashOf(path string) string {
+	if path == "" {
+		return ""
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	if ent, ok := compilerHashCache[path]; ok && ent.size == info.Size() && ent.modTimeNano == info.ModTime().UnixNano() {
+		return ent.hash
+	}
+	hx, err := hashFileHex(path)
+	if err != nil {
+		return ""
+	}
+	compilerHashCache[path] = compilerHashCacheEntry{size: info.Size(), modTimeNano: info.ModTime().UnixNano(), hash: hx}
+	return hx
+}
+
+// compilerHashGateOK reports whether meta was stored against the exact
+// real compiler binary currently on disk. An empty CompilerHash (a
+// snapshot predating this field) or an unreadable current binary hash
+// never passes: the wrapper then falls back to a full compile, which
+// re-establishes the hash.
+func compilerHashGateOK(meta Meta, realExe string) bool {
+	cur := compilerHashOf(realExe)
+	return cur != "" && meta.CompilerHash != "" && meta.CompilerHash == cur
+}
+
+// compilerHashOKForDir is compilerHashGateOK for a snapshot directory,
+// loading its meta first. A missing/unparseable meta never passes.
+func compilerHashOKForDir(prevDir, realExe string) bool {
+	pm, ok := loadMeta(prevDir)
+	if !ok {
+		return false
+	}
+	return compilerHashGateOK(pm, realExe)
 }
 
 func copyTreeDir(src, dst string) error {
@@ -75,7 +127,7 @@ func copyTreeDir(src, dst string) error {
 // wrote a half-generated resource table). A bad generation must never be
 // served from a snapshot and must not become a new snapshot.
 func symbolBad(egenAbs string) bool {
-	data, err := os.ReadFile(filepath.Join(egenAbs, "EditorGenSymbol.json"))
+	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
 	if err != nil {
 		return true // missing generation info cannot be trusted for cache paths
 	}
@@ -121,7 +173,6 @@ func symbolBad(egenAbs string) bool {
 func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
 	hashes := map[string]string{}
 	complete := true
-	exts := map[string]bool{".fcg": true, ".fcc": true, ".fcgt": true}
 	for _, d := range inDirs {
 		root := filepath.Join(cwd, d)
 		_ = filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
@@ -133,7 +184,7 @@ func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
 				return nil
 			}
 			lowName := strings.ToLower(e.Name())
-			if exts[filepath.Ext(lowName)] || (strings.HasSuffix(lowName, ".meta") && exts[filepath.Ext(strings.TrimSuffix(lowName, ".meta"))]) {
+			if inputHashExts[filepath.Ext(lowName)] || (strings.HasSuffix(lowName, ".meta") && inputHashExts[filepath.Ext(strings.TrimSuffix(lowName, ".meta"))]) {
 				rel, _ := filepath.Rel(cwd, p)
 				if hx, err2 := hashFileHex(p); err2 == nil {
 					hashes[filepath.ToSlash(rel)] = hx
@@ -151,7 +202,7 @@ func computeKey(cwd string, args []string, hashes map[string]string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "cwd:%s\n", cwd)
 	fmt.Fprintf(h, "args:%s\n", strings.Join(args, string([]byte{0})))
-	libDir := filepath.Join(cwd, "Libraries")
+	libDir := filepath.Join(cwd, librariesDirName)
 	if entries, err := os.ReadDir(libDir); err == nil {
 		names := []string{}
 		for _, e := range entries {
@@ -167,7 +218,7 @@ func computeKey(cwd string, args []string, hashes map[string]string) string {
 			}
 		}
 	}
-	if hx, err := hashFileHex(filepath.Join(cwd, "fcconfig.json")); err == nil {
+	if hx, err := hashFileHex(filepath.Join(cwd, fcConfigName)); err == nil {
 		fmt.Fprint(h, "fcconfig:"+hx+"\n")
 	}
 	rels := make([]string, 0, len(hashes))
@@ -190,7 +241,7 @@ func egenFingerprint(egenAbs string) string {
 	names := []string{}
 	for _, e := range entries {
 		low := strings.ToLower(e.Name())
-		if strings.HasSuffix(low, ".fcc") || low == "editorGensymbol.json" {
+		if strings.HasSuffix(low, ".fcc") || low == strings.ToLower(editorGenSymbolName) {
 			names = append(names, e.Name())
 		}
 	}
@@ -210,17 +261,16 @@ func egenFingerprint(egenAbs string) string {
 // in an older generation embed a stale suffix and prefab registration
 // breaks at runtime when that set changed since the snapshot.
 func registrationSuffix(egenAbs string) string {
-	data, err := os.ReadFile(filepath.Join(egenAbs, "EditorGenSymbol.json"))
+	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
 	if err != nil {
 		return ""
 	}
-	const pfx = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
 	s := string(data)
-	i := strings.Index(s, pfx)
+	i := strings.Index(s, registrationIDPrefix)
 	if i < 0 {
 		return ""
 	}
-	rest := s[i+len(pfx):]
+	rest := s[i+len(registrationIDPrefix):]
 	j := 0
 	for j < len(rest) {
 		c := rest[j]
@@ -237,13 +287,12 @@ func registrationSuffix(egenAbs string) string {
 // whose change re-derives the registration suffix. Media files are excluded:
 // pixel/audio content changes do not affect registration identity.
 func regFingerprint(cwd string) string {
-	exts := map[string]bool{".prefab": true, ".ui": true, ".scene": true, ".fab": true}
 	var rels []string
-	_ = filepath.WalkDir(filepath.Join(cwd, "Assets"), func(p string, e os.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return nil
 		}
-		if exts[strings.ToLower(filepath.Ext(e.Name()))] {
+		if regFingerprintExts[strings.ToLower(filepath.Ext(e.Name()))] {
 			if rel, err2 := filepath.Rel(cwd, p); err2 == nil {
 				rels = append(rels, filepath.ToSlash(rel))
 			}
@@ -267,7 +316,7 @@ func regFingerprint(cwd string) string {
 // Snapshots predating RegHash are treated as mismatched (one full compile
 // re-establishes the fingerprint).
 func regGateOK(prevDir, egenAbs, cwd string) bool {
-	oldS := registrationSuffix(filepath.Join(prevDir, "editorGen"))
+	oldS := registrationSuffix(filepath.Join(prevDir, editorGenDirName))
 	newS := registrationSuffix(egenAbs)
 	if oldS != "" && newS != "" && oldS != newS {
 		return false
@@ -280,7 +329,7 @@ func regGateOK(prevDir, egenAbs, cwd string) bool {
 }
 
 func waitStableEgen(egenAbs string) {
-	deadline := time.Now().Add(3 * time.Second)
+	deadline := time.Now().Add(waitStableEgenTimeout)
 	prev := ""
 	for {
 		sig := ""
@@ -303,7 +352,7 @@ func waitStableEgen(egenAbs string) {
 		if time.Now().After(deadline) {
 			return
 		}
-		time.Sleep(250 * time.Millisecond)
+		time.Sleep(waitStableEgenPoll)
 	}
 }
 
@@ -389,7 +438,7 @@ func delegateDirect(realExe string, args []string, cwd string) int {
 	return 0
 }
 
-const wrapperVersion = "v9.10-reggate"
+// wrapperVersion is defined in config.go (var, for -ldflags -X).
 
 func fullCompile(realExe string, args []string, cwd, egenAbs string) (int, []byte, []byte) {
 	created := prepRoot(cwd, egenAbs)
@@ -423,7 +472,7 @@ func restoreEgen(src, dst string) error {
 }
 
 func acquireLock(lockPath string) bool {
-	deadline := time.Now().Add(240 * time.Second)
+	deadline := time.Now().Add(lockWaitTimeout)
 	for {
 		f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
@@ -431,14 +480,14 @@ func acquireLock(lockPath string) bool {
 			f.Close()
 			return true
 		}
-		if info, err2 := os.Stat(lockPath); err2 == nil && time.Since(info.ModTime()) > 10*time.Minute {
+		if info, err2 := os.Stat(lockPath); err2 == nil && time.Since(info.ModTime()) > staleLockAge {
 			_ = os.Remove(lockPath)
 			continue
 		}
 		if time.Now().After(deadline) {
 			return false
 		}
-		time.Sleep(250 * time.Millisecond)
+		time.Sleep(lockPollInterval)
 	}
 }
 
@@ -447,10 +496,10 @@ func acquireLock(lockPath string) bool {
 // into this run. Guarded to dirs named compiled that look like compiler
 // output (contain ScriptManifest.json).
 func clearCompiledDir(dir string) {
-	if filepath.Base(dir) != "compiled" {
+	if filepath.Base(dir) != compiledDirName {
 		return
 	}
-	if _, err := os.Stat(filepath.Join(dir, "ScriptManifest.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, scriptManifestName)); err != nil {
 		return
 	}
 	entries, err := os.ReadDir(dir)
@@ -481,7 +530,7 @@ func normalizedContractHash(cwd, rel string) string {
 
 func normalizedContractHashes(cwd string) map[string]string {
 	out := map[string]string{}
-	_ = filepath.WalkDir(filepath.Join(cwd, "Assets"), func(p string, e os.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return nil
 		}
@@ -500,7 +549,7 @@ func normalizedContractHashes(cwd string) map[string]string {
 
 func loadContractNorm(prevDir string) map[string]string {
 	out := map[string]string{}
-	b, err := os.ReadFile(filepath.Join(prevDir, "contracts-normalized.json"))
+	b, err := os.ReadFile(filepath.Join(prevDir, contractsNormalizedName))
 	if err != nil {
 		return out
 	}
@@ -510,7 +559,7 @@ func loadContractNorm(prevDir string) map[string]string {
 
 func loadMeta(cacheDir string) (Meta, bool) {
 	var m Meta
-	b, err := os.ReadFile(filepath.Join(cacheDir, "meta.json"))
+	b, err := os.ReadFile(filepath.Join(cacheDir, snapshotMetaName))
 	if err != nil {
 		return m, false
 	}
@@ -521,37 +570,40 @@ func loadMeta(cacheDir string) (Meta, bool) {
 }
 
 func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
-	stageDir := cacheDir + ".stage"
+	if meta.CompilerHash == "" {
+		meta.CompilerHash = compilerHashOf(realExePath())
+	}
+	stageDir := cacheDir + snapshotStageSuffix
 	_ = os.RemoveAll(stageDir)
 	if err := os.MkdirAll(stageDir, 0o755); err != nil {
 		return false
 	}
-	ok := copyTreeDir(outAbs, filepath.Join(stageDir, "compiled")) == nil &&
-		copyTreeDir(egenAbs, filepath.Join(stageDir, "editorGen")) == nil
+	ok := copyTreeDir(outAbs, filepath.Join(stageDir, compiledDirName)) == nil &&
+		copyTreeDir(egenAbs, filepath.Join(stageDir, editorGenDirName)) == nil
 	if ok {
-		if err := os.WriteFile(filepath.Join(stageDir, "stdout.bin"), outBuf, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(stageDir, snapshotStdoutName), outBuf, 0o644); err != nil {
 			ok = false
 		}
 	}
 	if ok {
-		if err := os.WriteFile(filepath.Join(stageDir, "stderr.bin"), errBuf, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(stageDir, snapshotStderrName), errBuf, 0o644); err != nil {
 			ok = false
 		}
 	}
 	if ok {
 		b, err := json.Marshal(hashes)
-		if err != nil || os.WriteFile(filepath.Join(stageDir, "hashes.json"), b, 0o644) != nil {
+		if err != nil || os.WriteFile(filepath.Join(stageDir, snapshotHashesName), b, 0o644) != nil {
 			ok = false
 		}
 	}
 	if ok {
 		b, err := json.MarshalIndent(meta, "", "  ")
-		if err != nil || os.WriteFile(filepath.Join(stageDir, "meta.json"), b, 0o644) != nil {
+		if err != nil || os.WriteFile(filepath.Join(stageDir, snapshotMetaName), b, 0o644) != nil {
 			ok = false
 		}
 		if contractNorm != nil {
 			if b, err := json.Marshal(contractNorm); err == nil {
-				_ = os.WriteFile(filepath.Join(stageDir, "contracts-normalized.json"), b, 0o644)
+				_ = os.WriteFile(filepath.Join(stageDir, contractsNormalizedName), b, 0o644)
 			}
 		}
 	}
@@ -559,10 +611,29 @@ func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs,
 		_ = os.RemoveAll(stageDir)
 		return false
 	}
-	_ = os.RemoveAll(cacheDir)
+	// Park the previous snapshot instead of deleting it outright, so a
+	// crash (or a failed rename) cannot leave the cache empty: if moving
+	// the stage dir into place fails, the old snapshot is renamed back.
+	oldDir := ""
+	hasOld := false
+	if _, err := os.Stat(cacheDir); err == nil {
+		oldDir = fmt.Sprintf("%s%s%d", cacheDir, snapshotOldPrefix, time.Now().UnixNano())
+		_ = os.RemoveAll(oldDir)
+		if err := os.Rename(cacheDir, oldDir); err != nil {
+			_ = os.RemoveAll(stageDir)
+			return false
+		}
+		hasOld = true
+	}
 	if err := os.Rename(stageDir, cacheDir); err != nil {
+		if hasOld {
+			_ = os.Rename(oldDir, cacheDir)
+		}
 		_ = os.RemoveAll(stageDir)
 		return false
+	}
+	if hasOld {
+		_ = os.RemoveAll(oldDir)
 	}
 	return true
 }
@@ -592,7 +663,7 @@ func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) 
 
 func logShadow(cacheRoot string, rec map[string]any) {
 	_ = os.MkdirAll(cacheRoot, 0o755)
-	f, err := os.OpenFile(filepath.Join(cacheRoot, "shadow-log.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(cacheRoot, shadowLogName), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return
 	}
@@ -604,7 +675,7 @@ func logShadow(cacheRoot string, rec map[string]any) {
 
 func loadHashes(dir string) map[string]string {
 	out := map[string]string{}
-	b, err := os.ReadFile(filepath.Join(dir, "hashes.json"))
+	b, err := os.ReadFile(filepath.Join(dir, snapshotHashesName))
 	if err != nil {
 		return out
 	}
@@ -643,9 +714,9 @@ func main() { os.Exit(run()) }
 func run() int {
 	exePath, _ := os.Executable()
 	exeDir := filepath.Dir(exePath)
-	realExe := filepath.Join(exeDir, "fccompile_external.real.exe")
+	realExe := filepath.Join(exeDir, realExePrimaryName)
 	if _, err := os.Stat(realExe); err != nil {
-		alt := filepath.Join(exeDir, "fccompile.exe")
+		alt := filepath.Join(exeDir, realExeFallbackName)
 		if _, err2 := os.Stat(alt); err2 == nil {
 			realExe = alt
 		} else {
@@ -698,12 +769,12 @@ func run() int {
 	egenAbs := filepath.Join(cwd, filepath.FromSlash(vals["-e"]))
 	hashes, hashesComplete := fileHashes(cwd, inDirs)
 	key := computeKey(cwd, args, hashes)
-	cacheRoot := filepath.Join(exeDir, ".fc-cache")
+	cacheRoot := filepath.Join(exeDir, cacheFallbackDirName)
 	if d, err := os.UserCacheDir(); err == nil && d != "" {
-		cacheRoot = filepath.Join(d, "craftland-fccompile-cache")
+		cacheRoot = filepath.Join(d, cacheDirName)
 	}
 	_ = os.MkdirAll(cacheRoot, 0o755)
-	lockPath := filepath.Join(cacheRoot, ".lock")
+	lockPath := filepath.Join(cacheRoot, lockFileName)
 	if !acquireLock(lockPath) {
 		logf("lock wait timed out, delegating (no cache)")
 		code, _, _ := fullCompile(realExe, args, cwd, egenAbs)
@@ -719,18 +790,18 @@ func run() int {
 	ppid := os.Getppid()
 	bad := symbolBad(egenAbs)
 	// HIT path: same session, same project, same editorGen generation, valid snapshot.
-	if meta, ok := loadMeta(cacheDir); ok && meta.ParentPID == ppid && meta.ParentPID != 0 && meta.Cwd == cwd && !bad && regGateOK(cacheDir, egenAbs, cwd) {
-		snapCompiled := filepath.Join(cacheDir, "compiled")
-		snapEgen := filepath.Join(cacheDir, "editorGen")
+	if meta, ok := loadMeta(cacheDir); ok && meta.ParentPID == ppid && meta.ParentPID != 0 && meta.Cwd == cwd && !bad && compilerHashGateOK(meta, realExe) && regGateOK(cacheDir, egenAbs, cwd) {
+		snapCompiled := filepath.Join(cacheDir, compiledDirName)
+		snapEgen := filepath.Join(cacheDir, editorGenDirName)
 		if !symbolBad(snapEgen) && egenFingerprint(snapEgen) == egenFingerprint(egenAbs) {
-			if _, err := loadManifest(filepath.Join(snapCompiled, "ScriptManifest.json")); err == nil {
+			if _, err := loadManifest(filepath.Join(snapCompiled, scriptManifestName)); err == nil {
 				clearCompiledDir(outAbs)
 				if err := copyTreeDir(snapCompiled, outAbs); err == nil {
-					if _, err2 := loadManifest(filepath.Join(outAbs, "ScriptManifest.json")); err2 == nil {
-						if b, err3 := os.ReadFile(filepath.Join(cacheDir, "stdout.bin")); err3 == nil {
+					if _, err2 := loadManifest(filepath.Join(outAbs, scriptManifestName)); err2 == nil {
+						if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStdoutName)); err3 == nil {
 							_, _ = os.Stdout.Write(b)
 						}
-						if b, err3 := os.ReadFile(filepath.Join(cacheDir, "stderr.bin")); err3 == nil {
+						if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStderrName)); err3 == nil {
 							_, _ = os.Stderr.Write(b)
 						}
 						logShadow(cacheRoot, map[string]any{"verdict": verdictHit, "key": key[:12], "wrapper": wrapperVersion})
@@ -744,9 +815,9 @@ func run() int {
 	prevDir, _, hasPrev := latestPrevSnapshot(cacheRoot, cwd, key)
 	// MERGE-SERVE attempt (previous-space; only with a previous snapshot of
 	// this project whose editorGen is good, and a good current generation).
-	mergeEgenOK := hasPrev && !bad && !symbolBad(filepath.Join(prevDir, "editorGen"))
+	mergeEgenOK := hasPrev && !bad && !symbolBad(filepath.Join(prevDir, editorGenDirName))
 	if mergeEgenOK {
-		fp := egenFingerprint(filepath.Join(prevDir, "editorGen"))
+		fp := egenFingerprint(filepath.Join(prevDir, editorGenDirName))
 		mergeEgenOK = fp != "" && fp == egenFingerprint(egenAbs)
 		mergeEgenOK = mergeEgenOK && regGateOK(prevDir, egenAbs, cwd)
 	}
@@ -756,7 +827,7 @@ func run() int {
 		if mergedDir != "" {
 			// Prev-space output is consistent only with the snapshot's own
 			// editorGen: restore it over the freshly generated one.
-			if err := restoreEgen(filepath.Join(prevDir, "editorGen"), egenAbs); err != nil {
+			if err := restoreEgen(filepath.Join(prevDir, editorGenDirName), egenAbs); err != nil {
 				detail["verdict"] = verdictFallbackEgenRestore
 				detail["key"] = key[:12]
 				detail["wrapper"] = wrapperVersion
@@ -772,7 +843,7 @@ func run() int {
 			} else {
 				_, _ = os.Stdout.Write(isoOut)
 				_, _ = os.Stderr.Write(isoErr)
-				meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: 0, RegHash: regFingerprint(cwd)}
+				meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: 0, RegHash: regFingerprint(cwd), CompilerHash: compilerHashOf(realExe)}
 				storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, isoOut, isoErr, normalizedContractHashes(cwd))
 				detail["verdict"] = verdict
 				detail["key"] = key[:12]
@@ -792,7 +863,7 @@ func run() int {
 	t0 := time.Now()
 	code, outBuf, errBuf := fullCompile(realExe, args, cwd, egenAbs)
 	if code == 0 && !bad {
-		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd)}
+		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd), CompilerHash: compilerHashOf(realExe)}
 		storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, normalizedContractHashes(cwd))
 		if !hasPrev {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds())})

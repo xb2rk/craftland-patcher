@@ -66,7 +66,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 			name = fmt.Sprintf("f%d", num)
 		}
 		switch num {
-		case 5:
+		case varValueFieldIntValue:
 			if enumCtx != "" {
 				if ei, ok := enumsByName[enumCtx]; ok {
 					items := make([]string, 0, len(vals))
@@ -84,7 +84,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 				}
 			}
 			parts = append(parts, name+"="+reprValsLocal(vals))
-		case 17:
+		case varValueFieldInt64Value:
 			items := make([]string, 0, len(vals))
 			for _, x := range vals {
 				u, ok := x.(uint64)
@@ -109,7 +109,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 				}
 			}
 			parts = append(parts, name+"="+strings.Join(items, ","))
-		case 2:
+		case varValueFieldListValue:
 			var sub []string
 			for _, x := range vals {
 				if sm, ok := x.(*Msg); ok {
@@ -117,7 +117,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
-		case 3:
+		case varValueFieldFuncValue:
 			var sub []string
 			for _, x := range vals {
 				if sm, ok := x.(*Msg); ok {
@@ -125,7 +125,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
-		case 14:
+		case varValueFieldMapValue:
 			var sub []string
 			for _, x := range vals {
 				mv, ok := x.(*Msg)
@@ -133,12 +133,12 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 					continue
 				}
 				var ks, vs []string
-				for _, e := range mv.V[1] {
+				for _, e := range mv.V[mapValueFieldKeys] {
 					if sm, ok2 := e.(*Msg); ok2 {
 						ks = append(ks, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace))
 					}
 				}
-				for _, e := range mv.V[2] {
+				for _, e := range mv.V[mapValueFieldValues] {
 					if sm, ok2 := e.(*Msg); ok2 {
 						vs = append(vs, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace))
 					}
@@ -154,7 +154,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 }
 
 func replSpaceOfFunc(f *Msg) string {
-	nm := msgStr(f, 2)
+	nm := msgStr(f, funcCallerFieldName)
 	if strings.Contains(nm, "ReplicationData") {
 		return "prop"
 	}
@@ -166,24 +166,24 @@ func replSpaceOfFunc(f *Msg) string {
 
 func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string) string {
 	replSpace := replSpaceOfFunc(f)
-	defs := msgList(f, 8)
+	defs := msgList(f, funcCallerFieldDefParamInfos)
 	var defStrs []string
 	for _, d := range defs {
 		tn := "-"
-		if v, ok := msgVar(d, 2); ok {
+		if v, ok := msgVar(d, funcDefParamFieldType); ok {
 			tn = resolveTypeID(maps, v)
 		}
 		on := "-"
-		if v, ok := msgVar(d, 3); ok {
+		if v, ok := msgVar(d, funcDefParamFieldOutType); ok {
 			on = resolveTypeID(maps, v)
 		}
-		defStrs = append(defStrs, reprVarLocal(d, 1)+"|"+tn+"|"+on)
+		defStrs = append(defStrs, reprVarLocal(d, funcDefParamFieldIsUpvalue)+"|"+tn+"|"+on)
 	}
 	var params []string
-	for i, p := range msgList(f, 4) {
+	for i, p := range msgList(f, funcCallerFieldParams) {
 		ctx := ""
 		if i < len(defs) {
-			if dt, ok := msgVar(defs[i], 2); ok {
+			if dt, ok := msgVar(defs[i], funcDefParamFieldType); ok {
 				tn := resolveTypeID(maps, dt)
 				if _, isEnum := enumsByName[tn]; isEnum {
 					ctx = tn
@@ -193,19 +193,19 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 		params = append(params, canonVarValueStr(p, maps, enumsByName, propNames, eventNames, ctx, replSpace))
 	}
 	var subs []string
-	for _, s := range msgList(f, 5) {
+	for _, s := range msgList(f, funcCallerFieldSubCallerData) {
 		subs = append(subs, canonFuncStr(s, maps, enumsByName, propNames, eventNames))
 	}
 	typeName := "-"
-	if v, ok := msgVar(f, 3); ok {
+	if v, ok := msgVar(f, funcCallerFieldType); ok {
 		typeName = resolveTypeID(maps, v)
 	}
 	retName := "-"
-	if v, ok := msgVar(f, 9); ok {
+	if v, ok := msgVar(f, funcCallerFieldReturnType); ok {
 		retName = resolveTypeID(maps, v)
 	}
 	return fmt.Sprintf("F(%s|%s|T%s|R%s|U%s|D[%s]|P[%s]|S[%s])",
-		normMemberID(msgStr(f, 1)), msgStr(f, 2), typeName, retName, reprVarLocal(f, 6),
+		normMemberID(msgStr(f, funcCallerFieldID)), msgStr(f, funcCallerFieldName), typeName, retName, reprVarLocal(f, funcCallerFieldUseUpvalue),
 		strings.Join(defStrs, ","), strings.Join(params, ";"), strings.Join(subs, ";"))
 }
 
@@ -215,36 +215,36 @@ func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string
 		enumsByName = map[string]EnumInfo{}
 	}
 	varLines := map[string]string{}
-	for _, v := range msgList(g, 3) {
+	for _, v := range msgList(g, graphFieldVariables) {
 		tn := "-"
 		ctx := ""
-		if tid, ok := msgVar(v, 3); ok {
+		if tid, ok := msgVar(v, varDefFieldTypeID); ok {
 			tn = resolveTypeID(maps, tid)
 			if _, isEnum := enumsByName[tn]; isEnum {
 				ctx = tn
 			}
 		}
 		valStr := "none"
-		if fv := msgFirst(v, 4); fv != nil {
+		if fv := msgFirst(v, varDefFieldValue); fv != nil {
 			valStr = canonVarValueStr(fv, maps, enumsByName, propNames, eventNames, ctx, "")
 		}
-		key := normMemberID(msgStr(v, 1)) + "|" + msgStr(v, 2)
+		key := normMemberID(msgStr(v, varDefFieldID)) + "|" + msgStr(v, varDefFieldName)
 		varLines[key] = tn + "=" + valStr
 	}
 	funcLines := map[string]string{}
-	for _, f := range msgList(g, 4) {
-		key := normMemberID(msgStr(f, 1)) + "|" + msgStr(f, 2)
+	for _, f := range msgList(g, graphFieldFunctions) {
+		key := normMemberID(msgStr(f, funcCallerFieldID)) + "|" + msgStr(f, funcCallerFieldName)
 		funcLines[key] = canonFuncStr(f, maps, enumsByName, propNames, eventNames)
 	}
 	var ruleLines []string
-	for _, r := range msgList(g, 2) {
-		eid, _ := msgVar(r, 1)
+	for _, r := range msgList(g, graphFieldRules) {
+		eid, _ := msgVar(r, ruleFieldEventType)
 		en := eventNames[eid]
 		if en == "" {
 			en = resolveTypeID(maps, eid)
 		}
 		cs := ""
-		if caller := msgFirst(r, 2); caller != nil {
+		if caller := msgFirst(r, ruleFieldCallerData); caller != nil {
 			cs = canonFuncStr(caller, maps, enumsByName, propNames, eventNames)
 		}
 		ruleLines = append(ruleLines, en+"|"+cs)
@@ -261,7 +261,7 @@ func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string
 	}
 	sort.Strings(funcLinesKeys)
 	var sb strings.Builder
-	sb.WriteString("G|" + msgStr(g, 5) + nlStr)
+	sb.WriteString("G|" + msgStr(g, graphFieldName) + nlStr)
 	for _, k := range varLinesKeys {
 		sb.WriteString("V " + k + "=" + varLines[k] + nlStr)
 	}
@@ -281,7 +281,7 @@ func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string
 func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string) (string, string, []byte, []byte, float64, error) {
 	ts := time.Now().UnixNano()
 	stubDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-stub-%d-%d", os.Getppid(), ts))
-	enumTypes := scanEnumTypes([]string{filepath.Join(cwd, "Assets"), egenAbs})
+	enumTypes := scanEnumTypes([]string{filepath.Join(cwd, assetsDirName), egenAbs})
 	for gid := range closure {
 		rel := g2p[gid]
 		if rel == "" {
@@ -309,7 +309,7 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 			_ = os.WriteFile(dst, data, 0o644)
 		}
 	}
-	_ = filepath.WalkDir(filepath.Join(cwd, "Assets"), func(p string, e os.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return nil
 		}
@@ -324,19 +324,19 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 		}
 		return nil
 	})
-	_ = copyTreeDir(filepath.Join(cwd, "Libraries"), filepath.Join(stubDir, "Libraries"))
-	if data, err := os.ReadFile(filepath.Join(cwd, "fcconfig.json")); err == nil {
-		_ = os.WriteFile(filepath.Join(stubDir, "fcconfig.json"), data, 0o644)
+	_ = copyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(stubDir, librariesDirName))
+	if data, err := os.ReadFile(filepath.Join(cwd, fcConfigName)); err == nil {
+		_ = os.WriteFile(filepath.Join(stubDir, fcConfigName), data, 0o644)
 	}
-	stubEgen := filepath.Join(stubDir, "Temp", "UGCLanguage", "editorGen")
+	stubEgen := filepath.Join(stubDir, "Temp", "UGCLanguage", editorGenDirName)
 	_ = copyTreeDir(egenAbs, stubEgen)
 	created := prepRoot(stubDir, stubEgen)
 	defer cleanRoot(created)
 	bnd := vals["-bnd"]
 	if bnd == "" {
-		bnd = "-----------boundary-----------"
+		bnd = defaultBoundary
 	}
-	isoArgs := []string{"-i", "Assets", "-o", "compiled", "-e", "Temp/UGCLanguage/editorGen", "-s", "Temp/UGCLanguage/editorGen/EditorGenSymbol.json", "-g", "-bnd", bnd}
+	isoArgs := []string{"-i", assetsDirName, "-o", compiledDirName, "-e", "Temp/UGCLanguage/" + editorGenDirName, "-s", "Temp/UGCLanguage/" + editorGenDirName + "/" + editorGenSymbolName, "-g", "-bnd", bnd}
 	if hasFlags["-d"] {
 		isoArgs = append(isoArgs, "-d")
 	}
@@ -348,7 +348,7 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 	t0 := time.Now()
 	runErr := cmd.Run()
 	sec := time.Since(t0).Seconds()
-	stubCompiled := filepath.Join(stubDir, "compiled")
+	stubCompiled := filepath.Join(stubDir, compiledDirName)
 	if runErr != nil {
 		return stubCompiled, stubDir, outBuf.Bytes(), errBuf.Bytes(), sec, runErr
 	}
@@ -420,13 +420,13 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 		detail["stubServeErr"] = truncateStr(string(errBuf)+string(outBuf), 200)
 		return "", nil, nil, "", false
 	}
-	isoManifestS, err2 := loadManifest(filepath.Join(stubCompiled, "ScriptManifest.json"))
+	isoManifestS, err2 := loadManifest(filepath.Join(stubCompiled, scriptManifestName))
 	if err2 != nil {
 		detail["stubServeErr"] = "stub manifest load failed"
 		return "", nil, nil, "", false
 	}
-	if pb, err3 := os.ReadFile(filepath.Join(prevDir, "compiled", "StringCollection.json")); err3 == nil {
-		ib, err4 := os.ReadFile(filepath.Join(stubCompiled, "StringCollection.json"))
+	if pb, err3 := os.ReadFile(filepath.Join(prevDir, compiledDirName, stringCollectionName)); err3 == nil {
+		ib, err4 := os.ReadFile(filepath.Join(stubCompiled, stringCollectionName))
 		if err4 != nil || !bytes.Equal(ib, pb) {
 			detail["stubServeErr"] = "stringcollection mismatch"
 			return "", nil, nil, "", false
@@ -459,5 +459,5 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 // primary merge path. Enabled by default; set FCC_STUB_SERVE=0 to fall
 // back to full isolated compiles only.
 func stubServeEnabled() bool {
-	return os.Getenv("FCC_STUB_SERVE") != "0"
+	return os.Getenv(envStubServe) != "0"
 }

@@ -17,11 +17,11 @@ import (
 func realExePath() string {
 	exePath, _ := os.Executable()
 	dir := filepath.Dir(exePath)
-	c := filepath.Join(dir, "fccompile_external.real.exe")
+	c := filepath.Join(dir, realExePrimaryName)
 	if _, err := os.Stat(c); err == nil {
 		return c
 	}
-	return filepath.Join(dir, "fccompile.exe")
+	return filepath.Join(dir, realExeFallbackName)
 }
 
 func loadManifest(path string) (map[string]any, error) {
@@ -112,7 +112,7 @@ func importedGIDs(cwd, rel string, path2gid map[string]string) []string {
 			out = append(out, gid)
 		} else if gid, ok := path2gid[norm]; ok {
 			out = append(out, gid)
-		} else if gid, ok := path2gid["./Assets/"+norm]; ok {
+		} else if gid, ok := path2gid["./"+assetsDirName+"/"+norm]; ok {
 			out = append(out, gid)
 		}
 	}
@@ -196,10 +196,10 @@ func findBlobKind(dir, rel string, assembly bool) string {
 			continue
 		}
 		name := e.Name()
-		if strings.HasSuffix(name, ".fccb") != assembly {
+		if strings.HasSuffix(name, extFCCB) != assembly {
 			continue
 		}
-		s := strings.TrimSuffix(name, ".fccb")
+		s := strings.TrimSuffix(name, extFCCB)
 		for len(s)%4 != 0 {
 			s += "="
 		}
@@ -264,32 +264,32 @@ func propNameIndex(compiledDir string) map[uint64]string {
 		return out
 	}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".fccb") {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), extFCCB) {
 			continue
 		}
 		asm := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
-		tt := msgFirst(asm, 1)
+		tt := msgFirst(asm, assemblyFieldCustomTypeMap)
 		if tt == nil {
 			continue
 		}
 		props := map[uint64]string{}
-		for _, pr := range msgList(tt, 2) {
-			if id, ok := msgVar(pr, 1); ok {
-				if nm := msgStr(pr, 5); nm != "" {
+		for _, pr := range msgList(tt, typeTreeFieldCmpProps) {
+			if id, ok := msgVar(pr, typePropFieldID); ok {
+				if nm := msgStr(pr, typePropFieldName); nm != "" {
 					props[id] = nm
 				}
 			}
 		}
 		compName := map[uint64]string{}
-		for _, t := range msgList(tt, 1) {
-			if id, ok := msgVar(t, 4); ok {
-				if nm := msgStr(t, 5); nm != "" {
+		for _, t := range msgList(tt, typeTreeFieldTypeMap) {
+			if id, ok := msgVar(t, ugcTypeFieldID); ok {
+				if nm := msgStr(t, ugcTypeFieldName); nm != "" {
 					compName[id] = nm
 				}
 			}
 		}
-		for _, c := range msgList(tt, 3) {
-			cid, ok := msgVar(c, 1)
+		for _, c := range msgList(tt, typeTreeFieldComponents) {
+			cid, ok := msgVar(c, typeCompFieldID)
 			if !ok {
 				continue
 			}
@@ -297,7 +297,7 @@ func propNameIndex(compiledDir string) map[uint64]string {
 			if !exists {
 				cn = fmt.Sprintf("#%d", cid)
 			}
-			for _, pid := range msgPacked(c, 2) {
+			for _, pid := range msgPacked(c, typeCompFieldProps) {
 				if pn, ok2 := props[pid]; ok2 {
 					out[pid] = cn + "." + pn
 				}
@@ -317,17 +317,17 @@ func propIndexByID(compiledDir string) map[uint64]string {
 		return out
 	}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".fccb") {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), extFCCB) {
 			continue
 		}
 		asm := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
-		tt := msgFirst(asm, 1)
+		tt := msgFirst(asm, assemblyFieldCustomTypeMap)
 		if tt == nil {
 			continue
 		}
-		for _, pr := range msgList(tt, 2) {
-			if id, ok := msgVar(pr, 1); ok {
-				out[id] = msgStr(pr, 5)
+		for _, pr := range msgList(tt, typeTreeFieldCmpProps) {
+			if id, ok := msgVar(pr, typePropFieldID); ok {
+				out[id] = msgStr(pr, typePropFieldName)
 			}
 		}
 	}
@@ -343,13 +343,13 @@ func eventIndexByID(compiledDir string) map[uint64]string {
 		return out
 	}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".fccb") {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), extFCCB) {
 			continue
 		}
 		asm := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
-		for _, ev := range msgList(asm, 3) {
-			if id, ok := msgVar(ev, 1); ok {
-				out[id] = msgStr(ev, 2)
+		for _, ev := range msgList(asm, assemblyFieldCustomEventData) {
+			if id, ok := msgVar(ev, customEventFieldID); ok {
+				out[id] = msgStr(ev, customEventFieldName)
 			}
 		}
 	}
@@ -382,6 +382,9 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	deleted = keepNonMeta(deleted)
 	detail["changed"] = modified
 	detail["added"] = added
+	if !compilerHashOKForDir(prevDir, realExePath()) {
+		return "", nil, nil, verdictFallbackCompilerChanged, detail
+	}
 	if !regGateOK(prevDir, egenAbs, cwd) {
 		return "", nil, nil, verdictFallbackRegistrationChanged, detail
 	}
@@ -424,8 +427,8 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	if hasFlags["-m"] || hasFlags["-k"] || hasFlags["-beta"] || hasFlags["-c"] {
 		return "", nil, nil, verdictFallbackSpecialMode, detail
 	}
-	prevCompiled := filepath.Join(prevDir, "compiled")
-	prevManifest, err := loadManifest(filepath.Join(prevCompiled, "ScriptManifest.json"))
+	prevCompiled := filepath.Join(prevDir, compiledDirName)
+	prevManifest, err := loadManifest(filepath.Join(prevCompiled, scriptManifestName))
 	if err != nil {
 		return "", nil, nil, verdictFallbackManifestLoad, detail
 	}
@@ -511,7 +514,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 			_ = os.WriteFile(dst, data, 0o644)
 		}
 	}
-	_ = filepath.WalkDir(filepath.Join(cwd, "Assets"), func(p string, e os.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return nil
 		}
@@ -528,18 +531,18 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	})
 	// The compiler reads project-root inputs (Libraries, fcconfig.json) in a
 	// full compile; mirror them into the isolated staging dir.
-	_ = copyTreeDir(filepath.Join(cwd, "Libraries"), filepath.Join(isoDir, "Libraries"))
-	if data, err2 := os.ReadFile(filepath.Join(cwd, "fcconfig.json")); err2 == nil {
-		_ = os.WriteFile(filepath.Join(isoDir, "fcconfig.json"), data, 0o644)
+	_ = copyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(isoDir, librariesDirName))
+	if data, err2 := os.ReadFile(filepath.Join(cwd, fcConfigName)); err2 == nil {
+		_ = os.WriteFile(filepath.Join(isoDir, fcConfigName), data, 0o644)
 	}
-	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", "editorGen")
+	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", editorGenDirName)
 	_ = copyTreeDir(egenAbs, isoEgen)
 	created := prepRoot(isoDir, isoEgen)
 	bnd := vals["-bnd"]
 	if bnd == "" {
-		bnd = "-----------boundary-----------"
+		bnd = defaultBoundary
 	}
-	isoArgs := []string{"-i", "Assets", "-o", "compiled", "-e", "Temp/UGCLanguage/editorGen", "-s", "Temp/UGCLanguage/editorGen/EditorGenSymbol.json", "-g", "-bnd", bnd}
+	isoArgs := []string{"-i", assetsDirName, "-o", compiledDirName, "-e", "Temp/UGCLanguage/" + editorGenDirName, "-s", "Temp/UGCLanguage/" + editorGenDirName + "/" + editorGenSymbolName, "-g", "-bnd", bnd}
 	if hasFlags["-d"] {
 		isoArgs = append(isoArgs, "-d")
 	}
@@ -558,16 +561,16 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		detail["isoErr"] = truncateStr(isoErr.String()+isoOut.String(), 300)
 		return "", nil, nil, verdictFallbackIsolatedFailed, detail
 	}
-	if os.Getenv("FCC_STUB_SHADOW") == "1" {
-		runStubShadow(cwd, vals, hasFlags, egenAbs, filepath.Join(isoDir, "compiled"), cacheRoot, closure, changedGIDSet, g2p, modified, added, detail)
+	if os.Getenv(envStubShadow) == "1" {
+		runStubShadow(cwd, vals, hasFlags, egenAbs, filepath.Join(isoDir, compiledDirName), cacheRoot, closure, changedGIDSet, g2p, modified, added, detail)
 	}
-	isoCompiled := filepath.Join(isoDir, "compiled")
-	isoManifest, err2 := loadManifest(filepath.Join(isoCompiled, "ScriptManifest.json"))
+	isoCompiled := filepath.Join(isoDir, compiledDirName)
+	isoManifest, err2 := loadManifest(filepath.Join(isoCompiled, scriptManifestName))
 	if err2 != nil {
 		return "", nil, nil, verdictFallbackIsoManifestLoad, detail
 	}
-	if pb, err3 := os.ReadFile(filepath.Join(prevCompiled, "StringCollection.json")); err3 == nil {
-		ib, err4 := os.ReadFile(filepath.Join(isoCompiled, "StringCollection.json"))
+	if pb, err3 := os.ReadFile(filepath.Join(prevCompiled, stringCollectionName)); err3 == nil {
+		ib, err4 := os.ReadFile(filepath.Join(isoCompiled, stringCollectionName))
 		if err4 != nil || !bytes.Equal(ib, pb) {
 			return "", nil, nil, verdictFallbackStringCollection, detail
 		}
@@ -603,17 +606,17 @@ func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, 
 		if v == nil {
 			return
 		}
-		for _, x := range msgList(v, 2) {
+		for _, x := range msgList(v, varValueFieldListValue) {
 			walkVV(x)
 		}
-		for _, x := range msgList(v, 3) {
+		for _, x := range msgList(v, varValueFieldFuncValue) {
 			walkFunc(x)
 		}
-		if mv := msgFirst(v, 14); mv != nil {
-			for _, x := range msgList(mv, 1) {
+		if mv := msgFirst(v, varValueFieldMapValue); mv != nil {
+			for _, x := range msgList(mv, mapValueFieldKeys) {
 				walkVV(x)
 			}
-			for _, x := range msgList(mv, 2) {
+			for _, x := range msgList(mv, mapValueFieldValues) {
 				walkVV(x)
 			}
 		}
@@ -623,21 +626,21 @@ func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, 
 		if v == nil {
 			return
 		}
-		for _, x := range v.V[17] {
+		for _, x := range v.V[varValueFieldInt64Value] {
 			if u, ok := x.(uint64); ok {
 				if _, known := idx[u]; known {
 					add(space, u)
 				}
 			}
 		}
-		for _, x := range msgList(v, 2) {
+		for _, x := range msgList(v, varValueFieldListValue) {
 			collect17(x, space, idx)
 		}
-		if mv := msgFirst(v, 14); mv != nil {
-			for _, x := range msgList(mv, 1) {
+		if mv := msgFirst(v, varValueFieldMapValue); mv != nil {
+			for _, x := range msgList(mv, mapValueFieldKeys) {
 				collect17(x, space, idx)
 			}
-			for _, x := range msgList(mv, 2) {
+			for _, x := range msgList(mv, mapValueFieldValues) {
 				collect17(x, space, idx)
 			}
 		}
@@ -646,51 +649,51 @@ func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, 
 		if f == nil {
 			return
 		}
-		addAll("sigtype", f, 3)
-		addAll("rtype", f, 9)
-		for _, x := range msgPacked(f, 7) {
+		addAll("sigtype", f, funcCallerFieldType)
+		addAll("rtype", f, funcCallerFieldReturnType)
+		for _, x := range msgPacked(f, funcCallerFieldParamTypes) {
 			add("defparam", x)
 		}
-		for _, d := range msgList(f, 8) {
-			addAll("defparam", d, 2)
-			addAll("defparam", d, 3)
+		for _, d := range msgList(f, funcCallerFieldDefParamInfos) {
+			addAll("defparam", d, funcDefParamFieldType)
+			addAll("defparam", d, funcDefParamFieldOutType)
 		}
 		rs := replSpaceOfFunc(f)
 		if rs == "prop" {
-			for _, p2 := range msgList(f, 4) {
+			for _, p2 := range msgList(f, funcCallerFieldParams) {
 				collect17(p2, "prop", isoPropByID)
 			}
 		} else if rs == "event" {
-			for _, p2 := range msgList(f, 4) {
+			for _, p2 := range msgList(f, funcCallerFieldParams) {
 				collect17(p2, "event", isoEventByID)
 			}
 		}
-		for _, p2 := range msgList(f, 4) {
+		for _, p2 := range msgList(f, funcCallerFieldParams) {
 			walkVV(p2)
 		}
-		for _, s2 := range msgList(f, 5) {
+		for _, s2 := range msgList(f, funcCallerFieldSubCallerData) {
 			walkFunc(s2)
 		}
 	}
-	for _, r := range msgList(g, 2) {
-		addAll("event", r, 1)
-		if c := msgFirst(r, 2); c != nil {
+	for _, r := range msgList(g, graphFieldRules) {
+		addAll("event", r, ruleFieldEventType)
+		if c := msgFirst(r, ruleFieldCallerData); c != nil {
 			walkFunc(c)
 		}
 	}
-	for _, v := range msgList(g, 3) {
-		addAll("vartype", v, 3)
-		if fv := msgFirst(v, 4); fv != nil {
+	for _, v := range msgList(g, graphFieldVariables) {
+		addAll("vartype", v, varDefFieldTypeID)
+		if fv := msgFirst(v, varDefFieldValue); fv != nil {
 			walkVV(fv)
 		}
 	}
-	for _, f := range msgList(g, 4) {
+	for _, f := range msgList(g, graphFieldFunctions) {
 		walkFunc(f)
 	}
 }
 
 func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any) {
-	prevCompiled := filepath.Join(prevDir, "compiled")
+	prevCompiled := filepath.Join(prevDir, compiledDirName)
 	ts := time.Now().UnixNano()
 	mergedDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-merged-%d-%d", os.Getppid(), ts))
 	mapsI := genMaps(isoCompiled)
@@ -1268,8 +1271,8 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		contractGids := map[string]bool{}
 		if entries, err := os.ReadDir(prevCompiled); err == nil {
 			for _, e := range entries {
-				if strings.HasSuffix(e.Name(), ".fccb") {
-					contractGids[strings.TrimSuffix(e.Name(), ".fccb")] = true
+				if strings.HasSuffix(e.Name(), extFCCB) {
+					contractGids[strings.TrimSuffix(e.Name(), extFCCB)] = true
 				}
 			}
 		}
@@ -1377,7 +1380,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	if err3 != nil {
 		return fail(verdictFallbackManifestMarshal)
 	}
-	if err3 := os.WriteFile(filepath.Join(mergedDir, "ScriptManifest.json"), mergedManifestBytes, 0o644); err3 != nil {
+	if err3 := os.WriteFile(filepath.Join(mergedDir, scriptManifestName), mergedManifestBytes, 0o644); err3 != nil {
 		return fail(verdictFallbackManifestWrite)
 	}
 	pairInfo := map[string]any{}

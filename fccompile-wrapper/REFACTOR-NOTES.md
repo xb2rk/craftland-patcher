@@ -201,3 +201,142 @@ Xếp theo mức độ có thể vỡ âm thầm:
   (kể cả TestWireRoundtrip, TestStripComments, TestNormMemberID, … như mục 2).
 - Editor không được chạy trong đợt này; việc kiểm chứng end-to-end với compiler
   thật thuộc về bước cài thử riêng.
+
+## 7. Đợt refactor chuyên sâu (config / schemas / compiler gate / atomic store)
+
+Đợt này vẫn không cài lên live, không đổi env var/file layout snapshot
+và không đổi bất kỳ verdict string nào đã tồn tại. Hai thay đổi hành vi
+an toàn được chủ đích áp dụng: compiler-hash gate (mục 7.3) làm snapshot
+cũ tự rơi về full compile khi compiler đổi, và storeSnapshot đổi sang
+mẫu rename-restore (mục 7.4), xử lý ghi nhận cũ ở mục 5.6.
+
+### 7.1 config.go
+
+Thêm config.go gom các hằng biên vào một nơi; code cũ trong
+main.go/serve.go/stubshadow.go dùng lại các hằng này (giá trị
+chuỗi/giờ giữ nguyên từng ký tự):
+
+- Env: envWrapperDebug (FCC_WRAPPER_DEBUG), envStubServe
+  (FCC_STUB_SERVE), envStubShadow (FCC_STUB_SHADOW).
+- Tên file snapshot/layout: scriptManifestName, editorGenSymbolName,
+  snapshotHashesName, snapshotMetaName, contractsNormalizedName,
+  snapshotStdoutName, snapshotStderrName, lockFileName (.lock),
+  fcConfigName, shadowLogName, stringCollectionName; thư mục
+  assetsDirName, librariesDirName, compiledDirName,
+  editorGenDirName, hậu tố extFCCB, snapshotStageSuffix,
+  snapshotOldPrefix; compiler thật realExePrimaryName /
+  realExeFallbackName; cache cacheFallbackDirName / cacheDirName.
+- Timeout: lockWaitTimeout (240s), staleLockAge (10 phút),
+  lockPollInterval (250ms), waitStableEgenTimeout (3s) /
+  waitStableEgenPoll (250ms).
+- defaultBoundary, registrationIDPrefix
+  (EDITOR_GEN_RESOURCE_REGISTERATION_ID, giữ nguyên chính tả của
+  compiler), regFingerprintExts (.prefab/.ui/.scene/.fab) và
+  inputHashExts (.fcg/.fcc/.fcgt cho fileHashes).
+- wrapperVersion chuyển từ const sang var wrapperVersion =
+  "v9.10-reggate" trong config.go (giá trị mặc định không đổi) để
+  build bằng -ldflags -X main.wrapperVersion=<ver> được; đã kiểm
+  chứng build thử với -X main.wrapperVersion=9.9.9-xtest (exit 0,
+  file thử đã xoá sau khi kiểm).
+
+### 7.2 schemas.go
+
+Thêm schemas.go với hằng thứ tự field cho đủ 17 message trong bảng
+Schemas (Graph, Rule, VarDef, FuncCaller, FuncDefParam, VarValue,
+MapValue, Assembly, TypeTree, UgcType, TypeProp, TypeComp, EnumType,
+EnumItem, CustomEvent, CustomAPI, CustomParam). Bảng Schemas trong
+wire.go giữ nguyên không đổi một số nào.
+
+Đã thay literal số field trần bằng hằng ở những chỗ đọc được rõ ràng
+trong merge.go (genMaps, collectPairs gồm walkVV/walkFunc/
+pairField17IDs, transformGraph gồm trVV/trFunc/graph switch và
+các so sánh fn2), serve.go (index builders propNameIndex/
+propIndexByID/eventIndexByID, collectGraphSpaceIDs) và
+stubshadow.go (canonVarValueStr switch, canonFuncStr,
+canonGraphStr, replSpaceOfFunc).
+
+Literal số field còn sót — cố ý giữ nguyên, kèm lý do:
+
+- merge.go byID(dec, field) (nội bộ msgStr(e, 1), msgStr(e, 2))
+  và interfaceSetsEqual's setOf(m, f) (msgStr(e, 1), msgStr(e, 2)):
+  phần tử có thể là VarDef hoặc FuncCaller — cả hai đều có
+  1=ID, 2=Name trong Schemas, nhưng không có một hằng duy nhất mang
+  cả hai nghĩa để thay tại chỗ generic này. Call site truyền field đã
+  dùng hằng (graphFieldVariables/graphFieldFunctions).
+- Thân các hàm generic nhận field làm tham số (định nghĩa
+  msgStr/msgVar/msgList/msgFirst/msgPacked dùng m.V[f], serve.go
+  addAll dùng m.V[field], stubshadow.go reprVarLocal(m, f) và
+  vòng lặp v.V[num], merge.go transform dùng out.V[num]/
+  ns.V[fn2]/mv.V[fld]): đây là biến lặp/tham số, không phải literal
+  lựa chọn field; các phép so sánh với chúng ở nơi type cụ thể đã dùng
+  hằng.
+- wire.go: số wire type (0/1/2/5), dịch bit, và field 2 của blob
+  envelope (unwrapBlob/wrapBlob, ContentData) — nằm ngoài danh sách
+  17 message và ngoài phạm vi thay thế; bảng Schemas không đổi.
+- Các số không phải field giữ nguyên: ngưỡng 100000, độ dài truncate
+  300/200, padding base64 4, mode 0/1 của remapItems, backoff
+  trong fullCompile, hậu tố .fcc/.fcgt/.library/.meta ở các check
+  rải rác (chỉ fileHashes/regFingerprint được gom vào map trong
+  config.go), tiền tố đường dẫn Temp/UGCLanguage trong isoArgs
+  (phần editorGen/EditorGenSymbol.json đã dùng hằng), và các map
+  field số trần trong wire_test.go (fixture kiểm tra trực tiếp lớp
+  wire). Thứ tự field khai báo 5-trước-4 của CustomEvent trong bảng
+  Schemas cũng giữ nguyên.
+
+### 7.3 Compiler-hash gate
+
+- Meta thêm field CompilerHash string (snapshot cũ thiếu field này
+  đọc ra chuỗi rỗng).
+- compilerHashOf(path) (main.go): SHA-256 của file, cache trong
+  biến package compilerHashCache theo path và được invalidate khi
+  size/mtime đổi. Không đọc được file trả chuỗi rỗng.
+- Tại hai điểm gọi storeSnapshot trong run() (nhánh MERGE-SERVE
+  thành công và nhánh FULL), Meta.CompilerHash được set bằng
+  compilerHashOf(realExe). Ngoài ra storeSnapshot tự điền
+  compilerHashOf(realExePath()) khi field còn rỗng (không ghi đè
+  giá trị đã set rõ ràng ở call site).
+- Cổng HIT trong run() chỉ đạt khi compilerHashGateOK(meta, realExe):
+  hash hiện tại khác rỗng, meta.CompilerHash khác rỗng và bằng nhau
+  (rỗng = không khớp). Đầu tryMergeServe, ngay cạnh regGateOK, thêm
+  compilerHashOKForDir(prevDir, realExePath()); lệch thì trả verdict
+  mới verdictFallbackCompilerChanged = "fallback-compiler-changed"
+  (thêm vào verdict.go, không verdict cũ nào bị đổi). Hệ quả:
+  snapshot lập trước đợt này, hoặc lập bởi compiler đã cập nhật, đều
+  tự rơi về full compile và được store lại với hash mới một lần.
+
+### 7.4 storeSnapshot nguyên tử hơn
+
+Thay mẫu xoá-thẳng (RemoveAll(cacheDir) rồi rename .stage vào)
+bằng lưới an toàn: nếu cacheDir tồn tại thì rename sang
+cacheDir.old-<unixnano>; rename stage vào cacheDir; thành công thì
+xoá thư mục .old-*; rename stage thất bại thì rename .old-* trở
+lại cacheDir rồi mới dọn stage và trả false. Các biên cũ giữ
+nguyên: chưa có cacheDir thì không tạo .old-*, stage build lỗi
+(!ok) vẫn dọn stage và không đụng snapshot cũ trước khi tới đoạn
+rename. Phần cửa sổ còn lại (ghi nhận ở đây, không che giấu): crash
+cứng đúng giữa hai rename vẫn để lại cacheDir trống tên với bản cũ
+nằm ở .old-<ts>, và chưa có bước quét dọn/đón .old-* mồ côi khi
+khởi động — lần storeSnapshot sau chỉ dọn đúng thư mục .old-* do
+chính lần đó tạo.
+
+### 7.5 Test mới và kiểm chứng đợt này
+
+Test mới trong refactor_test.go (toàn bộ test cũ vẫn PASS):
+
+- TestCompilerHashOf: file tạm, hash đúng SHA-256 tự tính, đọc lại
+  từ cache, ghi đè khác size thì hash mới, file thiếu/path rỗng trả rỗng.
+- TestCompilerHashGate: meta thiếu CompilerHash không qua gate kể cả
+  khi compiler tồn tại; khớp thì qua; lệch/garbage/thiếu compiler đều
+  rớt; dạng thư mục compilerHashOKForDir (không meta / meta cũ / meta
+  khớp / meta lệch); hằng verdict fallback-compiler-changed.
+- TestStoreSnapshotRoundtrip: thư mục tạm, store rồi đọc lại
+  meta/compiled/stdout/stderr/hashes/contracts; store lần hai ghi đè
+  vẫn nguyên vẹn, cập nhật blob mới, không còn thư mục .old-/.stage sót.
+- TestSchemaFieldConstants: mỗi hằng trong schemas.go có mặt trong
+  Schemas tương ứng và Name khớp bảng (đủ 17 message).
+
+Kết quả (2026-12-11, thư mục module root đã flatten, không còn src/):
+gofmt -l . sạch, go vet ./... pass, go test ./... pass toàn bộ.
+Build bằng go build -trimpath -ldflags '-s -w' -o fccompile_wrapper.exe .
+thành công, SHA256 bbcdd9a8bddb977eb72b8e9c7738c5ec40016be4324aff7ec1f338ea113ff20d.
+file exe trong thư mục này chưa được cài lên live.
