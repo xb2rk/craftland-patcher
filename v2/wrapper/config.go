@@ -14,7 +14,7 @@ import (
 // v1 environment variables (unchanged spellings).
 const (
 	envWrapperDebug = "FCC_WRAPPER_DEBUG"
-	envStubServe    = "FCC_STUB_SERVE" // reserved in the skeleton: stub-serve is not ported yet
+	envStubServe    = "FCC_STUB_SERVE"
 	envStubShadow   = "FCC_STUB_SHADOW"
 	envCacheDir     = "FCC_CACHE_DIR"
 )
@@ -102,6 +102,10 @@ const (
 
 	fpIndexVersion = 1
 )
+
+// defaultBoundary is the multipart boundary passed to isolated
+// (merge/stub) compiles when the invocation carries no -bnd (v1 value).
+const defaultBoundary = "-----------boundary-----------"
 
 // registrationIDPrefix is the key prefix searched for in
 // EditorGenSymbol.json. The "REGISTERATION" spelling is the compiler's

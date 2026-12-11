@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-// serve: HIT execution only (merge-serve is not ported yet). serveHit
+// serve: HIT execution only (merge-serve lives in merge.go/stubserve.go). serveHit
 // performs the side-effectful tail of v1's HIT path (gates H10-H12 in
 // the design doc):
 //   - when a cross-session registration remap is required (lengths
@@ -19,8 +19,8 @@ import (
 //   - replay the snapshot's stdout.bin / stderr.bin.
 // Failure at each step returns the exact v1 reason
 // (hit:egen-restore / hit:copy-failed / hit:copy-manifest-load) and
-// Served=false; the caller then falls back to a full compile (v1
-// would try merge first -- not ported). Note v1's quirks are kept:
+// Served=false; the caller then tries merge-serve, then a full
+// compile (v1 order). Note v1's quirks are kept:
 // restoreEgen has already replaced the live editorGen if the copy-out
 // later fails.
 

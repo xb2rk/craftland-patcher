@@ -241,10 +241,13 @@ func TestRunServeFullFallbackStores(t *testing.T) {
 	if recs[0]["path"] != "full" {
 		t.Fatalf("shadow-v2 path = %v, want full", recs[0]["path"])
 	}
-	// The gate trace shows the first (and only) failing gate.
+	// Reasons accumulate HIT + merge-eligibility (v1 gateReasons,
+	// design 2.2): no snapshot for the key, then no previous snapshot
+	// to merge from. The verdict stays baseline-stored because the
+	// no-prev branch wins over gate-blocked (v1 order).
 	reasons, _ := recs[0]["reasons"].([]any)
-	if len(reasons) != 1 || reasons[0] != "hit:no-snapshot-for-key" {
-		t.Fatalf("reasons = %v, want [hit:no-snapshot-for-key]", reasons)
+	if len(reasons) != 2 || reasons[0] != "hit:no-snapshot-for-key" || reasons[1] != "merge:no-prev" {
+		t.Fatalf("reasons = %v, want [hit:no-snapshot-for-key merge:no-prev]", reasons)
 	}
 }
 

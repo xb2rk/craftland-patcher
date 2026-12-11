@@ -2,10 +2,10 @@
 
 A **skeleton** reimplementation of the `fccompile` cache wrapper,
 structured per `docs/audits/v2-wrapper-design.md`, living beside v1 in
-`v2/wrapper/` (own module `fcwrap2`). It deliberately implements only
-the HIT slice: discover → indexed fingerprint → per-project lock →
-HIT gate pipeline → HIT serve / full-compile+store → shadow logs.
-Merge-serve, stub serving, the wire/protocol codec, parallel iso and
+`v2/wrapper/` (own module `fcwrap2`). It implements the HIT and merge-serve slices: discover → indexed
+fingerprint → per-project lock → HIT gate pipeline → HIT serve /
+merge-serve (stub or isolated compile + paired transform into prev
+space) / full-compile+store → shadow logs. Parallel iso-compile and
 the content-addressed blob store are **not ported yet** (see
 "Intentionally not implemented"). Nothing here is shipped: v1
 (`fccompile-wrapper/`) is untouched and remains the production binary.
@@ -16,7 +16,7 @@ the content-addressed blob store are **not ported yet** (see
 |---|---|
 | unset / anything else (**default**) | Safe off: `delegateDirect` to the real compiler for every invocation. Writes nothing. Exit code is the real compiler's. |
 | `shadow` | Computes fingerprint + lock + HIT gates, appends one decision line to `<cacheRoot>/shadow-v2.jsonl` (verdict it *would* take, gate trace, `hashMs`/`lockMs`/`gateMs`/`serveMs`), then always `delegateDirect`. Never serves, never stores; canonical decisions write no `shadow-log.jsonl` (delegate-shaped spawns excepted, see below). |
-| `serve` | Executes the v2 decision: HIT serve when all HIT gates pass, otherwise full compile (captured) + atomic snapshot store — but only when the symbol is good after the post-compile 2s recheck (1.0.20); still bad means no store, `full-nostore`/`bad-symbol`. Writes both `shadow-v2.jsonl` (decision) and `shadow-log.jsonl` (v1-shaped verdict trail). **No merge path** — gate failures go straight to full compile. |
+| `serve` | Executes the v2 decision: HIT serve when all HIT gates pass, else merge-serve (prev-space incremental merge; stub-isolated compile first, full isolated compile as fallback) with store-on-success, else full compile (captured) + atomic snapshot store — but only when the symbol is good after the post-compile 2s recheck (1.0.20); still bad means no store, `full-nostore`/`bad-symbol`. Writes both `shadow-v2.jsonl` (decision) and `shadow-log.jsonl` (v1-shaped verdict trail, incl. v1 merge detail records). |
 
 Delegate-shaped argument lists (`-h`, `-ver`, `-agent`, `-session`,
 `-elog`, missing flag values, unknown flags, positionals, missing
@@ -45,11 +45,15 @@ gates.Decide → serve/runner/store → observe.
 | `lock.go` | Per-project lock `<cacheRoot>/locks/<sha256(cwd)[:8]>.lock`, `O_EXCL` create, stale reclaim after 60s, 240s wait | main.go `acquireCacheLock` — **simplified: no heartbeat goroutine yet** (`lockHeartbeatInterval` constant + TODO kept; see limitations) |
 | `store.go` | Snapshot store, v1 layout (`compiled/`, `editorGen/`, `meta.json` incl. `SymbolBad`, `hashes.json`, `stdout.bin`/`stderr.bin`, optional `contracts-normalized.json`); atomic commit via unique stage dir → park old → rename → drop old, one 500ms retry | main.go `storeSnapshot` — stage name is now unique per process (v1's fixed `.stage`); **no prune sweep** (v1's global prune could delete another project's in-flight stage — design §0.9/§5.4) |
 | `serve.go` | HIT execution only: restore snapshot editorGen + byte-remap registration IDs in egen and output when lengths are equal, clear+copy compiled out, verify manifest, replay captured stdout/stderr; v1 reasons `hit:egen-restore` / `hit:copy-failed` / `hit:copy-manifest-load` | main.go HIT tail + `remapIDInDir` |
+| `merge.go` | Merge-serve orchestration (design §1.1 mergeiso role): `tryMergeServe` pre-gates P1–P10, stub attempt, isolated compile, `mergeFromIso` post-gates + manifest rewrite, `mergeEligibility` (M1–M5), contract-norm/diff helpers; v1 verdicts and detail fields verbatim | serve.go `tryMergeServe`/`mergeFromIso` + main.go contract/diff helpers (real-exe path threaded explicitly, design §1.3) |
+| `graphpair.go` | Paired-walk ID mapping (`collectPairs`) and iso→prev graph transform (`transformGraph`), generation maps, interface-set equality | merge.go verbatim |
+| `stubserve.go` | Stub-sliced isolated compile: `makeStubGen`, canonical-form comparators, `stageAndCompileStub`, `tryStubServeAttempt`, `runStubShadow` probe | stubgen.go + stubshadow.go |
+| `wire.go` / `schemas.go` | Protobuf wire codec + field tables — the protocol definition, **byte-identical to v1** (attribution header only) | unchanged |
 | `runner.go` | `Runner` interface (`Direct` streams stdio; `Capture` streams + captures); `prepRoot`/`cleanRoot`; full compile with the `"new file stream error"` 1s/2.5s retry | main.go `delegateDirect`/`delegateCapture`/`fullCompile`/`prepRoot` |
 | `observe.go` | `FCC_WRAPPER_DEBUG` logf; v1-shaped `shadow-log.jsonl` via `observer` (serve mode); new `shadow-v2.jsonl` records (`appendShadowV2`) | main.go `logShadow` + globals `runStartTime`/`lockWaitMs` become explicit `observer` state |
 | `verdict.go` / `config.go` | Verdict strings and env/file/timeout constants **verbatim from v1** (external contract — do not rename values) | unchanged |
 | `main.go` | `run()` orchestration + mode dispatch | the ~270-line v1 `run()` shrinks to orchestration |
-| `*_test.go` | Table tests for discover, gates (order, first-failure reasons, snapshot-bad always blocks), fingerprint/index (hit/miss/corrupt-fallback), normalize, locks (name uniqueness/format, timeout, stale reclaim), HIT serve with fake dirs (incl. equal-length remap), store round-trip, and shadow/serve integration with a fake runner | — |
+| `*_test.go` | Table tests for discover, gates (order, first-failure reasons, snapshot-bad always blocks), fingerprint/index (hit/miss/corrupt-fallback), normalize, locks (name uniqueness/format, timeout, stale reclaim), HIT serve with fake dirs (incl. equal-length remap), store round-trip, shadow/serve integration with a fake runner, merge pre-gates/eligibility, wire round-trips, and a fake-compiler binary staging test (baseline store, no-change HIT, logic-edit PASS, interface-edit fallback) | — |
 
 Frozen contracts kept byte-identical to v1: all verdict strings
 (`verdict.go`), all `hit:*` gate reasons, `computeKey` inputs,
@@ -100,11 +104,10 @@ uses (`UserCacheDir` on Windows), so keys/snapshots are shared and
 directly comparable. The v2-only extras in that root are
 `shadow-v2.jsonl` and `fpindex/` (safe to delete anytime; deletion
 only costs one full rehash). Because v2 serve stores snapshots in the
-v1 layout, a v1 binary can also read v2-served snapshots — one
-exception: v2 serve currently stores no `contracts-normalized.json`,
-so a v1 merge attempt against a v2-stored snapshot fails its contract
-gate and full-compiles. Safe, just slower (expected until merge is
-ported).
+v1 layout, a v1 binary can also read v2-served snapshots. V2 serve
+stores `contracts-normalized.json` on every successful store (full
+compile and merge), as v1 does, so a v1 merge attempt against a
+v2-stored snapshot passes the contract gate.
 
 ### Parity comparison procedure
 
@@ -130,12 +133,13 @@ binaries:
    design in shadow — nothing was served).
 5. **Classify:**
    - `exact` — same verdict and (for HIT) same would-be exit.
-   - `equiv` (known, expected in the skeleton) — v1 verdict is
-     `PASS` or a `fallback-*` merge verdict: merge-serve is not
-     ported, so v2 predicts the full-path family
-     (`baseline-stored`/`gate-blocked`) where v1 merged. Count these
-     separately; they become real mismatches only if they persist
-     after the merge port.
+   - `equiv` (known, by design) — v1 verdict is `PASS` or a
+     `fallback-*` merge verdict: shadow mode cannot predict the
+     merge outcome without running the side-effectful isolated
+     compile, so it predicts the full-path family
+     (`baseline-stored`/`gate-blocked`) where v1 merged. Serve mode
+     executes the ported merge path; count shadow `equiv` spawns
+     separately (they are not mismatches).
    - `mismatch` — anything else (e.g. v1 `HIT` vs v2 predicts
      `gate-blocked`, differing `hit:*` reason, differing key).
      Each mismatch must be explained before counting shadow spawns
@@ -149,13 +153,12 @@ binaries:
 
 ## Intentionally NOT implemented yet
 
-- **Merge-serve** (v1 `PASS` path): iso-compile, paired-walk
-  transform, manifest rewrite, stub-serve/shadow. All their verdict
-  strings are carried in `verdict.go`, but no code emits them.
-  `contracts-normalized.json` is therefore not written by v2 serve
-  (store accepts the map; the full path passes `nil`).
-- **Wire/protocol codec** (`wire.go`/`schemas.go` in v1): not needed
-  until merge/stub land.
+- **Merge prediction in shadow mode**: serve executes merge-serve
+  (stub/isolation + paired transform + manifest rewrite, with
+  `contracts-normalized.json` stored on success), but shadow mode
+  still predicts only the full-path family for merge-eligible
+  spawns (see Parity `equiv` above) — predicting `PASS` would
+  require running the isolated compile shadow is forbidden to run.
 - **Content-addressed blob store** (design §5): snapshots still use
   the v1 tree layout (copy-efficient later; layout-compatible now).
 - **Scoped prune/GC**: no snapshot pruning at all in the skeleton
@@ -172,10 +175,10 @@ binaries:
 
 ## Limitations of the skeleton
 
-- Serve mode is a HIT-or-full-compile cache only. Expect more full
-  compiles than v1 on edit-one-file workflows (that is exactly the
-  gap merge-serve fills later) — shadow mode exists to measure the
-  decision gap before trusting serve.
+- Serve mode is HIT → merge-serve → full-compile, mirroring v1's
+  path order and verdicts. Shadow mode exists to measure the
+  decision gap before trusting serve; its merge predictions stay
+  in the full-path family (isolated compiles are side-effectful).
 - The fingerprint index trusts `(size, mtimeNs)` across processes
   (same risk class as v1's in-process compiler-hash cache and as
   `make`): a writer that restores content while resetting mtime

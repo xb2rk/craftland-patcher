@@ -20,9 +20,11 @@ import (
 //     shadow-log.jsonl (delegate-shaped spawns are the exception
 //     below: they emit a v1-shaped delegate-direct line there).
 //   - serve: execute the v2 decision -- HIT serve when gates pass,
-//     else full compile (captured) + atomic snapshot store. Merge-
-//     serve (v1 PASS path) is NOT ported: gate failures fall straight
-//     through to full compile here.
+//     else merge-serve (v1 PASS path: stub/isolated compile + paired
+//     transform into prev space, store-on-success), else full compile
+//     (captured) + atomic snapshot store. Shadow mode still never
+//     predicts PASS: the iso compile is side-effectful, so shadow
+//     parity keeps the documented equiv classification for PASS.
 //
 // Delegate-shaped argument lists (discover: -h/-ver/-agent/.../missing
 // required flags) always delegateDirect in every mode. In shadow
@@ -153,7 +155,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	}
 	in := buildGateInput(inv, key, hashes, hashesComplete, bad)
 	decision := decideHit(in)
-	_, _, hasPrev := latestPrevSnapshot(inv.CacheRoot, inv.Cwd, key)
+	prevDir, _, hasPrev := latestPrevSnapshot(inv.CacheRoot, inv.Cwd, key)
 	gateMs := time.Since(gateStart).Milliseconds()
 	serveStart := time.Now()
 
@@ -191,8 +193,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			return res.Exit
 		}
 		// Serve-step failure (egen-restore/copy/...): record the v1
-		// reason, then fall through to full compile (v1 would try
-		// merge next; not ported).
+		// reason, then fall through to the merge attempt below (v1 order).
 		decision.Reasons = append(decision.Reasons, res.Reasons...)
 		serveReason := ""
 		if len(res.Reasons) > 0 {
@@ -201,6 +202,73 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		decision.Gates = append(decision.Gates, GateResult{Name: "hit.serve", Pass: false, Reason: serveReason})
 		decision.Pass = false
 	}
+
+	// Merge-serve attempt (v1 PASS path, design 2.2 P-MERGE-*): HIT
+	// failed (pure gates or serve steps), so try the previous-space
+	// incremental merge before the full compile. Eligibility reasons
+	// accumulate into the same list as the HIT reasons (v1
+	// gateReasons); a terminal merge verdict is logged (v1 detail
+	// shape via observer) and still falls through to full compile.
+	gateReasons := append([]string{}, decision.Reasons...)
+	if mReason, mOK := mergeEligibility(inv, in, prevDir, hasPrev, bad); mOK {
+		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: true})
+		prevHashes := loadHashes(prevDir)
+		mergedDir, isoOut, isoErr, mVerdict, detail := tryMergeServe(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
+		mergeFields := func() map[string]any {
+			f := make(map[string]any, len(detail)+1)
+			for k, v := range detail {
+				f[k] = v
+			}
+			f["key"] = key12(key)
+			return f
+		}
+		if mergedDir != "" {
+			// Prev-space output is consistent only with the snapshot's
+			// own editorGen: restore it over the freshly generated one
+			// (v1 P-SERVE-COPY; verdict overwrite on failure preserved).
+			if err := restoreEgen(filepath.Join(prevDir, editorGenDirName), inv.EgenAbs); err != nil {
+				obs.Emit(verdictFallbackEgenRestore, mergeFields())
+				_ = os.RemoveAll(mergedDir)
+				clearCompiledDir(inv.OutAbs)
+			} else if err := copyTreeDir(mergedDir, inv.OutAbs); err != nil {
+				obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
+				_ = os.RemoveAll(mergedDir)
+			} else {
+				_, _ = stdout.Write(isoOut)
+				_, _ = stderr.Write(isoErr)
+				if ro, ok1 := detail["regIDOld"].(string); ok1 {
+					if rn, ok2 := detail["regIDNew"].(string); ok2 && ro != "" && rn != "" {
+						remapIDInDir(inv.EgenAbs, ro, rn)
+					}
+				}
+				meta := Meta{
+					Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
+					Time: time.Now().Format(time.RFC3339), Exit: 0,
+					RegHash:      regFingerprint(inv.Cwd, inv.EgenAbs),
+					CompilerHash: compilerHashOf(inv.RealExe),
+				}
+				// Store result deliberately unchecked (v1): a failed store
+				// only adds a store-failed record, never changes verdict/exit.
+				storeSnapshot(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd))
+				_ = os.RemoveAll(mergedDir)
+				logShadowV2(inv.CacheRoot, ShadowV2Record{
+					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,
+					Path: "merge", Exit: 0,
+					HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
+					ServeMs: time.Since(serveStart).Milliseconds(),
+					Reasons: gateReasons, Gates: decision.Gates,
+				})
+				obs.Emit(mVerdict, mergeFields())
+				return 0
+			}
+		} else if mVerdict != "" {
+			obs.Emit(mVerdict, mergeFields())
+		}
+	} else {
+		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: false, Reason: mReason})
+		gateReasons = append(gateReasons, mReason)
+	}
+	decision.Reasons = gateReasons
 
 	// Full path (serve fallback for every gate/serve failure).
 	t0 := time.Now()
@@ -234,13 +302,11 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			RegHash:      regFingerprint(inv.Cwd, inv.EgenAbs),
 			CompilerHash: compilerHashOf(inv.RealExe), SymbolBad: bad,
 		}
-		// contractNorm=nil: contracts-normalized.json is a merge-gate
-		// input; merge-serve is not ported in the skeleton. A v1
-		// binary reading this snapshot simply fails its contract
-		// gate and full-compiles -- safe, never wrong.
+		// contracts-normalized.json is a merge-gate input for the NEXT
+		// spawn (v1 stores it on every successful full compile).
 		// SymbolBad is false here by construction (the !bad guard
 		// above); the field is written for v1 meta layout compatibility.
-		storeSnapshot(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, nil)
+		storeSnapshot(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, normalizedContractHashes(inv.Cwd))
 		fullSec := round1(time.Since(t0).Seconds())
 		switch {
 		case !hasPrev:

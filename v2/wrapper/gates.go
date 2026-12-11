@@ -20,8 +20,8 @@ import (
 // serveHit (serve.go) after this pure pipeline passes; they are not
 // gates here because they cannot be evaluated without mutating disk.
 //
-// Merge-eligibility and merge-post gates are NOT ported yet (no
-// merge-serve in the skeleton); see README.
+// Merge-eligibility (M1-M5) lives with merge-serve (merge.go:
+// mergeEligibility); merge post-gates are in mergeFromIso.
 
 // GateResult is one gate's outcome. Reason is empty on pass and the
 // exact v1 reason string on failure.
