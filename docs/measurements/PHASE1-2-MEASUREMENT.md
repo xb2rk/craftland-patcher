@@ -319,3 +319,16 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - build_all/verify_all/publish_live doi ten artifact asar thanh final4 cho khop ten spec hien hanh (hash khong doi: b709fe90...).
 - Live: wrapper 1.0.2 (401cdb2b...) thay cho 1.0.1 (park fccompile_external_v101.exe); app.asar giu final4.
 
+## 26. Cache o dau, chia se the nao, gioi han RE (2026-12-11)
+
+- Cache cua wrapper nam o %LOCALAPPDATA%/craftland-fccompile-cache (theo user Windows): moi snapshot ~19,7MB,
+  toi da 3 ban/project sau pruning; shadow-log.jsonl la lich su verdict.
+- Restart may: cache con nguyen tren dia nen van HIT neu dieu kien khac khop (key + compiler hash + reggate).
+  Nguoi dung/may khac: khong co cache (LOCALAPPDATA rieng theo user) - luot dau la baseline day du.
+- FCC_CACHE_DIR (1.0.3): tro cache vao thu muc tuy chinh (abs path) de dung chung nhieu user tren cung may hoac dat canh project;
+  mac dinh khi khong dat van la LOCALAPPDATA nhu cu. Da kiem chung sandbox: baseline luu dung thu muc custom, luot sau HIT 0,9s.
+  Luu y: 1.0.3 chua cai live tai thoi diem ghi muc nay (fccompile dang chay luc cai thu) - cai lai khi ranh roi moi dung duoc.
+- Gioi han RE hien tai: chua dich nguoc day du compiler (moi dung metadata/pclntab + do dac hanh vi) hay EditorApp.wasm (IL2CPP).
+  Huong moi ra neu can: Ghidra decompiler cho fccompile de rut ham suy suffix dang ky (khi do remap thay vi full compile khi doi asset dang ky),
+  phan tich wasm cho freeze/load. Moi thu deu co duong lui an toan la full compile.
+

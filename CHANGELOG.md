@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.3 (2026-12-11)
+
+- FCC_CACHE_DIR env override for shared/project-local snapshot cache location.
+- Cache location/sharing and RE limits documented (measurement section 26).
+
 ## v1.0.2 (2026-12-11)
 
 - storeSnapshot retry once on copy failure + store-failed shadow verdict.
