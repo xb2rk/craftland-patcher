@@ -408,3 +408,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Assets (individual texture PVRs under Cache/<hash>/webgl-noresize/): already content-addressed dirs; conversion is import-pipeline md5-gated. No change needed.
 - Pending: user closes editor -> swap final7 -> open+Run twice, verify a-an28 png/pvr mtimes stop changing and GIF sprite still animates/displays correctly.
 
+## 35. final7 live result: packaging-path rebuild remained; atlas-skip v2 (final8) (2026-12-11)
+
+- final7 session: a-an28 png/pvr/image_info/atlas.json ALL rewritten 15:51:19 (first Run packaging; fccompile HITs 766-1009ms throughout). Editorview O() guard did not stop it because the rewriter is packaging-path buildAtlasEntity (1370), whose GetSaved() guard is unreliable for cache-loaded atlas instances (no buildAtlas skip lines in log).
+- Provider ReadFileSync returns string correctly (bn.readFileSync), atlas.json edgeBleedVersion=1 - neither was the cause.
+- atlas-skip v2 adds content guard in 1370 buildAtlasEntity: skip dc()+writes when existing image_info.json equals new content AND png exists AND md5(png)==textureFileInfo. Harness B 5/5 (unchanged skip; info-changed/md5-mismatch/png-missing/new-atlas all rebuild).
+- Candidate app.final8.asar 3F784B60...; node --check 1370/editorview OK.
+- Audio observations from final7 session: no mp3/wav import lines in FE log; AudioMixerGroup load failures at each Run (FootStep/Fire groups) are runtime content warnings (gameview), separate from import. User-visible Audio import/Loading game progress is Unity-side; first Run slower than second consistent with one-time packaging + cold caches; wrapper compile HIT ~0.8-1.0s on both runs.
+- Pending: swap final8 on editor close; open+Run; verify a-an28 mtimes unchanged across two Runs and GIF displays correctly.
+
