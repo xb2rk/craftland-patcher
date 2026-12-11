@@ -1157,7 +1157,7 @@ func run() int {
 	if bad {
 		// Editor may still be rewriting editorGen when it spawns us (open/UI-save);
 		// a transiently bad symbol must not silently force an unstored full compile.
-		if waitGoodSymbol(egenAbs, 6*time.Second) {
+		if waitGoodSymbol(egenAbs, 20*time.Second) {
 			bad = false
 		}
 	}

@@ -537,3 +537,10 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Safety: HIT still requires egenFingerprint (.fcc generation) match and good current symbol for bad-snapshot allowance; skeleton equality means registration names/structure unchanged. One transition full compile per project to re-baseline skeleton hashes.
 - Pending live check: PVZ next two spawns - expect one transition full (gate-blocked/full-stored) then HIT.
 
+## 50. PVZ still full-compiles on UI-save spawn A: entry wait too short for editorGen regeneration (1.0.18) (2026-12-11)
+
+- PVZ under 1.0.17: transition full-stored 17:27:04, HITs 17:27:08 (1626ms) + 17:27:50 (1104ms) prove skeleton fingerprint works. User UI text edit (0/100 -> 69/100, Mail_V2.ui saved 16:59:17 pattern repeated ~17:28) -> spawn 17:28:32 full-stored symbolBadAtStore=true (37.4s FE pair).
+- Mechanism: save-triggered spawn A fires while editor is still regenerating editorGen (symbol missing/partial at entry); 6s entry wait expires before regeneration completes (~10-20s), so HIT/merge gates see bad symbol and wrapper full-compiles (storing flagged snapshot). Next spawn HITs via allowance. Net per UI save: 1x full (~37s) + HITs.
+- Fix 1.0.18: entry waitGoodSymbol budget 6s -> 20s (only paid when symbol is bad at entry; good-symbol spawns unchanged). Expected: spawn A waits for regeneration then HITs (~regen time + 1s) instead of full compile.
+- Pending live check: PVZ UI text save -> spawn A verdict HIT (ms ~ regen wait + 1s) instead of full-stored.
+

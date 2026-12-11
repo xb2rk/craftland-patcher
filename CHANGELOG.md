@@ -1,4 +1,8 @@
 # Changelog
+## v1.0.18 (2026-12-11)
+
+- Entry symbol wait raised 6s -> 20s: editor regenerates editorGen for ~10-20s after UI save; waiting for completion turns the save-triggered spawn into a HIT instead of a full compile.
+
 ## v1.0.17 (2026-12-11)
 
 - RegHash symbol component is now a name skeleton (namespace + per-file-space sorted section entries with sorted member names; all numeric/editor IDs and UIDSeed dropped). Editor vs compiler serializations of identical registrations converge; PVZ reggate loop (full compile every spawn) fixed by construction. One transition full compile per project.
