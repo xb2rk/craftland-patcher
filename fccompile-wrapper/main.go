@@ -532,16 +532,6 @@ func regGateOK(prevDir, egenAbs, cwd string) bool {
 	return pm.RegHash == regFingerprint(cwd, egenAbs)
 }
 
-// snapSymbolServeOK reports whether a snapshot stored with a bad symbol may
-// still serve a HIT: only same-session (no remap restore), current symbol good,
-// and the .fcc generation fingerprint matches the snapshot's.
-func snapSymbolServeOK(snapBad, metaBad, curBad, sameGen, wouldRemap bool) bool {
-	if !snapBad {
-		return true
-	}
-	return metaBad && !curBad && sameGen && !wouldRemap
-}
-
 // waitGoodSymbol polls symbolBad until the symbol file is present and well-formed
 // (returns true) or the timeout elapses (returns false). The editor rewrites
 // EditorGenSymbol.json around spawns (UI save / open); the compiler rewrites it
@@ -1131,7 +1121,18 @@ func run() int {
 		break
 	}
 	cwd, _ := os.Getwd()
+	cacheRootEarly := filepath.Join(exeDir, cacheFallbackDirName)
+	if cd := os.Getenv(envCacheDir); filepath.IsAbs(cd) {
+		cacheRootEarly = cd
+	} else if d, err := os.UserCacheDir(); err == nil && d != "" {
+		cacheRootEarly = filepath.Join(d, cacheDirName)
+	}
 	if delegateDirectFlag || vals["-i"] == "" || vals["-o"] == "" || vals["-e"] == "" || vals["-s"] == "" {
+		joined := strings.Join(args, " ")
+		if len(joined) > 240 {
+			joined = joined[:240]
+		}
+		logShadow(cacheRootEarly, map[string]any{"verdict": verdictDelegateDirect, "wrapper": wrapperVersion, "args": joined})
 		return delegateDirect(realExe, args, cwd)
 	}
 	inDirs := strings.Split(vals["-i"], ";")
@@ -1207,7 +1208,7 @@ func run() int {
 		snapBad := symbolBad(snapEgen)
 		sameGen := egenFingerprint(snapEgen) == egenFingerprint(egenAbs)
 		switch {
-		case snapBad && !snapSymbolServeOK(snapBad, hitMeta.SymbolBad, bad, sameGen, doRemap):
+		case snapBad:
 			gateReasons = append(gateReasons, "hit:symbol-bad-snapshot")
 		case !sameGen:
 			gateReasons = append(gateReasons, "hit:egen-fingerprint")
@@ -1330,12 +1331,10 @@ func run() int {
 			bad = false
 		}
 	}
-	if code == 0 {
+	if code == 0 && !bad {
 		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd, egenAbs), CompilerHash: compilerHashOf(realExe), SymbolBad: bad}
 		storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, normalizedContractHashes(cwd))
-		if bad {
-			logShadow(cacheRoot, map[string]any{"verdict": verdictFullStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds()), "symbolWasBad": wasBad, "symbolBadAtStore": true})
-		} else if !hasPrev {
+		if !hasPrev {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds()), "symbolWasBad": wasBad})
 		} else if len(gateReasons) > 0 {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictGateBlocked, "key": key[:12], "wrapper": wrapperVersion, "reasons": strings.Join(gateReasons, ","), "symbolWasBad": wasBad})

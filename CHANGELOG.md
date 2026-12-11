@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.20 (2026-12-11)
+
+- SAFETY REVERT: bad-symbol snapshots are no longer stored or HIT-served. DigAPet/PVZ HUD creation failed on every run served from flagged snapshots (compiled from incomplete editorGen generations); fresh full compiles were clean. Delegate path now shadow-logs verdict delegate-direct with args.
+- Note: v2 skeleton in v2/wrapper currently carries the old allowance in gates.go - must align to this semantics before merge-serve port/parity.
+
 ## v1.0.19 (2026-12-11)
 
 - waitGoodSymbol exits early when the editorGen signature is stable for >=2s while still bad (semantic bad, not transient): saves burning the full 20s budget on hopeless spawns. egenSignature helper extracted and reused by waitStableEgen.

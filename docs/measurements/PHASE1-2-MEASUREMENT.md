@@ -551,3 +551,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - 1.0.19: waitGoodSymbol early-exits when egen signature is stable >=2s while still bad (semantic bad), instead of burning the full budget; egenSignature extracted and shared with waitStableEgen. TestWaitGoodSymbolEarlyExit added.
 - SHA 32B0648D...
 
+## 52. HUD breakage from bad-symbol snapshot serves -> safety revert (1.0.20) (2026-12-11)
+
+- PVZ: CustomUI creation failed for ALL UI types (160 log lines, HudAssetID empty) on runs at 17:33:45-17:39:07. Correlation: every failing run was served by HIT from a snapshot stored with SymbolBad=true (stores at 17:29:09 flagged -> HITs 17:31:03/17:32:41; 17:37:02 flagged -> HITs 17:37:05/17:38:15). The HIT at 17:39:14 took the silent delegate path (fresh real compile) and HUD worked again (user-confirmed).
+- Mechanism: snapshots compiled from incomplete editorGen generations embed an incomplete registration graph; serving them (even with skeleton-equal fingerprints) leaves HUD assets unregistered at runtime. The 1.0.14 allowance (store-bad + serve-when-current-good) is therefore unsafe - removed in 1.0.20: bad snapshots are neither stored nor served; post-compile recheck still converts transient-bad to good stores when the symbol completes within 2s.
+- Also: delegateDirect now shadow-logs verdict delegate-direct with joined args (the 17:39:14 silent spawn was the last unlogged path; its trigger args will be visible next time).
+- V2 skeleton (v2/wrapper/gates.go) currently implements the old allowance - must be aligned to 1.0.20 semantics before parity work continues.
+- Cost of revert: UI-save episodes return to full-compile-then-store on the following spawn (correct HUD), until a proven-safe symbol-free serve (M1 in compiler-incremental-research.md) is designed with post-hoc invalidation.
+
