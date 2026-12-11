@@ -590,3 +590,10 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Repo pushed to GitHub (xb2rk/craftland-patcher): main + tags v1.0.x, LFS 59MB. Restructure to V2 layout deferred until parity soak + loader/GIF trials pass (docs/RESTRUCTURE-PLAN.md).
 - V2 serve smoke (DigAPet manual spawn): baseline-stored then HIT 0.7s (hashMs 39 warm fpindex) - v2 serve path live-equivalent on first real spawns.
 
+## 59. Bare -c optimize flag was delegating silently (fixed in v1 1.0.22 + v2) (2026-12-11)
+
+- Editor optimize compiles pass a bare -c (CompileInternal args: -d when not optimizing, -c when optimizing). Wrapper arg parsers (v1 valueFlags and v2 flagSpecs) both treated -c as a VALUE flag: at end of args it consumed nothing -> delegateDirect (silent full compile by real exe, no cache, pre-1.0.20 not even logged). Only 3 of 199 spawn lines today literally contain -c, but every optimize-mode build-game spawn is one of them by construction.
+- Fix: -c is a bool flag in both parsers (v1: valueFlags false + bool case; v2: flagSpecs BoolFlag). v2 TestDiscoverDashCBoolFlag + delegate-table case updated. Live smoke (DigAPet, -c args, v2 serve): canonical path taken (gate-blocked full compile stored), NOT delegate-direct.
+- fccompiler.exe vs fccompile_external.exe: GetCompilerPath prefers external when present (it is, our wrapper) - internal name is only a fallback and the version-probe log text. No shim needed. Release dir fccompile.exe is byte-identical to fccompile_external.real.exe (a5d003dd...).
+- GIF final13 note: live asar was found restored to stock by user session (gif-png-material spec committed 2e5eeba); final14 candidate built from current specs (8846056E...) awaiting editor-close swap.
+

@@ -1043,7 +1043,7 @@ func run() int {
 		}
 	}
 	args := os.Args[1:]
-	valueFlags := map[string]bool{"-i": true, "-o": true, "-e": true, "-s": true, "-bnd": true, "-c": true, "-agent": true, "-session": true, "-elog": false}
+	valueFlags := map[string]bool{"-i": true, "-o": true, "-e": true, "-s": true, "-bnd": true, "-c": false, "-agent": true, "-session": true, "-elog": false}
 	vals := map[string]string{}
 	hasFlags := map[string]bool{}
 	delegateDirectFlag := false
@@ -1065,7 +1065,7 @@ func run() int {
 		}
 		if strings.HasPrefix(a, "-") {
 			switch a {
-			case "-d", "-g", "-k", "-m", "-beta":
+			case "-d", "-g", "-k", "-m", "-beta", "-c":
 				hasFlags[a] = true
 			default:
 				delegateDirectFlag = true
