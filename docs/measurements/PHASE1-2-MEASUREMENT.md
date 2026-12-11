@@ -417,3 +417,14 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Audio observations from final7 session: no mp3/wav import lines in FE log; AudioMixerGroup load failures at each Run (FootStep/Fire groups) are runtime content warnings (gameview), separate from import. User-visible Audio import/Loading game progress is Unity-side; first Run slower than second consistent with one-time packaging + cold caches; wrapper compile HIT ~0.8-1.0s on both runs.
 - Pending: swap final8 on editor close; open+Run; verify a-an28 mtimes unchanged across two Runs and GIF displays correctly.
 
+## 36. final8 result + dc-level guard and audio-skip (final9 candidate) (2026-12-11)
+
+- final8 session: a-an28 STILL rewritten 15:56:08/09 (all four files). Caller-side JSON-compare guards (O in editorview, buildAtlasEntity in 1370) both failed to skip - the two writers produce different image_info.json serializations, so string equality never holds across alternating paths.
+- Audio: user log shows every audio file reimports on every editor open (25 files, ~28s sequential). Root cause in CheckCacheUpToDate (common~ED): snapshot hash comparison mismatches systematically (source md5 plain 0337c4c1 vs snapshot infoMd5 8d86658c - different hash utils), and on mismatch it DELETES .info + cache dir then returns false -> full reimport every open.
+- dc-level guard (common~GD function D, shared by O/buildAtlasEntity/all atlas png packing): skip png regeneration when png exists, atlas.json sprite layout (count + per-fileId x/y/w/h) matches current image_info, and every source mtime <= png mtime. Writer-agnostic (compares against atlas.json, not caller JSON string).
+- audio-skip guard (EGD importer): skip import (without calling destructive CheckCacheUpToDate) when source mtime <= .info snapshot mtime and both converted files exist. Forced reimport (a=true) and source-newer cases unchanged.
+- Harnesses: dc guard 5/5, audio guard 4/4 (incl. proof CheckCacheUpToDate not called on fast path).
+- Candidate app.final9.asar DF5DF743...; node --check GD/EGD/1370/editorview OK. Specs: atlas-skip (+dc guard in GD) and new audio-skip.
+- Note: same CheckCacheUpToDate mismatch likely affects terrain/FBX importers too (central fix deferred; audio is the user-visible one). Settings-change reimport: audio guard uses source-vs-snapshot mtimes; explicit RefreshFile/force path (a=true) bypasses guard entirely.
+- Pending: swap final9 on editor close; open (expect NO Audio import lines), Run x2 (expect a-an28 mtimes frozen at 15:56:09, GIF correct).
+
