@@ -421,6 +421,11 @@ def main(argv=None):
 
     runner = Runner(wrapper, fixture, testlocal, good, args.timeout)
     backups = Backups()
+    # Snapshot every file this soak may touch BEFORE the first wrapper run
+    # (the real compiler can rewrite source files during a compile; restore
+    # must return the fixture to its exact pre-soak state).
+    for path in list(named) + [prefab]:
+        backups.snap(path)
     rng = random.Random(args.seed)
     rows = []
     prefab_touches = 0

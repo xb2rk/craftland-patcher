@@ -411,6 +411,12 @@ def main(argv=None):
 
     runner = Runner(wrapper, fixture, testlocal, good, args.timeout)
     backups = Backups()
+    # Snapshot every file this suite may touch BEFORE the first wrapper run:
+    # the real compiler can rewrite source files (e.g. line endings) during
+    # the baseline compile, and restoration must return the fixture to its
+    # exact pre-suite state, not to a mid-suite state.
+    for path in (edit1, edit2, prefab):
+        backups.snap(path)
     rows = []
 
     def record(step, res, expect_desc, ok, note=""):
