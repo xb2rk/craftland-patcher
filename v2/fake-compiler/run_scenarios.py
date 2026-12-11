@@ -6,7 +6,7 @@ projects in a temp dir, prints PASS/FAIL per scenario, exits nonzero on any
 failure. Scenarios: plain compile, compile-twice byte-identical, stream-error
 retry (simulating wrapper fullCompile retry), missing symbol, plus extras
 (preserve-incoming suffix, fail mode, preview warning, symbol modes,
-delegate modes, slow mode).
+delegate modes, slow mode, ID drift).
 
 Usage: python run_scenarios.py [--exe PATH] [--keep]
 """
@@ -97,6 +97,52 @@ def walk_json(v):
         for item in v:
             yield from walk_json(item)
 
+
+
+def _member_names(entry):
+    names = []
+
+    def collect(v):
+        if isinstance(v, dict):
+            if isinstance(v.get("Name"), str):
+                names.append(v["Name"])
+            for kk, vv in v.items():
+                if kk != "Name":
+                    collect(vv)
+        elif isinstance(v, list):
+            for item in v:
+                collect(item)
+
+    for kk, vv in entry.items():
+        if kk not in ("ID", "Name"):
+            collect(vv)
+    return sorted(names)
+
+
+def symbol_skeleton(sym):
+    """Name-only projection of EditorGenSymbol.json: namespace name plus,
+    per section, sorted [entry name, sorted member names] pairs. All IDs
+    (entry, member, namespace) and other values are dropped, so two
+    symbols differing only by numeric ID permutation project equal."""
+    ns_obj = sym.get("NameSpace") if isinstance(sym, dict) else None
+    namespace = ns_obj.get("Name") if isinstance(ns_obj, dict) else None
+    sections = {}
+    for fs in (sym.get("FileSpaces") or []) if isinstance(sym, dict) else []:
+        if not isinstance(fs, dict):
+            continue
+        symsec = fs.get("Symbol") or {}
+        if not isinstance(symsec, dict):
+            continue
+        for section, entries in symsec.items():
+            if not isinstance(entries, list):
+                continue
+            bucket = sections.setdefault(section, [])
+            for entry in entries:
+                if isinstance(entry, dict):
+                    bucket.append([entry.get("Name"), _member_names(entry)])
+    for sec in sections:
+        sections[sec] = sorted(sections[sec], key=lambda pair: (str(pair[0]), pair[1]))
+    return {"namespace": namespace, "sections": sections}
 
 def decode_blob_name(name: str) -> str:
     s = name[:-5] if name.endswith(".fccb") else name
@@ -295,6 +341,62 @@ def scen_slow_mode(ctx):
     return f"elapsed {elapsed:.2f}s >= sleep 0.3s"
 
 
+
+def scen_id_drift(ctx):
+    work = ctx / "id-drift"
+    proj = write_project(work)
+    sym_path = proj / "Temp/UGCLanguage/editorGen/EditorGenSymbol.json"
+    compiled = proj / "Temp/UGCLanguage/compiled"
+
+    def compiled_hashes():
+        return {pp.name: hashlib.sha256(pp.read_bytes()).hexdigest()
+                for pp in sorted(compiled.iterdir()) if pp.is_file()}
+
+    # Two explicit, distinct seeds: deterministic, no reliance on the
+    # fresh-random default colliding/not colliding.
+    env1 = base_env(work, {"FAKE_ID_DRIFT": "1", "FAKE_DRIFT_SEED": "111111"})
+    p1, _ = run_fake(ctx_exe(ctx), proj, env1)
+    check(p1.returncode == 0, f"run1 exit={p1.returncode} {p1.stderr!r}")
+    bytes1 = sym_path.read_bytes()
+    skel1 = symbol_skeleton(json.loads(bytes1.decode("utf-8")))
+    blobs1 = compiled_hashes()
+
+    env2 = base_env(work, {"FAKE_ID_DRIFT": "1", "FAKE_DRIFT_SEED": "222222"})
+    p2, _ = run_fake(ctx_exe(ctx), proj, env2)
+    check(p2.returncode == 0, f"run2 exit={p2.returncode} {p2.stderr!r}")
+    bytes2 = sym_path.read_bytes()
+    skel2 = symbol_skeleton(json.loads(bytes2.decode("utf-8")))
+    blobs2 = compiled_hashes()
+
+    check(bytes1 != bytes2, "symbol bytes identical under different drift seeds")
+    check(skel1 == skel2, f"symbol skeleton differs under drift:\n{skel1}\nvs\n{skel2}")
+    logs = read_log(work / "invocations.jsonl")
+    check(len(logs) == 2, f"log lines={len(logs)} want 2")
+    check([r.get("driftSeed") for r in logs] == [111111, 222222],
+          f"logged driftSeeds={[r.get('driftSeed') for r in logs]}")
+    check(all(r.get("idDrift") is True for r in logs), "idDrift not logged true")
+
+    # Default path: no FAKE_DRIFT_SEED -> fresh seed minted and recorded.
+    # Only skeleton equality + log recording are asserted here (a fresh
+    # permutation could in principle coincide with a previous one).
+    env3 = base_env(work, {"FAKE_ID_DRIFT": "1"})
+    p3, _ = run_fake(ctx_exe(ctx), proj, env3)
+    check(p3.returncode == 0, f"run3 (fresh seed) exit={p3.returncode} {p3.stderr!r}")
+    skel3 = symbol_skeleton(json.loads(sym_path.read_text(encoding="utf-8")))
+    check(skel3 == skel1, "skeleton differs under fresh-seed drift")
+    logs = read_log(work / "invocations.jsonl")
+    check(len(logs) == 3, f"log lines={len(logs)} want 3")
+    check(isinstance(logs[2].get("driftSeed"), int),
+          f"fresh driftSeed not recorded as int: {logs[2].get('driftSeed')!r}")
+
+    # Info only (not asserted): in this stub drift rewrites only the
+    # symbol JSON, so compiled blob bytes stay identical (see README).
+    blobs_equal = blobs1 == blobs2
+    return (f"symbol bytes differ (seeds 111111 vs 222222), skeleton identical, "
+            f"3 invocations logged incl. fresh-seed default; "
+            f"compiled blobs identical under drift: {blobs_equal} (info only)")
+
+
 EXE = None
 
 
@@ -334,6 +436,7 @@ def main():
         ("symbol_modes", scen_symbol_modes),
         ("delegate_modes", scen_delegate_modes),
         ("slow_mode", scen_slow_mode),
+        ("id_drift", scen_id_drift),
     ]
     tmp = tempfile.TemporaryDirectory(prefix="fake-compiler-scenarios-")
     root = Path(tmp.name)

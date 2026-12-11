@@ -9,13 +9,14 @@ package main
 
 import (
 	"bytes"
-	"crypto/rand"
+	crand "crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	mrand "math/rand"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -48,6 +49,8 @@ type fakeConfig struct {
 	warnTokens    []string
 	exitCode      int
 	exitSet       bool
+	idDrift       bool
+	driftSeed     int64 // effective seed, valid only when idDrift
 }
 
 // envVal reads FAKE_<name>, falling back to FCC_FAKE_<name> (design-doc prefix).
@@ -68,6 +71,25 @@ func envInt(name string) (int64, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+func parseDriftSeed(raw string) int64 {
+	raw = strings.TrimSpace(raw)
+	if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
+		return n
+	}
+	// Non-numeric seeds are hashed so any string is a usable seed.
+	sum := sha256.Sum256([]byte(raw))
+	return int64(binary.BigEndian.Uint64(sum[:8]))
+}
+
+func freshDriftSeed() int64 {
+	var b [8]byte
+	if _, err := crand.Read(b[:]); err != nil {
+		sum := sha256.Sum256([]byte(fmt.Sprintf("%d-%d", time.Now().UnixNano(), os.Getpid())))
+		return int64(binary.BigEndian.Uint64(sum[:8]) & uint64(1<<63-1))
+	}
+	return int64(binary.BigEndian.Uint64(b[:]) & uint64(1<<63-1))
 }
 
 func loadConfig() fakeConfig {
@@ -127,6 +149,17 @@ func loadConfig() fakeConfig {
 		}
 		cfg.statePath = filepath.Join(dir, "fakecompiler-state.json")
 	}
+	switch strings.ToLower(strings.TrimSpace(envVal("ID_DRIFT"))) {
+	case "1", "true", "yes", "on":
+		cfg.idDrift = true
+	}
+	if cfg.idDrift {
+		if rawSeed := strings.TrimSpace(envVal("DRIFT_SEED")); rawSeed != "" {
+			cfg.driftSeed = parseDriftSeed(rawSeed)
+		} else {
+			cfg.driftSeed = freshDriftSeed()
+		}
+	}
 	warnRaw := envVal("WARN_FILES")
 	if warnRaw != "" {
 		for _, tok := range strings.FieldsFunc(warnRaw, func(r rune) bool { return r == ';' || r == ',' }) {
@@ -178,7 +211,11 @@ func appendLog(cfg fakeConfig, args []string, cwd, suffix string, exit int) {
 		"mode":          cfg.rawMode,
 		"symbolMode":    cfg.symbolMode,
 		"sessionSuffix": suffix,
+		"idDrift":       cfg.idDrift,
 		"exit":          exit,
+	}
+	if cfg.idDrift {
+		rec["driftSeed"] = cfg.driftSeed
 	}
 	b, err := json.Marshal(rec)
 	if err != nil {
@@ -279,7 +316,7 @@ func mintSuffix() string {
 	for i := range out {
 		for {
 			var b [1]byte
-			if _, err := rand.Read(b[:]); err != nil {
+			if _, err := crand.Read(b[:]); err != nil {
 				// Fallback: derive from time+pid (still 9 base36 chars).
 				h := sha256.Sum256([]byte(fmt.Sprintf("%d-%d-%d", time.Now().UnixNano(), os.Getpid(), i)))
 				out[i] = digits[int(h[0])%len(digits)]
@@ -476,9 +513,126 @@ func emptyERes(root map[string]any) {
 	}
 }
 
+// ---------- ID drift (FAKE_ID_DRIFT) ----------
+
+func numericIDValue(v any) (int64, bool) {
+	n, ok := v.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	if i, err := n.Int64(); err == nil {
+		return i, true
+	}
+	f, err := n.Float64()
+	if err != nil {
+		return 0, false
+	}
+	return int64(f), true
+}
+
+func collectMemberIDSlots(v any, slots *[]map[string]any) {
+	switch t := v.(type) {
+	case map[string]any:
+		if _, ok := numericIDValue(t["ID"]); ok {
+			*slots = append(*slots, t)
+		}
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			collectMemberIDSlots(t[k], slots)
+		}
+	case []any:
+		for _, e := range t {
+			collectMemberIDSlots(e, slots)
+		}
+	}
+}
+
+// collectIDSlots returns every map carrying a numeric "ID" in the
+// Components/Events/Enums/Graphs sections (entry IDs and, recursively,
+// member IDs), in deterministic traversal order: sections in the fixed
+// order below (remaining section keys sorted), entries in array order,
+// members via sorted keys. String IDs (e.g. the registration graph ID)
+// are not numeric and are skipped, as is NameSpace.
+func collectIDSlots(root map[string]any) []map[string]any {
+	var slots []map[string]any
+	fss, _ := root["FileSpaces"].([]any)
+	for _, fsRaw := range fss {
+		fs, _ := fsRaw.(map[string]any)
+		if fs == nil {
+			continue
+		}
+		sym, _ := fs["Symbol"].(map[string]any)
+		if sym == nil {
+			continue
+		}
+		sections := []string{"Components", "Events", "Enums", "Graphs"}
+		seen := map[string]bool{"Components": true, "Events": true, "Enums": true, "Graphs": true}
+		var extra []string
+		for k := range sym {
+			if !seen[k] {
+				extra = append(extra, k)
+			}
+		}
+		sort.Strings(extra)
+		for _, sec := range append(sections, extra...) {
+			entries, _ := sym[sec].([]any)
+			for _, eRaw := range entries {
+				entry, _ := eRaw.(map[string]any)
+				if entry == nil {
+					continue
+				}
+				if _, ok := numericIDValue(entry["ID"]); ok {
+					slots = append(slots, entry)
+				}
+				// Members: walk the entry's other fields (not "ID" itself).
+				keys := make([]string, 0, len(entry))
+				for k := range entry {
+					if k != "ID" {
+						keys = append(keys, k)
+					}
+				}
+				sort.Strings(keys)
+				for _, k := range keys {
+					collectMemberIDSlots(entry[k], &slots)
+				}
+			}
+		}
+	}
+	return slots
+}
+
+// applyIDDrift permutes the numeric ID values among the slots collected by
+// collectIDSlots: the multiset of values is sorted, shuffled with a RNG
+// seeded by seed, and reassigned in slot order. Canonicalising via the
+// sorted pool makes the result a pure function of (seed, semantic slot
+// order, ID multiset): the same seed over the same semantics reproduces
+// the same assignment regardless of the incoming IDs, and different
+// seeds permute differently. Names/members are untouched.
+func applyIDDrift(root map[string]any, seed int64) {
+	slots := collectIDSlots(root)
+	if len(slots) < 2 {
+		return
+	}
+	pool := make([]int64, len(slots))
+	for i, s := range slots {
+		v, _ := numericIDValue(s["ID"])
+		pool[i] = v
+	}
+	sort.Slice(pool, func(i, j int) bool { return pool[i] < pool[j] })
+	rng := mrand.New(mrand.NewSource(seed))
+	rng.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
+	for i, s := range slots {
+		s["ID"] = json.Number(strconv.FormatInt(pool[i], 10))
+	}
+}
+
 // buildSymbolBytes re-marshals the incoming symbol (sorted keys = "compiler
 // order") with the resolved suffix and the requested symbol mode applied.
-func buildSymbolBytes(incoming []byte, suffix, symbolMode string) []byte {
+func buildSymbolBytes(incoming []byte, suffix, symbolMode string, idDrift bool, driftSeed int64) []byte {
 	root := parseSymbolObject(incoming)
 	if root == nil {
 		root = synthSymbol(suffix)
@@ -493,6 +647,9 @@ func buildSymbolBytes(incoming []byte, suffix, symbolMode string) []byte {
 		emptyERes(root)
 	} else {
 		repairERes(root)
+	}
+	if idDrift {
+		applyIDDrift(root, driftSeed)
 	}
 	b, err := json.Marshal(root)
 	if err != nil {
@@ -1031,7 +1188,7 @@ func run() int {
 			_ = os.Remove(p)
 		}
 	} else {
-		symBytes := buildSymbolBytes(incoming, suffixUsed, cfg.symbolMode)
+		symBytes := buildSymbolBytes(incoming, suffixUsed, cfg.symbolMode, cfg.idDrift, cfg.driftSeed)
 		for _, p := range symbolPaths {
 			if err := writeFile(p, symBytes); err != nil {
 				return failWrite(err)
