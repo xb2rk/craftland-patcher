@@ -24,7 +24,7 @@ const (
 	contractsNormalizedName = "contracts-normalized.json"
 	snapshotStdoutName      = "stdout.bin"
 	snapshotStderrName      = "stderr.bin"
-	lockFileName            = ".lock"
+	lockDirName             = "locks"
 	fcConfigName            = "fcconfig.json"
 	shadowLogName           = "shadow-log.jsonl"
 	stringCollectionName    = "StringCollection.json"
@@ -48,7 +48,7 @@ const (
 
 const (
 	lockWaitTimeout  = 240 * time.Second
-	staleLockAge     = 10 * time.Minute
+	staleLockAge     = 60 * time.Second
 	lockPollInterval = 250 * time.Millisecond
 
 	waitStableEgenTimeout = 3 * time.Second
@@ -80,4 +80,6 @@ var inputHashExts = map[string]bool{
 // wrapperVersion is a var (not a const) so a build can stamp it with
 // -ldflags -X main.wrapperVersion=<version>. The default value is
 // unchanged from the pre-refactor build.
+var lockHeartbeatInterval = 10 * time.Second
+
 var wrapperVersion = "v9.10-reggate"

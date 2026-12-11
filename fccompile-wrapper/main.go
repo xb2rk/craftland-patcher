@@ -618,22 +618,59 @@ func restoreEgen(src, dst string) error {
 	return copyTreeDir(src, dst)
 }
 
-// acquireLock waits for the cache lock file, reclaiming it when stale and giving up after the timeout.
-func acquireLock(lockPath string) bool {
-	deadline := time.Now().Add(lockWaitTimeout)
+// cacheLock is a heartbeat-refreshed file lock. The holder touches the lock
+// mtime every lockHeartbeatInterval so waiters can distinguish a live holder
+// from an orphaned lock (holder killed without cleanup) within staleLockAge.
+type cacheLock struct {
+	path string
+	stop chan struct{}
+	done chan struct{}
+}
+
+func (l *cacheLock) Release() {
+	close(l.stop)
+	<-l.done
+	_ = os.Remove(l.path)
+}
+
+func lockNameForCwd(cwd string) string {
+	sum := sha256.Sum256([]byte(cwd))
+	return hex.EncodeToString(sum[:8]) + ".lock"
+}
+
+// acquireCacheLock waits for the per-project lock file, reclaiming it when no
+// heartbeat has touched it for staleLockAge, giving up after lockWaitTimeout.
+func acquireCacheLock(lockPath string) (*cacheLock, time.Duration, bool) {
+	_ = os.MkdirAll(filepath.Dir(lockPath), 0o755)
+	start := time.Now()
+	deadline := start.Add(lockWaitTimeout)
 	for {
 		f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
-			fmt.Fprint(f, time.Now().Format(time.RFC3339))
+			fmt.Fprintln(f, time.Now().Format(time.RFC3339))
 			f.Close()
-			return true
+			lk := &cacheLock{path: lockPath, stop: make(chan struct{}), done: make(chan struct{})}
+			go func() {
+				defer close(lk.done)
+				ticker := time.NewTicker(lockHeartbeatInterval)
+				defer ticker.Stop()
+				for {
+					select {
+					case <-lk.stop:
+						return
+					case now := <-ticker.C:
+						_ = os.Chtimes(lockPath, now, now)
+					}
+				}
+			}()
+			return lk, time.Since(start), true
 		}
 		if info, err2 := os.Stat(lockPath); err2 == nil && time.Since(info.ModTime()) > staleLockAge {
 			_ = os.Remove(lockPath)
 			continue
 		}
 		if time.Now().After(deadline) {
-			return false
+			return nil, time.Since(start), false
 		}
 		time.Sleep(lockPollInterval)
 	}
@@ -870,6 +907,9 @@ func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) 
 // runStartTime is set when run() starts; logShadow records elapsed ms from it.
 var runStartTime time.Time
 
+// lockWaitMs is the cache-lock wait of the current run (-1 = not recorded).
+var lockWaitMs int64 = -1
+
 // logShadow appends one JSON record to shadow-log.jsonl (the wrapper audit trail).
 func logShadow(cacheRoot string, rec map[string]any) {
 	_ = os.MkdirAll(cacheRoot, 0o755)
@@ -881,6 +921,9 @@ func logShadow(cacheRoot string, rec map[string]any) {
 	rec["ts"] = time.Now().Format("15:04:05")
 	if !runStartTime.IsZero() {
 		rec["ms"] = time.Since(runStartTime).Milliseconds()
+		if lockWaitMs >= 0 {
+			rec["lockMs"] = lockWaitMs
+		}
 	}
 	b, _ := json.Marshal(rec)
 	_, _ = f.Write(append(b, '\n'))
@@ -1000,14 +1043,17 @@ func run() int {
 		cacheRoot = filepath.Join(d, cacheDirName)
 	}
 	_ = os.MkdirAll(cacheRoot, 0o755)
-	lockPath := filepath.Join(cacheRoot, lockFileName)
-	if !acquireLock(lockPath) {
+	lockPath := filepath.Join(cacheRoot, lockDirName, lockNameForCwd(cwd))
+	lk, waited, ok := acquireCacheLock(lockPath)
+	if !ok {
+		lockWaitMs = waited.Milliseconds()
 		logf("lock wait timed out, delegating (no cache)")
 		logShadow(cacheRoot, map[string]any{"verdict": verdictLockTimeoutFallback, "key": key[:12], "wrapper": wrapperVersion})
 		code, _, _ := fullCompile(realExe, args, cwd, egenAbs)
 		return code
 	}
-	defer os.Remove(lockPath)
+	defer lk.Release()
+	lockWaitMs = waited.Milliseconds()
 	if !hashesComplete {
 		logf("input hashing incomplete; compiling without cache")
 		logShadow(cacheRoot, map[string]any{"verdict": verdictHashIncomplete, "key": key[:12], "wrapper": wrapperVersion})

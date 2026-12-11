@@ -291,3 +291,56 @@ func TestSnapSymbolServeOK(t *testing.T) {
 		}
 	}
 }
+
+// TestLockNameForCwd: per-project lock names are stable per cwd and differ across projects.
+func TestLockNameForCwd(t *testing.T) {
+	a1 := lockNameForCwd("C:\"proj")
+	a2 := lockNameForCwd("C:\"proj")
+	b := lockNameForCwd("C:\"other")
+	if a1 != a2 {
+		t.Fatalf("same cwd unstable: %q vs %q", a1, a2)
+	}
+	if a1 == b {
+		t.Fatal("different cwd must differ")
+	}
+	if len(a1) != 21 {
+		t.Fatalf("lock name len = %d want 21", len(a1))
+	}
+}
+
+// TestAcquireCacheLockStaleAndHeartbeat: orphaned lock (old mtime) is reclaimed;
+// a held lock keeps its mtime fresh via heartbeat and Release removes the file.
+func TestAcquireCacheLockStaleAndHeartbeat(t *testing.T) {
+	dir := t.TempDir()
+	orphan := filepath.Join(dir, lockNameForCwd("C:\"proj"))
+	if err := os.WriteFile(orphan, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * time.Minute)
+	if err := os.Chtimes(orphan, old, old); err != nil {
+		t.Fatal(err)
+	}
+	lk, _, ok := acquireCacheLock(orphan)
+	if !ok {
+		t.Fatal("stale orphan lock must be reclaimed")
+	}
+	lk.Release()
+	if _, err := os.Stat(orphan); !os.IsNotExist(err) {
+		t.Fatal("release must remove lock file")
+	}
+	prev := lockHeartbeatInterval
+	lockHeartbeatInterval = 50 * time.Millisecond
+	defer func() { lockHeartbeatInterval = prev }()
+	livePath := filepath.Join(dir, "live.lock")
+	lk2, _, ok2 := acquireCacheLock(livePath)
+	if !ok2 {
+		t.Fatal("fresh lock acquire failed")
+	}
+	info1, _ := os.Stat(livePath)
+	time.Sleep(220 * time.Millisecond)
+	info2, _ := os.Stat(livePath)
+	lk2.Release()
+	if !info2.ModTime().After(info1.ModTime()) {
+		t.Fatal("heartbeat must refresh lock mtime")
+	}
+}

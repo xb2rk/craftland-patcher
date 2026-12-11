@@ -514,3 +514,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Tests: TestSnapSymbolServeOK table (6 cases) + existing suites + sandbox stability all pass. SHA 2BCBF638...
 - Expected: UI save -> A full compile ~25-40s stored (full-stored + symbolBadAtStore), B HIT ~1s, C HIT. If B still full-compiles, shadow will show whether symbolBadAtStore snapshot was rejected by snapSymbolServeOK conditions (reason hit:symbol-bad-snapshot).
 
+## 47. Cross-project lock contention hang -> per-project locks (1.0.15) (2026-12-11)
+
+- Incident: DigAPet compile acquired the single global cache lock at 17:05:57; its holder died without cleanup (window closed/killed), orphaning .lock. PVZ spawn at 17:07:05 waited in acquireLock poll (disk idle, editor apparently frozen) because stale reclaim needed lock age > 10 minutes; its own 240s deadline would delegate at 17:11:05. Cross-project shadow records that day showed 58-91s ms spans including lock waits.
+- Why a lock at all: two wrapper processes for the SAME project (save-trigger + build-game triggers are separate processes) must not concurrently store snapshots to the same key dir, restore editorGen, or copy compiled output. Different projects share nothing mutable except the append-only shadow-log (snapshot dirs are keyed by cwd+inputs).
+- Fix: per-cwd lock files (locks/<sha256(cwd)[:16]>.lock) + heartbeat touch every 10s while held + stale reclaim at 60s without heartbeat + lockMs in shadow-log. Same-project serialization unchanged; cross-project parallelism restored; orphan impact bounded to same project <=60s.
+- Tests: TestLockNameForCwd, TestAcquireCacheLockStaleAndHeartbeat (orphan reclaim, heartbeat freshness, release removes). go vet/test + sandbox stability pass.
+- Note: a wrapper process already running keeps its old binary/lock behavior until it exits; swaps take effect from the next spawn.
+

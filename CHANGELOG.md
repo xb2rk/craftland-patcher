@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.15 (2026-12-11)
+
+- Per-project cache locks (locks/<cwd-hash>.lock) replace the single global lock: projects compile in parallel, same project stays serialized. Heartbeat-refreshed locks; orphan reclaim after 60s of no heartbeat (was 10min stale on a global lock - caused a multi-minute apparent hang today).
+- Shadow-log gains lockMs (lock wait duration).
+
 ## v1.0.14 (2026-12-11)
 
 - Store full-compile snapshots even when symbol is still bad at exit (flagged SymbolBad in meta); next spawn may HIT-serve them same-session when current symbol is good and .fcc generation matches (snapSymbolServeOK). Post-compile wait cut to 2s (editor writes symbol only after our exit, long waits are deadlock-by-blocks).
