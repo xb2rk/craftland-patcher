@@ -10,7 +10,7 @@ Chay: node asar-patches/tests/harnesses/<file>.js (tu repo root). Moi harness tu
 
 Sandbox wrapper day du (rebuild fixture projUi theo fixtures/bootstrap_fixture.py roi sua duong dan tuyet doi trong script neu can):
 
-- fccompile-wrapper/tests/stability_check.py: baseline + HIT + PASS tren binary phat hanh.
-- fccompile-wrapper/tests/remap_test.py: remap suffix dang ky xuyen tien trinh (A/B/C).
+- wrapper/tests/stability_check.py: baseline + HIT + PASS tren binary phat hanh.
+- wrapper/tests/remap_test.py: remap suffix dang ky xuyen tien trinh (A/B/C).
 
 Go unit test: cd fccompile-wrapper && go test ./...

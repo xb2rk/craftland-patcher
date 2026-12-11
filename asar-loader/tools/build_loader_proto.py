@@ -35,15 +35,35 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 # Read-only import of the proven repack logic (not a copy, not an edit).
-ORIG_TOOLS = ROOT.parent.parent / "asar-patches" / "tools"
+ORIG_TOOLS = ROOT.parent / "asar-patches" / "tools"
 if not ORIG_TOOLS.is_dir():
     sys.exit("ERROR: original asar-patches/tools not found at " + str(ORIG_TOOLS))
 sys.path.insert(0, str(ORIG_TOOLS))
 from lib.asar_io import apply_text_replacements, build_asar, extract_blobs, leaf_order, parse_asar  # noqa: E402
 
-DEFAULT_STOCK = pathlib.Path(
-    r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio\resources\app.asar.stock-d3105967"
-)
+def _default_stock():
+    """Locate the stock app.asar without hardcoding a user profile.
+
+    Order: $CRAFTLAND_STOCK_ASAR, then
+    $CRAFTLAND_STUDIO_DIR/resources/app.asar.stock-d3105967, then the
+    live resources/app.asar (only valid while it is still pristine
+    stock -- builders/verifiers pin its SHA where it matters).
+    """
+    env = os.environ.get("CRAFTLAND_STOCK_ASAR")
+    if env:
+        return pathlib.Path(env)
+    studio = os.environ.get("CRAFTLAND_STUDIO_DIR") or str(
+        pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio"
+    )
+    res = pathlib.Path(studio) / "resources"
+    for name in ("app.asar.stock-d3105967", "app.asar"):
+        cand = res / name
+        if cand.exists():
+            return cand
+    return res / "app.asar.stock-d3105967"
+
+
+DEFAULT_STOCK = _default_stock()
 
 
 def fail(msg):

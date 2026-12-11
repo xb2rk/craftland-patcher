@@ -7,8 +7,8 @@ stock chunk (ASCII regions; treat as approximate byte offsets elsewhere).
 
 - Stock: `resources/app.asar.stock-d3105967`, 69,823,197 bytes,
   SHA256 `d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc`
-  (matches `v2/asar-loader/README.md`).
-- Scope honored: edits only under `v2/asar-loader/`
+  (matches `asar-loader/README.md`).
+- Scope honored: edits only under `asar-loader/`
   (`modules/compile-dedupe.js`, `tools/test_compile_dedupe.js`, this file).
   `manifest.json` at repo root of this dir still lists only `warn-off`;
   the live-trial deployed manifest must add `compile-dedupe` (step 2).

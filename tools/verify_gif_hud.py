@@ -5,7 +5,7 @@ given time, checks the PVR file state for the PVZ GIF atlas, and summarises
 wrapper shadow verdicts in the same window. Exit 0 iff HUD failures == 0.
 
 Usage:
-  python v2/tools/verify_gif_hud.py --since 18:40:00 [--project PVZ|DigAPet]
+  python tools/verify_gif_hud.py --since 18:40:00 [--project PVZ|DigAPet]
 """
 import argparse, hashlib, json, pathlib, sys
 from collections import Counter

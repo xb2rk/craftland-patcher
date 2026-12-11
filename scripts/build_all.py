@@ -1,63 +1,111 @@
-"""Build release artifacts (wrapper + asar candidate) and write releases/<version>.json."""
-# Build all release artifacts from repo sources and write the release manifest.
-# Usage: python scripts/build_all.py [--skip-asar] [--skip-wrapper]
-import hashlib, json, pathlib, subprocess, sys
+"""Build v2 release artifacts (wrapper + asar candidates) and write releases/<version>.json.
+
+Artifacts:
+  - wrapper/fccompile_wrapper.exe        (Go, from wrapper/)
+  - asar-patches/out-spec2/app.candidate.asar  (spec patches, cache-server-v2 excluded)
+  - asar-loader/out/app.loader-dedupe.asar     (loader bootstrap spec only;
+                                                behavior modules stay external in _patchmods)
+
+Studio location: $CRAFTLAND_STUDIO_DIR or %LOCALAPPDATA%\\Programs\\Craftland Studio.
+Stock asar: $CRAFTLAND_STOCK_ASAR, else app.asar.stock-d3105967, else live app.asar
+(which must still hash to the pinned stock SHA to be accepted as base)
+"""
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
 from datetime import datetime, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STUDIO_RES = pathlib.Path(r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio\resources")
-RELEASE_DIR = STUDIO_RES / "LocalData" / "Utilities" / "UGCLanguage" / "release"
+STOCK_SHA_PREFIX = "d3105967bad905d2"
+
+
+def studio_dir():
+    env = os.environ.get("CRAFTLAND_STUDIO_DIR")
+    if env:
+        return pathlib.Path(env)
+    return pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio"
+
 
 def sha256(p):
-    """Return the SHA-256 hex digest of a file."""
     return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 
+
 def run(args, cwd):
-    """Run a command in cwd, exiting the script on failure."""
     print("$", " ".join(str(a) for a in args), flush=True)
     r = subprocess.run([str(a) for a in args], cwd=str(cwd))
     if r.returncode != 0:
         raise SystemExit(f"command failed ({r.returncode}): {args}")
     return r
 
+
 def find_stock_asar():
     """Locate the stock app.asar (backup preferred) by its pinned SHA-256 prefix."""
-    for cand in (STUDIO_RES / "app.asar.stock-d3105967", STUDIO_RES / "app.asar"):
-        if cand.exists() and sha256(cand).startswith("d3105967bad905d2"):
+    env = os.environ.get("CRAFTLAND_STOCK_ASAR")
+    cands = []
+    if env:
+        cands.append(pathlib.Path(env))
+    res = studio_dir() / "resources"
+    cands += [res / "app.asar.stock-d3105967", res / "app.asar"]
+    for cand in cands:
+        if cand.exists() and sha256(cand).startswith(STOCK_SHA_PREFIX):
             return cand
-    raise SystemExit("stock app.asar (sha d3105967...) not found; see docs/UPDATE-STUDIO.md")
+    raise SystemExit("stock app.asar (sha d3105967...) not found; "
+                     "set CRAFTLAND_STOCK_ASAR or CRAFTLAND_STUDIO_DIR; see docs/UPDATE-STUDIO.md")
+
 
 def main():
-    """Build the enabled artifacts and update the release manifest."""
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--skip-asar", action="store_true", help="skip both asar candidates")
+    ap.add_argument("--skip-wrapper", action="store_true")
+    args = ap.parse_args()
+
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     manifest = {"version": version, "built_at": datetime.now(timezone.utc).isoformat(),
                 "artifacts": {}, "stock": {}, "rollback": {}}
-    if "--skip-wrapper" not in sys.argv:
-        wdir = ROOT / "archive/v1-wrapper"
+    if not args.skip_wrapper:
+        wdir = ROOT / "wrapper"
         run(["go", "build", "-trimpath", "-ldflags", f"-s -w -X main.wrapperVersion={version}",
              "-o", "fccompile_wrapper.exe", "."], wdir)
         exe = wdir / "fccompile_wrapper.exe"
-        manifest["artifacts"]["fccompile_wrapper"] = {"file": "archive/v1-wrapper/fccompile_wrapper.exe", "sha256": sha256(exe)}
+        manifest["artifacts"]["fccompile_wrapper"] = {
+            "file": "wrapper/fccompile_wrapper.exe", "sha256": sha256(exe)}
         print("wrapper:", manifest["artifacts"]["fccompile_wrapper"]["sha256"])
-    if "--skip-asar" not in sys.argv:
+    if not args.skip_asar:
         stock = find_stock_asar()
         manifest["stock"]["app_asar"] = {"file": stock.name, "sha256": sha256(stock)}
         adir = ROOT / "asar-patches"
         out = adir / "out-spec2" / "app.candidate.asar"
         run([sys.executable, "tools/build_asar.py", "--base", stock,
              "--exclude", "cache-server-v2", "--out", out], adir)
-        manifest["artifacts"]["app_asar_" + out.stem.replace("app.", "")] = {"file": "asar-patches/out-spec2/" + out.name, "sha256": sha256(out)}
-        print("asar candidate:", sha256(out))
-    real = RELEASE_DIR / "fccompile_external.real.exe"
+        manifest["artifacts"]["app_asar_candidate"] = {
+            "file": "asar-patches/out-spec2/app.candidate.asar", "sha256": sha256(out)}
+        print("asar candidate (specs):", manifest["artifacts"]["app_asar_candidate"]["sha256"])
+        ldir = ROOT / "asar-loader"
+        lout = ldir / "out" / "app.loader-dedupe.asar"
+        run([sys.executable, "tools/build_loader_proto.py", "--base", stock,
+             "--out", lout], ldir)
+        manifest["artifacts"]["app_asar_loader"] = {
+            "file": "asar-loader/out/app.loader-dedupe.asar", "sha256": sha256(lout)}
+        print("asar candidate (loader):", manifest["artifacts"]["app_asar_loader"]["sha256"])
+    release_dir = studio_dir() / "LocalData" / "Utilities" / "UGCLanguage" / "release"
+    real = release_dir / "fccompile_external.real.exe"
     if real.exists():
         manifest["stock"]["fccompile_real"] = {"file": real.name, "sha256": sha256(real)}
-    manifest["rollback"] = {"wrapper_park": "fccompile_external_v" + version.replace(".", "") + ".exe",
-                            "asar_stock_backup": "app.asar.stock-d3105967"}
+    manifest["rollback"] = {
+        "wrapper_park": "park live fccompile_external.exe before publish (see publish_live.py)",
+        "asar_stock_backup": stock.name if not args.skip_asar else "app.asar.stock-d3105967",
+        "loader_patchmods": "delete LocalData/Utilities/_patchmods to disable the loader",
+    }
     rel_dir = ROOT / "releases"
     rel_dir.mkdir(parents=True, exist_ok=True)
     rel_path = rel_dir / f"v{version}.json"
     rel_path.write_text(json.dumps(manifest, indent=2) + chr(10), encoding="utf-8")
     print("wrote", rel_path)
+
 
 if __name__ == "__main__":
     main()

@@ -11,7 +11,7 @@ agreement denominator. Pairing is order-based within each key12 group;
 count mismatches are reported as slack, not hidden.
 
 Usage:
-  python v2/tools/parity_report.py [--since 18:30:00] [--cache-root DIR]
+  python tools/parity_report.py [--since 18:30:00] [--cache-root DIR]
 """
 import argparse, json, pathlib, sys
 

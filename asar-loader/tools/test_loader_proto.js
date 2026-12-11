@@ -143,6 +143,83 @@ try {
     } finally { rec.restore(); cleanGlobals(); }
   }
 
+  // ---- (2c) renderer snippet: corrupt manifest -> stock, no throw --------
+  {
+    const dir = makeFixture(null, {}); tmpDirs.push(dir);
+    fs.writeFileSync(path.join(dir, "manifest.json"), "{not json");
+    const rec = installRecorderConsole();
+    try {
+      cleanGlobals();
+      evalSnippet(RENDERER_SNIPPET, dir, "renderer-loader.js");
+      const fakeWr = function () { return {}; }; fakeWr.m = {}; fakeWr.c = {};
+      globalThis.webpackChunkFE[0][2](fakeWr); // must not throw into entry code
+      ok("corrupt manifest: console.warn left stock", console.warn === rec.origWarn);
+      ok("corrupt manifest: log line reports unparseable manifest",
+        rec.calls.log.some(function (l) { return l.indexOf("manifest unparseable") >= 0; }));
+    } finally { rec.restore(); cleanGlobals(); }
+  }
+
+  // ---- (2d) renderer snippet: missing module file -> per-module fail-safe -
+  {
+    const dir = makeFixture(
+      { version: 1, stockPackage: "1.19.4689915", modules: [
+        { id: "warn-off", file: "modules/warn-off.js", contexts: ["renderer"] }
+      ] }, {});
+    tmpDirs.push(dir);
+    const rec = installRecorderConsole();
+    try {
+      cleanGlobals();
+      evalSnippet(RENDERER_SNIPPET, dir, "renderer-loader.js");
+      const fakeWr = function () { return {}; }; fakeWr.m = {}; fakeWr.c = {};
+      globalThis.webpackChunkFE[0][2](fakeWr); // must not throw
+      ok("missing module file: console.warn left stock", console.warn === rec.origWarn);
+      ok("missing module file: failure logged with module id",
+        rec.calls.log.some(function (l) { return l.indexOf("[patchmod] renderer: module warn-off failed") === 0; }));
+      ok("missing module file: module not marked loaded",
+        globalThis.__patchLoaderRendererV2.has("warn-off") === false);
+    } finally { rec.restore(); cleanGlobals(); }
+  }
+
+  // ---- (2e) renderer snippet: no manifest anywhere -> stock --------------
+  {
+    const dir = makeFixture(null, {}); tmpDirs.push(dir);
+    const rec = installRecorderConsole();
+    try {
+      cleanGlobals();
+      evalSnippet(RENDERER_SNIPPET, dir, "renderer-loader.js");
+      const fakeWr = function () { return {}; }; fakeWr.m = {}; fakeWr.c = {};
+      globalThis.webpackChunkFE[0][2](fakeWr); // must not throw
+      ok("no manifest: console.warn left stock", console.warn === rec.origWarn);
+      ok("no manifest: log line reports stock behavior",
+        rec.calls.log.some(function (l) { return l.indexOf("no _patchmods manifest found") >= 0; }));
+    } finally { rec.restore(); cleanGlobals(); }
+  }
+
+  // ---- (2f) renderer snippet: stockPackage mismatch is recorded, not gated
+  // Pinned current contract: snippets record manifest.stockPackage verbatim
+  // and still load modules; version gating happens at build/sync time
+  // (verify_anchors.py + sync_patchmods.py), not at runtime.
+  {
+    const dir = makeFixture(
+      { version: 1, stockPackage: "9.9.9-mismatch", modules: [
+        { id: "warn-off", file: "modules/warn-off.js", contexts: ["renderer"] }
+      ] }, {});
+    tmpDirs.push(dir);
+    fs.mkdirSync(path.join(dir, "modules"), { recursive: true });
+    fs.copyFileSync(REAL_WARN_OFF, path.join(dir, "modules", "warn-off.js"));
+    const rec = installRecorderConsole();
+    try {
+      cleanGlobals();
+      evalSnippet(RENDERER_SNIPPET, dir, "renderer-loader.js");
+      const fakeWr = function () { return {}; }; fakeWr.m = {}; fakeWr.c = {};
+      globalThis.webpackChunkFE[0][2](fakeWr);
+      ok("stockPackage mismatch: recorded verbatim on api",
+        globalThis.__patchLoaderRendererV2.stockPackage === "9.9.9-mismatch");
+      ok("stockPackage mismatch: module still loads (runtime does not gate)",
+        globalThis.__patchLoaderRendererV2.has("warn-off") === true);
+    } finally { rec.restore(); cleanGlobals(); }
+  }
+
   // ---- (3a) main snippet: real manifest (renderer-only module) -----------
   {
     const dir = makeFixture(null, {}); tmpDirs.push(dir); copyRealPatchmods(dir);

@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "built_at": "2026-12-11T16:03:46.483830+00:00",
+  "artifacts": {
+    "fccompile_wrapper": {
+      "file": "wrapper/fccompile_wrapper.exe",
+      "sha256": "552dc9899fff00c5125b159300b9320f38cace556b3f7cc4c5da3ccdafe7c028"
+    },
+    "app_asar_candidate": {
+      "file": "asar-patches/out-spec2/app.candidate.asar",
+      "sha256": "6add9c0361a280d2a6781af7a931eccfc3cee321e13665e854d6e57e9ae70a48"
+    },
+    "app_asar_loader": {
+      "file": "asar-loader/out/app.loader-dedupe.asar",
+      "sha256": "6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354"
+    }
+  },
+  "stock": {
+    "app_asar": {
+      "file": "app.asar",
+      "sha256": "d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc"
+    }
+  },
+  "rollback": {
+    "wrapper_park": "park live fccompile_external.exe before publish (see publish_live.py)",
+    "asar_stock_backup": "app.asar",
+    "loader_patchmods": "delete LocalData/Utilities/_patchmods to disable the loader"
+  }
+}

@@ -7,7 +7,7 @@ The original builder/specs are NOT modified by this script. Re-running it
 regenerates the spec deterministically from the readable snippet sources --
 edit snippets/*.js, re-run this, then re-run tools/verify_anchors.py.
 
-Anchors (design doc docs/audits/v2-asar-loader.md sections 4.2/4.3, Appendix B):
+Anchors (design doc docs/history/audits/v2-asar-loader.md sections 4.2/4.3, Appendix B):
   M1  background.js head:              (()=>{var __webpack_modules__={199:(e,t,n)=>{
   R1  js/editorview.fb057455.js head:  (()=>{var e={106:(e,t,a)=>{
 Each replacement prepends the loader snippet and keeps the original anchor

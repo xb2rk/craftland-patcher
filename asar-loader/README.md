@@ -1,15 +1,19 @@
-# v2 asar-loader — prototype (loader bootstrap + warn-off migration)
+# asar-loader — bootstrap loader cho app.asar (đường chính của asar v2)
 
-- Status: PROTOTYPE ONLY, contained in `v2/asar-loader/`. Nothing here was
-  installed into the live Craftland Studio (`app.asar` untouched), nothing was
-  built into `asar-patches/out-spec2`, no existing spec was modified, and
-  nothing was committed. The candidate asars (`out/app.loader-proto.asar`,
-  `out/app.loader-dedupe.asar` = candidate2, section 8) must never be copied
-  over the live `app.asar` without the separate live-trial gates in section 7
-  and the throwaway-copy trial in section 8.3. Candidate2 is byte-identical to
-  the proto candidate (loader-spec-only asar); `compile-dedupe` and `warn-off`
-  stay external in `_patchmods`.
-- Design source: `docs/audits/v2-asar-loader.md` (bootstrap anchors M1/R1,
+- Status: **production candidate, gated by live trial**. Loader này là đường
+  asar chính của v2 (`scripts/build_all.py` dựng ứng viên loader,
+  `scripts/publish_live.py --what loader|all` cài đặt). Ứng viên
+  `out/app.loader-dedupe.asar` (SHA `6a00bb76…`, tái tạo byte-for-byte từ
+  stock bằng `tools/build_loader_proto.py`) là asar chỉ chứa 2 bootstrap
+  snippet; `compile-dedupe` và `warn-off` là module ngoài trong
+  `_patchmods/`. Chỉ cài lên live sau khi qua cổng live-trial trong
+  `docs/V2-LIVE-TRIAL.md` (Trial 2: dedupe giảm spawn thật, GIF/HUD sạch,
+  test `DISABLE` + rollback). Fallback mọi lúc: spec asar
+  (`asar-patches/`) hoặc tắt loader bằng file `_patchmods/DISABLE`.
+- Thêm module mới = thêm file trong `modules/` (CommonJS
+  `module.exports = function(api)`) + một dòng trong `manifest.json` +
+  test trong `tools/` — không sửa snippet, không sửa spec.
+- Design source: `docs/history/audits/v2-asar-loader.md` (bootstrap anchors M1/R1,
   module contract, spec-by-spec disposition, spikes S1-S5).
 - Stock base: `resources/app.asar.stock-d3105967`, 69,823,197 bytes,
   SHA256 `d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc`,
@@ -19,7 +23,7 @@
 ## 1. Layout
 
 ```
-v2/asar-loader/
+asar-loader/
   manifest.json                  deployed-layout manifest (source of truth, section 2.1)
   modules/warn-off.js            migrated warn-off module (renderer, external plain JS)
   modules/compile-dedupe.js      compile coalesce/memoize module (renderer, external; docs/dedupe-binding-spike.md)
@@ -28,20 +32,19 @@ v2/asar-loader/
   specs/loader.spec.json         loader spec (same JSON format as asar-patches/specs/*.spec.json)
   tools/generate_loader_spec.py  snippets/*.js + anchors -> specs/loader.spec.json
   tools/verify_anchors.py        counts every loader find in CURRENT stock (target + global)
-  tools/build_loader_proto.py    adapted builder; writes out/app.loader-proto.asar
-  tools/verify_candidate.py      leaf diff + anchor-only proof + node --check from candidate
-  tools/test_loader_proto.js     behavioral tests (warn-off, both snippets, DISABLE, isolation)
+  tools/build_loader_proto.py    adapted builder; writes out/app.loader-dedupe.asar
+  tools/verify_candidate.py      unified candidate verifier (leaf diff + snippets verbatim + DISABLE/manifest strings + external-only markers + anchor-only proof + node --check)
+  tools/test_loader_proto.js     behavioral tests (warn-off, both snippets, DISABLE, isolation, fail-safe: corrupt/missing manifest, missing module, stockPackage recorded-not-gated)
   tools/test_compile_dedupe.js   compile-dedupe harness (S1-S9: coalesce/memo/regen/failure/DI binding/null sentinel)
   tools/sync_patchmods.py        sync manifest+modules to a _patchmods dest (dry-run default, --dest required, --apply to write, SHA256-verify)
-  tools/verify_candidate2.py     candidate2 verifier (leaf diff + snippets + DISABLE/manifest + external-only + node --check)
   out/app.loader-proto.asar      CANDIDATE (loader spec only; warn-off stays external)
   out/app.loader-dedupe.asar     CANDIDATE2 (loader spec only; dedupe+warn-off external; byte-identical to proto)
   out/extracted/                 patched leaves from the proto builder run (2 files)
   out/extracted-candidate2/      patched leaves from the candidate2 builder run (2 files)
   out/_verify_chunks/            patched leaves extracted from the proto candidate by its verifier
-  out/_verify_chunks-candidate2/ patched leaves extracted from candidate2 by verify_candidate2.py
+  out/_verify_chunks/ patched leaves extracted from candidate2 by verify_candidate.py
   out/verify-report.json         machine-readable proto verification report
-  out/verify-candidate2-report.json machine-readable candidate2 verification report
+  out/verify-report.json machine-readable candidate2 verification report
   staging/_patchmods/            synced test copy (sync_patchmods.py --dest staging/_patchmods --apply)
 ```
 
@@ -206,7 +209,7 @@ fallback. Stock success resolves `null` (`Ha.rW`), failures resolve
 `Error` objects, so `null` counts as success unless
 `options.successValues` pins exact values. Fail-safe: no host / no key
 / any error -> original behavior. The module is NOT in the asar:
-candidate2 is loader-spec-only, and `tools/verify_candidate2.py`
+candidate2 is loader-spec-only, and `tools/verify_candidate.py`
 scans every candidate leaf for `__patchmodDedupe`/`compile-dedupe`
 markers (absent). Harness: `node tools/test_compile_dedupe.js` (S1-S9).
 
@@ -235,7 +238,7 @@ node --check snippets/main-loader.js && node --check snippets/renderer-loader.js
 node tools/test_loader_proto.js
 node tools/test_compile_dedupe.js
 python tools/build_loader_proto.py --out out/app.loader-dedupe.asar --extracted-dir out/extracted-candidate2
-python tools/verify_candidate2.py
+python tools/verify_candidate.py
 python tools/sync_patchmods.py --dest staging/_patchmods
 python tools/sync_patchmods.py --dest staging/_patchmods --apply
 ```
@@ -279,13 +282,13 @@ Results with the current stock (`d3105967...`):
 - Candidate2: `out/app.loader-dedupe.asar`, 69,831,923 bytes, SHA256
   `6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354`
   (byte-identical to `out/app.loader-proto.asar`: same stock + same loader
-  spec; dedupe is external, not baked in). `tools/verify_candidate2.py`:
+  spec; dedupe is external, not baked in). `tools/verify_candidate.py`:
   11/11 checks pass - candidate2 `!=` stock; leaf diff exactly
   `background.js` + `js/editorview.fb057455.js`; both snippets verbatim in
   their leaves; DISABLE/manifest strings in both leaves; dedupe/warn-off
   markers absent from all 625 leaves; anchor-only re-apply proof;
   `node --check` exit 0 on both chunks extracted from candidate2
-  (`out/_verify_chunks-candidate2/`). Full record: `out/verify-candidate2-report.json`.
+  (`out/_verify_chunks/`). Full record: `out/verify-report.json`.
   The builder already supported `--out` (default proto path unchanged;
   `--extracted-dir out/extracted-candidate2` keeps proto `out/extracted/`
   intact), so no builder edit was needed.
@@ -429,7 +432,7 @@ are unchanged from the proto, candidate2 is byte-identical to
 ```powershell
 cd "D:\Craftland Projects\_patch-sources\v2\asar-loader"
 python tools/build_loader_proto.py --out out/app.loader-dedupe.asar --extracted-dir out/extracted-candidate2
-python tools/verify_candidate2.py
+python tools/verify_candidate.py
 python tools/verify_anchors.py
 node --check snippets/main-loader.js
 node --check snippets/renderer-loader.js
@@ -440,7 +443,7 @@ node tools/test_compile_dedupe.js
 ```
 
 Expected: build prints candidate SHA256 above and `PATCH BUILD OK`;
-`verify_candidate2.py` prints 11/11 PASS (candidate `!=` stock, leaf
+`verify_candidate.py` prints 11/11 PASS (candidate `!=` stock, leaf
 diff exactly the 2 leaves, both snippets verbatim, DISABLE/manifest
 strings present, dedupe/warn-off markers absent from all 625 leaves,
 anchor-only proof, `node --check` exit 0 on both chunks extracted

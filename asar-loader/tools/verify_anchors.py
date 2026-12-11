@@ -20,15 +20,36 @@ Exit 0 = all required anchors OK; exit 1 = a required anchor failed.
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import struct
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-DEFAULT_STOCK = pathlib.Path(
-    r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio\resources\app.asar.stock-d3105967"
-)
+
+def _default_stock():
+    """Locate the stock app.asar without hardcoding a user profile.
+
+    Order: $CRAFTLAND_STOCK_ASAR, then
+    $CRAFTLAND_STUDIO_DIR/resources/app.asar.stock-d3105967, then the
+    live resources/app.asar.
+    """
+    env = os.environ.get("CRAFTLAND_STOCK_ASAR")
+    if env:
+        return pathlib.Path(env)
+    studio = os.environ.get("CRAFTLAND_STUDIO_DIR") or str(
+        pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio"
+    )
+    res = pathlib.Path(studio) / "resources"
+    for name in ("app.asar.stock-d3105967", "app.asar"):
+        cand = res / name
+        if cand.exists():
+            return cand
+    return res / "app.asar.stock-d3105967"
+
+
+DEFAULT_STOCK = _default_stock()
 
 # Design-doc Appendix B anchors NOT used by the prototype spec (INFO only),
 # plus the original warn-off static find for migration context.

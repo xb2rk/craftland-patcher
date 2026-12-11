@@ -1,7 +1,7 @@
 """Sync _patchmods (manifest.json + modules/*.js) to a destination dir.
 
 Copies the deployed-layout files that live at the repo root of
-v2/asar-loader/ (manifest.json + modules/*.js, the files named by the
+asar-loader/ (manifest.json + modules/*.js, the files named by the
 manifest) into a destination _patchmods directory, then SHA256-verifies
 every copied file against its source.
 
@@ -9,13 +9,13 @@ Safety contract (prototype scope -- this script never touches the live
 Craftland Studio install unless explicitly told to):
   - --dest is REQUIRED. Running without it is an error (argparse exit 2).
     The intended test destination is the staging path
-    v2/asar-loader/staging/_patchmods/ (see README.md section 8).
+    asar-loader/staging/_patchmods/ (see README.md section 8).
   - Dry-run by default: without --apply the script prints the plan
     (source -> destination, bytes, SHA256, create/overwrite/unchanged)
     and writes NOTHING (it does not even create the destination dir).
   - --apply is required to write anything.
   - If the resolved destination is inside the live Studio install dir
-    (C:\\Users\\hoangtuan.ngo_ctv\\AppData\\Local\\Programs\\Craftland Studio),
+    ($CRAFTLAND_STUDIO_DIR, default %LOCALAPPDATA%\\Programs\\Craftland Studio),
     the script refuses to run at all unless --allow-live is given.
     --allow-live alone still does not write: --apply is still required.
   - Never deletes anything. Unknown files already in the destination
@@ -33,6 +33,7 @@ Usage:
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import sys
 
@@ -42,10 +43,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 
 LIVE_INSTALL = pathlib.Path(
-    r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio"
+    os.environ.get("CRAFTLAND_STUDIO_DIR")
+    or str(pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio")
 ).resolve()
 
-STAGING_HINT = "staging/_patchmods (under v2/asar-loader/)"
+STAGING_HINT = "staging/_patchmods (under asar-loader/)"
 
 
 def fail(msg):
@@ -75,7 +77,7 @@ def main():
     ap.add_argument("--dest", required=True,
                     help="destination _patchmods dir (required; test with: " + STAGING_HINT + ")")
     ap.add_argument("--source", default=str(ROOT),
-                    help="repo layout root holding manifest.json + modules/ (default: v2/asar-loader/)")
+                    help="repo layout root holding manifest.json + modules/ (default: asar-loader/)")
     ap.add_argument("--apply", action="store_true",
                     help="actually write files (without this flag: dry-run plan only, nothing written)")
     ap.add_argument("--allow-live", action="store_true",
