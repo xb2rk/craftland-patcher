@@ -4,15 +4,26 @@
 // (save-triggered), B (build-game), C (start-clients). A fires while the
 // editor is still regenerating editorGen (symbol bad/missing), so the
 // wrapper fields it as a full compile; B repeats the work. This module
-// wraps the host class prototype (module 26194 in current stock):
+// wraps the host class prototype:
 //   - awaits any in-flight GenerateEditorLib before spawning, and
 //   - coalesces concurrent identical calls + memoizes the last successful
 //     call for the same input key within the session.
 // Fail-safe: no host found / no key / any error -> original behavior.
-// Success detection is intentionally conservative: a resolved value that is
-// not an Error counts as success (stock returns Ha.rW sentinel on success
-// and Ha.zj on spawn failure; if the host module exposes the Ha enum via
-// options.successValues, exact matching is used instead).
+//
+// Binding (static spike, docs/dedupe-binding-spike.md): in current stock
+// webpack module 26194 (editorview entry module) exports NOTHING (no
+// a.d(t,{...})), so scanning its exports cannot find the host class. The
+// host (class AV inside 26194, methods CallCompiler/GenerateEditorLib) is
+// instantiated in 26194 during fz.Init and registered in the DI container
+// (module 32492, exports.V) under the token from module 95228 (j_, the
+// 71727 factory name "reserved.mod.ugclanguage"). Primary path therefore
+// resolves that DI singleton instance (immediately if already registered,
+// else via OnRegistered), patches its prototype, and keeps the old
+// exports scan only as a fallback for other stock/harness shapes.
+//
+// Success detection: stock CallCompiler resolves Ha.rW (= null, module
+// 89822) on exit-code 0 and Ha.zj / Ha.eo Error objects on failure, so
+// null counts as success unless options.successValues pins exact values.
 "use strict";
 function findHostClass(exportsObj) {
   if (!exportsObj || (typeof exportsObj !== "object" && typeof exportsObj !== "function")) return null;
@@ -29,7 +40,7 @@ function findHostClass(exportsObj) {
 function isSuccessResult(res, successValues) {
   if (res instanceof Error) return false;
   if (Array.isArray(successValues) && successValues.length) return successValues.indexOf(res) >= 0;
-  return res !== undefined && res !== null;
+  return res === null || res !== undefined;
 }
 function defaultKey(self, api) {
   try {
@@ -57,14 +68,32 @@ module.exports = function (api) {
     for (var m of ms) { if (m && m.id === "compile-dedupe") { opts = m.options || {}; break; } }
   } catch (_) {}
   var hostModuleId = typeof opts.hostModuleId === "number" ? opts.hostModuleId : 26194;
+  var diModuleId = typeof opts.diModuleId === "number" ? opts.diModuleId : 32492;
+  var tokenModuleId = typeof opts.tokenModuleId === "number" ? opts.tokenModuleId : 95228;
+  var tokenFactoryModuleId = typeof opts.tokenFactoryModuleId === "number" ? opts.tokenFactoryModuleId : 71727;
+  var tokenName = typeof opts.tokenName === "string" ? opts.tokenName : "reserved.mod.ugclanguage";
+  var whenTimeoutMs = typeof opts.whenTimeoutMs === "number" ? opts.whenTimeoutMs : 8000;
   var successValues = Array.isArray(opts.successValues) ? opts.successValues : null;
-  var install = function (exportsObj) {
+  var installed = false;
+  var diArmed = false;
+  // Webpack require() creates a cache entry before looking the factory up
+  // and throws if it is absent (poisoning later requires), so in the real
+  // loader only require() a module whose factory is already in wr.m. The
+  // harness stub has no wr, where plain requireModule is the only signal.
+  function hasFactory(id) {
     try {
-      var HostClass = findHostClass(exportsObj);
-      if (!HostClass) return false;
-      var proto = HostClass.prototype;
+      if (api.wr && api.wr.m) return !!api.wr.m[id];
+    } catch (_) {}
+    return true;
+  }
+  function safeRequire(id) {
+    if (!hasFactory(id)) return null;
+    return api.requireModule(id);
+  }
+  function installOnProto(proto, via) {
+    try {
       if (!proto || typeof proto.CallCompiler !== "function") return false;
-      if (proto.CallCompiler.__patchmodDedupe) return true;
+      if (proto.CallCompiler.__patchmodDedupe) { installed = true; return true; }
       var origCall = proto.CallCompiler;
       var origGen = typeof proto.GenerateEditorLib === "function" ? proto.GenerateEditorLib : null;
       var inflight = null;
@@ -102,18 +131,96 @@ module.exports = function (api) {
         finally { if (inflight && inflight.promise === tracked) inflight = null; }
       };
       proto.CallCompiler.__patchmodDedupe = true;
+      installed = true;
       if (typeof api.mark === "function") api.mark("compile-dedupe");
-      if (api.log) api.log("compile-dedupe", "installed hostModule=" + hostModuleId);
+      if (api.log) api.log("compile-dedupe", "installed via=" + via + " hostModule=" + hostModuleId);
       return true;
     } catch (_) { return false; }
-  };
-  var done = false;
-  try {
-    if (typeof api.requireModule === "function") {
-      try { done = install(api.requireModule(hostModuleId)); } catch (_) {}
+  }
+  function installFromInstance(inst) {
+    try {
+      if (!inst || (typeof inst !== "object" && typeof inst !== "function")) return false;
+      return installOnProto(Object.getPrototypeOf(inst), "di-instance");
+    } catch (_) { return false; }
+  }
+  function installFromExports(exp) {
+    var HostClass = findHostClass(exp);
+    if (!HostClass) return false;
+    return installOnProto(HostClass.prototype, "exports-scan");
+  }
+  // Primary binding: DI container (32492.V) + ugclanguage token (95228.j_).
+  // Returns true when installed now or armed on OnRegistered for the
+  // registration that happens during module 26194 execution (fz.Init).
+  function tryDI() {
+    if (installed || diArmed) return true;
+    var container = null;
+    var token = null;
+    try {
+      var diExp = safeRequire(diModuleId);
+      container = diExp && diExp.V;
+    } catch (_) { return false; }
+    if (!container || typeof container.Get !== "function") return false;
+    try {
+      var tokExp = safeRequire(tokenModuleId);
+      token = tokExp && tokExp.j_;
+    } catch (_) {}
+    if (token === undefined || token === null) {
+      try {
+        var fExp = safeRequire(tokenFactoryModuleId);
+        if (fExp && typeof fExp.f === "function") token = fExp.f(tokenName);
+      } catch (_) {}
     }
-  } catch (_) {}
-  if (!done && typeof api.whenModule === "function") {
-    api.whenModule(hostModuleId, function (exp) { install(exp); }, 8000);
+    if (token === undefined || token === null) return false;
+    try {
+      if (installFromInstance(container.Get(token))) return true;
+    } catch (_) {}
+    try {
+      var reg = container.OnRegistered;
+      if (reg && typeof reg.Listen === "function") {
+        diArmed = true;
+        reg.Listen(function (tok) {
+          try {
+            if (tok !== undefined && tok !== null && tok !== token) {
+              try { if (String(tok) !== String(token)) return; } catch (_) { return; }
+            }
+            installFromInstance(container.Get(token));
+          } catch (_) {}
+        });
+        return true;
+      }
+    } catch (_) { diArmed = false; }
+    return false;
+  }
+  function scheduleExports() {
+    if (typeof api.whenModule !== "function") return;
+    try {
+      api.whenModule(hostModuleId, function (exp) {
+        if (installed || diArmed) return;
+        if (tryDI()) return;
+        installFromExports(exp);
+      }, whenTimeoutMs);
+    } catch (_) {}
+  }
+  var done = false;
+  try { done = tryDI(); } catch (_) {}
+  if (!done) {
+    var diPending = false;
+    try { diPending = !!(api.wr && api.wr.m && !api.wr.m[diModuleId]); } catch (_) {}
+    if (diPending) {
+      // DI factory not merged yet: wait for it instead of requiring 26194
+      // (executing the entry module early, out of order) as a fallback.
+      if (typeof api.whenModule === "function") {
+        try {
+          api.whenModule(diModuleId, function () {
+            if (!tryDI()) scheduleExports();
+          }, whenTimeoutMs);
+        } catch (_) {}
+      }
+    } else {
+      try {
+        if (typeof api.requireModule === "function") done = installFromExports(safeRequire(hostModuleId));
+      } catch (_) {}
+      if (!done) scheduleExports();
+    }
   }
 };

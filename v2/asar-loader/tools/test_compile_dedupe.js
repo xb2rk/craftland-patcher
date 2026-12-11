@@ -55,6 +55,82 @@ const h = new Host();
   currentKey = "k5"; h.calls = 0;
   await h.CallCompiler();
   check("S6 single-wrap calls=1", h.calls === 1);
+  // S7 DI-shaped host, instance pre-registered; 26194 exports {} (real
+  // stock shape: module 26194 has no a.d exports). Patch must come from
+  // the DI instance prototype (32492.V.Get(95228.j_)), not exports scan.
+  function makeDiApi(HostClass, mode) {
+    const token = function () {};
+    token.toString = () => "reserved.mod.ugclanguage";
+    const listeners = [];
+    const mods = new Map();
+    const container = {
+      Get: (tok) => mods.get(tok),
+      Register: (tok, inst) => { if (!mods.has(tok)) { mods.set(tok, inst); listeners.slice().forEach(fn => fn(tok)); } },
+      OnRegistered: { Listen: (fn) => { listeners.push(fn); } },
+    };
+    const marked2 = new Set();
+    const inst = new HostClass();
+    const api2 = {
+      ctx: "renderer",
+      has: (id) => marked2.has(id),
+      mark: (id) => marked2.add(id),
+      log: () => {},
+      manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "di-key" } }] },
+      requireModule: (id) => {
+        if (id === 32492) return { V: container };
+        if (id === 95228) return { j_: token };
+        if (id === 71727) return { f: (name) => (name === "reserved.mod.ugclanguage" ? token : function () {}) };
+        if (id === 26194) return {};
+        throw new Error("bad id " + id);
+      },
+      whenModule: () => false,
+    };
+    if (mode === "pre") container.Register(token, inst);
+    return { api: api2, container, token, inst };
+  }
+  class HostDI1 { constructor() { this.calls = 0; } async CallCompiler() { this.calls++; await new Promise(r => setTimeout(r, 10)); return "OK"; } }
+  class HostDI2 { constructor() { this.calls = 0; } async CallCompiler() { this.calls++; await new Promise(r => setTimeout(r, 10)); return "OK"; } }
+  async function diCoalesceCheck(name, h) {
+    const rs = await Promise.all([h.CallCompiler(), h.CallCompiler()]);
+    const r2 = await h.CallCompiler();
+    check(name, h.calls === 1 && rs.every(r => r === "OK") && r2 === "OK");
+  }
+  {
+    const d = makeDiApi(HostDI1, "pre");
+    mod(d.api);
+    await diCoalesceCheck("S7 DI-pre-registered calls=1", d.inst);
+  }
+  // S8 registration AFTER module load (capture-time shape: instance is
+  // registered during 26194 execution, after the loader callback ran):
+  // nothing patched until container.Register fires OnRegistered.
+  {
+    const d = makeDiApi(HostDI2, "post");
+    mod(d.api);
+    check("S8 DI-not-yet-registered no-patch", !HostDI2.prototype.CallCompiler.__patchmodDedupe);
+    d.container.Register(d.token, d.inst);
+    check("S8 DI-registered-via-OnRegistered patch", !!HostDI2.prototype.CallCompiler.__patchmodDedupe);
+    await diCoalesceCheck("S8 DI-deferred calls=1", d.inst);
+  }
+  // S9 stock success sentinel is null (Ha.rW=null; failures are Error
+  // objects): a null result must memoize like any other success.
+  class HostNull { constructor() { this.calls = 0; } async CallCompiler() { this.calls++; return null; } }
+  {
+    const marked3 = new Set();
+    const api3 = {
+      ctx: "renderer",
+      has: (id) => marked3.has(id),
+      mark: (id) => marked3.add(id),
+      log: () => {},
+      manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "null-key" } }] },
+      requireModule: (id) => { if (id !== 26194) throw new Error("bad id"); return { Host: HostNull }; },
+      whenModule: () => false,
+    };
+    mod(api3);
+    const hn = new HostNull();
+    const a1 = await hn.CallCompiler();
+    const a2 = await hn.CallCompiler();
+    check("S9 null-success memo calls=1", hn.calls === 1 && a1 === null && a2 === null);
+  }
   if (failures.length) { console.error("HARNESS FAILURES: " + failures.join(", ")); process.exit(1); }
   console.log("HARNESS-DEDUPE DONE");
 })().catch(e => { console.error("HARNESS FAIL", e); process.exit(1); });
