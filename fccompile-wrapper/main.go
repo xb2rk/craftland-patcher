@@ -549,9 +549,23 @@ func snapSymbolServeOK(snapBad, metaBad, curBad, sameGen, wouldRemap bool) bool 
 // mtimes, which keep moving while the editor finishes regeneration.
 func waitGoodSymbol(egenAbs string, timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
+	start := time.Now()
+	stable := 0
+	prevSig := ""
 	for {
 		if !symbolBad(egenAbs) {
 			return true
+		}
+		sig := egenSignature(egenAbs)
+		if sig != "" && sig == prevSig {
+			stable++
+		} else {
+			stable = 0
+		}
+		prevSig = sig
+		// Bad but completely stable for >=2s: semantic, not transient - stop early.
+		if stable >= 8 && time.Since(start) >= 3*time.Second {
+			return false
 		}
 		if time.Now().After(deadline) {
 			return false
@@ -560,24 +574,29 @@ func waitGoodSymbol(egenAbs string, timeout time.Duration) bool {
 	}
 }
 
+// egenSignature fingerprints the editorGen file set (names, sizes, mtimes).
+func egenSignature(egenAbs string) string {
+	entries, err := os.ReadDir(egenAbs)
+	if err != nil {
+		return ""
+	}
+	var parts []string
+	for _, e := range entries {
+		if strings.HasSuffix(strings.ToLower(e.Name()), ".fcc") || strings.EqualFold(e.Name(), editorGenSymbolName) {
+			if info, err2 := e.Info(); err2 == nil {
+				parts = append(parts, fmt.Sprintf("%s:%d:%d", e.Name(), info.Size(), info.ModTime().UnixNano()))
+			}
+		}
+	}
+	return strings.Join(parts, ";")
+}
+
 // waitStableEgen waits until the editorGen .fcc set stops changing (or timeout) so prepRoot copies a settled generation.
 func waitStableEgen(egenAbs string) {
 	deadline := time.Now().Add(waitStableEgenTimeout)
 	prev := ""
 	for {
-		sig := ""
-		entries, err := os.ReadDir(egenAbs)
-		if err == nil {
-			var parts []string
-			for _, e := range entries {
-				if strings.HasSuffix(strings.ToLower(e.Name()), ".fcc") || strings.EqualFold(e.Name(), editorGenSymbolName) {
-					if info, err2 := e.Info(); err2 == nil {
-						parts = append(parts, fmt.Sprintf("%s:%d:%d", e.Name(), info.Size(), info.ModTime().UnixNano()))
-					}
-				}
-			}
-			sig = strings.Join(parts, ";")
-		}
+		sig := egenSignature(egenAbs)
 		if sig != "" && sig == prev {
 			return
 		}

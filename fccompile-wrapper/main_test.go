@@ -372,3 +372,20 @@ func TestRegFingerprintSkeleton(t *testing.T) {
 		t.Fatal("member rename must hash differ")
 	}
 }
+
+// TestWaitGoodSymbolEarlyExit: a permanently bad but stable symbol returns
+// false well before the timeout instead of burning the whole budget.
+func TestWaitGoodSymbolEarlyExit(t *testing.T) {
+	dir := t.TempDir()
+	bad := "not json"
+	if err := os.WriteFile(filepath.Join(dir, editorGenSymbolName), []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if waitGoodSymbol(dir, 20*time.Second) {
+		t.Fatal("stable bad symbol must not become good")
+	}
+	if time.Since(start) > 6*time.Second {
+		t.Fatal("early exit too slow: " + time.Since(start).String())
+	}
+}

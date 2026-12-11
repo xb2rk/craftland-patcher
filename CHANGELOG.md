@@ -1,4 +1,8 @@
 # Changelog
+## v1.0.19 (2026-12-11)
+
+- waitGoodSymbol exits early when the editorGen signature is stable for >=2s while still bad (semantic bad, not transient): saves burning the full 20s budget on hopeless spawns. egenSignature helper extracted and reused by waitStableEgen.
+
 ## v1.0.18 (2026-12-11)
 
 - Entry symbol wait raised 6s -> 20s: editor regenerates editorGen for ~10-20s after UI save; waiting for completion turns the save-triggered spawn into a HIT instead of a full compile.

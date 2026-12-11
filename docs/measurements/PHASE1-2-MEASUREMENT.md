@@ -544,3 +544,10 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Fix 1.0.18: entry waitGoodSymbol budget 6s -> 20s (only paid when symbol is bad at entry; good-symbol spawns unchanged). Expected: spawn A waits for regeneration then HITs (~regen time + 1s) instead of full compile.
 - Pending live check: PVZ UI text save -> spawn A verdict HIT (ms ~ regen wait + 1s) instead of full-stored.
 
+## 51. 1.0.18 verified live (entry-wait HIT); adaptive symbol wait (1.0.19) (2026-12-11)
+
+- PVZ spawn 17:30:52 (first under 1.0.18, right after UI save): HIT ms=11058 (FE pair 11.2s) - entry waitGoodSymbol(20s) caught editorGen regeneration completion, then HIT-served. No full compile. Subsequent spawns HIT ~1s.
+- Remaining perceived cost on save-triggered spawn = editor regeneration time itself (~10s for PVZ), which no wrapper wait strategy can remove; editor-side await-regen-before-spawn is the v2 loader candidate.
+- 1.0.19: waitGoodSymbol early-exits when egen signature is stable >=2s while still bad (semantic bad), instead of burning the full budget; egenSignature extracted and shared with waitStableEgen. TestWaitGoodSymbolEarlyExit added.
+- SHA 32B0648D...
+
