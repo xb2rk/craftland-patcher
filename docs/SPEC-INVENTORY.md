@@ -197,7 +197,8 @@ Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement
   - Neo x1: [t&&this.saveResoucePackage(e[1],i)}}}addCustomRsource]
     Thay bang: [t&&await this.saveResoucePackage(e[1],i)}}}addCustomRsource]
   - Neo x1: [}]); //# sourceMappingURL=common~EGD.b50e4727.js.map]
-    Thay bang: [}]); //# sourceMappingURL=common~EGD.b50e4727.js.map]
+    Thay bang: [}]);
+ //# sourceMappingURL=common~EGD.b50e4727.js.map]
 - Tong replacement: 12
 
 ## warn-off
@@ -219,4 +220,4 @@ Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement
 - cache-ram.spec.json: Cache-server RAM cache (TTL 60s, Cache-only)
 - cache-server.spec.json: background.js: RAM cache __cc TTL 60s + immutable header; exclude /ld/ /cache/ /temp/ /packages/ from RAM, /atlas/ from immutable
 - server-tuning.spec.json: Cache-server keep-alive timeouts (avoid connection churn between bursts)
-
+- pvr-parallel.spec.json (moved 2026-12-11 evening): parallel per-platform PVR crunch races on the shared H0 encoder, corrupting atlas PVR output (GIF atlas renders white in game). Removed from active builds; see measurement section 53.
