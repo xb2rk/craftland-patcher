@@ -1,4 +1,8 @@
 # Changelog
+## v1.0.16 (2026-12-11)
+
+- RegHash symbol component is now canonical: JSON-parsed, suffix-normalized, arrays sorted by canonical form, marshaled with sorted keys. Editor-format vs compiler-format symbol serializations of identical content now match (PVZ was gate-blocked on every spawn by serializer flip-flop). One transition full compile per project to re-baseline canonical hashes.
+
 ## v1.0.15 (2026-12-11)
 
 - Per-project cache locks (locks/<cwd-hash>.lock) replace the single global lock: projects compile in parallel, same project stays serialized. Heartbeat-refreshed locks; orphan reclaim after 60s of no heartbeat (was 10min stale on a global lock - caused a multi-minute apparent hang today).

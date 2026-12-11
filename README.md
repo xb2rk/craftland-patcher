@@ -7,7 +7,7 @@ trong Temp/opencode/craftland-perf nhưng Temp có thể bị dọn; mọi sửa
 
 | Artifact | File live | SHA256 | Nguồn tái tạo |
 |---|---|---|---|
-| fccompile wrapper 1.0.15 | resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | 9706ee5ba38a3dcab7248c900adae0a382077619ca2d19f84635317f12c74210 | fccompile-wrapper/ (go build -X main.wrapperVersion=1.0.8) |
+| fccompile wrapper 1.0.16 | resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | d5e2f0e539e4295b495b0456328fd6123ea3df6cbd063db63b42da314598d92e | fccompile-wrapper/ (go build -X main.wrapperVersion=1.0.8) |
 | app.asar final12 | resources/app.asar | da7047006393539fc7036f52d11da18f9308d1de0fc445ec2a5778b0d81522e1 | asar-patches/tools/build_asar.py + specs/*.spec.json (loại cache-server-v2) |
 | app.asar stock (backup rollback) | resources/app.asar.stock-d3105967 | d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc | - |
 | fccompile_external.real.exe (compiler thật) | release/fccompile_external.real.exe | a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970 | - |

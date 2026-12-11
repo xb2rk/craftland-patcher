@@ -522,3 +522,10 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Tests: TestLockNameForCwd, TestAcquireCacheLockStaleAndHeartbeat (orphan reclaim, heartbeat freshness, release removes). go vet/test + sandbox stability pass.
 - Note: a wrapper process already running keeps its old binary/lock behavior until it exits; swaps take effect from the next spawn.
 
+## 48. PVZ reggate loop: editor-vs-compiler symbol serialization -> canonical symbol hash (1.0.16) (2026-12-11)
+
+- PVZ under reg3 (1.0.13-1.0.15): every spawn gate-blocked hit:reggate,merge:reggate (~27-78s full compiles), never HIT. DigAPet HITs intermittently (its editor/compiler serializations happen to match).
+- Mechanism: meta RegHash is computed AFTER compile from the compiler-written EditorGenSymbol.json; the next spawn computes it from the editor-written regeneration. Raw byte hashes of the two serializations differ (key order / array order / whitespace) despite identical semantic content (verified: canonical forms equal, raw snapshot-vs-current equal only within same writer lineage).
+- Fix: symbolCanonicalHash - suffix-normalize, JSON-parse, recursively sort arrays by canonical element form (maps sorted by Go marshal), hash the canonical bytes. Parse failure falls back to raw normalized bytes. TestRegFingerprintCanonical pins reorder-equality and content-change inequality.
+- Expected: one transition full compile per project (canonical hash differs from stored raw hash), then stable HITs across editor/compiler serialization flip-flop. Spawn pairs after transition are the verification (PVZ next two Runs).
+
