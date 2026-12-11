@@ -1,10 +1,14 @@
 """Build v2 release artifacts (wrapper + asar candidates) and write releases/<version>.json.
 
 Artifacts:
-  - wrapper/fccompile_wrapper.exe        (Go, from wrapper/)
-  - asar-patches/out-spec2/app.candidate.asar  (spec patches, cache-server-v2 excluded)
+  - wrapper/fccompile_wrapper.exe        (Go, from wrapper/; --mode baked in)
+  - asar-patches/out-spec2/app.candidate.asar  (COMBINED: loader bootstrap spec
+                                                + all static specs, cache-server-v2
+                                                excluded -- the production asar)
   - asar-loader/out/app.loader-dedupe.asar     (loader bootstrap spec only;
-                                                behavior modules stay external in _patchmods)
+                                                trial/comparison artifact.
+                                                Behavior modules stay external
+                                                in _patchmods)
 
 Studio location: $CRAFTLAND_STUDIO_DIR or %LOCALAPPDATA%\\Programs\\Craftland Studio.
 Stock asar: $CRAFTLAND_STOCK_ASAR, else app.asar.stock-d3105967, else live app.asar
@@ -15,6 +19,7 @@ import hashlib
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -57,6 +62,28 @@ def find_stock_asar():
                      "set CRAFTLAND_STOCK_ASAR or CRAFTLAND_STUDIO_DIR; see docs/UPDATE-STUDIO.md")
 
 
+def stage_combined_specs():
+    """Stage specs-dir for the combined candidate: static specs + loader spec.
+
+    Copies asar-patches/specs/*.json (top level only; superseded/ stays
+    out) plus asar-loader/specs/loader.spec.json into
+    asar-patches/out-spec2/_specs (cleared first). Returns the staging
+    dir path as a string. Imported by verify_all.py so the gate builds
+    exactly what build_all.py ships.
+    """
+    staging = ROOT / "asar-patches" / "out-spec2" / "_specs"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    for spec in sorted((ROOT / "asar-patches" / "specs").glob("*.json")):
+        shutil.copy2(spec, staging / spec.name)
+    loader_spec = ROOT / "asar-loader" / "specs" / "loader.spec.json"
+    if not loader_spec.exists():
+        raise SystemExit(f"loader spec not found: {loader_spec} (run generate_loader_spec.py)")
+    shutil.copy2(loader_spec, staging / "loader.spec.json")
+    return str(staging)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--skip-asar", action="store_true", help="skip both asar candidates")
@@ -89,11 +116,20 @@ def main():
         manifest["stock"]["app_asar"] = {"file": stock.name, "sha256": sha256(stock)}
         adir = ROOT / "asar-patches"
         out = adir / "out-spec2" / "app.candidate.asar"
+        # Combined production candidate: static specs (incl. the warn-off
+        # spec, which is the only layer that can suppress FE-file log
+        # lines) + the loader bootstrap spec in ONE asar. Behavior
+        # modules (compile-dedupe, warn-off console filter) stay external
+        # in _patchmods. The pure loader-only candidate below is kept as
+        # a trial/comparison artifact (app_asar_loader).
+        staging = stage_combined_specs()
         run([sys.executable, "tools/build_asar.py", "--base", stock,
+             "--specs-dir", staging,
              "--exclude", "cache-server-v2", "--out", out], adir)
         manifest["artifacts"]["app_asar_candidate"] = {
             "file": "asar-patches/out-spec2/app.candidate.asar", "sha256": sha256(out)}
-        print("asar candidate (specs):", manifest["artifacts"]["app_asar_candidate"]["sha256"])
+        print("asar candidate (loader+specs):",
+              manifest["artifacts"]["app_asar_candidate"]["sha256"])
         ldir = ROOT / "asar-loader"
         lout = ldir / "out" / "app.loader-dedupe.asar"
         run([sys.executable, "tools/build_loader_proto.py", "--base", stock,

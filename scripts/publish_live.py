@@ -107,13 +107,12 @@ def main():
             print(" wrapper installed:", sha256(target))
 
     if args.what in ("asar", "loader", "all"):
-        # 'all' publishes the loader pair; 'asar' publishes the spec candidate.
-        if args.what == "asar":
-            key, src = "app_asar_candidate", ROOT / "asar-patches" / "out-spec2" / "app.candidate.asar"
-            label = "asar (specs)"
-        else:
-            key, src = "app_asar_loader", ROOT / "asar-loader" / "out" / "app.loader-dedupe.asar"
-            label = "asar (loader)"
+        # Both modes install the COMBINED production candidate (loader
+        # bootstrap + static specs in one asar). '--what loader'/'all'
+        # additionally syncs the external _patchmods behavior modules;
+        # '--what asar' installs the same combined file without syncing.
+        key, src = "app_asar_candidate", ROOT / "asar-patches" / "out-spec2" / "app.candidate.asar"
+        label = "asar (loader+specs)" if args.what != "asar" else "asar (combined)"
         want = checked(key, src)
         target = studio / "resources" / "app.asar"
         if running("Craftland Studio.exe"):

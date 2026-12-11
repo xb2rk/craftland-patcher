@@ -92,6 +92,14 @@ try {
       ok("warn-off passes other warns through with return value", retPass === "orig-warn-ret" && rec.calls.warn.length === 1 && rec.calls.warn[0][1] === 42);
       console.warn("Send UpdateResourceByData to Unity!");
       ok("warn-off does not over-drop near-miss strings", rec.calls.warn.length === 2);
+      // FE-rewrapped form (live-verified 2026-12-12): FE Init captures this
+      // wrapper as its passthrough and parseLog re-invokes it as
+      // ("WARNING:", ...originalArgs). The prefixed exact form must drop;
+      // the prefixed near-miss must still pass through.
+      console.warn("WARNING:", "Send UpdateResourceByData to Unity", "x");
+      ok("warn-off drops FE-prefixed WARNING: form", rec.calls.warn.length === 2);
+      console.warn("WARNING:", "Send UpdateResourceByData to Unity!", "x");
+      ok("warn-off passes FE-prefixed near-miss", rec.calls.warn.length === 3);
       const wrappedOnce = console.warn;
       warnOff(api); // second call: has() guard + brand check
       ok("warn-off second install is a no-op (same wrapper)", console.warn === wrappedOnce);

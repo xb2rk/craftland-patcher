@@ -110,8 +110,16 @@ def main():
                 akey, expected = manifest_asar_artifact(
                     json.loads(man_path.read_text(encoding="utf-8")))
             adir = ROOT / "asar-patches"
+            # Build the same COMBINED candidate build_all.py ships
+            # (static specs + loader spec) so the manifest hash compare
+            # below is against app_asar_candidate.
+            sys.path.insert(0, str(ROOT / "scripts"))
+            import build_all as _ba  # noqa: E402
+
+            staging = _ba.stage_combined_specs()
             ok = step("build asar (verify)", [sys.executable, "tools/build_asar.py",
                                               "--base", stock,
+                                              "--specs-dir", staging,
                                               "--exclude", "cache-server-v2",
                                               "--out", "out-spec2/app.verify.asar"], adir)
             if ok and expected:
