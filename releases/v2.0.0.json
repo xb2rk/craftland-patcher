@@ -1,11 +1,11 @@
 {
   "version": "2.0.0",
-  "built_at": "2026-12-11T17:09:06.967512+00:00",
+  "built_at": "2026-12-11T17:19:31.641638+00:00",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "wrapper/fccompile_wrapper.exe",
-      "sha256": "9118bd3e026ec195c347a7961cd42c08aa1466eb3ca20b93c343302ea90f6e02",
-      "mode": "shadow"
+      "sha256": "ba6311408a03a209ee4f29288c24b8851480aa5b2aacf6325820a38ea36b0565",
+      "mode": "serve"
     },
     "app_asar_candidate": {
       "file": "asar-patches/out-spec2/app.candidate.asar",
