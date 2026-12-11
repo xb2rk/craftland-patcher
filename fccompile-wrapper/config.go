@@ -13,6 +13,7 @@ const (
 	envWrapperDebug = "FCC_WRAPPER_DEBUG"
 	envStubServe    = "FCC_STUB_SERVE"
 	envStubShadow   = "FCC_STUB_SHADOW"
+	envCacheDir     = "FCC_CACHE_DIR"
 )
 
 const (

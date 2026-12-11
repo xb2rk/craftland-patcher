@@ -845,7 +845,9 @@ func run() int {
 	hashes, hashesComplete := fileHashes(cwd, inDirs)
 	key := computeKey(cwd, args, hashes)
 	cacheRoot := filepath.Join(exeDir, cacheFallbackDirName)
-	if d, err := os.UserCacheDir(); err == nil && d != "" {
+	if cd := os.Getenv(envCacheDir); filepath.IsAbs(cd) {
+		cacheRoot = cd
+	} else if d, err := os.UserCacheDir(); err == nil && d != "" {
 		cacheRoot = filepath.Join(d, cacheDirName)
 	}
 	_ = os.MkdirAll(cacheRoot, 0o755)
