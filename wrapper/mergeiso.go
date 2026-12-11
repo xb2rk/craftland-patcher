@@ -13,7 +13,7 @@ import (
 // mergeiso: previous-space merge-serve orchestration — tryMergeServe
 // (pre-gates P1-P10, stub attempt, isolated compile) and mergeFromIso
 // (post gates, with its manifest-rewrite phase extracted to manifestphase.go).
-// Ported from fccompile-wrapper/serve.go (v1) per
+// Ported from wrapper/serve.go (v1) per
 // docs/audits/v2-wrapper-design.md section 1.1 (mergeiso.go role) and
 // section 2.2 (P-MERGE-PRE / P-ISO / P-MERGE-POST); mechanically split
 // out of merge.go with bodies v1-verbatim. Gate order, verdict strings

@@ -234,11 +234,6 @@ func discover(args []string, cwd, exeDir string) Invocation {
 	return inv
 }
 
-// parseInvocation is an alias for discover.
-func parseInvocation(args []string, cwd, exeDir string) Invocation {
-	return discover(args, cwd, exeDir)
-}
-
 // discoverCurrent parses the live process arguments.
 func discoverCurrent() Invocation {
 	cwd, _ := os.Getwd()

@@ -22,7 +22,7 @@ func shortenHeartbeatForTest(t *testing.T, d time.Duration) {
 }
 
 // lockTiming constants must stay byte-identical to v1
-// (fccompile-wrapper/config.go v1.0.15): 240s wait, 60s stale age.
+// (wrapper/config.go v1.0.15): 240s wait, 60s stale age.
 func TestLockTimingConstantsMatchV1(t *testing.T) {
 	if lockWaitTimeout != 240*time.Second {
 		t.Fatalf("lockWaitTimeout = %v, want 240s (v1)", lockWaitTimeout)

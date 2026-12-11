@@ -12,7 +12,7 @@ import (
 // manifestSD, graphID2Path, importedGIDs, closureBFS, setsEqualAny,
 // findBlobKind, hasUnknownFields and the canonical assembly indexes
 // (enumIndexByName, propNameIndex, propIndexByID, eventIndexByID).
-// Ported from fccompile-wrapper/serve.go (v1) per
+// Ported from wrapper/serve.go (v1) per
 // docs/audits/v2-wrapper-design.md sections 1.1/2.2; mechanically split
 // out of merge.go with bodies v1-verbatim (behavior-preserving). The
 // manifest rewrite phase of mergeFromIso stays inline in mergeiso.go:

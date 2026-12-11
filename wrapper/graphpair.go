@@ -1,6 +1,6 @@
 // graphpair: paired-walk ID mapping (collectPairs) and iso->prev graph
 // transform (transformGraph) for merge-serve. Ported from
-// fccompile-wrapper/merge.go (v1) per docs/audits/v2-wrapper-design.md
+// wrapper/merge.go (v1) per docs/audits/v2-wrapper-design.md
 // section 1.1 (graphpair.go); bodies are v1-verbatim (including the inline
 // field-17 replication-space logic, kept identical to v1 rather than
 // unified, so collect/transform stay symmetric by construction).

@@ -58,7 +58,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 		}
 	}
 	stageRoot := t.TempDir()
-	wrapperExe := filepath.Join(stageRoot, "fccompile-wrapper-v2.exe")
+	wrapperExe := filepath.Join(stageRoot, "fccompile-wrapper.exe")
 	build := exec.Command("go", "build", "-o", wrapperExe, ".")
 	build.Dir = wd
 	if out, berr := build.CombinedOutput(); berr != nil {

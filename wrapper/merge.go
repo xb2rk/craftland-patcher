@@ -12,7 +12,7 @@ import (
 
 // merge: remaining merge-gate helpers — mergeEligibility (the v1 run()
 // MERGE-eligibility switch, design 2.2 M1-M5), the contract-normalization
-// gate helpers and diffHashes. Ported from fccompile-wrapper/serve.go +
+// gate helpers and diffHashes. Ported from wrapper/serve.go +
 // main.go (v1); mechanically split out of the original merge.go monolith
 // (tryMergeServe/mergeFromIso moved to mergeiso.go, manifest/blob/index
 // helpers to manifest.go), bodies v1-verbatim.

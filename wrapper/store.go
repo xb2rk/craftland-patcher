@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -175,7 +176,9 @@ func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs,
 // suffix could). No global prune sweep is done here: v1's
 // pruneOldSnapshots removed every ".stage"/".old-*" dir in the cache
 // root, which could delete another project's in-flight stage
-// (design doc 0.9). Scoped prune/GC is deferred with the blob store.
+// (design doc 0.9). Instead a scoped prune (pruneSnapshots) runs after
+// a successful commit, limited to this project's snapshots. The
+// content-addressed blob-store GC remains deferred.
 func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
 	if meta.CompilerHash == "" {
 		meta.CompilerHash = compilerHashOf(realExePath())
@@ -252,9 +255,64 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	if hasOld {
 		_ = os.RemoveAll(oldDir)
 	}
-	// TODO(skeleton): scoped prune (newest 3 per cwd, only this key's
-	// stage/old leftovers) deferred with the v2 blob store.
+	// Scoped prune: keep only the newest snapshotPruneKeepPerCwd
+	// snapshots for this project (by Meta.Time), and drop this key's
+	// own stage/old leftovers. Other projects' dirs are never touched,
+	// unlike v1's global pruneOldSnapshots sweep.
+	pruneSnapshots(parent, meta.Cwd, cacheDir, snapshotPruneKeepPerCwd)
 	return true
+}
+
+// pruneSnapshots removes all but the newest keep snapshots (by
+// Meta.Time, ties broken by directory name) whose Meta.Cwd matches
+// cwd, plus every "<cacheDir>.stage-*"/"<cacheDir>.old-*" leftover of
+// the just-stored key. excludeDir (the just-stored snapshot) is never
+// removed. Entries without a readable meta.json are left alone, so an
+// in-flight stage of another key is never mistaken for a snapshot.
+func pruneSnapshots(cacheRoot, cwd, excludeDir string, keep int) {
+	if keep < 0 {
+		keep = 0
+	}
+	entries, err := os.ReadDir(cacheRoot)
+	if err != nil {
+		return
+	}
+	base := filepath.Base(excludeDir)
+	type snap struct {
+		dir  string
+		name string
+		time string
+	}
+	var snaps []snap
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(cacheRoot, e.Name())
+		if strings.HasPrefix(e.Name(), base+".stage-") || strings.HasPrefix(e.Name(), base+snapshotOldPrefix) {
+			if dir != excludeDir {
+				_ = os.RemoveAll(dir)
+			}
+			continue
+		}
+		m, ok := loadMeta(dir)
+		if !ok || m.Cwd != cwd {
+			continue
+		}
+		snaps = append(snaps, snap{dir: dir, name: e.Name(), time: m.Time})
+	}
+	sort.Slice(snaps, func(i, j int) bool {
+		if snaps[i].time != snaps[j].time {
+			return snaps[i].time > snaps[j].time
+		}
+		return snaps[i].name > snaps[j].name
+	})
+	for i, s := range snaps {
+		if i < keep || s.dir == excludeDir {
+			continue
+		}
+		_ = os.RemoveAll(s.dir)
+	}
 }
 
 // sortedKeys is a small determinism helper for tests/callers.

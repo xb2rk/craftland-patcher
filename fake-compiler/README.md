@@ -5,8 +5,8 @@ tests: it reads `.fcg` sources from `-i`, writes `compiled/` output
 (`ScriptManifest.json` + per-script blobs) and `editorGen/`
 (`EditorGenLib.fcc` + `EditorGenSymbol.json`), and fails/sleeps on cue via
 env vars. No editor, no real compiler, no Temp fixtures needed. Design
-background: `docs/audits/v2-test-infra.md` §2 (fake-compiler contract) and
-`docs/audits/v2-wrapper-design.md` (testing sections). Note this stub uses
+background: `docs/history/audits/v2-test-infra.md` §2 (fake-compiler contract) and
+`docs/history/audits/v2-wrapper-design.md` (testing sections). Note this stub uses
 the shortened `FAKE_*` env prefix from its task spec; the design doc's
 `FCC_FAKE_*` names are accepted as fallback aliases for every knob.
 
@@ -19,7 +19,7 @@ go build -o fccompile_external.real.exe .
 
 The wrapper locates the real compiler **only** as a sibling of its own exe
 (`fccompile_external.real.exe`, fallback `fccompile.exe` — see
-`fccompile-wrapper/serve.go: realExePath`). Stage it like this:
+`wrapper/serve.go: realExePath`). Stage it like this:
 
 ```
 <stage>\fccompile_external.exe        <- wrapper (renamed copy of fccompile_wrapper.exe)
@@ -29,7 +29,7 @@ The wrapper locates the real compiler **only** as a sibling of its own exe
 
 Run the *wrapper* exe with the canonical editor args; `FAKE_*` env vars are
 inherited by the stub through the wrapper. Staging scripts in
-`fccompile-wrapper/tests/run_sandbox_suite.py` already copy wrapper + real
+`wrapper/tests/run_sandbox_suite.py` already copy wrapper + real
 exe (+ sibling `.fcc/.json/.bytes` files when present) into a stage dir —
 point their real-exe source at this build.
 
@@ -48,7 +48,16 @@ simulation of the wrapper `fullCompile` retry),
 `missing_symbol`, `fail_mode`, `preview_warning`, `symbol_modes`
 (truncated + empty-eres), `delegate_modes`, `slow_mode`, `id_drift`
 (two seeded drift compiles: symbol bytes differ, name-skeleton identical;
-a third fresh-seed compile checks the recorded-seed default).
+a third fresh-seed compile checks the recorded-seed default),
+`sc_poison` (`FAKE_SC_POISON=1` injects one sentinel literal into
+`StringCollection.json` — the wrapper's I7/SC gates must observe the
+iso-vs-prev mismatch).
+
+Source layout: `main.go` (CLI contract + config + orchestration),
+`symbol.go` (registration suffix, symbol synthesis/repair, ID drift),
+`emit.go` (source discovery, blob/manifest/SC emission), `wire.go`
+(codec copy — deliberately duplicated from the wrapper so the fake
+stays an independent test double; do not merge them).
 
 ## CLI contract
 
@@ -146,7 +155,7 @@ Stage wrapper + this stub as above, set
 `FCC_CACHE_DIR=<stage>/cache`, `FCC_WRAPPER_DEBUG=1`, and per-scenario
 `FAKE_*` vars; assert on (a) shadow-log verdicts in
 `<cache>/shadow-log.jsonl`, (b) `FAKE_LOG` invocation deltas, (c) exit
-codes and stdout/stderr replay. Mapped to `docs/audits/v2-test-infra.md`
+codes and stdout/stderr replay. Mapped to `docs/history/audits/v2-test-infra.md`
 §2.8 scenarios (F1…): baseline/HIT (delta 0 — verified), cross-session
 remap (rewrite incoming symbol, or change `FAKE_SESSION_SUFFIX`
 same-length; different-length blocks remap), comment edit ⇒ merge `PASS`
@@ -166,7 +175,7 @@ not as a symbol change.
 ## Limitations
 
 - `wire.go` is encoder-only (decoder omitted); the `Schemas` table is a
-  manual copy of `fccompile-wrapper/wire.go` — if the wrapper's schema
+  manual copy of `wrapper/wire.go` — if the wrapper's schema
   changes, mirror it here (attribution comment in `wire.go`).
 - ID drift (`FAKE_ID_DRIFT`) covers `EditorGenSymbol.json` numeric IDs
   only; compiled blobs keep their fixed numeric constants and stay

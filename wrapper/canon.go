@@ -9,7 +9,7 @@ import (
 // canon: canonical-form comparators for stub-vs-iso comparison —
 // reprVarLocal/reprValsLocal, resolveTypeID, canonVarValueStr,
 // canonFuncStr, canonGraphStr and replSpaceOfFunc. Ported from
-// fccompile-wrapper/stubshadow.go (v1) per
+// wrapper/stubshadow.go (v1) per
 // docs/audits/v2-wrapper-design.md section 1.1 (stub.go canon role);
 // mechanically split out of stubserve.go, bodies v1-verbatim.
 // replSpaceOfFunc is deliberately NOT unified with the inline

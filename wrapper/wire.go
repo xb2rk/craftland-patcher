@@ -1,4 +1,4 @@
-// Ported from fccompile-wrapper/wire.go (v1) with attribution: this file is the
+// Ported from wrapper/wire.go (v1) with attribution: this file is the
 // compiler wire-protocol definition (Schemas/Msg codec). Body below is
 // byte-identical to v1; change it only together with v1.
 

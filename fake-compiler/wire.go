@@ -1,6 +1,6 @@
 // wire.go: minimal protobuf encoder for fake-compiler blobs.
 //
-// Copied/adapted from fccompile-wrapper/wire.go + fccompile-wrapper/schemas.go
+// Copied/adapted from wrapper/wire.go + wrapper/schemas.go
 // (package main there, so it cannot be imported). The Schemas table below is
 // verbatim; Msg/RawField/encodeMsg/wrapBlob keep the wrapper's semantics so
 // wrapper decodeMsg(..., "Graph"/"Assembly") reads these blobs. The decoder
@@ -62,7 +62,7 @@ type FSpec struct {
 }
 
 // Schemas mirrors the real compiler's protobuf field layout. Verbatim copy
-// from fccompile-wrapper/wire.go (see header).
+// from wrapper/wire.go (see header).
 var Schemas = map[string]map[int]FSpec{
 	"Graph": {
 		1: {"ID", KStr, ""}, 2: {"Rules", KMsg, "Rule"}, 3: {"Variables", KMsg, "VarDef"},

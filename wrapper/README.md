@@ -1,15 +1,17 @@
-# fcwrap2 — wrapper v2 skeleton (fccompile-wrapper successor, in progress)
+# fcwrap2 — wrapper v2 (the production-line wrapper; v1 archived)
 
-A **skeleton** reimplementation of the `fccompile` cache wrapper,
-structured per `docs/audits/v2-wrapper-design.md`, living beside v1 in
-`v2/wrapper/` (own module `fcwrap2`). It implements the HIT and merge-serve slices: discover → indexed
+The v2 reimplementation of the `fccompile` cache wrapper, structured per
+`docs/history/audits/v2-wrapper-design.md`, living in `wrapper/` (own
+module `fcwrap2`). It implements the full path: discover → indexed
 fingerprint → per-project lock → HIT gate pipeline → HIT serve /
 merge-serve (stub or isolated compile + paired transform into prev
 space) / full-compile+store → shadow logs. Parallel iso-compile for
 disjoint changed-graph sets is ported behind an opt-in env flag
 (below); the content-addressed blob store is **not ported yet** (see
-"Intentionally not implemented"). Nothing here is shipped: v1
-(`fccompile-wrapper/`) is untouched and remains the production binary.
+"Intentionally not implemented"). v1 is frozen at
+`archive/v1-wrapper/` (tag `v1.0.22` on GitHub) and is only used for
+rollback; this module is the one `scripts/build_all.py` builds and
+stamps with `-X main.wrapperVersion=<VERSION>`.
 
 ## Modes (`FCC_WRAPPER_V2`)
 
@@ -43,8 +45,8 @@ gates.Decide → serve/runner/store → observe.
 | `fingerprint.go` | Pure hashing: `hashFileHex`, `compilerHashOf` (in-process cache), `computeKey`, `egenFingerprint` (`.fcc` only), registration suffix/pair, `normalizeSymbolBytes`, `symbolFingerprintParts` (REA two-part stable hash + generation token), `regFingerprint` (registrable path-set + stable hash), `remapIDInBytes` | main.go for the byte-for-byte parts; `symbolFingerprintParts` and the `regFingerprint` symbol line are a deliberate v2 divergence (see Symbol fingerprint below); `computeKey` stays byte-identical |
 | `fpindex.go` | Incremental index `<cacheRoot>/fpindex/<sha256(cwd)[:8]>.json`: rel → `{size, mtimeNs, sha256}` + checksum; stat-walk → index hits reused, misses hashed by a worker pool (`min(8, NumCPU)`); missing/corrupt/version/cwd/checksum mismatch discards the whole index and full-rehashes; atomic tmp+rename save | **New.** Replaces v1's re-hash-everything `fileHashes` (kept here too, parallel, same map output) |
 | `gates.go` | HIT pipeline as ordered data (`hitGateDefs`) returning `[]GateResult{Name, Pass, Reason}`; stops at first failure (v1 switch semantics). Implements `compilerHash`, HIT `reggate` (REA two-part: path-set + stable hash via `RegHash`, plus generation token vs `Meta.GenerationToken` -- exact match, or a token-only mismatch that is restore-eligible via the preserved snapshot copy, see Symbol fingerprint below), merge `regInputOK` (strict form: exact live-token match required, since merge compiles against the live generation), `symbolBad`, `egenFingerprint` (a restore-eligible token mismatch passes provisionally: the whole-dir restore replaces the `.fcc` stream too), `snapSymbolServeOK` (1.0.20: no allowance -- a bad snapshot always blocks HIT with `hit:symbol-bad-snapshot`), `waitGoodSymbol`, manifest load. Memoizes reg/egen fingerprints, live+snapshot symbol parts + remap pair once per spawn | main.go HIT switch + `compilerHashGateOK`/`regInputOK`/`snapSymbolServeOK` helpers (reg predicate is the REA two-part form, not v1) |
-| `lock.go` | Per-project lock `<cacheRoot>/locks/<sha256(cwd)[:8]>.lock`, `O_EXCL` create, stale reclaim after 60s, 240s wait | main.go `acquireCacheLock` — **simplified: no heartbeat goroutine yet** (`lockHeartbeatInterval` constant + TODO kept; see limitations) |
-| `store.go` | Snapshot store, v1 layout (`compiled/`, `editorGen/`, `meta.json` incl. `SymbolBad`, `GenerationToken`, `hashes.json`, `stdout.bin`/`stderr.bin`, optional `contracts-normalized.json`); atomic commit via unique stage dir → park old → rename → drop old, one 500ms retry | main.go `storeSnapshot` — stage name is now unique per process (v1's fixed `.stage`); **no prune sweep** (v1's global prune could delete another project's in-flight stage — design §0.9/§5.4) |
+| `lock.go` | Per-project lock `<cacheRoot>/locks/<sha256(cwd)[:8]>.lock`, `O_EXCL` create, stale reclaim after 60s, 240s wait, **heartbeat goroutine** touches mtime every `lockHeartbeatInterval` while held (live holders are never reclaimed) | main.go `acquireCacheLock` (v1 heartbeat ported; Release is idempotent — v2-only guard) |
+| `store.go` | Snapshot store, v1 layout (`compiled/`, `editorGen/`, `meta.json` incl. `SymbolBad`, `GenerationToken`, `hashes.json`, `stdout.bin`/`stderr.bin`, optional `contracts-normalized.json`); atomic commit via unique stage dir → park old → rename → drop old, one 500ms retry; **scoped prune** after commit keeps the newest `snapshotPruneKeepPerCwd` (3) snapshots per project and drops only this key's own stage/old leftovers | main.go `storeSnapshot` — stage name is now unique per process (v1's fixed `.stage`); prune is scoped per project (v1's global prune could delete another project's in-flight stage — design §0.9/§5.4) |
 | `serve.go` | HIT execution only: when needed, restore the snapshot's preserved editorGen over the live one BEFORE serving (token-mismatch restore and/or equal-length suffix remap; remap then operates on the preserved copy), clear+copy compiled out, byte-remap registration IDs in the output, verify manifest, replay captured stdout/stderr; v1 reasons `hit:egen-restore` / `hit:copy-failed` / `hit:copy-manifest-load`, plus v2-only `hit:regtoken-restore-failed` (and reuse of `hit:reggate` for a non-restorable token mismatch on direct serve calls) | main.go HIT tail + `remapIDInDir` |
 | `merge.go` | Merge-serve orchestration (design §1.1 mergeiso role): `tryMergeServe` pre-gates P1–P10, stub attempt, isolated compile, `mergeFromIso` post-gates + manifest rewrite, `mergeEligibility` (M1–M5), contract-norm/diff helpers; v1 verdicts and detail fields verbatim | serve.go `tryMergeServe`/`mergeFromIso` + main.go contract/diff helpers (real-exe path threaded explicitly, design §1.3) |
 | `graphpair.go` | Paired-walk ID mapping (`collectPairs`) and iso→prev graph transform (`transformGraph`), generation maps, interface-set equality | merge.go verbatim |
@@ -68,7 +70,7 @@ preserved-copy restore on the token-mismatch HIT path; the pure
 `hit:*` gate reasons are unchanged). Changing any
 frozen contract is a keyspace/log-contract change and must be a
 deliberate, separately-gated step -- the RegHash break below was
-gated on the REA audit (docs/audits/regid-permutation.md section 5).
+gated on the REA audit (docs/history/audits/regid-permutation.md section 5).
 
 One evidence note: the design doc's gate table lists the entry
 symbol-wait as 6s, but live v1 HEAD waits 20s (`entrySymbolWaitTimeout`).
@@ -130,7 +132,7 @@ evaluates the same provisional pass but never performs the restore
 
 Intentional divergences from v1.0.21 canonical RegHash (the
 whole-symbol canonical hash with all IDs in production v1
-`fccompile-wrapper/`): the two-part gate is outcome-equivalent for
+`wrapper/`): the two-part gate is outcome-equivalent for
 stable ID churn (stable churn blocks via the stable hash; ERes-only
 churn no longer blocks HIT -- it is cured by the preserved-copy
 restore above, whereas canonical RegHash blocks on any ID churn),
@@ -155,11 +157,52 @@ compiling -- is not implemented.
 ## Build & test
 
 ```bat
-cd "D:\Craftland Projects\_patch-sources\v2\wrapper"
+cd wrapper
 go vet ./...
 go test ./...
-go build -o fccompile-wrapper-v2.exe .
+go build -o fccompile-wrapper.exe .
 ```
+
+## Extension guide (how to grow this module without touching the orchestrator)
+
+Every growth point is data, not control flow — adding one must not require
+editing `runCanonical`'s decision order:
+
+- **New HIT gate**: append one entry to `hitGateDefs` in `gates.go`
+  (name, predicate over `GateInput`, reason string) and add its row to
+  `gates_test.go`. The pipeline stops at the first failure, in table order.
+- **New compiler flag**: append one row to `flagSpecs` in `discover.go`
+  (value/bool/delegate classification is derived from the table) and a
+  case in `discover_test.go`.
+- **New pure transform** (merge/canon/graphpair): put it in the file that
+  owns its layer and add an in-process unit test there — `stage_parse_test.go`,
+  `graphpair_test.go`, `scunion_test.go` are the templates. Pure helpers
+  must stay process-free so they are testable without the fake compiler.
+- **Message-dispatch parameters**: when a merge/stage function needs one
+  more input, bundle it into a context struct (the `manifestPhaseCtx`
+  pattern in `manifestphase.go`) instead of lengthening the parameter list.
+- **New env knob**: declare the name in `config.go` and read it through a
+  small predicate there (the `stubServeEnabled`/`parallelIsoEnabled`
+  pattern); do not scatter `os.Getenv` through serve/merge code.
+- **Frozen contracts** (do not change without a separately-gated,
+  shadow-measured step): verdict strings in `verdict.go`, `hit:*` reasons,
+  `computeKey` inputs, snapshot layout/file names, lock naming, and the
+  `wire.go`/`schemas.go` protocol tables (byte-identical to v1; change
+  only together with a compiler-protocol measurement, see
+  `docs/UPDATE-COMPILER.md`).
+
+## Test coverage note
+
+`go test -cover` reports in-process coverage only. The staging tests
+(`TestMergeServeStagingWithFakeCompiler`, `TestParallelIsoStagingWithFakeCompiler`,
+`TestRestoreServeStagingWithFakeCompilerDrift`) drive the wrapper as a
+**subprocess** against the fake compiler, so the merge/parallel/restore
+paths they exercise (`mergeFromIso`, `tryParallelIsoServe`,
+`stageAndCompileFullShard`, `runStubShadow`) show 0% in-process while
+being behaviorally covered. Read coverage per layer instead: pure helpers
+(parsers, graphpair, canon, scunion, wire) should be ≥90% in-process;
+gates/fingerprint/store/lock ≥85%; the subprocess-only paths are covered
+by the staging tests, not by the percentage.
 
 ## Running side-by-side with v1 (shadow parity)
 
@@ -175,13 +218,13 @@ editor after changing it.
 ```bat
 :: staging: v2 exe + real compiler side by side (hardlink avoids a copy)
 mkdir C:\stage-fcwrap2
-go build -o C:\stage-fcwrap2\fccompile-wrapper-v2.exe .
+go build -o C:\stage-fcwrap2\fccompile-wrapper.exe .
 mklink /H C:\stage-fcwrap2\fccompile_external.real.exe <dir-of-real-fccompile>\fccompile_external.real.exe
 
 :: manual shadow spawn in a project dir (canonical shape):
 set FCC_WRAPPER_V2=shadow
 set FCC_CACHE_DIR=%LOCALAPPDATA%\craftland-fccompile-cache
-C:\stage-fcwrap2\fccompile-wrapper-v2.exe -i Assets -o compiled -e Temp/UGCLanguage/editorGen -s <args>
+C:\stage-fcwrap2\fccompile-wrapper.exe -i Assets -o compiled -e Temp/UGCLanguage/editorGen -s <args>
 ```
 
 `%LOCALAPPDATA%\craftland-fccompile-cache` is the same cache root v1
@@ -311,11 +354,17 @@ real scale per the research doc; it converts no verdict by itself.
   require running the isolated compile shadow is forbidden to run.
 - **Content-addressed blob store** (design §5): snapshots still use
   the v1 tree layout (copy-efficient later; layout-compatible now).
-- **Scoped prune/GC**: no snapshot pruning at all in the skeleton
-  (disk grows by one snapshot per key until the v2 store lands).
-- **Lock heartbeat**: constant kept, goroutine not ported — a lock
-  held longer than `staleLockAge` (60s) can be reclaimed by a waiter.
-  Do not use serve mode for long compiles until this lands.
+- **Blob-store GC**: scoped snapshot pruning IS implemented (newest 3
+  per project after each successful store, plus this key's own
+  stage/old leftovers — see `store.go:pruneSnapshots`). What remains
+  deferred with the content-addressed blob store is dedup/GC of
+  individual blobs.
+- **Lock heartbeat**: implemented — the holder touches the lock mtime
+  every `lockHeartbeatInterval` from a goroutine, so a live holder is
+  never reclaimed however long the compile runs; only an orphaned
+  lock (holder killed without cleanup) is reclaimed after
+  `staleLockAge`. (Earlier drafts of this README said "not ported";
+  that was stale.)
 - **Parallel iso-compile in shadow mode**: the opt-in path above runs
   only in serve mode's merge attempt; shadow still never compiles.
 - Post-lock fingerprint revalidation race (design §3.4.1), `hashMs`
@@ -323,7 +372,7 @@ real scale per the research doc; it converts no verdict by itself.
   the `store-failed` record's `ms`/`lockMs` fields (the skeleton
   shim has no spawn timing state).
 
-## Limitations of the skeleton
+## Limitations
 
 - Serve mode is HIT → merge-serve → full-compile, mirroring v1's
   path order and verdicts. Shadow mode exists to measure the

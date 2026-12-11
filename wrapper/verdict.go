@@ -3,7 +3,7 @@ package main
 // Verdict strings written to the "verdict" field of shadow-log.jsonl
 // (and returned by the merge/serve paths). These spellings are an
 // external contract: log readers and investigations grep for them.
-// Copied verbatim from fccompile-wrapper/verdict.go (v1) -- do not
+// Copied verbatim from wrapper/verdict.go (v1) -- do not
 // rename the values; rename only the identifiers if needed.
 //
 // The prefix literals "fallback-manifest-" and "fallback-transform-"

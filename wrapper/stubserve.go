@@ -10,7 +10,7 @@ import (
 // stubserve: stub-serve orchestration — tryStubServeAttempt (stub as
 // primary iso source, same post gates as the full iso path) and
 // runStubShadow (probe only; never changes a verdict). Ported from
-// fccompile-wrapper/stubshadow.go (v1) per
+// wrapper/stubshadow.go (v1) per
 // docs/audits/v2-wrapper-design.md section 1.1; mechanically split out
 // of the original stubserve.go monolith (stub generation +
 // stageAndCompileStub in stage.go, canonical comparators in canon.go),

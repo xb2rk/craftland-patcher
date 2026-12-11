@@ -397,6 +397,31 @@ def scen_id_drift(ctx):
             f"compiled blobs identical under drift: {blobs_equal} (info only)")
 
 
+def scen_sc_poison(ctx):
+    # FAKE_SC_POISON injects one sentinel literal into StringCollection.json.
+    # The wrapper's I7/SC gates compare iso vs prev StringCollection, so a
+    # poisoned iso compile must be observably different from a clean one.
+    work = ctx / "sc-poison"
+    proj = write_project(work)
+    sc_path = proj / "Temp/UGCLanguage/compiled/StringCollection.json"
+
+    p1, _ = run_fake(ctx_exe(ctx), proj, base_env(work))
+    check(p1.returncode == 0, f"clean run exit={p1.returncode} {p1.stderr!r}")
+    clean = set(json.loads(sc_path.read_text(encoding="utf-8"))["strings"])
+
+    p2, _ = run_fake(ctx_exe(ctx), proj, base_env(work, {"FAKE_SC_POISON": "1"}))
+    check(p2.returncode == 0, f"poison run exit={p2.returncode} {p2.stderr!r}")
+    poisoned = set(json.loads(sc_path.read_text(encoding="utf-8"))["strings"])
+    check(poisoned == clean | {"__fake_sc_poison__"},
+          f"poisoned SC = {sorted(poisoned)} want clean+sentinel")
+
+    p3, _ = run_fake(ctx_exe(ctx), proj, base_env(work))
+    check(p3.returncode == 0, f"recovery run exit={p3.returncode} {p3.stderr!r}")
+    recovered = set(json.loads(sc_path.read_text(encoding="utf-8"))["strings"])
+    check(recovered == clean, "SC did not return to clean set without the knob")
+    return "sentinel literal appears only under FAKE_SC_POISON and disappears after"
+
+
 EXE = None
 
 
@@ -437,6 +462,7 @@ def main():
         ("delegate_modes", scen_delegate_modes),
         ("slow_mode", scen_slow_mode),
         ("id_drift", scen_id_drift),
+        ("sc_poison", scen_sc_poison),
     ]
     tmp = tempfile.TemporaryDirectory(prefix="fake-compiler-scenarios-")
     root = Path(tmp.name)

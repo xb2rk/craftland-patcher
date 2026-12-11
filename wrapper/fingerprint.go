@@ -15,7 +15,7 @@ import (
 
 // fingerprint: pure content hashing and fingerprint derivations.
 // computeKey, egenFingerprint and registrationSuffix/remap-pair logic
-// are byte-for-byte ports of v1 (fccompile-wrapper/main.go); the symbol
+// are byte-for-byte ports of v1 (wrapper/main.go); the symbol
 // parts (symbolFingerprintParts, normalizeSymbolBytes, ...) live in
 // symbolparts.go. regFingerprint deliberately diverges: its symbol line is
 // the REA two-part stable hash (symbolFingerprintParts), not v1.0.17's

@@ -18,7 +18,7 @@ import (
 // symbolSortKey, sortSymbolParts, isEResName, isVolatileSymbolName,
 // symbolMemberCollections), symbolPartsOfEgen/generationTokenOfEgen,
 // normalizeSymbolBytes and normalizedSymbolHash. normalizeSymbolBytes
-// is a byte-for-byte port of v1 (fccompile-wrapper/main.go);
+// is a byte-for-byte port of v1 (wrapper/main.go);
 // symbolFingerprintParts deliberately diverges from v1 (see its doc
 // comment and README). Mechanically split out of fingerprint.go
 // (behavior-preserving); key/egen/reg hashing stays in fingerprint.go.

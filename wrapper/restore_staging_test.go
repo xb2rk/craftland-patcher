@@ -54,7 +54,7 @@ func TestRestoreServeStagingWithFakeCompilerDrift(t *testing.T) {
 		}
 	}
 	stage := t.TempDir()
-	wrapperExe := filepath.Join(stage, "fccompile-wrapper-v2.exe")
+	wrapperExe := filepath.Join(stage, "fccompile-wrapper.exe")
 	build := exec.Command("go", "build", "-o", wrapperExe, ".")
 	build.Dir = wd
 	if out, berr := build.CombinedOutput(); berr != nil {

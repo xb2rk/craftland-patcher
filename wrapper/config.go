@@ -7,7 +7,7 @@ import (
 )
 
 // Centralised environment / file-layout / timeout / boundary constants.
-// String values are byte-for-byte identical to fccompile-wrapper/config.go
+// String values are byte-for-byte identical to wrapper/config.go
 // (v1): env spellings, snapshot file names and the registration prefix are
 // an external contract with the editor / compiler and with existing
 // on-disk v1 snapshots. v2 additions are marked as such.
@@ -116,6 +116,10 @@ const (
 	staleLockAge     = 60 * time.Second
 	lockPollInterval = 250 * time.Millisecond
 
+	// snapshotPruneKeepPerCwd is how many snapshots per project (cwd)
+	// the scoped post-store prune retains (v1 kept 3 per project).
+	snapshotPruneKeepPerCwd = 3
+
 	waitStableEgenTimeout = 3 * time.Second
 	waitStableEgenPoll    = 250 * time.Millisecond
 
@@ -158,7 +162,7 @@ const (
 // lockHeartbeatInterval is how often the lock holder touches the lock
 // mtime (see cacheLock in lock.go) so waiters can reclaim an orphaned
 // lock after staleLockAge without ever stealing a live holder's lock.
-// It is a var, as in v1 (fccompile-wrapper/config.go), so tests can
+// It is a var, as in v1 (wrapper/config.go), so tests can
 // shorten it (and restore it); the production default is 10s.
 var lockHeartbeatInterval = 10 * time.Second
 

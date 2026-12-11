@@ -501,16 +501,6 @@ func hitGates(in *GateInput) []GateResult {
 	return runGatePipeline(hitGateDefs, in)
 }
 
-// EvaluateHitGates is the exported-name alias for hitGates.
-func EvaluateHitGates(in *GateInput) []GateResult { return hitGates(in) }
-
-// RunHitGates is an alias for hitGates.
-func RunHitGates(in *GateInput) []GateResult { return hitGates(in) }
-
-// EvaluateGates evaluates the HIT pipeline (the only pipeline ported
-// in the skeleton) and returns its results in order.
-func EvaluateGates(in *GateInput) []GateResult { return hitGates(in) }
-
 // allGatesPass reports whether every evaluated gate passed.
 func allGatesPass(results []GateResult) bool {
 	for _, r := range results {
@@ -568,9 +558,6 @@ func decideHit(in *GateInput) Decision {
 	d.WouldVerdict = d.Verdict
 	return d
 }
-
-// DecideHit is the exported-name alias for decideHit.
-func DecideHit(in *GateInput) Decision { return decideHit(in) }
 
 // wouldVerdict predicts the final v1-style verdict of the skeleton
 // serve path assuming a successful full compile: HIT when gates
