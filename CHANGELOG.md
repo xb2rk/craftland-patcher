@@ -7,3 +7,11 @@
 - app.asar: ban final3 (baee1c59...) - Tier-3 skip .pck, scene COW/gzip-stash, tat warn, doc mesh song song, cho thong khi minimize.
 - Cache-server (RAM/immutable) da bi loai khoi thiet ke qua thuc nghiem khoanh vung (xem docs/measurements muc 19-21).
 
+## v1.0.0 (refactor release, 2026-12-11)
+
+- Wrapper: constants/config/schemas tap trung, compiler-hash gate, snapshot luu nguyen tu hon,
+  wrapperVersion bom bang -ldflags -X tu file VERSION; 13 unit test Go.
+- Asar: patch-spec JSON + thu vien dung chung + validator + test tren asar gia lap;
+  ung vien final3 tai tao tu spec khop SHA BAEE1C59... cua ban dang chay.
+- Kiem chung: scripts/verify_all.py ALL PASS; sandbox suite 8/8; soak 20/20 tren binary phat hanh.
+- Live: wrapper 553CE3D1... (1.0.0) + app.asar final3 BAEE1C59...; cache-server da bi loai khoi thiet ke qua thuc nghiem.
