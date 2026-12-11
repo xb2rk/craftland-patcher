@@ -9,3 +9,5 @@ Temp/
 *.log
 *.tmp
 node_modules/
+asar-loader/out/
+asar-loader/staging/
