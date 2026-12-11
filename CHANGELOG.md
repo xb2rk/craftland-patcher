@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.5 (2026-12-11)
+
+- egenFingerprint hashes only .fcc streams (symbol form differs editor- vs compiler-written); suffix gate unchanged.
+- Fixes silent full compiles on every editor-regenerated editorGen (gate-blocked records proved the cause).
+
 ## v1.0.4 (2026-12-11)
 
 - gate-blocked shadow records explain every silent full compile by reason code.

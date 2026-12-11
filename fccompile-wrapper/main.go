@@ -237,7 +237,9 @@ func computeKey(cwd string, args []string, hashes map[string]string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// egenFingerprint hashes editorGen stream files and the symbol table to prove two generations identical.
+// egenFingerprint hashes only the editorGen .fcc stream files. The symbol file is excluded:
+// the editor-written form differs byte-wise from the compiler-rewritten form, while
+// the registration suffix itself is compared separately in regGateOK.
 func egenFingerprint(egenAbs string) string {
 	entries, err := os.ReadDir(egenAbs)
 	if err != nil {
@@ -247,7 +249,7 @@ func egenFingerprint(egenAbs string) string {
 	names := []string{}
 	for _, e := range entries {
 		low := strings.ToLower(e.Name())
-		if strings.HasSuffix(low, ".fcc") || low == strings.ToLower(editorGenSymbolName) {
+		if strings.HasSuffix(low, ".fcc") {
 			names = append(names, e.Name())
 		}
 	}

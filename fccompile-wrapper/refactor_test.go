@@ -308,3 +308,31 @@ func TestSchemaFieldConstants(t *testing.T) {
 		}
 	}
 }
+
+// TestEgenFingerprintIgnoresSymbolFile pins the fingerprint excluding the symbol file:
+// editor-written and compiler-written symbol forms differ byte-wise, while the .fcc
+// streams are the stable registration inputs (suffix equality is gated separately).
+func TestEgenFingerprintIgnoresSymbolFile(t *testing.T) {
+	dir := t.TempDir()
+	lib := filepath.Join(dir, "EditorGenLib.fcc")
+	sym := filepath.Join(dir, "EditorGenSymbol.json")
+	if err := os.WriteFile(lib, []byte("graph Res {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sym, []byte("symbol-v1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fp1 := egenFingerprint(dir)
+	if err := os.WriteFile(sym, []byte("symbol-v2-changed"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if fp2 := egenFingerprint(dir); fp2 != fp1 {
+		t.Fatalf("symbol-only change altered fingerprint: %s -> %s", fp1, fp2)
+	}
+	if err := os.WriteFile(lib, []byte("graph Res { int x }"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if fp3 := egenFingerprint(dir); fp3 == fp1 {
+		t.Fatal("lib change did not alter fingerprint")
+	}
+}

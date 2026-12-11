@@ -341,3 +341,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Sandbox: reggate R0-R4 PASS (R2/R4 ghi gate-blocked dung kien), stability baseline/HIT/PASS dat.
 - Live: wrapper 1.0.4 (ab6d697e...) thay cho 1.0.2 (park fccompile_external_v102.exe); app.asar giu final4.
 
+## 28. v1.0.5: egen fingerprint chi bam .fcc (2026-12-11)
+
+- Chan doan tu gate-blocked that: cac luot full compile am tham deu do hit/merge:egen-fingerprint.
+  Editor sinh lai editorGen truoc moi compile; dang symbol do editor ghi khac dang compiler ghi lai sau compile
+  (da kiem chung: lib va suffix on dinh, chi form symbol la khac) nen fingerprint gom ca symbol khong bao gio khop qua cac lan sinh lai.
+- Fix: egenFingerprint chi bam cac file .fcc cua editorGen; suffix dang ky van duoc so sanh rieng boi regGateOK, RegHash va compiler-hash giu nguyen.
+  Them unit test TestEgenFingerprintIgnoresSymbolFile (doi symbol khong doi fingerprint; doi lib thi doi).
+- Sandbox: stability baseline/HIT/PASS dat tren binary phat hanh; live: wrapper 1.0.5 thay cho 1.0.4 (park fccompile_external_v104.exe).
+
