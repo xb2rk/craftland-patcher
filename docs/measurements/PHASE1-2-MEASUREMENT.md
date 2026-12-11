@@ -359,3 +359,16 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Sandbox (remap_test.py, cac tien trinh rieng biet): B khong sua gi + doi suffix -> HIT 1,0s voi 187 cho remap trong 41 blob; C sua script + doi suffix -> PASS 3,7s, remappedFiles=187.
 - Live: wrapper 1.0.6 thay cho 1.0.5 (park fccompile_external_v105.exe); app.asar giu final4.
 
+## 30. final5 startup-cache v1 incident and fixed rebuild (2026-12-11)
+
+- final5 v1 (F0EAF5A8...) broke startup: main process alive but no window; log stopped after Mcp init, no Debug-server line.
+  Root cause: startup-cache v1 assigned __sc without declaration (((__sc=new Map(),...))) inside a strict-mode webpack module;
+  createScheme (called from startup() before StartServer/createMainWindow) threw ReferenceError, aborting window creation.
+- Rolled back live to final4 (B709FE90...) immediately; editor confirmed working again.
+- Fix: declare let __sc=new Map() in createScheme body; cache lookup/store wrapped so any stat/cache error falls back to stock ReadFile path.
+  server-tuning (keep-alive) dropped from final5 (spec moved to specs/superseded/, benefit unproven).
+- Rebuilt final5-fixed sha 6FA49679...; node --check passes background.js/common~E/gameview.
+- Harness (harness_startup.js, strict mode, actual patched createScheme segment): legacy pattern reproduces ReferenceError;
+  new handler: first request reads disk once, second hits RAM cache, stat change re-reads, stat throw falls back with 200. ALL PASS.
+- Pending: user closes editor -> swap candidate in, user opens and checks sprite/log/minimize/Run. No agent-side long launches.
+
