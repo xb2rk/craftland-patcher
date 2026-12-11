@@ -158,7 +158,7 @@ func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs,
 	if storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) {
 		return true
 	}
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(storeSnapshotRetrySleep)
 	if storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) {
 		return true
 	}

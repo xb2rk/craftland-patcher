@@ -297,11 +297,6 @@ func regInputOKMeta(meta Meta, cwd, egenAbs string) bool {
 	return meta.RegHash == regFingerprint(cwd, egenAbs)
 }
 
-// regInputOKForMeta is an alias for regInputOKMeta.
-func regInputOKForMeta(meta Meta, cwd, egenAbs string) bool {
-	return regInputOKMeta(meta, cwd, egenAbs)
-}
-
 // symbolBad reports whether an editorGen generation cannot be trusted
 // for cache/serve paths: EditorGenSymbol.json is missing/unparseable,
 // or some ERes* group has Items but every item Value is empty (the
@@ -394,8 +389,9 @@ func waitGoodSymbol(egenAbs string, timeout time.Duration) bool {
 			stable = 0
 		}
 		prevSig = sig
-		// Bad but completely stable for >=2s: semantic, not transient - stop early.
-		if stable >= 8 && time.Since(start) >= 3*time.Second {
+		// Bad but completely stable for waitGoodSymbolStablePolls polls and
+		// at least waitGoodSymbolMinElapsed: semantic, not transient - stop early.
+		if stable >= waitGoodSymbolStablePolls && time.Since(start) >= waitGoodSymbolMinElapsed {
 			return false
 		}
 		if time.Now().After(deadline) {

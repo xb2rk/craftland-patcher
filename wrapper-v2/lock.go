@@ -68,7 +68,7 @@ func acquireCacheLock(lockPath string) (*cacheLock, time.Duration, bool) {
 func acquireCacheLockTimeout(lockPath string, timeout, staleAge, poll time.Duration) (*cacheLock, time.Duration, bool) {
 	_ = os.MkdirAll(filepath.Dir(lockPath), 0o755)
 	if poll <= 0 {
-		poll = 10 * time.Millisecond
+		poll = lockAcquireDefaultPoll
 	}
 	start := time.Now()
 	deadline := start.Add(timeout)

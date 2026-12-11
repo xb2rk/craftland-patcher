@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"runtime"
 	"time"
 )
 
@@ -26,7 +27,37 @@ const (
 	envWrapperV2 = "FCC_WRAPPER_V2"
 	modeShadow   = "shadow"
 	modeServe    = "serve"
+
+	// envParallelIso enables parallel isolated compiles for disjoint
+	// changed-graph sets (design section 4, docs/audits/v2-wrapper-design.md).
+	// Default OFF (unset or any value other than "1"): merge-serve uses
+	// the sequential stub/full isolated compile exactly as before.
+	envParallelIso = "FCC_V2_PARALLEL_ISO"
 )
+
+// maxParallelIsoWorkers bounds concurrent shard compiler processes.
+// Each real compiler process is single-threaded internally but separate
+// OS processes on disjoint graph sets are independent; the bound keeps
+// the extra editorGen staging copies and compiler memory blow-ups
+// (design 4.2 barrier 4/5) capped.
+const maxParallelIsoWorkers = 4
+
+// parallelIsoEnabled reports whether FCC_V2_PARALLEL_ISO=1 was requested.
+func parallelIsoEnabled() bool {
+	return os.Getenv(envParallelIso) == "1"
+}
+
+// parallelIsoWorkers returns the shard worker bound: min(maxParallelIsoWorkers, NumCPU).
+func parallelIsoWorkers() int {
+	n := runtime.NumCPU()
+	if n < 1 {
+		return 1
+	}
+	if n > maxParallelIsoWorkers {
+		return maxParallelIsoWorkers
+	}
+	return n
+}
 
 // defaultWrapperMode (ldflags -X main.defaultWrapperMode=shadow|serve) selects
 // the mode when FCC_WRAPPER_V2 is unset. Production builds leave it empty
@@ -99,6 +130,27 @@ const (
 
 	hashRetryAttempts = 3
 	hashRetryDelay    = 700 * time.Millisecond
+
+	// waitGoodSymbol adaptive early-exit (v1 values, now named): a bad
+	// symbol whose editorGen signature is unchanged for this many
+	// consecutive polls AND at least waitGoodSymbolMinElapsed has elapsed
+	// since the wait started is semantic, not transient.
+	waitGoodSymbolStablePolls = 8
+	waitGoodSymbolMinElapsed  = 3 * time.Second
+
+	// fullCompile "new file stream error" retry backoffs (v1 values).
+	fullCompileStreamRetryBackoff1 = time.Second
+	fullCompileStreamRetryBackoff2 = 2500 * time.Millisecond
+
+	// storeSnapshotRetrySleep is the pause between storeSnapshot's two
+	// attempts (v1 value).
+	storeSnapshotRetrySleep = 500 * time.Millisecond
+
+	// lockAcquireDefaultPoll is the fallback poll used when
+	// acquireCacheLockTimeout is called with a non-positive poll
+	// (v1 value; distinct from lockPollInterval, the production poll
+	// used by acquireCacheLock).
+	lockAcquireDefaultPoll = 10 * time.Millisecond
 
 	fpIndexVersion = 1
 )

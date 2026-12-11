@@ -184,7 +184,7 @@ func fullCompile(realExe string, args []string, cwd, egenAbs string) (int, []byt
 func fullCompileWithRunner(r Runner, realExe string, args []string, cwd, egenAbs string) (int, []byte, []byte) {
 	created := prepRoot(cwd, egenAbs)
 	code, outBuf, errBuf := r.Capture(realExe, args, cwd)
-	backoffs := []time.Duration{time.Second, 2500 * time.Millisecond}
+	backoffs := []time.Duration{fullCompileStreamRetryBackoff1, fullCompileStreamRetryBackoff2}
 	for attempt := 0; code != 0 && attempt < len(backoffs); attempt++ {
 		combined := append(append([]byte{}, outBuf...), errBuf...)
 		if !bytes.Contains(combined, []byte("new file stream error")) {
