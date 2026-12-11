@@ -1,3 +1,4 @@
+"""Historical sandbox probe: BigDecimal comment edit through the wrapper (superseded by run_sandbox_suite.py)."""
 
 import os, sys, subprocess, time, shutil, json, hashlib
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -32,6 +33,7 @@ else:
     print("garden already at C4 content")
 BIG_ORIG=open(BIG,encoding="utf-8",errors="replace").read()
 def reset_state():
+    """Reset the sandbox fixture compiled/editorGen state before a wrapper run."""
     comp=os.path.join(PROJ,"Temp","UGCLanguage","compiled")
     if os.path.isdir(comp):
         for fn in os.listdir(comp):
@@ -42,6 +44,7 @@ def reset_state():
     for fn in os.listdir(PROJ):
         if fn.endswith(".fcc") and os.path.isfile(os.path.join(PROJ,fn)): os.remove(os.path.join(PROJ,fn))
 def shadow():
+    """Read all shadow-log records from the test cache."""
     lp=os.path.join(CACHE,"shadow-log.jsonl")
     out=[]
     if os.path.exists(lp):

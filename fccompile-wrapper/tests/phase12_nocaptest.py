@@ -1,3 +1,4 @@
+"""Historical sandbox regression: baseline, 15-file simultaneous edit, BigDecimal (superseded by run_sandbox_suite.py)."""
 
 import os, sys, subprocess, time, shutil, json, hashlib, glob
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -20,6 +21,7 @@ for extra in ("Assets/Scripts/Triggers/Server_GardenInteractionTrigger2.fcg","As
     pp=os.path.join(PROJ,extra)
     if os.path.isfile(pp): os.remove(pp)
 def reset_state():
+    """Reset the sandbox fixture compiled/editorGen state before a wrapper run."""
     comp=os.path.join(PROJ,"Temp","UGCLanguage","compiled")
     if os.path.isdir(comp):
         for fn in os.listdir(comp):
@@ -30,6 +32,7 @@ def reset_state():
     for fn in os.listdir(PROJ):
         if fn.endswith(".fcc") and os.path.isfile(os.path.join(PROJ,fn)): os.remove(os.path.join(PROJ,fn))
 def shadow():
+    """Read all shadow-log records from the test cache."""
     lp=os.path.join(CACHE,"shadow-log.jsonl")
     out=[]
     if os.path.exists(lp):
@@ -38,6 +41,7 @@ def shadow():
             except Exception: pass
     return out
 def run_wrapper(label, extra_env=None):
+    """Run the sandbox wrapper once and return (result, shadow record)."""
     reset_state()
     before=len(shadow())
     t0=time.time()

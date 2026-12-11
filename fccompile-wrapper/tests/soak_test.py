@@ -111,6 +111,7 @@ def real_candidates(fixture, explicit):
     """List candidate locations for the real compiler executable."""
     seen = []
     def add(p):
+        """Append a candidate path to the deduped list when set."""
         if p and Path(p) not in seen:
             seen.append(Path(p))
     if explicit:
@@ -172,6 +173,7 @@ def resolve_wrapper(wrapper, fixture, testlocal, explicit_real):
 def find_editorGen_good(fixture, explicit):
     """Locate the editorGen-good fixture directory in the Temp workspace."""
     def ok(p):
+        """True when the candidate is an existing directory."""
         return p is not None and Path(p).is_dir()
     for cand in (explicit, os.environ.get("FCC_EDITORGEN_GOOD"),
                  fixture / "editorGen-good", fixture.parent / "editorGen-good"):
@@ -202,9 +204,11 @@ def find_asset(proj, rel):
 
 class Backups:
     def __init__(self):
+        """Init the backup store for the tracked fixture files."""
         self.files = {}
 
     def snap(self, path):
+        """Snapshot current contents and mtimes of tracked files."""
         path = Path(path)
         if path not in self.files:
             if path.exists():
@@ -214,6 +218,7 @@ class Backups:
                 self.files[path] = (None, 0, 0)
 
     def restore_all(self):
+        """Restore all tracked files to their snapshotted contents."""
         problems = []
         for path, (data, atime_ns, mtime_ns) in reversed(list(self.files.items())):
             try:
@@ -229,6 +234,7 @@ class Backups:
         return problems
 
     def verify(self):
+        """True when tracked files are byte-identical to the snapshot."""
         bad = []
         for path, (data, _a, _m) in self.files.items():
             cur = path.read_bytes() if path.exists() else None
@@ -239,6 +245,7 @@ class Backups:
 
 class Runner:
     def __init__(self, wrapper, fixture, testlocal, good, timeout):
+        """Init the runner with the resolved test config."""
         self.wrapper = wrapper
         self.proj = fixture
         self.testlocal = testlocal
@@ -251,6 +258,7 @@ class Runner:
     @staticmethod
     def _unlink_retry(path):
         # Windows/AV can hold a just-written compiled file briefly; retry.
+        """Unlink a path with retries (Windows handle contention)."""
         for attempt in range(12):
             try:
                 path.unlink()
@@ -261,6 +269,7 @@ class Runner:
                 time.sleep(0.5)
 
     def reset_state(self):
+        """Reset fixture compiled/editorGen state before a wrapper run."""
         if self.compiled.is_dir():
             for entry in self.compiled.iterdir():
                 if entry.is_file() or entry.is_symlink():
@@ -283,6 +292,7 @@ class Runner:
                 self._unlink_retry(entry)
 
     def shadow_records(self):
+        """Read all shadow-log records from the test cache."""
         path = self.cache_root / "shadow-log.jsonl"
         records = []
         if path.is_file():
@@ -294,6 +304,7 @@ class Runner:
         return records
 
     def reghashes(self):
+        """Return the set of RegHash values present in snapshot metas."""
         out = set()
         if self.cache_root.is_dir():
             for meta_path in self.cache_root.glob("*/meta.json"):
@@ -306,6 +317,7 @@ class Runner:
         return out
 
     def run_wrapper(self, label):
+        """Run the wrapper once on the fixture and return exit/wall/verdict."""
         self.reset_state()
         before = len(self.shadow_records())
         reg_before = self.reghashes()

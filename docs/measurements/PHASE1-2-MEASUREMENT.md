@@ -304,3 +304,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - App.asar: final4 (b709fe90...) da thay live sau khi dong Studio, kem xoa HTTP cache profile de pham vi thu sach.
   Dang cho nguoi dung xac nhan sprite + log noise + minimize + Run; neu on thi day la cau hinh giu lau dai.
 
+## 24. Comment coverage ve 0 (2026-12-11)
+
+- Go: 71 ham con thieu doc comment da duoc bo sung trong refactor truoc; audit lai 0.
+- Python (pham vi repo-owned: scripts/, asar-patches/tools+acceptance+tests, fixtures/, fccompile-wrapper/tests/):
+  moi module va moi ham top-level/class-method/ham long deu co docstring; audit lai undoc=[] tren tat ca file.
+  Cac harness lich su phase12_* duoc danh dau ro la superseded boi run_sandbox_suite.py o module docstring.
+- Ngoai pham vi: archive/legacy-temp (LFS, dong bang) va cac file sinh tu dong o out*/ khong nam trong audit nay.
+

@@ -21,3 +21,4 @@
   ung vien final3 tai tao tu spec khop SHA BAEE1C59... cua ban dang chay.
 - Kiem chung: scripts/verify_all.py ALL PASS; sandbox suite 8/8; soak 20/20 tren binary phat hanh.
 - Live: wrapper 553CE3D1... (1.0.0) + app.asar final3 BAEE1C59...; cache-server da bi loai khoi thiet ke qua thuc nghiem.
+- Docstring/comment coverage: full for repo-owned Go and Python (audit-verified zero gaps).

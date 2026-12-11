@@ -199,6 +199,7 @@ def main(argv=None):
     lines, summary = build_plan(template, target)
 
     def mb(n):
+        """Format a byte count as mebibytes (two decimals)."""
         return f"{n / 1048576:.2f} MiB"
 
     print("=== bootstrap_fixture plan ===")

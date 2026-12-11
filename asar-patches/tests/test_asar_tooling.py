@@ -52,17 +52,20 @@ def make_fake_asar():
 
 class AsarIoTests(unittest.TestCase):
     def setUp(self):
+        """Prepare temp dirs and a synthetic asar fixture."""
         self.raw, self.blobs, _hdr = make_fake_asar()
         self.header, self.leaves = parse_asar(self.raw)
         self.order = leaf_order(self.leaves)
         self.parsed_blobs = extract_blobs(self.raw, self.leaves)
 
     def test_parse_and_extract_blobs(self):
+        """Parsing a synthetic asar yields the declared leaves and contents."""
         self.assertEqual(set(self.leaves), {"a.txt", "js/b.js", "c.bin"})
         self.assertEqual(self.order, ["a.txt", "js/b.js", "c.bin"])
         self.assertEqual(self.parsed_blobs, self.blobs)
 
     def test_build_unchanged_byte_identical(self):
+        """Rebuilding without replacements reproduces the input byte-for-byte."""
         rebuilt = build_asar(self.header, self.order, self.parsed_blobs, {})
         self.assertEqual(rebuilt, self.raw)
         self.assertTrue(verify_unchanged(self.raw))
@@ -70,6 +73,7 @@ class AsarIoTests(unittest.TestCase):
         self.assertEqual(self.header["files"]["a.txt"]["offset"], "0")
 
     def test_apply_replacement_correct_anchor(self):
+        """A replacement with the correct anchor applies exactly once."""
         new_a = apply_text_replacements(
             self.blobs["a.txt"],
             [{"find": "alpha ANCHOR omega", "replace": "alpha PATCHED omega", "count": 1}],
@@ -84,6 +88,7 @@ class AsarIoTests(unittest.TestCase):
         self.assertEqual(blobs2["c.bin"], self.blobs["c.bin"])
 
     def test_count_mismatch_rejected(self):
+        """A replacement whose anchor count differs is rejected."""
         cases = [
             # ANCHOR occurs 80x in b.js, spec says 1
             (self.blobs["js/b.js"], [{"find": "ANCHOR", "replace": "X", "count": 1}], "expected 1 occurrence(s), got 80"),
@@ -99,6 +104,7 @@ class AsarIoTests(unittest.TestCase):
                 self.assertIn(needle, str(ctx.exception))
 
     def test_integrity_written_for_replaced_file_only(self):
+        """Integrity blocks are written for replaced files only."""
         new_a = apply_text_replacements(
             self.blobs["a.txt"],
             [{"find": "alpha ANCHOR omega", "replace": "alpha PATCHED omega", "count": 1}],
@@ -116,6 +122,7 @@ class AsarIoTests(unittest.TestCase):
         self.assertNotIn("integrity", leaves2["c.bin"])
 
     def test_integrity_blocks_split(self):
+        """Integrity hashes cover 4MiB blocks (plus the empty-file case)."""
         data = b"x" * (BLOCK + 10)
         integ = integrity(data)
         self.assertEqual(len(integ["blocks"]), 2)
@@ -140,11 +147,13 @@ def _write_spec(dirpath, name, obj):
 
 class ValidateSpecsTests(unittest.TestCase):
     def test_valid_spec_passes(self):
+        """A minimal valid spec passes validation."""
         with tempfile.TemporaryDirectory() as tmp:
             _write_spec(tmp, "demo.spec.json", _valid_spec())
             self.assertEqual(validate_specs.validate_specs_dir(tmp), [])
 
     def test_duplicate_id_rejected(self):
+        """Duplicate spec ids are rejected by the validator."""
         with tempfile.TemporaryDirectory() as tmp:
             _write_spec(tmp, "one.spec.json", _valid_spec("dup-id"))
             _write_spec(tmp, "two.spec.json", _valid_spec("dup-id"))
@@ -155,6 +164,7 @@ class ValidateSpecsTests(unittest.TestCase):
             )
 
     def test_same_find_in_different_files_allowed(self):
+        """Identical find strings in different files remain valid."""
         spec = _valid_spec()
         spec["files"] = [
             {"path": "a.txt", "replacements": [{"find": "foo", "replace": "bar", "count": 1}]},
@@ -165,6 +175,7 @@ class ValidateSpecsTests(unittest.TestCase):
             self.assertEqual(validate_specs.validate_specs_dir(tmp), [])
 
     def test_empty_find_duplicate_find_and_bad_count_rejected(self):
+        """Empty find, duplicate find in one file, and count<1 are rejected."""
         bad_specs = {
             "empty find": {"id": "s1", "title": "t", "risk": "low", "files": [{"path": "a.txt", "replacements": [{"find": "", "replace": "x", "count": 1}]}]},
             "duplicate find": {"id": "s2", "title": "t", "risk": "low", "files": [{"path": "a.txt", "replacements": [{"find": "foo", "replace": "x", "count": 1}, {"find": "foo", "replace": "y", "count": 1}]}]},
@@ -177,6 +188,7 @@ class ValidateSpecsTests(unittest.TestCase):
                 self.assertNotEqual(validate_specs.validate_specs_dir(tmp), [], name)
 
     def test_cli_exit_codes(self):
+        """CLI exits nonzero on invalid spec and zero on valid input."""
         env = dict(os.environ)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         script = str(TOOLS_DIR / "validate_specs.py")

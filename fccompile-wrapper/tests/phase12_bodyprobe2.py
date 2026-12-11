@@ -1,3 +1,4 @@
+"""Historical sandbox probe part 2: param rename, literal change, local-var and helper-removal edits (superseded by run_sandbox_suite.py)."""
 
 import os, sys, subprocess, time, shutil, json, hashlib
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -18,6 +19,7 @@ CUR=open(GARDEN,encoding="utf-8",errors="replace").read()
 assert "ProbeHelperUnused" in CUR, "expected B3 state on disk"
 print("starting state: helper present, calls:", CUR.count("ProbeHelperUnused"), "gardenIndex count:", CUR.count("gardenIndex"), flush=True)
 def reset_state():
+    """Reset the sandbox fixture compiled/editorGen state before a wrapper run."""
     comp=os.path.join(PROJ,"Temp","UGCLanguage","compiled")
     if os.path.isdir(comp):
         for fn in os.listdir(comp):
@@ -28,6 +30,7 @@ def reset_state():
     for fn in os.listdir(PROJ):
         if fn.endswith(".fcc") and os.path.isfile(os.path.join(PROJ,fn)): os.remove(os.path.join(PROJ,fn))
 def shadow():
+    """Read all shadow-log records from the test cache."""
     lp=os.path.join(CACHE,"shadow-log.jsonl")
     out=[]
     if os.path.exists(lp):
@@ -36,6 +39,7 @@ def shadow():
             except Exception: pass
     return out
 def run_wrapper(label):
+    """Run the sandbox wrapper once and return (result, shadow record)."""
     reset_state()
     before=len(shadow())
     t0=time.time()
@@ -47,6 +51,7 @@ def run_wrapper(label):
     print(f"{label}: exit={r.returncode} wall={wall:.1f}s verdict={rec.get('verdict')} stubServe={rec.get('stubServe')} stubSec={rec.get('stubSec')} stubAttempt={rec.get('stubAttemptVerdict')} pairMismatch={rec.get('stubPairMismatch') or rec.get('pairMismatch')} unmapped={rec.get('stubUnmappedSample') or rec.get('unmappedSample')}", flush=True)
     return r,rec
 def write_garden(txt):
+    """Write the GardenInteractionTrigger fixture file."""
     open(GARDEN,"w",encoding="utf-8").write(txt)
 # C1 param rename only
 assert CUR.count("gardenIndex")>=2

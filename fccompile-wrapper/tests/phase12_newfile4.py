@@ -1,3 +1,4 @@
+"""Historical sandbox matrix: add/edit/delete/rename .fcg files and manifest registration (superseded by run_sandbox_suite.py)."""
 
 import os, sys, subprocess, time, shutil, json, hashlib, importlib.util
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -26,6 +27,7 @@ GARDEN=os.path.join(PROJ,"Assets","Scripts","Triggers","Server_GardenInteraction
 GRAVE="Assets"+"/Scripts/Triggers/Server_GardenInteractionTrigger.fcg"
 MOVED=os.path.join(PROJ,"Assets","Scripts","Triggers","Server_GardenInteractionTriggerMoved.fcg")
 def reset_state():
+    """Reset the sandbox fixture compiled/editorGen state before a wrapper run."""
     comp=os.path.join(PROJ,"Temp","UGCLanguage","compiled")
     if os.path.isdir(comp):
         for fn in os.listdir(comp):
@@ -36,6 +38,7 @@ def reset_state():
     for fn in os.listdir(PROJ):
         if fn.endswith(".fcc") and os.path.isfile(os.path.join(PROJ,fn)): os.remove(os.path.join(PROJ,fn))
 def shadow():
+    """Read all shadow-log records from the test cache."""
     lp=os.path.join(CACHE,"shadow-log.jsonl")
     out=[]
     if os.path.exists(lp):
@@ -44,6 +47,7 @@ def shadow():
             except Exception: pass
     return out
 def run_wrapper(label):
+    """Run the sandbox wrapper once and return (result, shadow record)."""
     reset_state()
     before=len(shadow())
     t0=time.time()
@@ -58,12 +62,15 @@ def run_wrapper(label):
         print("  stdout tail:", (r.stdout or "")[-400:].replace(NL," | "), flush=True)
     return r,rec
 def served_manifest():
+    """Load the served ScriptManifest.json from the fixture compiled dir."""
     return json.load(open(os.path.join(PROJ,"Temp","UGCLanguage","compiled","ScriptManifest.json"),encoding="utf-8"))
 def append_comment(rel, text):
+    """Append a comment line to a fixture source file."""
     pf=os.path.join(PROJ,rel)
     txt=open(pf,encoding="utf-8",errors="replace").read()
     open(pf,"w",encoding="utf-8").write(txt.rstrip()+NL+text+NL)
 def check_manifest(label, expect_clone):
+    """Check clone presence in the served manifest and print the verdict."""
     m=served_manifest()
     g2p=m.get("GraphID2Path",{})
     hits={k:v for k,v in g2p.items() if v=="./"+CLONE_REL}
