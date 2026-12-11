@@ -8,6 +8,13 @@
       "contexts": [
         "renderer"
       ]
+    },
+    {
+      "id": "compile-dedupe",
+      "file": "modules/compile-dedupe.js",
+      "contexts": [
+        "renderer"
+      ]
     }
   ]
 }

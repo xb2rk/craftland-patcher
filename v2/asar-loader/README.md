@@ -3,9 +3,12 @@
 - Status: PROTOTYPE ONLY, contained in `v2/asar-loader/`. Nothing here was
   installed into the live Craftland Studio (`app.asar` untouched), nothing was
   built into `asar-patches/out-spec2`, no existing spec was modified, and
-  nothing was committed. The candidate asar (`out/app.loader-proto.asar`)
-  must never be copied over the live `app.asar` without the separate live-trial
-  gates in section 7.
+  nothing was committed. The candidate asars (`out/app.loader-proto.asar`,
+  `out/app.loader-dedupe.asar` = candidate2, section 8) must never be copied
+  over the live `app.asar` without the separate live-trial gates in section 7
+  and the throwaway-copy trial in section 8.3. Candidate2 is byte-identical to
+  the proto candidate (loader-spec-only asar); `compile-dedupe` and `warn-off`
+  stay external in `_patchmods`.
 - Design source: `docs/audits/v2-asar-loader.md` (bootstrap anchors M1/R1,
   module contract, spec-by-spec disposition, spikes S1-S5).
 - Stock base: `resources/app.asar.stock-d3105967`, 69,823,197 bytes,
@@ -19,6 +22,7 @@
 v2/asar-loader/
   manifest.json                  deployed-layout manifest (source of truth, section 2.1)
   modules/warn-off.js            migrated warn-off module (renderer, external plain JS)
+  modules/compile-dedupe.js      compile coalesce/memoize module (renderer, external; docs/dedupe-binding-spike.md)
   snippets/main-loader.js        M1 snippet source (readable; spec is generated from it)
   snippets/renderer-loader.js    R1 snippet source (readable; spec is generated from it)
   specs/loader.spec.json         loader spec (same JSON format as asar-patches/specs/*.spec.json)
@@ -27,10 +31,18 @@ v2/asar-loader/
   tools/build_loader_proto.py    adapted builder; writes out/app.loader-proto.asar
   tools/verify_candidate.py      leaf diff + anchor-only proof + node --check from candidate
   tools/test_loader_proto.js     behavioral tests (warn-off, both snippets, DISABLE, isolation)
+  tools/test_compile_dedupe.js   compile-dedupe harness (S1-S9: coalesce/memo/regen/failure/DI binding/null sentinel)
+  tools/sync_patchmods.py        sync manifest+modules to a _patchmods dest (dry-run default, --dest required, --apply to write, SHA256-verify)
+  tools/verify_candidate2.py     candidate2 verifier (leaf diff + snippets + DISABLE/manifest + external-only + node --check)
   out/app.loader-proto.asar      CANDIDATE (loader spec only; warn-off stays external)
-  out/extracted/                 patched leaves from the builder run (2 files)
-  out/_verify_chunks/            patched leaves extracted from the candidate by the verifier
-  out/verify-report.json         machine-readable verification report
+  out/app.loader-dedupe.asar     CANDIDATE2 (loader spec only; dedupe+warn-off external; byte-identical to proto)
+  out/extracted/                 patched leaves from the proto builder run (2 files)
+  out/extracted-candidate2/      patched leaves from the candidate2 builder run (2 files)
+  out/_verify_chunks/            patched leaves extracted from the proto candidate by its verifier
+  out/_verify_chunks-candidate2/ patched leaves extracted from candidate2 by verify_candidate2.py
+  out/verify-report.json         machine-readable proto verification report
+  out/verify-candidate2-report.json machine-readable candidate2 verification report
+  staging/_patchmods/            synced test copy (sync_patchmods.py --dest staging/_patchmods --apply)
 ```
 
 ## 2. Loader contract
@@ -43,16 +55,25 @@ live outside the asar, synced to:
 ```
 <process.resourcesPath>/LocalData/Utilities/_patchmods/
   manifest.json        {"version":1,"stockPackage":"1.19.4689915",
-                        "modules":[{"id":"warn-off","file":"modules/warn-off.js","contexts":["renderer"]}]}
+                        "modules":[{"id":"warn-off","file":"modules/warn-off.js","contexts":["renderer"]},
+                                   {"id":"compile-dedupe","file":"modules/compile-dedupe.js","contexts":["renderer"]}]}
   modules/warn-off.js  plain CommonJS: module.exports = function (api) { ... }
+  modules/compile-dedupe.js      plain CommonJS, same shape (renderer)
   DISABLE              optional empty file = kill switch (both snippets check it)
 ```
 
-This repo directory mirrors that layout (`manifest.json` + `modules/warn-off.js`).
-The sync/copy step to the install LocalData dir was NOT performed by this
-prototype (prototype-only scope). Future sync must copy both files and
-hash-verify them. Loader absence (dir/manifest missing) is safe by design:
-the editor runs stock. A Studio update may wipe LocalData; re-sync afterwards.
+This repo directory mirrors that layout (`manifest.json` + `modules/warn-off.js`
++ `modules/compile-dedupe.js`). Manifest `version` stays 1: neither snippet
+reads it (snippets read only `stockPackage` and `modules[].{file,contexts}`;
+`loaderVersion: 1` is a separate hardcoded snippet field). The sync step now
+exists as `tools/sync_patchmods.py` (section 8.2): `--dest` is required,
+dry-run by default, `--apply` to write, SHA256-verifies every copied file,
+refuses a destination inside the live Studio install unless `--allow-live`
+is given, and never deletes files in the destination. Only the staging
+test copy (`staging/_patchmods/`) was synced by this prototype; no
+install-dir sync was performed (prototype-only scope). Loader absence
+(dir/manifest missing) is safe by design: the editor runs stock. A Studio
+update may wipe LocalData; re-sync afterwards (with the live gate above).
 
 Resolution ladder (synchronous; first existing `manifest.json` wins):
 1. `globalThis.__patchmodsDir` if set (prototype/unit-test override only; it is
@@ -170,6 +191,25 @@ so the E copy is covered there; the `gameview` copy is NOT covered by this
 prototype candidate (blocker B1, section 7). One global filter removes the
 whole duplicate-copy class for warn-off once R1-game/index are added.
 
+### 2.6 compile-dedupe migration (external module, candidate2)
+
+`modules/compile-dedupe.js` (renderer) coalesces concurrent identical
+editor `CallCompiler` calls, awaits an in-flight `GenerateEditorLib`
+before spawning, and memoizes the last successful call per input key
+(editorGen `.fcc`/`editorGenSymbol.json` size+mtime key). Binding per
+`docs/dedupe-binding-spike.md`: module 26194 exports nothing, so the
+primary path resolves the DI singleton (`requireModule(32492).V`,
+token `requireModule(95228).j_`, subscribed via `OnRegistered` if not
+yet registered) and patches `Object.getPrototypeOf(instance)`
+(class AV's prototype); the old exports scan survives only as a
+fallback. Stock success resolves `null` (`Ha.rW`), failures resolve
+`Error` objects, so `null` counts as success unless
+`options.successValues` pins exact values. Fail-safe: no host / no key
+/ any error -> original behavior. The module is NOT in the asar:
+candidate2 is loader-spec-only, and `tools/verify_candidate2.py`
+scans every candidate leaf for `__patchmodDedupe`/`compile-dedupe`
+markers (absent). Harness: `node tools/test_compile_dedupe.js` (S1-S9).
+
 ## 3. Builder (adapted copy, original untouched)
 
 `tools/build_loader_proto.py` imports the proven repack logic READ-ONLY from
@@ -191,8 +231,13 @@ python tools/generate_loader_spec.py
 python tools/verify_anchors.py
 python tools/build_loader_proto.py
 python tools/verify_candidate.py
-node --check snippets/main-loader.js && node --check snippets/renderer-loader.js && node --check modules/warn-off.js
+node --check snippets/main-loader.js && node --check snippets/renderer-loader.js && node --check modules/warn-off.js && node --check modules/compile-dedupe.js
 node tools/test_loader_proto.js
+node tools/test_compile_dedupe.js
+python tools/build_loader_proto.py --out out/app.loader-dedupe.asar --extracted-dir out/extracted-candidate2
+python tools/verify_candidate2.py
+python tools/sync_patchmods.py --dest staging/_patchmods
+python tools/sync_patchmods.py --dest staging/_patchmods --apply
 ```
 
 Results with the current stock (`d3105967...`):
@@ -223,6 +268,36 @@ Results with the current stock (`d3105967...`):
   identity `wrapProtocol` with the real renderer-only manifest, throwing-module
   isolation (failed id unmarked/retryable, later module still runs), wrap
   composition order (first registered outermost), main DISABLE.
+  Fixture note: `test_loader_proto.js` `copyRealPatchmods` still copies only
+  `warn-off.js` into its temp fixtures, so with the 2-module real manifest
+  the renderer fixture logs one `compile-dedupe` load failure (file absent
+  there) and continues by loader isolation; 29/29 still pass. The deployed
+  staging copy (below) contains both module files.
+- Compile-dedupe harness: 12/12 checks pass (`node tools/test_compile_dedupe.js`,
+  S1-S9 incl. DI pre-registered / DI deferred-via-OnRegistered / null-sentinel
+  memoization; `HARNESS-DEDUPE DONE`).
+- Candidate2: `out/app.loader-dedupe.asar`, 69,831,923 bytes, SHA256
+  `6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354`
+  (byte-identical to `out/app.loader-proto.asar`: same stock + same loader
+  spec; dedupe is external, not baked in). `tools/verify_candidate2.py`:
+  11/11 checks pass - candidate2 `!=` stock; leaf diff exactly
+  `background.js` + `js/editorview.fb057455.js`; both snippets verbatim in
+  their leaves; DISABLE/manifest strings in both leaves; dedupe/warn-off
+  markers absent from all 625 leaves; anchor-only re-apply proof;
+  `node --check` exit 0 on both chunks extracted from candidate2
+  (`out/_verify_chunks-candidate2/`). Full record: `out/verify-candidate2-report.json`.
+  The builder already supported `--out` (default proto path unchanged;
+  `--extracted-dir out/extracted-candidate2` keeps proto `out/extracted/`
+  intact), so no builder edit was needed.
+- Sync (staging only): `sync_patchmods.py --dest staging/_patchmods` dry-run
+  wrote nothing; `--apply` copied 3 files and SHA256-verified each
+  (`manifest.json` `2434ae23...`, `modules/compile-dedupe.js` `617f85d3...`,
+  `modules/warn-off.js` `96ea2afe...` prefixes; full hashes printed by the
+  tool). No `--dest` exits 2; a live-install `--dest` without `--allow-live`
+  is refused (exit 2, nothing written, verified for the live LocalData path);
+  unknown destination files (`DISABLE`, `NOTES.txt`, `modules/probe.js` in a
+  preservation test) were preserved untouched, then removed by hand to
+  leave a clean staging mirror.
 
 What this does NOT prove: actual behavior inside the real Studio process
 (no live launch was performed — prototype-only scope). See spikes S1/S2.
@@ -324,12 +399,166 @@ Risks carried into any live trial:
   copy) logging resourcesPath/modulesDir, capture timing vs entry execution,
   and `wr(93161)`/`wr(57706)` reachability. DISABLE-file and missing-dir
   cases must show pure stock behavior + one log line each.
-- B3 (production sync tooling): a small sync step (copy manifest+modules to
-  `LocalData/Utilities/_patchmods` with hash verification) and the P0 builder
-  hygiene (active-set manifest + cache-server-v2 deny-list/move, atomic
-  output, dry-run) from the design doc section 6/8 — prerequisites for
-  shipping any combined loader+static candidate.
+- B3 (production sync tooling): DONE for the sync step itself -
+  `tools/sync_patchmods.py` (section 8.2; staging-tested, live sync still
+  gated by `--allow-live` + `--apply` + a parent-session decision).
+  Remaining here: the P0 builder hygiene (active-set manifest +
+  cache-server-v2 deny-list/move, atomic output, dry-run) from the design
+  doc section 6/8 - prerequisite for shipping any combined
+  loader+static candidate (candidate2 avoids the leak by applying only
+  the loader spec).
 - B4 (conversions, gated per phase): log-noise console-level module (with
   the batch-caveat parity check), startup-cache via M2, then S3-gated
   HandleLogMsg/CheckCacheUpToDate prototype wraps and audio-skip deletion.
   Everything else in section 5 stays static by deliberate decision.
+
+## 8. Candidate2: loader-only asar + external compile-dedupe (build / sync / trial / rollback)
+
+Candidate2 (`out/app.loader-dedupe.asar`) is stock + loader spec only
+(M1 `background.js` + R1 `js/editorview.fb057455.js`). `compile-dedupe`
+and `warn-off` are NOT in the asar; they deploy as external
+`_patchmods` modules (section 2.6). Because the loader spec and stock
+are unchanged from the proto, candidate2 is byte-identical to
+`out/app.loader-proto.asar` (SHA256
+`6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354`,
+69,831,923 bytes). The builder needed no edit: it already accepted
+`--out` (default `out/app.loader-proto.asar` unchanged).
+
+### 8.1 Build + offline verification
+
+```powershell
+cd "D:\Craftland Projects\_patch-sources\v2\asar-loader"
+python tools/build_loader_proto.py --out out/app.loader-dedupe.asar --extracted-dir out/extracted-candidate2
+python tools/verify_candidate2.py
+python tools/verify_anchors.py
+node --check snippets/main-loader.js
+node --check snippets/renderer-loader.js
+node --check modules/warn-off.js
+node --check modules/compile-dedupe.js
+node tools/test_loader_proto.js
+node tools/test_compile_dedupe.js
+```
+
+Expected: build prints candidate SHA256 above and `PATCH BUILD OK`;
+`verify_candidate2.py` prints 11/11 PASS (candidate `!=` stock, leaf
+diff exactly the 2 leaves, both snippets verbatim, DISABLE/manifest
+strings present, dedupe/warn-off markers absent from all 625 leaves,
+anchor-only proof, `node --check` exit 0 on both chunks extracted
+from candidate2); anchors OK; loader tests 29/29; dedupe harness
+`HARNESS-DEDUPE DONE`.
+
+### 8.2 Sync _patchmods (staging test, then any destination)
+
+```powershell
+cd "D:\Craftland Projects\_patch-sources\v2\asar-loader"
+python tools/sync_patchmods.py --dest staging/_patchmods
+python tools/sync_patchmods.py --dest staging/_patchmods --apply
+python tools/sync_patchmods.py --dest staging/_patchmods
+```
+
+Semantics (see the tool docstring): `--dest` is required (no `--dest`
+exits 2 with usage); without `--apply` it is a dry-run plan only and
+writes nothing (not even the directory); with `--apply` it copies
+`manifest.json` + `modules/*.js` and SHA256-verifies every copied
+file against the source. A destination inside the live Studio install
+(`C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio`)
+is refused unless `--allow-live` is given (and `--allow-live` alone
+still writes nothing without `--apply`). The script never deletes
+anything: unknown destination files (including a `DISABLE` kill
+switch or a hand-added probe module) are listed as preserved.
+The third command above is the idempotence re-check: all files
+`UNCHANGED`, hashes matching `staging/_patchmods/`.
+
+### 8.3 Throwaway live trial (spike doc section 8 checklist)
+
+Preconditions: section 8.1 green; a THROWAWAY copy of the Studio
+install outside the live install prefix (never swap the live
+`app.asar` in place at this stage). Record the stock hash before any
+swap (stock `resources/app.asar.stock-d3105967`, SHA256
+`d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc`).
+
+```powershell
+# $THROW = your throwaway install copy root (outside the live prefix)
+$THROW = "D:\Craftland Projects\_patch-sources\v2\asar-loader\staging\throwaway-studio"
+Get-FileHash "$THROW\resources\app.asar" -Algorithm SHA256   # stock baseline, record it
+Copy-Item "out\app.loader-dedupe.asar" "$THROW\resources\app.asar" -Force
+python tools/sync_patchmods.py --dest "$THROW\resources\LocalData\Utilities\_patchmods" --apply
+```
+
+No `--allow-live` is needed for a throwaway outside the live prefix.
+Deploying to the REAL live install is a separate parent-session
+decision: back up the live `app.asar` (and its hash) first, then add
+`--allow-live` to the sync command; do not do this from this
+prototype step alone.
+
+Optional probe first (spike section 8 step 3): add a temporary
+pass-through probe module logging `!!wr.m[32492]`, `!!wr.m[95228]`,
+`!!wr.m[71727]`, `!!wr.m[26194]` at capture and `V.Get(token)`
+before/after 26194 execution, launch once, then remove the probe
+file by hand (sync preserves unknown `modules/*.js`; it will not
+remove it for you) before the functional trial.
+
+Functional pass criteria (spike section 8 step 4):
+- Console shows `[patchmod] compile-dedupe: installed via=di-instance hostModule=26194`
+  during startup, before the first compile. `via=exports-scan` or no
+  line = binding failure: stop, do not proceed.
+- One UI save + Run produces **1** `fccompile` spawn where stock
+  produced A+B+C (record the stock baseline first, same project, with
+  `DISABLE` present; see 8.4).
+- Second identical save+Run with unchanged editorGen: no new spawn
+  (memo hit). After a regen-changing edit: exactly one more spawn.
+- Failed compile (nonzero exit / spawn failure) is not memoized: the
+  next Run retries the spawn.
+- No new console errors vs the stock baseline; old A-spawn symbol
+  errors absent.
+
+Kill-switch check (spike section 8 step 5): create `DISABLE` in the
+throwaway `_patchmods` dir, relaunch: no install line, stock spawn
+count returns, editor normal. Remove `DISABLE` afterwards.
+
+### 8.4 Rollback
+
+Soft rollback (keep candidate2 asar, disable all external modules):
+
+```powershell
+New-Item -ItemType File "$THROW\resources\LocalData\Utilities\_patchmods\DISABLE" -Force
+# relaunch throwaway editor: expect stock behavior + one DISABLE log line per context
+Remove-Item "$THROW\resources\LocalData\Utilities\_patchmods\DISABLE" -Force   # only to re-enable
+```
+
+Full rollback (restore stock, remove the external modules):
+
+```powershell
+Copy-Item "<stock app.asar backup, sha256 d3105967...>" "$THROW\resources\app.asar" -Force
+Remove-Item -Recurse -Force "$THROW\resources\LocalData\Utilities\_patchmods"
+Get-FileHash "$THROW\resources\app.asar" -Algorithm SHA256   # must be d3105967bad905d2...
+```
+
+Notes: `sync_patchmods.py` itself never deletes `_patchmods`; the
+`Remove-Item` above is a deliberate manual operator step, on the
+throwaway copy only. If a parent session ever approved a real live
+install, rollback is the same two actions against the live paths
+(restore the backed-up live stock `app.asar`, remove
+`<live>\resources\LocalData\Utilities\_patchmods`), then hash-verify
+and a stock sanity launch. Only after all 8.3 criteria pass in the
+throwaway copy may that separate live decision be considered.
+
+### 8.5 Remaining live-trial unknowns
+
+- S1/S2 (README section 6): renderer `process.resourcesPath` in the
+  real editor process; capture-chunk ordering vs the entry runtime
+  under the real chunk queue (duplicate classic body scripts vs
+  deferred head scripts; possible chunk-id 987654 collision).
+- Spike section 7 items 1-8: `OnRegistered.Listen` live semantics;
+  side effects of executing 32492/95228/71727 early; whether a first
+  `Compile` can fire before the `OnRegistered` handler;
+  `editorGenPath` populated (and mtimes changing) before the compiles
+  being deduped; live success/failure result shapes; any compile
+  caller bypassing the AV instance; module/token id stability across
+  Studio updates (all ids here are for stock `d3105967...` /
+  Studio 1.19.4689915).
+- Coverage gaps unchanged from the proto: R1 exists only for
+  editorview (B1: warn-off's gameview copy uncovered; compile-dedupe's
+  host lives in editorview, so editorview R1 is the relevant window
+  for it). Candidate-without-sync is not silent (R7): expect exactly
+  the two `no _patchmods manifest found` log lines.
