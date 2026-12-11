@@ -29,10 +29,12 @@ HASH_CHUNK = 1024 * 1024
 
 
 def iso_utc(mtime):
+    """Format a timestamp as UTC ISO time."""
     return datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def hash_file(path):
+    """Return the SHA-256 hex digest of a file."""
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(HASH_CHUNK), b""):
@@ -57,6 +59,7 @@ def iter_files(project, include_all_atlas):
 
 
 def inventory(project, no_hash, include_all_atlas):
+    """Build the package/atlas inventory (relative path, size, sha256, mtime)."""
     files = []
     errors = []
     missing_scopes = []
@@ -84,6 +87,7 @@ def inventory(project, no_hash, include_all_atlas):
 
 
 def sidecar_stats(files):
+    """Count .fp.json sidecars and payloads missing them."""
     rels = [f["rel_path"] for f in files]
     rel_set = set(rels)
     fp = [r for r in rels if r.rsplit("/", 1)[-1].endswith(SIDECAR_SUFFIX)]
@@ -107,6 +111,7 @@ def sidecar_stats(files):
 
 
 def area_counts(files):
+    """Summarise inventory entries per top-level area."""
     counts = {"Cache/packages": 0, "Cache/Atlas": 0}
     for f in files:
         for area in counts:
@@ -117,6 +122,7 @@ def area_counts(files):
 
 
 def print_sidecar_summary(stats, counts):
+    """Print the sidecar coverage summary lines."""
     print(f"  Cache/packages: files={counts['Cache/packages']}")
     print(f"  Cache/Atlas:    files={counts['Cache/Atlas']}")
     print(f"  sidecar .fp.json: total={stats['fp_json_count']} "
@@ -128,6 +134,7 @@ def print_sidecar_summary(stats, counts):
 
 
 def build_snapshot(project, no_hash, include_all_atlas):
+    """Create a snapshot dict for a project directory."""
     files, errors, missing_scopes = inventory(project, no_hash, include_all_atlas)
     stats = sidecar_stats(files)
     return {
@@ -149,6 +156,7 @@ def build_snapshot(project, no_hash, include_all_atlas):
 
 
 def cmd_snapshot(args, project):
+    """Snapshot mode: write the inventory JSON to --out."""
     snap = build_snapshot(project, args.no_hash, args.all_atlas_files)
     if snap["missing_scopes"] == ["Cache/packages", "Cache/Atlas"]:
         print("ERROR: neither Cache\\packages nor Cache\\Atlas exists under project", file=sys.stderr)
@@ -170,6 +178,7 @@ def cmd_snapshot(args, project):
 
 
 def _fmt_change_detail(base, cur):
+    """Format one added/deleted/changed entry for display."""
     parts = []
     if base.get("mtime_utc") != cur.get("mtime_utc"):
         parts.append(f"mtime {base.get('mtime_utc','')} -> {cur.get('mtime_utc','')}")
@@ -181,6 +190,7 @@ def _fmt_change_detail(base, cur):
 
 
 def cmd_compare(args, project):
+    """Compare mode: diff the live inventory against a snapshot file."""
     base_path = Path(args.compare).expanduser()
     try:
         baseline = json.loads(base_path.read_text(encoding="utf-8"))
@@ -246,6 +256,7 @@ def cmd_compare(args, project):
 
 
 def main(argv=None):
+    """CLI entry for snapshot/compare modes."""
     ap = argparse.ArgumentParser(description="Snapshot/compare Cache\\packages + Cache\\Atlas (read-only).")
     ap.add_argument("--project", required=True, help="Project root folder (the folder containing Cache\\)")
     group = ap.add_mutually_exclusive_group(required=True)

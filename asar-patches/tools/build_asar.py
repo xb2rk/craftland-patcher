@@ -37,10 +37,12 @@ BASE_CANDIDATES = [
 
 
 def fail(msg):
+    """Print an error message and exit with code 1."""
     raise SystemExit("ERROR: " + msg)
 
 
 def load_specs(specs_dir):
+    """Load and lightly validate every spec JSON in a directory."""
     if not specs_dir.is_dir():
         fail(f"specs dir not found: {specs_dir}")
     specs = []
@@ -76,6 +78,7 @@ def load_specs(specs_dir):
 
 
 def main():
+    """CLI entry: apply selected specs to a base asar and write the output."""
     ap = argparse.ArgumentParser(description="Build patched app.asar from specs/*.json")
     ap.add_argument("--base", help="stock app.asar (default: app.asar.stock-d3105967, else installed app.asar)")
     ap.add_argument("--out", help="output asar path (default: out-spec/app.spec.asar)")

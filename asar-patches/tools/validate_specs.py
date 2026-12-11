@@ -27,10 +27,12 @@ REPO = TOOLS_DIR.parent
 
 
 def _non_empty_str(v):
+    """True when value is a non-empty string."""
     return isinstance(v, str) and bool(v.strip())
 
 
 def validate_specs_dir(specs_dir):
+    """Validate all active specs in a directory; return a list of error strings."""
     specs_dir = pathlib.Path(specs_dir)
     errors = []
     if not specs_dir.is_dir():
@@ -112,6 +114,7 @@ def validate_specs_dir(specs_dir):
 
 
 def main():
+    """CLI entry: validate specs and report errors."""
     ap = argparse.ArgumentParser(description="Validate active specs/*.json patch specs")
     ap.add_argument("--specs-dir", default=str(REPO / "specs"), help="directory holding *.spec.json files (default: specs/)")
     args = ap.parse_args()

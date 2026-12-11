@@ -1,3 +1,4 @@
+"""Publish built artifacts to the live Studio install with backup and hash verification (dry-run by default)."""
 # Publish built artifacts to the live Studio install (backup + hash verify). Dry-run unless --execute.
 # Usage: python scripts/publish_live.py [--what wrapper|asar|both] [--execute]
 import hashlib, json, pathlib, shutil, subprocess, sys
@@ -5,11 +6,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 STUDIO_RES = pathlib.Path(r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio\resources")
 RELEASE_DIR = STUDIO_RES / "LocalData" / "Utilities" / "UGCLanguage" / "release"
 def sha256(p):
+    """Return the SHA-256 hex digest of a file."""
     return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 def running(image):
+    """Report whether a process image is currently running."""
     r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}", "/NH"], capture_output=True, text=True, errors="replace")
     return image in (r.stdout or "")
 def main():
+    """Publish wrapper and/or asar according to --what, honouring --execute."""
     what = "both"
     execute = "--execute" in sys.argv
     for a in sys.argv[1:]:

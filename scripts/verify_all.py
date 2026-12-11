@@ -1,9 +1,11 @@
+"""Run the verification battery: go vet/test, spec validation, asar rebuild vs manifest, COW test, node syntax checks."""
 # Verify the repo: go vet/test, spec validation, asar rebuild vs release manifest, node syntax, COW test.
 # Usage: python scripts/verify_all.py [--skip-asar]
 import json, pathlib, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FAILED = []
 def step(name, args, cwd):
+    """Run one verification step, print PASS/FAIL, and collect failures."""
     print(f"== {name} ==", flush=True)
     r = subprocess.run([str(a) for a in args], cwd=str(cwd))
     ok = r.returncode == 0
@@ -12,6 +14,7 @@ def step(name, args, cwd):
         FAILED.append(name)
     return ok
 def main():
+    """Execute all verification steps; exit 1 if any failed."""
     wdir = ROOT / "fccompile-wrapper"
     adir = ROOT / "asar-patches"
     step("go vet", ["go", "vet", "./..."], wdir)

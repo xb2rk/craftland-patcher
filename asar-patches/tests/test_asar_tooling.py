@@ -28,6 +28,7 @@ import validate_specs
 
 
 def _align4(n):
+    """Round n up to a multiple of 4 (mirrors asar header alignment)."""
     return ((n + 3) // 4) * 4
 
 
@@ -123,6 +124,7 @@ class AsarIoTests(unittest.TestCase):
 
 
 def _valid_spec(sid="demo-spec"):
+    """Return a minimal valid spec dict for tests."""
     return {
         "id": sid,
         "title": "Demo spec",
@@ -132,6 +134,7 @@ def _valid_spec(sid="demo-spec"):
 
 
 def _write_spec(dirpath, name, obj):
+    """Write a spec dict as JSON under the specs directory."""
     (pathlib.Path(dirpath) / name).write_text(json.dumps(obj), encoding="utf-8")
 
 

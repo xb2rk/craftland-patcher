@@ -61,10 +61,12 @@ RISK_PATTERNS = ["Failed to read cache", "no prefab registered", "Map not initia
 
 
 def local_iso(mtime):
+    """Format a timestamp as local ISO time."""
     return datetime.fromtimestamp(mtime).astimezone().isoformat(timespec="seconds")
 
 
 def latest_fe_log():
+    """Return the newest FE log file in the logs directory."""
     appdata = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
     log_dir = Path(appdata) / "FE" / "logs"
     if not log_dir.is_dir():
@@ -76,6 +78,7 @@ def latest_fe_log():
 
 
 def analyse_log_text(text):
+    """Count marker patterns and extract registration suffixes from log text."""
     counts = {p: text.count(p) for p in PATTERNS}
     examples = {}
     for line in text.splitlines():
@@ -88,6 +91,7 @@ def analyse_log_text(text):
 
 
 def suffix_from_symbol(project):
+    """Extract the registration suffix from an EditorGenSymbol.json file."""
     path = project / "Temp" / "UGCLanguage" / "editorGen" / "EditorGenSymbol.json"
     if not path.is_file():
         return None, f"MISSING ({path})"
@@ -102,6 +106,7 @@ def suffix_from_symbol(project):
 
 
 def suffixes_from_compiled(project):
+    """Collect registration suffixes found in compiled blob files."""
     folder = project / "Temp" / "UGCLanguage" / "compiled"
     if not folder.is_dir():
         return Counter(), 0, 0, f"MISSING ({folder})"
@@ -129,6 +134,7 @@ def suffixes_from_compiled(project):
 
 
 def _read_varint(data, pos):
+    """Decode one protobuf varint at pos; return (value, next_pos)."""
     result = 0
     shift = 0
     while pos < len(data):
@@ -181,6 +187,7 @@ def suffixes_from_fe_file(path):
 
 
 def fe_candidates(project):
+    """List FEUserLevelData candidate paths for a project."""
     temp_dir = project / "Temp"
     if not temp_dir.is_dir():
         return []
@@ -254,6 +261,7 @@ def check_suffixes(project):
 
 
 def main(argv=None):
+    """Analyse the newest FE log (or --log) and print marker counts plus the suffix verdict."""
     ap = argparse.ArgumentParser(
         description="Count FE log patterns and check the EDITOR_GEN_RESOURCE_REGISTERATION_ID suffix (read-only).")
     ap.add_argument("--log", metavar="PATH", help="FE log file to analyse (default: latest *.log in %%APPDATA%%\\FE\\logs)")

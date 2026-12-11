@@ -1,3 +1,4 @@
+"""Build release artifacts (wrapper + asar final3) and write releases/<version>.json."""
 # Build all release artifacts from repo sources and write the release manifest.
 # Usage: python scripts/build_all.py [--skip-asar] [--skip-wrapper]
 import hashlib, json, pathlib, subprocess, sys
@@ -8,9 +9,11 @@ STUDIO_RES = pathlib.Path(r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Cr
 RELEASE_DIR = STUDIO_RES / "LocalData" / "Utilities" / "UGCLanguage" / "release"
 
 def sha256(p):
+    """Return the SHA-256 hex digest of a file."""
     return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 
 def run(args, cwd):
+    """Run a command in cwd, exiting the script on failure."""
     print("$", " ".join(str(a) for a in args), flush=True)
     r = subprocess.run([str(a) for a in args], cwd=str(cwd))
     if r.returncode != 0:
@@ -18,12 +21,14 @@ def run(args, cwd):
     return r
 
 def find_stock_asar():
+    """Locate the stock app.asar (backup preferred) by its pinned SHA-256 prefix."""
     for cand in (STUDIO_RES / "app.asar.stock-d3105967", STUDIO_RES / "app.asar"):
         if cand.exists() and sha256(cand).startswith("d3105967bad905d2"):
             return cand
     raise SystemExit("stock app.asar (sha d3105967...) not found; see docs/UPDATE-STUDIO.md")
 
 def main():
+    """Build the enabled artifacts and update the release manifest."""
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     manifest = {"version": version, "built_at": datetime.now(timezone.utc).isoformat(),
                 "artifacts": {}, "stock": {}, "rollback": {}}

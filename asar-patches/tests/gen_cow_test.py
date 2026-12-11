@@ -1,3 +1,4 @@
+"""Generate the COW equivalence test from the patched common~E chunk."""
 
 import pathlib, sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -5,6 +6,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 NL = chr(10)
 chunk = (HERE.parent/"out-spec2"/"extracted"/"js"/"common~E.09b29c2c.js").read_text(encoding="utf-8")
 def extract_fn(text, start_marker):
+    """Extract a braced block starting at a marker (string-aware brace matching)."""
     s = text.find(start_marker)
     assert s >= 0, start_marker
     i = text.find("{", s)

@@ -30,6 +30,7 @@ EMPTY_DIRS = (
 
 
 def is_excluded(rel_parts):
+    """True when a relative path is excluded from the fixture copy."""
     return any(p.lower() in EXCLUDED_NAMES for p in rel_parts)
 
 
@@ -114,6 +115,7 @@ def build_plan(template, target):
 
 
 def execute_plan(template, target, lines, summary):
+    """Execute a collection plan produced by the planner."""
     copied = 0
     for name in COPY_DIRS:
         src_dir = template / name
@@ -156,6 +158,7 @@ def execute_plan(template, target, lines, summary):
 
 def main(argv=None):
     # Project paths may contain non-ASCII names; never crash on cp1252 consoles.
+    """CLI entry: plan (dry-run) or execute a fixture bootstrap copy."""
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")

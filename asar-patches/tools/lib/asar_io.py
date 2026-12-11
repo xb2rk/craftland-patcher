@@ -38,11 +38,13 @@ BLOCK = 4194304
 
 
 def integrity(data):
+    """Build the ASAR integrity block (SHA-256 over 4MiB blocks) for a payload."""
     return {"algorithm": "SHA256", "hash": hashlib.sha256(data).hexdigest(), "blockSize": BLOCK,
             "blocks": [hashlib.sha256(data[i:i+BLOCK]).hexdigest() for i in range(0, len(data), BLOCK)] or [hashlib.sha256(b"").hexdigest()]}
 
 
 def _align4(n):
+    """Round n up to a multiple of 4 (asar header alignment)."""
     return ((n + 3) // 4) * 4
 
 
@@ -55,6 +57,7 @@ def data_base(data):
 
 
 def _walk_leaves(node, prefix, out):
+    """Flatten the header tree into (path, node) leaves in declaration order."""
     for k, v in node.get("files", {}).items():
         p = f"{prefix}/{k}" if prefix else k
         if "files" in v:
