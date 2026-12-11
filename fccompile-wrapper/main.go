@@ -1100,16 +1100,25 @@ func run() int {
 	}
 	// FULL delegate path (also the fallback for every merge failure).
 	t0 := time.Now()
+	wasBad := bad
 	code, outBuf, errBuf := fullCompile(realExe, args, cwd, egenAbs)
+	if code == 0 && bad {
+		// The compiler rewrites EditorGenSymbol.json during compile; a symbol
+		// missing/partial at entry (editor mid-regeneration at UI save) is
+		// complete now - re-evaluate so this compile can be stored as the
+		// new baseline instead of re-full-compiling on every following spawn.
+		waitStableEgen(egenAbs)
+		bad = symbolBad(egenAbs)
+	}
 	if code == 0 && !bad {
 		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd), CompilerHash: compilerHashOf(realExe)}
 		storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, normalizedContractHashes(cwd))
 		if !hasPrev {
-			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds())})
+			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds()), "symbolWasBad": wasBad})
 		} else if len(gateReasons) > 0 {
-			logShadow(cacheRoot, map[string]any{"verdict": verdictGateBlocked, "key": key[:12], "wrapper": wrapperVersion, "reasons": strings.Join(gateReasons, ",")})
+			logShadow(cacheRoot, map[string]any{"verdict": verdictGateBlocked, "key": key[:12], "wrapper": wrapperVersion, "reasons": strings.Join(gateReasons, ","), "symbolWasBad": wasBad})
 		} else {
-			logShadow(cacheRoot, map[string]any{"verdict": verdictFullStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds())})
+			logShadow(cacheRoot, map[string]any{"verdict": verdictFullStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds()), "symbolWasBad": wasBad})
 		}
 	} else {
 		reason := "exit-code"

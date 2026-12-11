@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.10 (2026-12-11)
+
+- After a successful full compile, re-evaluate symbolBad (compiler rewrites EditorGenSymbol.json during compile) and store the snapshot when now good. Fixes perpetual cold compile after every UI save on DigAPet (missing-symbol race at spawn).
+- Full-path shadow records gain symbolWasBad field.
+
 ## v1.0.9 (2026-12-11)
 
 - Fix silent full-compile loop: wait for editorGen stability before symbolBad check (editor rewriting symbol at spawn made every UI-save spawn recompile without storing).

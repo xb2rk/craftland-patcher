@@ -473,3 +473,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Answer to cold/warm question: no-change spawns HIT warm (~0.5-1s same session, ~1-2s cross-session with remap); UI-save spawns are cold BY DESIGN (registration fingerprint changed) - with 1.0.9 they store the new baseline so the NEXT spawn is warm HIT again instead of cold forever.
 - Pending: swap 1.0.9 on editor close; verify DigAPet UI-save spawn stores snapshot (full-stored or gate-blocked record) and follow-up spawn HITs.
 
+## 42. DigAPet UI-save loop: symbol missing at spawn -> store-after-compile recheck (1.0.10) (2026-12-11)
+
+- DigAPet (key 65e88b0c): baseline 16:26:04 (25s), HIT 16:28:42, silent fulls 16:29:19/16:30:28 (1.0.8, symbolBad race, no store), baseline again 16:32:45 (same key restocked), HIT 16:33:27, then UI-edit spawn 16:37:47 -> 16:38:19 full-nostore reason=bad-symbol (1.0.9 logged it).
+- Mechanism: editor deletes/rewrites EditorGenSymbol.json around UI-save spawns (it is compiler OUTPUT via -s); at wrapper entry the file is missing/partial/stable-but-absent, waitStableEgen cannot fix absence, bad=true blocks HIT/merge and (pre-1.0.10) snapshot store - every following spawn re-full-compiles (~27-37s) forever. User perception: cache never used after UI edit.
+- Fix 1.0.10: after successful full compile, waitStableEgen + recheck symbolBad; if now good, store snapshot (records gain symbolWasBad). UI-save spawn remains cold-by-design once (~25-37s, registration fingerprint changed) but the NEXT spawn HITs the just-stored baseline.
+- go vet/test + sandbox stability pass. SHA 0F471EEA...
+- Pending: swap 1.0.10 on editor close; verify DigAPet UI-save spawn records gate-blocked/full-stored with symbolWasBad=true and next spawn HITs same key.
+
