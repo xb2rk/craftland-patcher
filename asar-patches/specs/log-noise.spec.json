@@ -60,6 +60,16 @@
           "find": "!!e.includes(\"Filename: currently not available on il2cpp Line\")",
           "replace": "(!!e.includes(\"Filename: currently not available on il2cpp Line\")||!!e.includes(\"is missing!\"))",
           "count": 1
+        },
+        {
+          "find": "e?console.error(\"Unity stderr: \"+i):console.log(\"Unity stdout: \"+i)",
+          "replace": "i.includes(\"is missing!\")?null:e?console.error(\"Unity stderr: \"+i):console.log(\"Unity stdout: \"+i)",
+          "count": 2
+        },
+        {
+          "find": "console.userLogWarning=function(){t.enquePending([...arguments],i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+          "replace": "console.userLogWarning=function(){const __a=arguments[0];if(\"string\"==typeof __a&&__a.includes(\"is missing!\"))return;t.enquePending([...arguments],i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+          "count": 1
         }
       ]
     }
