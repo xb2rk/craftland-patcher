@@ -1,0 +1,60 @@
+"use strict";
+// Behavioral test for compile-dedupe module with stub host class.
+const failures = [];
+function check(name, cond) { console.log(name + "=" + cond); if (!cond) failures.push(name); }
+class Host {
+  constructor() { this.calls = 0; this.genCalls = 0; this.delayMs = 30; this.failNext = false; }
+  async GenerateEditorLib() { this.genCalls++; await new Promise(r => setTimeout(r, this.genDelayMs || 0)); return "regen-ok"; }
+  async CallCompiler() {
+    this.calls++;
+    await new Promise(r => setTimeout(r, this.delayMs));
+    if (this.failNext) { this.failNext = false; return new Error("spawn failed"); }
+    return "OK";
+  }
+}
+let currentKey = "k1";
+const marked = new Set();
+const api = {
+  ctx: "renderer",
+  has: (id) => marked.has(id),
+  mark: (id) => marked.add(id),
+  log: () => {},
+  manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => currentKey } }] },
+  requireModule: (id) => { if (id !== 26194) throw new Error("bad id"); return { Host }; },
+  whenModule: () => false,
+};
+const mod = require("../modules/compile-dedupe.js");
+mod(api);
+const h = new Host();
+(async () => {
+  // S1 concurrent same-key coalesce
+  h.calls = 0;
+  const rs = await Promise.all([h.CallCompiler(), h.CallCompiler(), h.CallCompiler()]);
+  check("S1 coalesce calls=1", h.calls === 1 && rs.every(r => r === "OK"));
+  // S2 sequential same-key memo hit
+  const r2 = await h.CallCompiler();
+  check("S2 memo calls=1", h.calls === 1 && r2 === "OK");
+  // S3 key change respawns
+  currentKey = "k2";
+  await h.CallCompiler();
+  check("S3 changed calls=2", h.calls === 2);
+  // S4 regen in-flight awaited before spawn
+  h.genDelayMs = 120; h.calls = 0; currentKey = "k3";
+  const genP = h.GenerateEditorLib();
+  const callP = h.CallCompiler();
+  check("S4 not-spawned-yet", h.calls === 0);
+  await genP; await callP;
+  check("S4 spawned-after-regen calls=1", h.calls === 1);
+  // S5 failure not memoized
+  h.failNext = true; currentKey = "k4"; h.calls = 0;
+  const rf = await h.CallCompiler();
+  const rr = await h.CallCompiler();
+  check("S5 failure-retries calls=2", h.calls === 2 && rr === "OK" && rf instanceof Error);
+  // S6 no double-wrap on re-install
+  mod(api);
+  currentKey = "k5"; h.calls = 0;
+  await h.CallCompiler();
+  check("S6 single-wrap calls=1", h.calls === 1);
+  if (failures.length) { console.error("HARNESS FAILURES: " + failures.join(", ")); process.exit(1); }
+  console.log("HARNESS-DEDUPE DONE");
+})().catch(e => { console.error("HARNESS FAIL", e); process.exit(1); });
