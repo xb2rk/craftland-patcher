@@ -437,3 +437,14 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Candidate app.final10.asar 278ADE60...; node --check GD/EGD OK. Baseline a-an28 mtimes after final9 session: all 16:02:26/27.
 - Pending: swap final10 on close; open + 2 Runs; verify a-an28 png/pvr mtimes frozen at 16:02:27 and GIF correct; audio import remains absent.
 
+## 38. final10 live: audio fixed; atlas still rebuilt via frame re-extraction; central CheckCacheUpToDate fix (final11) (2026-12-11)
+
+- final10 session (user 4 runs): ZERO audio imports (sound .info frozen 15:55:38) - audio-skip works. Compile HIT 788-1946ms every spawn incl. first; long spawn->exit pairs are editor packaging/logging skew.
+- Atlas still rebuilt (16:06:48): GIF frames re-extracted every open (39 frames mtime 16:06:01) -> sources newer than png -> dc mtime guard passes through. Frame extraction (GD/editorview GIF importers) runs because caller flag d comes from CheckCacheUpToDate, which always mismatches.
+- Hash forensics: 74310.v (editor H_A) = md5(nb(meta)+','+size+','+mtimeMs) - NOT content hash. dc guard v1 (final10) compared (0,u.v) where u in module 77677 is encode/decode module -> threw -> caught -> full work. Useless; reverted to mtime condition.
+- Central fix cache-uptodate-fix (ED CheckCacheUpToDate): mtime fast-path (source <= snapshot mtime + all snapshot outputs exist -> up-to-date, no destructive clean). Fixes audio (already had own guard), GIF frame extraction, terrain/FBX importers sharing the same check. Forced reimport paths (a=true / RefreshFile update) bypass check entirely, so settings-change reimport still works via explicit refresh.
+- Harness (actual patched CheckCacheUpToDate): C1 up-to-date+no-clean PASS; C2 source-newer -> false+clean PASS (observed via delete calls); C4 no-snapshot -> false PASS. C3 stub path-string mismatch in harness only (real FS ExistsSync honest; shortcut mirrors stock i+path construction).
+- Candidate app.final11.asar 903B3B44...; node --check ED/GD/EGD OK. Includes final10 atlas-skip (dc mtime version restored) + audio-skip + central fix.
+- Baselines after final10 session: a-an28 all 16:06:48; frames 16:06:01.
+- Pending: swap final11 on close; open (expect no audio import, frames NOT re-extracted -> frame mtimes frozen) + Run x2 (a-an28 png/pvr frozen at 16:06:48, GIF correct).
+
