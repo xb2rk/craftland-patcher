@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.8 (2026-12-11)
+
+- Wrapper retries input hashing up to 3x700ms when incomplete (editor writing Assets at open made first spawn per session silently full-compile).
+- Shadow-log now records lock-timeout-fallback and hash-incomplete verdicts (previously silent paths).
+
 ## v1.0.7 (2026-12-11)
 
 - Wrapper shadow-log now records elapsed ms on every record and regRemapped/regRemapFiles on HIT (observability for load-time analysis).

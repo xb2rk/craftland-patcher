@@ -21,6 +21,8 @@ const (
 	verdictFallbackCompilerChanged          = "fallback-compiler-changed"
 	verdictStoreFailed                      = "store-failed"
 	verdictGateBlocked                      = "gate-blocked"
+	verdictLockTimeoutFallback              = "lock-timeout-fallback"
+	verdictHashIncomplete                   = "hash-incomplete"
 	verdictFallbackRegistrationIDLength     = "fallback-registration-id-length"
 	verdictFallbackAddedDeleted             = "fallback-added-deleted"
 	verdictFallbackAddedContract            = "fallback-added-contract"

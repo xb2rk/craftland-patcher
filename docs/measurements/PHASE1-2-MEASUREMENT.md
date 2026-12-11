@@ -457,3 +457,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Candidate app.final12.asar DA704700...; node --check GD/editorview OK. Baselines after final11 session: frames 16:12:32, a-an28 all 16:13:35/36, audio .info still 15:55:38.
 - Pending: swap final12; open + 2 Runs; verify frames frozen 16:12:32, atlas frozen 16:13:35/36, no audio import, GIF correct.
 
+## 40. final12 live verified; first-spawn silent full-compile -> wrapper 1.0.8 (2026-12-11)
+
+- final12 session (user logs 16:16:31 cold spawn): frames frozen 16:12:32, atlas frozen 16:13:35/36, audio .info frozen 15:55:38, zero audio imports. Frame guard + dc guard + audio/central fixes all verified live.
+- Cold first spawn mystery solved: spawn 16:16:31 -> exit 16:17:07 (36s) with NO shadow record; spawns 2-3 at 16:17:10/41 HIT in ~1s (shadow ms 714/837). First spawn took a silent path in run(): input hashing incomplete (editor writing Assets at open -> transient read failures in fileHashes) -> fullCompile without cache and without shadow-log. Lock-timeout (240s) ruled out by duration; delegateDirect ruled out (identical args HIT on later spawns).
+- Editor-side: build game packaging (16:16:37-16:17:05) blocks editorview thread, buffering compiler stdout (preview-state warnings flush at 16:17:05) - perceived cold compile is packaging+scene load, wrapper HIT itself is ~1s.
+- Wrapper 1.0.8 (7143BFE0...): fileHashes retry 3x700ms before giving up; shadow-log verdicts lock-timeout-fallback / hash-incomplete added. go vet/test + sandbox stability pass (baseline 40.3s, HIT 0.8s, PASS 3.3s).
+- Pending: swap wrapper 1.0.8 on editor close; next open first-Run spawn should HIT (or record hash-incomplete if retry also fails, making any remaining cold path visible).
+

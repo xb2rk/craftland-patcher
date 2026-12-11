@@ -926,6 +926,13 @@ func run() int {
 	outAbs := filepath.Join(cwd, filepath.FromSlash(vals["-o"]))
 	egenAbs := filepath.Join(cwd, filepath.FromSlash(vals["-e"]))
 	hashes, hashesComplete := fileHashes(cwd, inDirs)
+	// At editor open the editor may still be writing files under Assets;
+	// a transient read failure makes hashing incomplete and would force a
+	// silent full compile. Retry briefly before giving up.
+	for attempt := 0; !hashesComplete && attempt < 3; attempt++ {
+		time.Sleep(700 * time.Millisecond)
+		hashes, hashesComplete = fileHashes(cwd, inDirs)
+	}
 	key := computeKey(cwd, args, hashes)
 	cacheRoot := filepath.Join(exeDir, cacheFallbackDirName)
 	if cd := os.Getenv(envCacheDir); filepath.IsAbs(cd) {
@@ -937,12 +944,14 @@ func run() int {
 	lockPath := filepath.Join(cacheRoot, lockFileName)
 	if !acquireLock(lockPath) {
 		logf("lock wait timed out, delegating (no cache)")
+		logShadow(cacheRoot, map[string]any{"verdict": verdictLockTimeoutFallback, "key": key[:12], "wrapper": wrapperVersion})
 		code, _, _ := fullCompile(realExe, args, cwd, egenAbs)
 		return code
 	}
 	defer os.Remove(lockPath)
 	if !hashesComplete {
 		logf("input hashing incomplete; compiling without cache")
+		logShadow(cacheRoot, map[string]any{"verdict": verdictHashIncomplete, "key": key[:12], "wrapper": wrapperVersion})
 		code, _, _ := fullCompile(realExe, args, cwd, egenAbs)
 		return code
 	}
