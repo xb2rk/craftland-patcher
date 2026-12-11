@@ -24,6 +24,7 @@ type Invocation struct {
 	Cwd            string
 	ExeDir         string
 	RealExe        string // primary when found or when neither exists; fallback when only it exists
+	CompilerExe    string // sibling real compiler (hash identity), executor-independent
 	RealExeFound   bool
 	CacheRoot      string
 	InDirs         []string
@@ -92,6 +93,13 @@ var boolFlags = map[string]bool{
 	"-d": true, "-g": true, "-k": true, "-m": true, "-beta": true,
 }
 
+// executorOverride (ldflags -X main.executorOverride=<path>) redirects
+// execution to an alternate binary (shadow-parity soak: chain v1 as
+// executor). Empty = sibling resolution as in production. Hashing
+// identity always uses the sibling compiler (CompilerExe), never
+// the override, so soak decisions compare like-for-like with v1.
+var executorOverride string
+
 // resolveRealExe is the single real-exe resolver (v1 had two: one in
 // run(), one in serve.go realExePath). Returns (primary, true) when
 // fccompile_external.real.exe exists beside the wrapper, (fallback,
@@ -99,6 +107,16 @@ var boolFlags = map[string]bool{
 // neither exists (primary named so the missing-compiler error matches
 // v1's message).
 func resolveRealExe(exeDir string) (string, bool) {
+	if executorOverride != "" {
+		p := executorOverride
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(exeDir, p)
+		}
+		if _, err := os.Stat(p); err == nil {
+			return p, true
+		}
+		return filepath.Join(exeDir, realExePrimaryName), false
+	}
 	primary := filepath.Join(exeDir, realExePrimaryName)
 	if _, err := os.Stat(primary); err == nil {
 		return primary, true
@@ -114,12 +132,23 @@ func resolveRealExe(exeDir string) (string, bool) {
 // (v1 serve.go signature, kept for call-site compatibility).
 func realExePath() string {
 	exePath, _ := os.Executable()
-	dir := filepath.Dir(exePath)
-	p, found := resolveRealExe(dir)
-	if found {
-		return p
+	return siblingCompilerPath(filepath.Dir(exePath))
+}
+
+// siblingCompilerPath returns the hash-identity compiler beside the
+// wrapper: primary when it exists, else fallback when it exists, else
+// primary (named so missing-compiler errors match). Executor overrides
+// deliberately do not affect this path.
+func siblingCompilerPath(exeDir string) string {
+	primary := filepath.Join(exeDir, realExePrimaryName)
+	if _, err := os.Stat(primary); err == nil {
+		return primary
 	}
-	return filepath.Join(dir, realExeFallbackName)
+	fallback := filepath.Join(exeDir, realExeFallbackName)
+	if _, err := os.Stat(fallback); err == nil {
+		return fallback
+	}
+	return primary
 }
 
 // resolveCacheRoot mirrors v1 exactly: FCC_CACHE_DIR when absolute,
@@ -146,6 +175,7 @@ func discover(args []string, cwd, exeDir string) Invocation {
 		CacheRoot: resolveCacheRoot(exeDir),
 	}
 	inv.RealExe, inv.RealExeFound = resolveRealExe(exeDir)
+	inv.CompilerExe = siblingCompilerPath(exeDir)
 
 	delegate := false
 	reason := ""

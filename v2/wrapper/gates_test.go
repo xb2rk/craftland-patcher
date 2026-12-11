@@ -62,7 +62,7 @@ func baseHitFixture(t *testing.T) hitFixture {
 func (f hitFixture) gateInput() *GateInput {
 	return &GateInput{
 		Cwd: f.cwd, CacheRoot: f.cacheRoot, CacheDir: f.cacheDir, Key: f.key,
-		RealExe: f.realExe, EgenAbs: f.egenAbs, OutAbs: f.outAbs,
+		RealExe: f.realExe, CompilerExe: f.realExe, EgenAbs: f.egenAbs, OutAbs: f.outAbs,
 		SnapEgen: f.snapEgen, SnapCompiled: f.snapCompiled,
 		Meta: f.meta, MetaOK: true,
 	}

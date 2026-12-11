@@ -46,6 +46,7 @@ type GateInput struct {
 	CacheDir       string // <CacheRoot>/<key>
 	Key            string
 	RealExe        string
+	CompilerExe    string
 	EgenAbs        string
 	OutAbs         string
 	SnapEgen       string // <CacheDir>/editorGen
@@ -229,6 +230,7 @@ func buildGateInput(inv Invocation, key string, hashes map[string]string, hashes
 		CacheDir:       cacheDir,
 		Key:            key,
 		RealExe:        inv.RealExe,
+		CompilerExe:    inv.CompilerExe,
 		EgenAbs:        inv.EgenAbs,
 		OutAbs:         inv.OutAbs,
 		SnapEgen:       filepath.Join(cacheDir, editorGenDirName),
@@ -450,7 +452,7 @@ var hitGateDefs = []gateDef{
 	{"hit.cwd", "hit:cwd", func(in *GateInput) bool { return in.Meta.Cwd == in.Cwd }},
 	{"hit.symbol-bad", "hit:symbol-bad", func(in *GateInput) bool { return !in.Bad }},
 	{"hit.compiler-hash", "hit:compiler-hash", func(in *GateInput) bool {
-		return compilerHashGateOK(in.Meta, in.RealExe)
+		return compilerHashGateOK(in.Meta, in.CompilerExe)
 	}},
 	{"hit.reggate", "hit:reggate", func(in *GateInput) bool {
 		return in.regGateOKNow()

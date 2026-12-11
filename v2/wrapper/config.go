@@ -28,6 +28,12 @@ const (
 	modeServe    = "serve"
 )
 
+// defaultWrapperMode (ldflags -X main.defaultWrapperMode=shadow|serve) selects
+// the mode when FCC_WRAPPER_V2 is unset. Production builds leave it empty
+// (safe delegate); the parity-soak binary sets it to shadow at link time
+// because editor spawns never carry FCC_WRAPPER_V2 in their environment.
+var defaultWrapperMode string
+
 // wrapperMode returns the v2 mode requested by the environment:
 // "shadow", "serve", or "" (off / safe default).
 func wrapperMode() string {
@@ -35,6 +41,9 @@ func wrapperMode() string {
 	case modeShadow, modeServe:
 		return os.Getenv(envWrapperV2)
 	default:
+		if defaultWrapperMode == modeShadow || defaultWrapperMode == modeServe {
+			return defaultWrapperMode
+		}
 		return ""
 	}
 }

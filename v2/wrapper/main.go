@@ -82,6 +82,9 @@ func delegateForMode(inv Invocation, mode string, r Runner) int {
 // shadow and serve modes (and by tests with a fake Runner).
 // stdout/stderr receive replayed snapshot streams on a HIT serve.
 func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Writer) int {
+	if inv.CompilerExe == "" {
+		inv.CompilerExe = inv.RealExe
+	}
 	start := time.Now()
 	if stdout == nil {
 		stdout = os.Stdout
@@ -246,7 +249,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 					Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 					Time: time.Now().Format(time.RFC3339), Exit: 0,
 					RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
-					CompilerHash:    compilerHashOf(inv.RealExe),
+					CompilerHash:    compilerHashOf(inv.CompilerExe),
 					GenerationToken: generationTokenOfEgen(inv.EgenAbs),
 				}
 				// Store result deliberately unchecked (v1): a failed store
@@ -302,7 +305,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 			Time: time.Now().Format(time.RFC3339), Exit: code,
 			RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
-			CompilerHash:    compilerHashOf(inv.RealExe),
+			CompilerHash:    compilerHashOf(inv.CompilerExe),
 			GenerationToken: generationTokenOfEgen(inv.EgenAbs),
 			SymbolBad:       bad,
 		}
