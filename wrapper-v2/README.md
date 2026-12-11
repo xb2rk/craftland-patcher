@@ -5,8 +5,9 @@ structured per `docs/audits/v2-wrapper-design.md`, living beside v1 in
 `v2/wrapper/` (own module `fcwrap2`). It implements the HIT and merge-serve slices: discover → indexed
 fingerprint → per-project lock → HIT gate pipeline → HIT serve /
 merge-serve (stub or isolated compile + paired transform into prev
-space) / full-compile+store → shadow logs. Parallel iso-compile and
-the content-addressed blob store are **not ported yet** (see
+space) / full-compile+store → shadow logs. Parallel iso-compile for
+disjoint changed-graph sets is ported behind an opt-in env flag
+(below); the content-addressed blob store is **not ported yet** (see
 "Intentionally not implemented"). Nothing here is shipped: v1
 (`fccompile-wrapper/`) is untouched and remains the production binary.
 
@@ -48,6 +49,7 @@ gates.Decide → serve/runner/store → observe.
 | `merge.go` | Merge-serve orchestration (design §1.1 mergeiso role): `tryMergeServe` pre-gates P1–P10, stub attempt, isolated compile, `mergeFromIso` post-gates + manifest rewrite, `mergeEligibility` (M1–M5), contract-norm/diff helpers; v1 verdicts and detail fields verbatim | serve.go `tryMergeServe`/`mergeFromIso` + main.go contract/diff helpers (real-exe path threaded explicitly, design §1.3) |
 | `graphpair.go` | Paired-walk ID mapping (`collectPairs`) and iso→prev graph transform (`transformGraph`), generation maps, interface-set equality | merge.go verbatim |
 | `stubserve.go` | Stub-sliced isolated compile: `makeStubGen`, canonical-form comparators, `stageAndCompileStub`, `tryStubServeAttempt`, `runStubShadow` probe | stubgen.go + stubshadow.go |
+| `paralleliso.go` | Opt-in parallel isolated compiles for disjoint changed-graph sets (design §4 / research §3.4 M4): connected-component partitioning over transitive `ScriptDepend` reachability, bounded concurrent shard compiles (stub-sliced or full), per-shard `mergeFromIso` gates, prev-space union of blobs + manifest entries, canonical oracle with sequential fallback (see "Parallel isolated compile" below) | **New.** Reuses `stageAndCompileStub` (stage.go), `mergeFromIso` (mergeiso.go), `closureBFS` (manifest.go) and `canonGraphStr` (canon.go) unchanged in behaviour |
 | `wire.go` / `schemas.go` | Protobuf wire codec + field tables — the protocol definition, **byte-identical to v1** (attribution header only) | unchanged |
 | `runner.go` | `Runner` interface (`Direct` streams stdio; `Capture` streams + captures); `prepRoot`/`cleanRoot`; full compile with the `"new file stream error"` 1s/2.5s retry | main.go `delegateDirect`/`delegateCapture`/`fullCompile`/`prepRoot` |
 | `observe.go` | `FCC_WRAPPER_DEBUG` logf; v1-shaped `shadow-log.jsonl` via `observer` (serve mode); new `shadow-v2.jsonl` records (`appendShadowV2`) | main.go `logShadow` + globals `runStartTime`/`lockWaitMs` become explicit `observer` state |
@@ -234,6 +236,71 @@ binaries:
    `FCC_WRAPPER_V2` (binary delegates directly) or simply stop
    pointing the editor at the staging exe.
 
+## Parallel isolated compile (opt-in, default OFF)
+
+Set `FCC_V2_PARALLEL_ISO=1` to enable parallel isolated compiles in
+merge-serve (serve mode only; unset or any other value keeps the
+sequential stub/full path exactly as before). Worker bound:
+`parallelIsoWorkers() = min(maxParallelIsoWorkers, NumCPU)` with
+`maxParallelIsoWorkers = 4` (config const) — each shard is a separate
+compiler OS process (the real compiler is single-threaded internally),
+staged in its own temp dir with its own `editorGen` copy.
+
+**Partitioning.** The changed-graph set is split into connected
+components over transitive `ScriptDepend` reachability between
+changed graphs (either direction, possibly through unchanged graphs;
+`buildIsoShardPlans` in `paralleliso.go`, reusing `closureBFS`).
+Shards are therefore disjoint and cover the changed set, with no
+dependency path between shards; closures may share *unchanged*
+dependencies, which are stub-sliced (stub path) or staged real (full
+path) in every shard exactly as sequential iso does. Linked changed
+graphs are never split across shards.
+
+**Compile + merge.** One iso-compile per shard runs concurrently
+(bounded workers): stub-sliced staging when stub serve is enabled
+(`FCC_STUB_SERVE`, the default), full-isolated staging otherwise.
+Each shard is merged through the existing `mergeFromIso` gates in its
+own generation's ID space (pairs are per-shard; shard ID spaces are
+never mixed), then the per-shard prev-space results are unioned:
+changed blobs overlaid onto the prev copy, `ScriptDepend` entries
+copied per shard GID into a manifest rebuilt from prev. Registration
+remap pairs must agree across shards.
+
+**Verification oracle (canonical, never raw bytes).** Compiler
+generations allocate IDs in map-iteration order, so byte equality
+across generations is meaningless. Before a parallel result is served:
+per-graph canonical equality (`canonGraphStr`: transformed graph in
+prev-space names vs shard iso graph in shard-space names),
+`StringCollection.json` byte-equal to prev (the existing I7 gate,
+per shard), blob file-set equal to prev, and manifest entries compared
+via `canonicalManifestString` (sorted keys/lists, duplicate-aware
+multiset projection; `GraphID2Path` must equal prev's). The staging
+test additionally runs a full sequential spawn and requires the
+parallel manifest and per-graph canonical forms to equal the
+sequential baseline canonically. On **any** mismatch or shard failure
+the parallel attempt is discarded, `detail["parallelIsoFallback"]`
+records the reason, and merge-serve falls through to the sequential
+path. Success records carry `parallelIso`, `parallelIsoShards`,
+`parallelIsoWorkers` and `parallelIsoSec`.
+
+**Fallback conditions** (all fail-closed to sequential):
+added graphs present; fewer than two changed graphs; a single
+dependency component (the common hub/single-file edit); any
+dependency/coverage violation in partitioning; any shard compile,
+manifest-load or `StringCollection` failure; any per-shard
+`mergeFromIso` verdict (semantic or not — sequential re-derives it);
+registration-remap disagreement; duplicate/missing output blobs;
+blob-set mismatch; canonical graph or manifest mismatch; panic in
+the parallel attempt.
+
+**Honest gain bound.** Fixed per-shard overhead (compiler start,
+stub/contract/`editorGen` staging) is paid once per shard, so
+parallel wall time vs the single sequential stub compile is often
+~neutral (the staging test logs both walls; timing is reported, not
+asserted). The win vs *sequential per-shard* compiles is bounded by
+(sum − max) of shard compile times, ~2–4 s on multi-file edits at
+real scale per the research doc; it converts no verdict by itself.
+
 ## Intentionally NOT implemented yet
 
 - **Merge prediction in shadow mode**: serve executes merge-serve
@@ -249,8 +316,8 @@ binaries:
 - **Lock heartbeat**: constant kept, goroutine not ported — a lock
   held longer than `staleLockAge` (60s) can be reclaimed by a waiter.
   Do not use serve mode for long compiles until this lands.
-- **Parallel iso-compile** (design §4): seam only in the design;
-  nothing here compiles in isolation.
+- **Parallel iso-compile in shadow mode**: the opt-in path above runs
+  only in serve mode's merge attempt; shadow still never compiles.
 - Post-lock fingerprint revalidation race (design §3.4.1), `hashMs`
   in the *v1* log (v2 records carry it in `shadow-v2.jsonl`), and
   the `store-failed` record's `ms`/`lockMs` fields (the skeleton

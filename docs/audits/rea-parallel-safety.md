@@ -390,3 +390,55 @@ enumerates every direct caller, and the only indirect route (interface
   Q2b byte-difference is a static consequence of Go map-range semantics,
   not an observed diff. An empirical two-run compile diff would confirm
   channels 1–2 directly and is the cheapest follow-up.
+
+## 6. Amendment (2026-12-11) — REA outcome and _TopologicalSort residual risk
+
+**REA status: resolved as failed (timeout), not pending.** The backgrounded
+script (`cm_264f4cf4b0016Le906t60nKtMP`) completed with
+`overview_err: provider_timeout` — "Ghidra did not finish importing and
+analyzing the target within its configured 330000 ms startup deadline
+(REA_GHIDRA_STARTUP_TIMEOUT_MS)". The Ghidra log in that result shows
+auto-analysis got through Go RTTI/type mapping (5,353 Go types, 4,518 Go
+strings, Go 1.21.13 recognized) but was still incomplete at the deadline; no
+OOM was confirmed. The one targeted amendment attempt,
+`procedure_pseudo_code` @0x83AC40 (`_TopologicalSort`), returned the identical
+`provider_timeout` before any decompilation. Per bounded-effort instructions
+no retry was made; the documented remedy, if ever needed, is
+`update_analysis_settings` `ghidra.startup_timeout_ms` > 330000 (or the
+`REA_GHIDRA_STARTUP_TIMEOUT_MS` env var) plus a longer client deadline.
+§0/§5 wording ("still in flight") is superseded by this section; all verdicts
+still rest on the pclntab/E8/RIP-relative scan of §2.
+
+**Bounded static check of `_TopologicalSort` @0x83AC40 (size 0x640):**
+
+- Direct callees (exhaustive): `mapaccess1_faststr`×3, `growslice`×3,
+  `mapiterinit`×2, `mapiternext`×2, `mapassign_faststr`×2, `fastrand`×1,
+  `newobject`×1, `typedslicecopy`×1, `log.Fatalln`×1, GC barriers/morestack.
+  **No app callee and no `sort.*` call**; whole-binary direct scan confirms
+  zero app functions call `sort.*` anywhere.
+- Map-range sites are early and exactly two: init @0x83AD02, init @0x83AD82
+  (offsets +0xC2/+0x142 from entry). The remaining body uses keyed map
+  access/assign and slice appends — operations that are order-insensitive
+  *given* a queue order, but that do not reveal how the queue is seeded.
+- `PushFile2Schedule` @0x83A420 (callers: `EnterImportFile`,
+  `EnterImportPartFile`, builtin/editorGen preprocessing) calls **no**
+  mapiter: `mapassign_faststr`×6 + `growslice`×3 — files are registered in a
+  map *and* appended in discovery order, so an insertion-ordered list exists
+  upstream. Whether `_TopologicalSort` seeds its queue from that list
+  (deterministic) or from one of its two map ranges (per-process random
+  among ties) cannot be settled from call graphs alone.
+- `_TopologicalSort` callers: `main.Preprocessing`, `main.PreCompiler`,
+  `main.Compiler`, `compileEventFileCount`.
+
+**Verdict: residual risk STILL OPEN, narrowed.** No sort/disambiguation
+exists in `_TopologicalSort`'s call graph; if either early map range feeds
+ready-queue seeding, topo ties (the common case for independent files)
+could be ordered differently across processes, permuting cross-file
+`GenCustomUID` allocation order — while within-file parse order (§2.1)
+stays deterministic. The ranges are at least as plausibly indegree-map
+initialization (order-insensitive). Cheapest closure is empirical, not
+more static work: run two compiler processes on identical inputs and
+compare the *embedded ID assignments* (parsed from outputs, ignoring
+collection order per §2.2). Until then, §4 guidance is unchanged — it
+already forbids raw-byte gating and treats cross-file ID equality as the
+one unproven link. Q1, Q2b, Q2c verdicts unaffected.

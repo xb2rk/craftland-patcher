@@ -133,9 +133,13 @@ func buildIsoShardPlans(prevManifest map[string]any, changedGIDs []string, g2p m
 			}
 			covered[gid] = true
 			set[gid] = true
-			if rel := strings.TrimPrefix(g2p[gid], "./"); rel != "" {
-				modified = append(modified, rel)
+			rel := strings.TrimPrefix(g2p[gid], "./")
+			if rel == "" {
+				// A changed graph with no path in the prev manifest
+				// cannot be staged; fail closed to sequential.
+				return nil, "missing-path:" + gid
 			}
+			modified = append(modified, rel)
 		}
 		sort.Strings(modified)
 		closure := closureBFS(prevManifest, comp)

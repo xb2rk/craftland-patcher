@@ -280,3 +280,13 @@ func TestCanonicalManifestEquality(t *testing.T) {
 		t.Fatal("duplicate counts must be preserved in canonical projection")
 	}
 }
+
+func TestParallelPartitionMissingPathFallsBack(t *testing.T) {
+	paths := map[string]string{"A": "./Assets/Scripts/A.fcg"}
+	deps := map[string][]string{"A": {}, "B": {}}
+	manifest := parallelTestManifest(deps, paths)
+	plans, reason := buildIsoShardPlans(manifest, []string{"A", "B"}, parallelTestG2P(paths), nil)
+	if plans != nil || reason != "missing-path:B" {
+		t.Fatalf("plans=%v reason=%q, want nil + missing-path:B", shardGIDSets(plans), reason)
+	}
+}
