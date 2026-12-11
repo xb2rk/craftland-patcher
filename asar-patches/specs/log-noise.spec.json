@@ -13,7 +13,7 @@
         },
         {
           "find": "HandleLogMsg(e){switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
-          "replace": "HandleLogMsg(e){if(e.locKey&&\"string\"==typeof e.locKey&&e.locKey.includes(\"is missing!\"))return;switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
+          "replace": "HandleLogMsg(e){if(e.locKey&&\"string\"==typeof e.locKey&&(e.locKey.toLowerCase().includes(\"missing\")||e.locKey.includes(\"referenced script\")))return;if(e.locParams&&String(e.locParams).includes(\"is missing\"))return;switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
           "count": 1
         }
       ]
@@ -28,7 +28,7 @@
         },
         {
           "find": "HandleLogMsg(e){switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
-          "replace": "HandleLogMsg(e){if(e.locKey&&\"string\"==typeof e.locKey&&e.locKey.includes(\"is missing!\"))return;switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
+          "replace": "HandleLogMsg(e){if(e.locKey&&\"string\"==typeof e.locKey&&(e.locKey.toLowerCase().includes(\"missing\")||e.locKey.includes(\"referenced script\")))return;if(e.locParams&&String(e.locParams).includes(\"is missing\"))return;switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
           "count": 1
         }
       ]

@@ -1,0 +1,27 @@
+{
+  "id": "startup-cache",
+  "title": "Stat-validated RAM cache for app:// install files only (background.js protocol handler)",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "d.protocol.handle(e,(async n=>{",
+          "replace": "d.protocol.handle(e,((__sc=new Map(),async n=>{",
+          "count": 1
+        },
+        {
+          "find": "const l=await c.ReadFile($().join(a,i)).catch((t=>{t&&console.error(`Failed to read ${i} on ${e} protocol`,t)}));",
+          "replace": "const __p=$().join(a,i);let __st=null;try{__st=c.StatSync(__p)}catch(_){}const __key=__st?__p+\"|\"+__st.size+\"|\"+__st.mtimeMs:\"\",__hit=__key?__sc.get(__key):null;const l=__hit||await c.ReadFile(__p).catch((t=>{t&&console.error(`Failed to read ${i} on ${e} protocol`,t)}));if(l&&__key&&l.length<8388608){__sc.size>4096&&__sc.clear(),__sc.set(__key,l)}",
+          "count": 1
+        },
+        {
+          "find": "new Response(Buffer.from(l),{status:200,headers:{\"Content-Type\":u}})}))}",
+          "replace": "new Response(Buffer.from(l),{status:200,headers:{\"Content-Type\":u}})})))}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
