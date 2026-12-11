@@ -380,3 +380,10 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Installed together while editor closed: asar FCECEF7F (park rollback = out-spec2/app.final5.asar 6FA49679), exe 2E0AE2D6 (parked fccompile_external_v106.exe).
 - Pending check: user opens editor; count is missing! in new session log; read ms/regRemapFiles on HIT records to resolve first-spawn duration question.
 
+## 32. Atlas cache Step 1 findings + diagnostic candidate (2026-12-11)
+
+- Step1 (docs/audits/atlas-cache-step1.md): atlas URLs are stable logical names overwritten on repack (not content-addressed); stock cache-server does plain full-body GET; Chromium HTTP cache is the cross-repack poisoning layer; wasm decompile low-yield (stripped IL2CPP symbols).
+- Diagnostic candidate app.diag.asar (2CE79210...) = final6 + cache-diagnostic spec (moved to superseded/ after build): logs [CACHEDIAG] for atlas/pck requests with stat-before/after, sampled checksum, range/if-none-match headers. Serve semantics unchanged.
+- Harness (harness_cachesever_diag.js, actual patched handler): atlas GET 200+diag; Range ignored full-body (stock semantics) with rng recorded; non-atlas not logged; stat-throw still 200; torn-read stat divergence recorded. ALL PASS (diag line itself skipped when stat-after throws - acceptable for diagnostic).
+- Pending: user closes editor -> swap diag in -> user runs load/edit-sprite/repack/reload cycle -> restore final6 -> analyze CACHEDIAG lines in FE log.
+
