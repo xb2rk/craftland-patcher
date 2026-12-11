@@ -52,7 +52,7 @@ var flagSpecs = []flagSpec{
 	{"-e", true, false, false},
 	{"-s", true, false, false},
 	{"-bnd", true, false, false},
-	{"-c", true, false, false},
+	{"-c", false, true, false},
 	{"-agent", true, false, true},
 	{"-session", true, false, true},
 	{"-elog", false, false, true},
@@ -79,7 +79,7 @@ func buildFlagSpecIndex() map[string]flagSpec {
 // discover() parses from flagSpecs, which encodes the same decisions.
 var valueFlags = map[string]bool{
 	"-i": true, "-o": true, "-e": true, "-s": true,
-	"-bnd": true, "-c": true, "-agent": true, "-session": true, "-elog": false,
+	"-bnd": true, "-c": false, "-agent": true, "-session": true, "-elog": false,
 }
 
 // delegateTokens are the bare tokens that delegate immediately (v1).

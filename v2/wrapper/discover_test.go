@@ -50,7 +50,8 @@ func TestDiscoverDelegateTable(t *testing.T) {
 		{"canonical", canon, ""},
 		{"bool flags ok", withExtra("-d", "-g", "-k", "-m", "-beta"), ""},
 		{"bnd value ok", withExtra("-bnd", "boundary"), ""},
-		{"c value ok", withExtra("-c", "cfg.json"), ""},
+		{"c bool ok", withExtra("-c"), ""},
+		{"c following token delegates", withExtra("-c", "cfg.json"), "positional:cfg.json"},
 		{"help token", []string{"-h"}, "delegate-token:-h"},
 		{"help long", []string{"--help"}, "delegate-token:--help"},
 		{"ver token", []string{"-ver"}, "delegate-token:-ver"},
@@ -141,5 +142,26 @@ func TestResolveCacheRootEnv(t *testing.T) {
 	}
 	if strings.Contains(got, "rel") {
 		t.Fatalf("relative env leaked into cache root: %q", got)
+	}
+}
+
+// TestDiscoverDashCBoolFlag: editor optimize compiles pass a bare -c;
+// it must parse as a bool flag (canonical), never delegate.
+func TestDiscoverDashCBoolFlag(t *testing.T) {
+	dir := t.TempDir()
+	exeDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(exeDir, realExePrimaryName), []byte("fake"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"-i", "Assets", "-o", "Temp/UGCLanguage/compiled", "-e", "Temp/UGCLanguage/editorGen", "-s", "Temp/UGCLanguage/editorGen/EditorGenSymbol.json", "-g", "-bnd", "-----------boundary-----------", "-c"}
+	inv := discover(args, dir, exeDir)
+	if inv.Delegate {
+		t.Fatalf("bare -c must not delegate: reason=%q", inv.DelegateReason)
+	}
+	if !inv.HasFlags["-c"] {
+		t.Fatal("-c must be recorded as bool flag")
+	}
+	if inv.Vals["-bnd"] != "-----------boundary-----------" {
+		t.Fatal("-bnd value must stay intact")
 	}
 }
