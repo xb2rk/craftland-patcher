@@ -23,7 +23,7 @@ def manifest_asar_artifact(man):
     return key, arts[key].get("sha256")
 def main():
     """Execute all verification steps; exit 1 if any failed."""
-    wdir = ROOT / "fccompile-wrapper"
+    wdir = ROOT / "archive" / "v1-wrapper"
     adir = ROOT / "asar-patches"
     step("go vet", ["go", "vet", "./..."], wdir)
     step("go test", ["go", "test", "./..."], wdir)

@@ -7,7 +7,7 @@ trong Temp/opencode/craftland-perf nhưng Temp có thể bị dọn; mọi sửa
 
 | Artifact | File live | SHA256 | Nguồn tái tạo |
 |---|---|---|---|
-| fccompile wrapper 1.0.21 | resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | 1dbbb7aa43efe6295eef9f2d3eadd44c1ce5d3eddd6b0d3ba9abb972ab0c5cbab | fccompile-wrapper/ (go build -X main.wrapperVersion=1.0.8) |
+| fccompile wrapper 1.0.21 | resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | 1dbbb7aa43efe6295eef9f2d3eadd44c1ce5d3eddd6b0d3ba9abb972ab0c5cbab | archive/v1-wrapper/ (go build -X main.wrapperVersion=1.0.8) |
 | app.asar final12 | resources/app.asar | da7047006393539fc7036f52d11da18f9308d1de0fc445ec2a5778b0d81522e1 | asar-patches/tools/build_asar.py + specs/*.spec.json (loại cache-server-v2) |
 | app.asar stock (backup rollback) | resources/app.asar.stock-d3105967 | d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc | - |
 | fccompile_external.real.exe (compiler thật) | release/fccompile_external.real.exe | a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970 | - |
@@ -21,7 +21,7 @@ Cả hai artifact đều tái tạo byte-for-byte từ repo này (build lại ch
 
 ## Cấu trúc
 
-- fccompile-wrapper/: Go module ở gốc thư mục (main/serve/merge/stubgen/stubshadow/wire/
+- archive/v1-wrapper/: Go module ở gốc thư mục (main/serve/merge/stubgen/stubshadow/wire/
   config/schemas/verdict + unit test). README.md + REFACTOR-NOTES.md trong thư mục.
 - asar-patches/specs/: đặc tả patch dạng JSON (mỗi replacement neo chuỗi nguyên văn, builder
   khẳng định đúng số lần xuất hiện). specs/superseded/: đặc tả đã loại (cache-server các đời,
@@ -45,7 +45,7 @@ Cả hai artifact đều tái tạo byte-for-byte từ repo này (build lại ch
 
 Wrapper (cần Go toolchain):
 
-    cd fccompile-wrapper
+    cd archive/v1-wrapper
     go vet ./...
     go test ./...
     go build -trimpath -ldflags '-s -w -X main.wrapperVersion=1.0.8' -o fccompile_wrapper.exe .

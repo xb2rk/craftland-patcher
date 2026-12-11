@@ -24,7 +24,7 @@ def main():
     print(f"publish v{ver} what={what} execute={execute}")
     if what in ("wrapper", "both"):
         target = RELEASE_DIR / "fccompile_external.exe"
-        src = ROOT / "fccompile-wrapper" / "fccompile_wrapper.exe"
+        src = ROOT / "archive/v1-wrapper" / "fccompile_wrapper.exe"
         want = man["artifacts"]["fccompile_wrapper"]["sha256"]
         assert sha256(src) == want, "wrapper binary does not match release manifest (rebuild first)"
         if running("fccompile_external.exe"):

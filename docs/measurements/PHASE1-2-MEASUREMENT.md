@@ -605,3 +605,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Pending (needs one editor close by user): swap final15 in, reopen PVZ, verify GIF on UI + HUD zero failures via verify_gif_hud.py --since <swap time>, then decide gif-png-material keep/drop (PVR LoadImage works on stock, so spec is belt-and-suspenders; PNG path also works).
 - Fake-compiler exe identity confirmed distinct from real compiler (5,088,768 B sha 73a47379... vs 11,980,288 B a5d003dd...).
 
+## 61. GIF transparent under final15: gif-png-material delta isolated, spec superseded (2026-12-11 evening)
+
+- Live app.asar found at final15 (CFA8DB77...): user reports GIF sprite transparent / not animating (no longer white box). Stock = normal (user-verified twice).
+- Full merged_image inventory on stock: 36 occurrences. Editor Texture2D-resource URLs built from CacheServerUrl exist at exactly 2 sites (GD M() @607409, EV L() @828008) - both were covered by gif-png-material. Remaining .pvr refs in final15 extracted (10) are packaging/local-crunch paths (1370/EGD packageAtlas, GD G()/EV M() local PVR ensure) - correct to keep for game builds.
+- GD M() evidence: texture resource data = URL string f (L(A, path/Texture, Texture2D, S(f))); material Unlit/Transparent Colored _MainTex=A; UIAtlas sprites from atlas.json. Stock PVR texture renders in editor (user-verified), so the Unity-side Texture2D pipeline DOES decode PVR here - the LoadImage-cannot-decode-PVR premise of gif-png-material is refuted for this path. Feeding PNG bytes to the PVR-expecting decoder plausibly yields alpha-0 (transparent), and the frame-switch animation then appears not to run.
+- Delta isolation: final15 vs stock for this atlas texture = gif-png-material (frame guards already removed by user bisect 50bd7e3; atlas-skip freshness guards do not alter texture bytes/URL). Conclusion: supersede gif-png-material; final13 white-box cause was the frame-guard atlas-registration skip (B() cached branch), already fixed in specs.
+- Action: spec moved to specs/superseded/; candidate final16 rebuilt from current specs (no gif-png-material), PVR texture URL restored. Swap pending editor close; verify via tools-v2/verify_gif_hud.py --since <swap>.
+

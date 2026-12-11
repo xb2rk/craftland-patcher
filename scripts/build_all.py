@@ -33,11 +33,11 @@ def main():
     manifest = {"version": version, "built_at": datetime.now(timezone.utc).isoformat(),
                 "artifacts": {}, "stock": {}, "rollback": {}}
     if "--skip-wrapper" not in sys.argv:
-        wdir = ROOT / "fccompile-wrapper"
+        wdir = ROOT / "archive/v1-wrapper"
         run(["go", "build", "-trimpath", "-ldflags", f"-s -w -X main.wrapperVersion={version}",
              "-o", "fccompile_wrapper.exe", "."], wdir)
         exe = wdir / "fccompile_wrapper.exe"
-        manifest["artifacts"]["fccompile_wrapper"] = {"file": "fccompile-wrapper/fccompile_wrapper.exe", "sha256": sha256(exe)}
+        manifest["artifacts"]["fccompile_wrapper"] = {"file": "archive/v1-wrapper/fccompile_wrapper.exe", "sha256": sha256(exe)}
         print("wrapper:", manifest["artifacts"]["fccompile_wrapper"]["sha256"])
     if "--skip-asar" not in sys.argv:
         stock = find_stock_asar()

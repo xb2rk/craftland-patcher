@@ -29,7 +29,7 @@ cuoi (v1.0.21 + final13), dua V2 len mac dinh va tai cau truc repo mot lan.
    v2.0.0 dang ky v2 tai diem dat chuan (binary + asar ung vien tuong ung).
 2. Di chuyen thu muc bang git mv (giu lich su): v2/wrapper -> wrapper/,
    v2/fake-compiler -> fake-compiler/, v2/asar-loader -> asar-loader/,
-   fccompile-wrapper -> archive/v1-wrapper/.
+   fccompile-wrapper -> archive/v1-wrapper/. (step2 DONE 2026-12-11: fccompile-wrapper moved to archive/v1-wrapper; build/publish/verify scripts repointed)
 3. Cap nhat duong dan trong scripts/(verify_all, build_all), docs
    (FEATURE-MAP, ADDENDUM, playbooks) va README goc theo layout moi;
    chinh lai cac duong dan tuyet doi con sot trong script sandbox.
