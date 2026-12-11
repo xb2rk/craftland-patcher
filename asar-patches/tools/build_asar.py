@@ -2,8 +2,9 @@
 
 Repack logic (self-test unchanged==stock byte-for-byte, 0x00 header padding,
 SHA256 integrity only for replaced leaves, every anchor must occur exactly
-`count` times) is copied from build_combined_asar.py so the output is
-byte-identical to the old builder when the same patches are applied.
+"count" times) lives in tools/lib/asar_io.py and produces byte-identical
+output to the old builder when the same patches are applied; this script
+owns spec loading/selection, patch application and file extraction.
 
 Usage:
   python tools/build_asar.py [--base <stock app.asar>] [--out <path>]
@@ -12,19 +13,22 @@ Usage:
                              [--no-extract] [--list]
 """
 import argparse
-import copy
 import hashlib
 import json
 import pathlib
 import shutil
-import struct
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 TOOLS_DIR = pathlib.Path(__file__).resolve().parent
 REPO = TOOLS_DIR.parent
-BLOCK = 4194304
+# Allow "python tools/build_asar.py" from any cwd (script dir is normally on
+# sys.path already) and importing this module with tools/ not yet on it.
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from lib.asar_io import apply_text_replacements, build_asar, data_base, extract_blobs, leaf_order, parse_asar
 
 BASE_CANDIDATES = [
     pathlib.Path(r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio\resources\app.asar.stock-d3105967"),
@@ -34,11 +38,6 @@ BASE_CANDIDATES = [
 
 def fail(msg):
     raise SystemExit("ERROR: " + msg)
-
-
-def integrity(data):
-    return {"algorithm": "SHA256", "hash": hashlib.sha256(data).hexdigest(), "blockSize": BLOCK,
-            "blocks": [hashlib.sha256(data[i:i+BLOCK]).hexdigest() for i in range(0, len(data), BLOCK)] or [hashlib.sha256(b"").hexdigest()]}
 
 
 def load_specs(specs_dir):
@@ -123,63 +122,15 @@ def main():
     print("base asar:", base)
 
     raw = base.read_bytes()
-    fa, fb, fc, flen = struct.unpack_from("<IIII", raw, 0)
-    aligned0 = ((flen + 3) // 4) * 4
-    base0 = 16 + aligned0
-    hdr = json.loads(raw[16:16+flen].decode("utf-8"))
-    leaves = []
+    try:
+        hdr, leaves = parse_asar(raw)
+    except ValueError as e:
+        fail(str(e))
+    order = leaf_order(leaves)
+    blobs = extract_blobs(raw, leaves)
+    print("stock leaves:", len(leaves), "data_base:", data_base(raw))
 
-    def walk(node, prefix):
-        for k, v in node.get("files", {}).items():
-            p = f"{prefix}/{k}" if prefix else k
-            if "files" in v:
-                walk(v, p)
-            else:
-                leaves.append((p, v))
-
-    walk(hdr, "")
-    if not all("offset" in v and "size" in v for _, v in leaves):
-        fail("unexpected leaf w/o offset/size")
-    order = sorted(leaves, key=lambda pv: int(pv[1]["offset"]))
-    for i in range(len(order) - 1):
-        if int(order[i][1]["offset"]) + int(order[i][1]["size"]) != int(order[i+1][1]["offset"]):
-            fail("non-contiguous layout at " + order[i][0])
-    blobs = {}
-    for p, v in order:
-        s = base0 + int(v["offset"])
-        blobs[p] = raw[s:s+int(v["size"])]
-    print("stock leaves:", len(leaves), "data_base:", base0)
-
-    def build(replacements):
-        h = copy.deepcopy(hdr)
-        nodes = {}
-
-        def w2(node, prefix):
-            for k, v in node.get("files", {}).items():
-                p = f"{prefix}/{k}" if prefix else k
-                if "files" in v:
-                    w2(v, p)
-                else:
-                    nodes[p] = v
-
-        w2(h, "")
-        off = 0
-        parts = []
-        for p, _v in order:
-            data = replacements.get(p, blobs[p])
-            nd = nodes[p]
-            nd["size"] = len(data)
-            nd["offset"] = str(off)
-            if p in replacements:
-                nd["integrity"] = integrity(data)
-            parts.append(data)
-            off += len(data)
-        js = json.dumps(h, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        aligned = ((len(js) + 3) // 4) * 4
-        pickle = struct.pack("<IIII", 4, 8 + aligned, aligned + 4, len(js))
-        return pickle + js + bytes([0]) * (aligned - len(js)) + b"".join(parts)
-
-    unchanged = build({})
+    unchanged = build_asar(hdr, order, blobs, {})
     print("unchanged repack == stock:", unchanged == raw, len(unchanged), "vs", len(raw))
     if unchanged != raw:
         fail("repacker does not reproduce stock byte-for-byte; aborting")
@@ -210,24 +161,18 @@ def main():
                 repls[path] = data
             else:
                 # cumulative: start from already-patched bytes if an earlier spec touched this file
-                txt = repls[path].decode("utf-8") if path in repls else blobs[path].decode("utf-8")
-                orig = txt
-                for r in entry["replacements"]:
-                    find = r["find"]
-                    replace = r["replace"]
-                    expected = int(r.get("count", 1))
-                    if not find:
-                        fail(f"[{sid}] {path}: empty 'find'")
-                    c = txt.count(find)
-                    if c != expected:
-                        fail(f"[{sid}] {path}: expected {expected} occurrence(s), got {c} for: {find[:90]!r}")
-                    txt = txt.replace(find, replace, expected)
-                print(f"[{sid}] patched {path}: {len(orig)} -> {len(txt)} chars")
-                repls[path] = txt.encode("utf-8")
+                src = repls[path] if path in repls else blobs[path]
+                orig_len = len(src.decode("utf-8"))
+                try:
+                    new_data = apply_text_replacements(src, entry["replacements"])
+                except ValueError as e:
+                    fail(f"[{sid}] {path}: {e}")
+                print(f"[{sid}] patched {path}: {orig_len} -> {len(new_data.decode('utf-8'))} chars")
+                repls[path] = new_data
             if path not in patched_paths:
                 patched_paths.append(path)
 
-    out = build(repls)
+    out = build_asar(hdr, order, blobs, repls)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(out)
     print("wrote", out_path, "size", len(out), "delta", len(out) - len(raw))
@@ -235,27 +180,15 @@ def main():
     print("stock sha256:", hashlib.sha256(raw).hexdigest())
 
     # verify: reparse out, compare untouched leaves identical, patched leaves match repls
-    fa2, fb2, fc2, flen2 = struct.unpack_from("<IIII", out, 0)
-    al2 = ((flen2 + 3) // 4) * 4
-    h2 = json.loads(out[16:16+flen2].decode("utf-8"))
-    b2 = 16 + al2
-    lv2 = {}
-
-    def w3(node, prefix):
-        for k, v in node.get("files", {}).items():
-            p = f"{prefix}/{k}" if prefix else k
-            if "files" in v:
-                w3(v, p)
-            else:
-                lv2[p] = v
-
-    w3(h2, "")
+    try:
+        _h2, lv2 = parse_asar(out)
+        blobs2 = extract_blobs(out, lv2)
+    except ValueError as e:
+        fail(str(e))
     bad = 0
-    for p, v in lv2.items():
-        s = b2 + int(v["offset"])
-        got = out[s:s+int(v["size"])]
+    for p in lv2:
         want = repls[p] if p in repls else blobs[p]
-        if got != want:
+        if blobs2[p] != want:
             bad += 1
             print("MISMATCH leaf:", p)
     print("verify leaves:", len(lv2), "mismatches:", bad)

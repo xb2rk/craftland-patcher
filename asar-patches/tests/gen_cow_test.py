@@ -3,7 +3,7 @@ import pathlib, sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent
 NL = chr(10)
-chunk = (HERE/"out"/"extracted"/"js"/"common~E.09b29c2c.js").read_text(encoding="utf-8")
+chunk = (HERE.parent/"out-spec2"/"extracted"/"js"/"common~E.09b29c2c.js").read_text(encoding="utf-8")
 def extract_fn(text, start_marker):
     s = text.find(start_marker)
     assert s >= 0, start_marker
@@ -63,6 +63,6 @@ for (const [name, se0] of cases) {
 console.log(fail === 0 ? 'COW TEST PASS' : 'COW TEST FAIL x' + fail);
 process.exit(fail === 0 ? 0 : 1);"""
 test = NL.join([head, st, mt, at, dt, tail]) + NL
-outp = HERE/"out"/"cow-test.mjs"
+outp = HERE.parent/"out-spec2"/"cow-test.mjs"
 outp.write_text(test, encoding="utf-8")
 print("wrote", outp)

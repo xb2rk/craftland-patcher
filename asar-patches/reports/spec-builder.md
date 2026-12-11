@@ -123,3 +123,67 @@ Kiểm tra phụ đã chạy:
 - Verify sau build: 625 leaves, 0 mismatches.
 - `node --check` (node v26.12.1): OK cho cả 6 file đã vá (`out-spec/extracted/`) và cả 5 file của biến thể no-tier3 (`out-spec/extracted-no-tier3/`).
 - File trích của tool mới và bản cũ trong `out/extracted/` bằng nhau sau khi chuẩn hoá CRLF (bản cũ ghi bằng `write_text` nên Windows dịch `\n` thành `\r\n`; file của tool mới ghi bytes nguyên văn như trong asar). Hash asar là thước đối chiếu; khác biệt extracted dạng text này không ảnh hưởng output.
+
+## 6. Thư viện dùng chung, validate specs, test và hash out-spec2/ (chuẩn hoá toolchain)
+
+### 6.1 Thư viện dùng chung tools/lib/asar_io.py
+
+Logic repack đã chứng minh trước đây nằm trong tools/build_asar.py nay được tách thành thư viện dùng chung; build_asar.py chỉ còn giữ nạp/chọn spec, áp patch và trích file. CLI cũ giữ nguyên hoàn toàn (--base --out --exclude --only --specs-dir --extracted-dir --no-extract --list) cùng nguyên văn các thông báo đầu ra cũ.
+
+API chính (đúng chữ ký đã chốt):
+
+- parse_asar(data) -> (header, leaves): giải pickle 16 byte + header JSON; leaves là dict path -> leaf node theo thứ tự header. Ném ValueError khi header hỏng hoặc layout leaf không liên tục (kể cả leaf unpacked không có offset/size — hành vi cũ).
+- build_asar(header, order, blobs, replacements) -> bytes: order là thứ tự layout theo offset stock (danh sách path, hoặc cặp (path, node)), blobs là bytes stock theo path, replacements là bytes đã vá theo path. Chỉ leaf bị thay mới được ghi integrity; header gốc không bị mutate. Đệm header 0x00 tới bội số 4, pickle <IIII (4, 8+aligned, aligned+4, len), JSON separators=(",", ":"), ensure_ascii=False — y hệt builder cũ.
+- integrity(data) -> dict: {"algorithm": "SHA256", "hash": ..., "blockSize": 4194304, "blocks": [...]} (file rỗng → blocks là hash của chuỗi rỗng).
+- Helper phụ: data_base(data), leaf_order(leaves), extract_blobs(data, leaves), apply_text_replacements(data, replacements) (mỗi find phải xuất hiện đúng count lần, mặc định 1; find rỗng bị từ chối — thông điệp lỗi giữ nguyên dạng cũ, builder thêm tiền tố [spec-id] path:), verify_unchanged(data, ...) (self-test repack không patch == stock byte-for-byte).
+
+Builder vẫn tự kiểm chứng như trước khi ghi file: repack unchanged phải bằng stock byte-for-byte, và sau build parse lại output đối chiếu từng leaf (0 mismatch mới báo PATCH BUILD OK).
+
+Bằng chứng tương đương byte-for-byte sau refactor: cả ba cấu hình ở mục 6.4 cho hash y hệt trước refactor (đã chạy bằng builder nguyên bản ngay trước khi tách thư viện để lấy baseline).
+
+### 6.2 Kiểm tra spec: tools/validate_specs.py
+
+```powershell
+cd "D:\Craftland Projects\_patch-sources\asar-patches"
+python tools\validate_specs.py                  # mặc định specs/
+python tools\validate_specs.py --specs-dir DIR  # thư mục spec khác
+```
+
+Chỉ kiểm tra spec đang hoạt động (*.json ngay trong thư mục, không đệ quy nên specs/superseded/ bị loại). Mỗi spec phải có đủ id/title/risk/files; id duy nhất toàn thư mục; mỗi file entry có path và đúng một trong replacements/replace_file; mỗi replacement có find không rỗng, replace dạng chuỗi và count >= 1; không trùng find trong cùng một file của một spec (chung find ở hai file khác nhau — như warn-off — vẫn hợp lệ). Thoát 0 khi hợp lệ, 1 kèm danh sách ERROR: ... khi có lỗi. Nên chạy trước khi build để bắt lỗi spec rẻ hơn là chờ neo lệch lúc vá.
+
+### 6.3 Test tự động
+
+```powershell
+cd "D:\Craftland Projects\_patch-sources\asar-patches"
+$env:PYTHONDONTWRITEBYTECODE = "1"   # tuỳ chọn: khỏi sinh __pycache__
+python tests\test_asar_tooling.py -v
+# hoặc: python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+tests/test_asar_tooling.py (unittest, chỉ thư viện chuẩn) tự dựng một asar giả lập vài KB trong bộ nhớ (header JSON + 3 file, dựng tay không qua thư viện) rồi kiểm chứng: build unchanged byte-identical; áp replacement đúng neo; neo lệch count (và find rỗng) bị từ chối; integrity SHA256 chỉ được ghi cho file bị thay thế (đúng cả blocks); spec có id trùng bị validate_specs bắt lỗi (kể cả qua CLI, exit 1); cùng các ca validate phụ (find rỗng/trùng, count = 0, thiếu title, find giống nhau ở hai file khác nhau vẫn hợp lệ). Kết quả tại thời điểm chuẩn hoá: 11 test pass.
+
+tests/gen_cow_test.py (script sinh test COW cho Dt.split, không phải unittest) đã sửa đường dẫn: đọc out-spec2/extracted/js/common~E.09b29c2c.js (thư mục extracted của bản final3) thay cho out/ cũ, và ghi out-spec2/cow-test.mjs:
+
+```powershell
+python tests\gen_cow_test.py
+node out-spec2\cow-test.mjs   # kỳ vọng: COW TEST PASS (5 case)
+```
+
+### 6.4 Hash out-spec2/ và một lệch số đã truy nguyên
+
+Stock mẫu: resources\app.asar.stock-d3105967 = D3105967...3639DC (69.823.197 byte).
+
+| file | cách build | SHA256 | dung lượng | đối chiếu |
+|---|---|---|---|---|
+| out-spec2/app.final3.asar | đủ spec trừ cache-server-v2 | BAEE1C599BE652CA1B20D7D57874CE37B5AC65DADB61F7B90FA59753F9A84095 | 69.827.542 | khớp đúng yêu cầu (a) |
+| out-spec2/app.no-tier3-current.asar | (a) + --exclude atlas-tier3-egd trên spec hiện tại | B5C4D08A8CEAEBE8C2C5C0B9CEA6D8DE8E0310657D812B7F8626FA7D5642476E | 69.824.859 | xem lưu ý dưới |
+| out-spec2/app.no-tier3.asar | bộ spec cũ ở out-spec2/probe-oldset-specs/ (xem dưới) | D494D69B654BBA22D9E4B3F08DB6A436F45C9C4399560CD975DDD065D7E0E41D | 69.825.416 | khớp đúng hash no-tier3 cũ ở mục 5 |
+
+Lưu ý bắt buộc về yêu cầu (b): lệnh literal "(a) thêm --exclude atlas-tier3-egd" trên bộ spec đang hoạt động hiện tại cho ra B5C4D08A..., không phải D494D69B.... Đã truy nguyên bằng số liệu: D494D69B... (dung lượng 69.825.416 khớp mục 5) là hash của bộ spec cũ gồm cache-server v1 (specs/superseded/cache-server.spec.json, TTL 60s + immutable) + mesh-parallel + scene-cow-p1 + scene-gzip-stash-p2 + warn-off, tức không có cache-server-v2 lẫn no-throttle. Bộ spec hiện tại đã thay v1 bằng v2 (stat-validated + ETag/304) và thêm no-throttle, nên không cấu hình --exclude nào trên spec hiện tại tái tạo được background.js của v1 — kể cả biến thể gồm v2 (--exclude atlas-tier3-egd đơn thuần) cho hash thứ ba D75E4FD0.... Vì vậy out-spec2/app.no-tier3.asar được dựng lại từ bản sao bộ spec cũ lưu tại out-spec2/probe-oldset-specs/ (bản sao nguyên văn, không sửa find/replace nào) để giữ đúng artifact no-tier3 lịch sử:
+
+```powershell
+python tools\build_asar.py --specs-dir out-spec2\probe-oldset-specs `
+  --out out-spec2\app.no-tier3.asar --extracted-dir out-spec2\extracted-no-tier3
+```
+
+Cả hai biến thể current (final3, no-tier3-current) và biến thể cũ đều tự kiểm chứng unchanged == stock và 0 mismatch sau build. node --check out-spec2\extracted\background.js (bản final3) đạt exit 0.
