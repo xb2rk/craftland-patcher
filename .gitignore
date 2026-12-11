@@ -11,3 +11,12 @@ Temp/
 node_modules/
 asar-loader/out/
 asar-loader/staging/
+
+# untracked local research dump (preserved in git history up to v1.0.22; do not re-add)
+archive/legacy-temp/
+
+# extracted stock JS (regenerable from stock app.asar via asar-patches tools)
+asar-patches/v2/
+
+# graphify knowledge graph (regenerate with /graphify)
+graphify-out/
