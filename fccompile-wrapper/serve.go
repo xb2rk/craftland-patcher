@@ -14,6 +14,7 @@ import (
 	"time"
 )
 
+// realExePath locates the real compiler beside this wrapper executable.
 func realExePath() string {
 	exePath, _ := os.Executable()
 	dir := filepath.Dir(exePath)
@@ -24,6 +25,7 @@ func realExePath() string {
 	return filepath.Join(dir, realExeFallbackName)
 }
 
+// loadManifest reads and JSON-decodes a ScriptManifest.json into a generic map.
 func loadManifest(path string) (map[string]any, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -36,6 +38,7 @@ func loadManifest(path string) (map[string]any, error) {
 	return m, nil
 }
 
+// manifestSD returns the ScriptDepend section of a manifest map, or nil.
 func manifestSD(m map[string]any) map[string]any {
 	if m == nil {
 		return nil
@@ -46,6 +49,7 @@ func manifestSD(m map[string]any) map[string]any {
 	return nil
 }
 
+// graphID2Path inverts the manifest GraphID2Path section to gid -> path.
 func graphID2Path(m map[string]any) map[string]string {
 	out := map[string]string{}
 	if raw, ok := m["GraphID2Path"].(map[string]any); ok {
@@ -150,6 +154,7 @@ func closureBFS(manifest map[string]any, starts []string) map[string]bool {
 	return seen
 }
 
+// setsEqualAny compares two JSON arrays as sets; duplicates are NOT distinguished (see REFACTOR-NOTES).
 func setsEqualAny(a, b any) bool {
 	la, _ := a.([]any)
 	lb, _ := b.([]any)
@@ -170,6 +175,7 @@ func setsEqualAny(a, b any) bool {
 	return true
 }
 
+// truncateStr caps s at n bytes for log/detail fields.
 func truncateStr(s string, n int) string {
 	if len(s) > n {
 		return s[:n]
@@ -177,6 +183,7 @@ func truncateStr(s string, n int) string {
 	return s
 }
 
+// minInt returns the smaller of a and b.
 func minInt(a, b int) int {
 	if a < b {
 		return a
@@ -220,6 +227,7 @@ func findBlobKind(dir, rel string, assembly bool) string {
 	return ""
 }
 
+// hasUnknownFields reports whether any decoded message in the tree carries schema-less fields.
 func hasUnknownFields(m *Msg) bool {
 	if m == nil {
 		return false
@@ -692,6 +700,7 @@ func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, 
 	}
 }
 
+// mergeFromIso is the core prev-space merge: paired walks, gates, ID remapping and manifest rewrite; any doubt returns a fallback verdict.
 func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any) {
 	prevCompiled := filepath.Join(prevDir, compiledDirName)
 	ts := time.Now().UnixNano()

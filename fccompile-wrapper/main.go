@@ -17,6 +17,7 @@ import (
 
 var debugLog = os.Getenv(envWrapperDebug) != ""
 
+// logf writes a debug line to stderr only when FCC_WRAPPER_DEBUG is set.
 func logf(format string, a ...interface{}) {
 	if debugLog {
 		fmt.Fprintf(os.Stderr, "[fcwrap] "+format+"\n", a...)
@@ -33,6 +34,7 @@ type Meta struct {
 	CompilerHash string
 }
 
+// hashFileHex returns the SHA-256 hex digest of a file's contents.
 func hashFileHex(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -97,6 +99,7 @@ func compilerHashOKForDir(prevDir, realExe string) bool {
 	return compilerHashGateOK(pm, realExe)
 }
 
+// copyTreeDir recursively copies src to dst (dirs 0o755, files 0o644).
 func copyTreeDir(src, dst string) error {
 	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -170,6 +173,7 @@ func symbolBad(egenAbs string) bool {
 	return bad
 }
 
+// fileHashes hashes compiler inputs (.fcg/.fcc/.fcgt plus .meta sidecars); complete=false on any read failure.
 func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
 	hashes := map[string]string{}
 	complete := true
@@ -198,6 +202,7 @@ func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
 	return hashes, complete
 }
 
+// computeKey derives the snapshot cache key from cwd, args, Libraries, fcconfig and input hashes.
 func computeKey(cwd string, args []string, hashes map[string]string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "cwd:%s\n", cwd)
@@ -232,6 +237,7 @@ func computeKey(cwd string, args []string, hashes map[string]string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// egenFingerprint hashes editorGen stream files and the symbol table to prove two generations identical.
 func egenFingerprint(egenAbs string) string {
 	entries, err := os.ReadDir(egenAbs)
 	if err != nil {
@@ -328,6 +334,7 @@ func regGateOK(prevDir, egenAbs, cwd string) bool {
 	return pm.RegHash == regFingerprint(cwd)
 }
 
+// waitStableEgen waits until the editorGen .fcc set stops changing (or timeout) so prepRoot copies a settled generation.
 func waitStableEgen(egenAbs string) {
 	deadline := time.Now().Add(waitStableEgenTimeout)
 	prev := ""
@@ -362,6 +369,7 @@ type rootPrep struct {
 	old     []byte
 }
 
+// prepRoot copies editorGen .fcc streams to the project root and records undo info for cleanRoot.
 func prepRoot(cwd, egenAbs string) []rootPrep {
 	waitStableEgen(egenAbs)
 	entries, err := os.ReadDir(egenAbs)
@@ -394,6 +402,7 @@ func prepRoot(cwd, egenAbs string) []rootPrep {
 	return preps
 }
 
+// cleanRoot undoes prepRoot: restores overwritten root files or removes created ones.
 func cleanRoot(preps []rootPrep) {
 	for i := len(preps) - 1; i >= 0; i-- {
 		p := preps[i]
@@ -405,6 +414,7 @@ func cleanRoot(preps []rootPrep) {
 	}
 }
 
+// delegateCapture runs the real compiler, streaming output to our stdio while capturing copies for the snapshot.
 func delegateCapture(realExe string, args []string, cwd string) (int, []byte, []byte) {
 	cmd := exec.Command(realExe, args...)
 	cmd.Dir = cwd
@@ -423,6 +433,7 @@ func delegateCapture(realExe string, args []string, cwd string) (int, []byte, []
 	return code, outBuf.Bytes(), errBuf.Bytes()
 }
 
+// delegateDirect runs the real compiler attached directly to our stdio (special modes bypass the cache).
 func delegateDirect(realExe string, args []string, cwd string) int {
 	cmd := exec.Command(realExe, args...)
 	cmd.Dir = cwd
@@ -461,6 +472,7 @@ func fullCompile(realExe string, args []string, cwd, egenAbs string) (int, []byt
 	return code, outBuf, errBuf
 }
 
+// restoreEgen replaces the live editorGen directory with the snapshot copy (prev-space consistency).
 func restoreEgen(src, dst string) error {
 	if err := os.RemoveAll(dst); err != nil {
 		return err
@@ -471,6 +483,7 @@ func restoreEgen(src, dst string) error {
 	return copyTreeDir(src, dst)
 }
 
+// acquireLock waits for the cache lock file, reclaiming it when stale and giving up after the timeout.
 func acquireLock(lockPath string) bool {
 	deadline := time.Now().Add(lockWaitTimeout)
 	for {
@@ -528,6 +541,7 @@ func normalizedContractHash(cwd, rel string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// normalizedContractHashes maps every .fcc/.fcgt under Assets to its normalized-text hash for the contract gate.
 func normalizedContractHashes(cwd string) map[string]string {
 	out := map[string]string{}
 	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
@@ -547,6 +561,7 @@ func normalizedContractHashes(cwd string) map[string]string {
 	return out
 }
 
+// loadContractNorm loads contracts-normalized.json from a snapshot (empty map when absent).
 func loadContractNorm(prevDir string) map[string]string {
 	out := map[string]string{}
 	b, err := os.ReadFile(filepath.Join(prevDir, contractsNormalizedName))
@@ -557,6 +572,7 @@ func loadContractNorm(prevDir string) map[string]string {
 	return out
 }
 
+// loadMeta loads meta.json from a snapshot directory.
 func loadMeta(cacheDir string) (Meta, bool) {
 	var m Meta
 	b, err := os.ReadFile(filepath.Join(cacheDir, snapshotMetaName))
@@ -569,6 +585,7 @@ func loadMeta(cacheDir string) (Meta, bool) {
 	return m, true
 }
 
+// storeSnapshot atomically stores a snapshot (stage, park previous, rename into place, prune) and reports success.
 func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
 	if meta.CompilerHash == "" {
 		meta.CompilerHash = compilerHashOf(realExePath())
@@ -635,9 +652,48 @@ func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs,
 	if hasOld {
 		_ = os.RemoveAll(oldDir)
 	}
+	pruneOldSnapshots(cacheDir, meta.Cwd)
 	return true
 }
 
+// pruneOldSnapshots bounds snapshot growth: keep the newest snapshots per
+// project and remove stage/old leftovers from interrupted stores. The
+// just-stored dir is always kept (it has the newest Time).
+func pruneOldSnapshots(cacheDir, cwd string) {
+	root := filepath.Dir(cacheDir)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	type cand struct {
+		dir string
+		t   string
+	}
+	var cands []cand
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(root, e.Name())
+		if strings.HasSuffix(e.Name(), snapshotStageSuffix) || strings.Contains(e.Name(), snapshotOldPrefix) {
+			_ = os.RemoveAll(dir)
+			continue
+		}
+		m, ok := loadMeta(dir)
+		if !ok || m.Cwd != cwd {
+			continue
+		}
+		cands = append(cands, cand{dir, m.Time})
+	}
+	sort.Slice(cands, func(i, j int) bool { return cands[i].t > cands[j].t })
+	for i, c := range cands {
+		if i >= 3 && c.dir != cacheDir {
+			_ = os.RemoveAll(c.dir)
+		}
+	}
+}
+
+// latestPrevSnapshot finds the newest snapshot for cwd excluding the given key.
 func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) {
 	entries, err := os.ReadDir(cacheRoot)
 	if err != nil {
@@ -661,6 +717,7 @@ func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) 
 	return bestDir, best, bestDir != ""
 }
 
+// logShadow appends one JSON record to shadow-log.jsonl (the wrapper audit trail).
 func logShadow(cacheRoot string, rec map[string]any) {
 	_ = os.MkdirAll(cacheRoot, 0o755)
 	f, err := os.OpenFile(filepath.Join(cacheRoot, shadowLogName), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
@@ -673,6 +730,7 @@ func logShadow(cacheRoot string, rec map[string]any) {
 	_, _ = f.Write(append(b, '\n'))
 }
 
+// loadHashes loads hashes.json from a snapshot directory (empty map when absent).
 func loadHashes(dir string) map[string]string {
 	out := map[string]string{}
 	b, err := os.ReadFile(filepath.Join(dir, snapshotHashesName))
@@ -683,6 +741,7 @@ func loadHashes(dir string) map[string]string {
 	return out
 }
 
+// diffHashes splits current vs previous input hashes into sorted modified/added/deleted lists.
 func diffHashes(cur, prev map[string]string) (modified, added, deleted []string) {
 	for k, v := range cur {
 		if pv, ok := prev[k]; !ok {
@@ -702,6 +761,7 @@ func diffHashes(cur, prev map[string]string) (modified, added, deleted []string)
 	return
 }
 
+// main is the process entry point; it exits with the code returned by run.
 func main() { os.Exit(run()) }
 
 // run is the wrapper entry point. Argument shapes it does not fully
@@ -789,8 +849,8 @@ func run() int {
 	cacheDir := filepath.Join(cacheRoot, key)
 	ppid := os.Getppid()
 	bad := symbolBad(egenAbs)
-	// HIT path: same session, same project, same editorGen generation, valid snapshot.
-	if meta, ok := loadMeta(cacheDir); ok && meta.ParentPID == ppid && meta.ParentPID != 0 && meta.Cwd == cwd && !bad && compilerHashGateOK(meta, realExe) && regGateOK(cacheDir, egenAbs, cwd) {
+	// HIT path: identical inputs (cache key), same project, same editorGen generation, valid snapshot. Cross-session safe: the key covers all inputs and the compiler/registration gates re-derive safety on every run.
+	if meta, ok := loadMeta(cacheDir); ok && meta.Cwd == cwd && !bad && compilerHashGateOK(meta, realExe) && regGateOK(cacheDir, egenAbs, cwd) {
 		snapCompiled := filepath.Join(cacheDir, compiledDirName)
 		snapEgen := filepath.Join(cacheDir, editorGenDirName)
 		if !symbolBad(snapEgen) && egenFingerprint(snapEgen) == egenFingerprint(egenAbs) {
@@ -872,6 +932,7 @@ func run() int {
 	return code
 }
 
+// round1 rounds f to one decimal for log/detail fields.
 func round1(f float64) float64 {
 	return float64(int(f*10+0.5)) / 10
 }

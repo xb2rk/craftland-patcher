@@ -1,4 +1,10 @@
 # Changelog
+## v1.0.1 (2026-12-11)
+
+- Cross-session HIT: mo lai editor khong sua gi dung snapshot thay vi full compile.
+- Snapshot pruning (giu 3 ban/project) + atomic store kem don rac stage/old.
+- Bo sung day du doc comment cho code Go/Python cua repo; bench moi truong compiler dang o docs/audits khi hoan tat.
+
 
 ## v1.0.0 (baseline, 2026-12-11)
 

@@ -15,6 +15,7 @@ type RawField struct {
 	Data []byte // wire2 payload or wire5/wire1 fixed bytes
 }
 
+// parseVarint decodes one unsigned varint starting at i.
 func parseVarint(b []byte, i int) (uint64, int) {
 	var v uint64
 	var shift uint
@@ -30,6 +31,7 @@ func parseVarint(b []byte, i int) (uint64, int) {
 	return v, i
 }
 
+// parseFields splits raw protobuf bytes into ordered RawFields, stopping at the first malformed field.
 func parseFields(data []byte) []RawField {
 	var out []RawField
 	i := 0
@@ -75,12 +77,14 @@ func parseFields(data []byte) []RawField {
 	return out
 }
 
+// appendVarint appends v as a varint to dst.
 func appendVarint(dst []byte, v uint64) []byte {
 	var tmp [10]byte
 	n := binary.PutUvarint(tmp[:], v)
 	return append(dst, tmp[:n]...)
 }
 
+// encodeFields serialises RawFields back to wire bytes preserving order.
 func encodeFields(fs []RawField) []byte {
 	var out []byte
 	for _, f := range fs {
@@ -200,6 +204,7 @@ type Msg struct {
 	U []RawField // unknown fields preserved verbatim
 }
 
+// decodeMsg decodes bytes into a Msg guided by Schemas for the named message type.
 func decodeMsg(data []byte, schema string) *Msg {
 	sch := Schemas[schema]
 	m := &Msg{V: map[int][]any{}}
@@ -252,6 +257,7 @@ func decodeMsg(data []byte, schema string) *Msg {
 	return m
 }
 
+// unpackVarints decodes a packed repeated varint payload.
 func unpackVarints(data []byte) []uint64 {
 	var out []uint64
 	i := 0
@@ -266,6 +272,7 @@ func unpackVarints(data []byte) []uint64 {
 	return out
 }
 
+// encodeMsg serialises a Msg using Schemas; unknown fields are re-emitted verbatim.
 func encodeMsg(m *Msg, schema string) []byte {
 	sch := Schemas[schema]
 	type item struct {
@@ -342,6 +349,7 @@ func unwrapBlob(data []byte) []byte {
 	return data
 }
 
+// wrapBlob wraps a graph payload in the compiled-blob envelope (inverse of unwrapBlob).
 func wrapBlob(inner []byte) []byte {
 	return encodeFields([]RawField{{Num: 2, Wire: 2, Data: inner}})
 }

@@ -19,6 +19,7 @@ type GenMaps struct {
 	EnumByTID map[uint64]EnumInfo
 }
 
+// msgStr returns the first string value of field f, or empty when absent.
 func msgStr(m *Msg, f int) string {
 	if m == nil {
 		return ""
@@ -31,6 +32,7 @@ func msgStr(m *Msg, f int) string {
 	return ""
 }
 
+// msgVar returns the first varint value of field f.
 func msgVar(m *Msg, f int) (uint64, bool) {
 	if m == nil {
 		return 0, false
@@ -43,6 +45,7 @@ func msgVar(m *Msg, f int) (uint64, bool) {
 	return 0, false
 }
 
+// msgList returns all message values of field f in order.
 func msgList(m *Msg, f int) []*Msg {
 	if m == nil {
 		return nil
@@ -56,6 +59,7 @@ func msgList(m *Msg, f int) []*Msg {
 	return out
 }
 
+// msgFirst returns the first message value of field f, or nil.
 func msgFirst(m *Msg, f int) *Msg {
 	l := msgList(m, f)
 	if len(l) > 0 {
@@ -64,6 +68,7 @@ func msgFirst(m *Msg, f int) *Msg {
 	return nil
 }
 
+// msgPacked returns the packed varint list stored as field f, or nil.
 func msgPacked(m *Msg, f int) []uint64 {
 	if m == nil {
 		return nil
@@ -76,6 +81,7 @@ func msgPacked(m *Msg, f int) []uint64 {
 	return nil
 }
 
+// genMaps builds type/enum indexes for one compiled generation from its .fccb assemblies.
 func genMaps(compiledDir string) GenMaps {
 	gm := GenMaps{TypeByID: map[uint64]string{}, EnumByTID: map[uint64]EnumInfo{}}
 	entries, err := os.ReadDir(compiledDir)
@@ -116,6 +122,7 @@ func genMaps(compiledDir string) GenMaps {
 	return gm
 }
 
+// readFileBytes reads a whole file, returning nil on any error.
 func readFileBytes(p string) []byte {
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -128,6 +135,7 @@ func readFileBytes(p string) []byte {
 
 type pairSpace map[uint64]map[uint64]bool
 
+// collectPairs walks iso/prev graph pairs recording generation-local ID mappings per space; conflicts are reported, not fatal.
 func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	pairs := map[string]pairSpace{}
 	prevVals := map[string]map[uint64]bool{}
@@ -447,6 +455,7 @@ func normMemberID(id string) string {
 	return id[:j]
 }
 
+// isAllDigits reports whether s is non-empty ASCII digits only.
 func isAllDigits(s string) bool {
 	if s == "" {
 		return false
@@ -459,6 +468,7 @@ func isAllDigits(s string) bool {
 	return true
 }
 
+// u64s formats v in decimal.
 func u64s(v uint64) string {
 	return strconv.FormatUint(v, 10)
 }

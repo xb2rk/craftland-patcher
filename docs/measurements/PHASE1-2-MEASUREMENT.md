@@ -285,3 +285,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Cau hinh live cuoi: app.asar BAEE1C59 (final3) + fccompile wrapper refactor 25917d62 (v9.10-reggate). Rollback asar: app.asar.stock-d3105967.
 - Con lai tuy chon (chua lam): song song hoa PVR theo nen tang (phia editor), cac vong doc tuan tu khac trong editorview, loc log missing-script.
 
+## 22. v1.0.1: cross-session HIT + snapshot pruning + comment completion (2026-12-11)
+
+- HIT khong con rang buoc cung PID: cache key da bao phu toan bo input, cong compiler-hash va reggate kiem tra lai moi lan chay. Mo lai editor khong sua gi -> HIT ~1s thay vi full compile.
+- storeSnapshot don snapshot cu: giu 3 ban moi nhat theo project, xoa rac .stage/.old- sot lai.
+- Comment: bo sung doc comment cho 71 ham Go con thieu va docstring cho toan bo ham top-level cua cac script Python trong repo (tru cac harness lich su phase12_* va legacy archive).
+- Sandbox: cross-session HIT (tien trinh moi, 0,9s), reggate R0-R4, nocap K0-K2 deu PASS tren binary phat hanh 1.0.1 (6d771890...).
+- Live: wrapper 1.0.1 da cai (park 553ce3d1 thanh fccompile_external_v100.exe); app.asar giu final3 baee1c59.
+

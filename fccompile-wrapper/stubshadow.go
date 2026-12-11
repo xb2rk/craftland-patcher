@@ -11,6 +11,7 @@ import (
 	"time"
 )
 
+// reprVarLocal renders a varint field for canonical comparison (dash when absent).
 func reprVarLocal(m *Msg, f int) string {
 	if v, ok := msgVar(m, f); ok {
 		return u64s(v)
@@ -18,6 +19,7 @@ func reprVarLocal(m *Msg, f int) string {
 	return "-"
 }
 
+// reprValsLocal renders a field occurrence list for canonical comparison.
 func reprValsLocal(vals []any) string {
 	parts := make([]string, 0, len(vals))
 	for _, x := range vals {
@@ -40,6 +42,8 @@ func reprValsLocal(vals []any) string {
 	}
 	return strings.Join(parts, ",")
 }
+
+// resolveTypeID maps a type ID to its name in this generation, falling back to a hash-prefixed numeric form.
 func resolveTypeID(maps GenMaps, id uint64) string {
 	if n, ok := maps.TypeByID[id]; ok {
 		return n
@@ -47,6 +51,7 @@ func resolveTypeID(maps GenMaps, id uint64) string {
 	return fmt.Sprintf("#%d", id)
 }
 
+// canonVarValueStr renders a VarValue in name space (IDs resolved) for cross-generation comparison.
 func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, enumCtx, replSpace string) string {
 	if v == nil {
 		return "nil"
@@ -153,6 +158,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 	return strings.Join(parts, ";")
 }
 
+// replSpaceOfFunc reports the field-17 ID space of a call: prop, event, or empty for literal/slot values.
 func replSpaceOfFunc(f *Msg) string {
 	nm := msgStr(f, funcCallerFieldName)
 	if strings.Contains(nm, "ReplicationData") {
@@ -164,6 +170,7 @@ func replSpaceOfFunc(f *Msg) string {
 	return ""
 }
 
+// canonFuncStr renders a FuncCaller canonically: normalised member IDs, resolved type names, recursed params.
 func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string) string {
 	replSpace := replSpaceOfFunc(f)
 	defs := msgList(f, funcCallerFieldDefParamInfos)
@@ -209,6 +216,7 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 		strings.Join(defStrs, ","), strings.Join(params, ";"), strings.Join(subs, ";"))
 }
 
+// canonGraphStr renders a whole graph canonically (sorted lines) for equality checks.
 func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string) string {
 	enumsByName, okE := enumIndexByName(maps)
 	if !okE {

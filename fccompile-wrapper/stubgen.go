@@ -9,14 +9,17 @@ import (
 
 var nlStr = string(rune(10))
 
+// isWordByte reports whether b can appear in an FCG identifier.
 func isWordByte(b byte) bool {
 	return b == '_' || (b >= '0' && b <= '9') || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')
 }
 
+// isSpaceByte reports whether b is FCG whitespace (space, tab, CR or LF).
 func isSpaceByte(b byte) bool {
 	return b == ' ' || b == 9 || b == 13 || b == 10
 }
 
+// skipStringAt returns the index just past the string literal starting at i (len(text) if unterminated).
 func skipStringAt(text string, i int) int {
 	j := i + 1
 	n := len(text)
@@ -81,6 +84,7 @@ func stripComments(text string) string {
 	return b.String()
 }
 
+// matchBraceAt returns the index of the brace matching the opening brace at i, skipping string literals.
 func matchBraceAt(text string, i int) int {
 	depth := 0
 	n := len(text)
@@ -103,6 +107,7 @@ func matchBraceAt(text string, i int) int {
 	return n - 1
 }
 
+// defaultExpr returns a synthesized default value expression for a stub of the given type.
 func defaultExpr(t string) string {
 	t = strings.TrimSpace(t)
 	if t == "" {
@@ -137,6 +142,7 @@ func defaultExpr(t string) string {
 	return "nil"
 }
 
+// splitParamsTop splits a parameter list on top-level commas, nesting-aware.
 func splitParamsTop(params string) []string {
 	var parts []string
 	d := 0
@@ -161,6 +167,7 @@ func splitParamsTop(params string) []string {
 	return parts
 }
 
+// parenSpan returns the span of the first parenthesised group in sig.
 func parenSpan(sig string) (int, int) {
 	i := strings.Index(sig, "(")
 	if i < 0 {
@@ -180,6 +187,7 @@ func parenSpan(sig string) (int, int) {
 	return i, len(sig)
 }
 
+// parseOutParams extracts (name, type) pairs of out-var parameters from a signature.
 func parseOutParams(sig string) [][2]string {
 	a, b := parenSpan(sig)
 	if a < 0 {
@@ -231,6 +239,7 @@ func parseOutParams(sig string) [][2]string {
 	return outs
 }
 
+// returnTypeOf returns the trimmed return-type text after the parameter list (empty if none).
 func returnTypeOf(sig string) string {
 	_, b := parenSpan(sig)
 	if b < 0 {
@@ -239,6 +248,7 @@ func returnTypeOf(sig string) string {
 	return strings.TrimSpace(sig[b+1:])
 }
 
+// scanEnumTypes collects enum type names declared in .fcc files under the given roots.
 func scanEnumTypes(roots []string) map[string]bool {
 	out := map[string]bool{}
 	for _, root := range roots {
@@ -285,6 +295,7 @@ func scanEnumTypes(roots []string) map[string]bool {
 	return out
 }
 
+// isDigitsOnly reports whether s is non-empty all-digits text.
 func isDigitsOnly(s string) bool {
 	if s == "" {
 		return false
@@ -297,6 +308,7 @@ func isDigitsOnly(s string) bool {
 	return true
 }
 
+// isWordOnly reports whether s is a single identifier token.
 func isWordOnly(s string) bool {
 	if s == "" {
 		return false
@@ -309,6 +321,7 @@ func isWordOnly(s string) bool {
 	return true
 }
 
+// safeWitness extracts a literal previously assigned to name in body when safely reusable in a stub.
 func safeWitness(body, name string) string {
 	pos := 0
 	for {
@@ -405,6 +418,7 @@ func safeWitness(body, name string) string {
 	}
 }
 
+// collapseWS joins whitespace-separated fields with single spaces.
 func collapseWS(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }

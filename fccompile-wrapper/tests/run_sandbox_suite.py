@@ -54,11 +54,13 @@ CLONE_SOURCE_REL = "Assets/Scripts/Triggers/Server_GardenInteractionTrigger.fcg"
 
 
 def die_preflight(message):
+    """Print a preflight failure message and exit 2."""
     print(f"PREFLIGHT FAIL: {message}", flush=True)
     raise SystemExit(2)
 
 
 def sha256_of(path):
+    """Return the SHA-256 hex digest of a file (empty when unreadable)."""
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
@@ -67,6 +69,7 @@ def sha256_of(path):
 
 
 def resolve_config(args):
+    """Resolve exe/fixture/testlocal/editorGen-good paths from env and CLI."""
     wrapper = Path(args.wrapper or os.environ.get("FCC_WRAPPER_EXE")
                    or REPO_WRAPPER_DIR / "fccompile_wrapper.exe")
     fixture_default = (Path(tempfile.gettempdir()) / "opencode" / "craftland-perf"
@@ -78,6 +81,7 @@ def resolve_config(args):
 
 
 def sibling_real(wrapper):
+    """Return the path of a real-compiler sibling staged next to the wrapper copy."""
     for name in ("fccompile_external.real.exe", "fccompile.exe"):
         cand = wrapper.parent / name
         if cand.is_file():
@@ -86,6 +90,7 @@ def sibling_real(wrapper):
 
 
 def real_candidates(fixture, explicit):
+    """List candidate locations for the real compiler executable."""
     seen = []
     def add(p):
         if p and Path(p) not in seen:
@@ -148,6 +153,7 @@ def resolve_wrapper(wrapper, fixture, testlocal, explicit_real):
 
 
 def find_editorGen_good(fixture, explicit):
+    """Locate the editorGen-good fixture directory in the Temp workspace."""
     def ok(p):
         return p is not None and Path(p).is_dir()
     for cand in (explicit, os.environ.get("FCC_EDITORGEN_GOOD"),
@@ -169,6 +175,7 @@ def find_editorGen_good(fixture, explicit):
 
 
 def find_asset(proj, rel):
+    """Find the first fixture asset matching a relative suffix."""
     direct = proj / rel
     if direct.is_file():
         return direct
@@ -315,6 +322,7 @@ class Runner:
 
 
 def append_bytes(path, extra):
+    """Append raw bytes to a file."""
     data = path.read_bytes()
     if data and not data.endswith(b"\n"):
         data += b"\n"
@@ -322,6 +330,7 @@ def append_bytes(path, extra):
 
 
 def make_clone(proj, backups):
+    """Create the clone .fcg fixture file from a source graph file."""
     src = find_asset(proj, CLONE_SOURCE_REL)
     if src is None:
         hits = sorted((proj / "Assets").rglob("*.fcg"))
@@ -349,6 +358,7 @@ def make_clone(proj, backups):
 
 
 def manifest_contains(runner, rel_posix):
+    """True when the compiled manifest references the given source path."""
     path = runner.compiled / "ScriptManifest.json"
     if not path.is_file():
         return False
@@ -361,6 +371,7 @@ def manifest_contains(runner, rel_posix):
 
 
 def print_detail(res):
+    """Print the tail of a subprocess output for diagnostics."""
     if res["exit"] not in (0, None):
         tail = (res["stderr"] or res["stdout"] or "")[-600:].replace("\n", " | ")
         if tail:
@@ -368,6 +379,7 @@ def print_detail(res):
 
 
 def main(argv=None):
+    """Run the sandbox steps/cycles and print the summary table."""
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
