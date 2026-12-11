@@ -15,10 +15,16 @@ import (
 // failure, mirroring v1's switch semantics -- only one hit:* reason
 // is ever recorded per spawn, later gates depending on earlier state
 // (snapshot meta) are not evaluated. Side-effectful HIT steps
-// (egen-restore / copy / copy-manifest verification, v1 reasons
-// hit:egen-restore, hit:copy-failed, hit:copy-manifest-load) run in
-// serveHit (serve.go) after this pure pipeline passes; they are not
-// gates here because they cannot be evaluated without mutating disk.
+// (egen-restore / regtoken-restore / copy / copy-manifest
+// verification, v1 reasons hit:egen-restore, hit:copy-failed,
+// hit:copy-manifest-load, plus v2-only hit:regtoken-restore-failed)
+// run in serveHit (serve.go) after this pure pipeline passes; they
+// are not gates here because they cannot be evaluated without
+// mutating disk. The reggate is nevertheless restore-aware: a
+// token-only mismatch passes provisionally when the preserved
+// snapshot copy is eligible for restore (see
+// regTokenRestoreEligible), and serveHit performs that restore
+// before serving or remapping anything.
 //
 // Merge-eligibility (M1-M5) lives with merge-serve (merge.go:
 // mergeEligibility); merge post-gates are in mergeFromIso.
@@ -58,6 +64,9 @@ type GateInput struct {
 	symStable      string
 	symToken       string
 	symPartsDone   bool
+	snapStable     string
+	snapToken      string
+	snapPartsDone  bool
 	snapBad        bool
 	snapBadDone    bool
 	sameGen        bool
@@ -84,22 +93,82 @@ func (in *GateInput) symbolPartsNow() (string, string) {
 	return in.symStable, in.symToken
 }
 
+func (in *GateInput) snapSymbolPartsNow() (string, string) {
+	if !in.snapPartsDone {
+		in.snapStable, in.snapToken = symbolPartsOfEgen(in.SnapEgen)
+		in.snapPartsDone = true
+	}
+	return in.snapStable, in.snapToken
+}
+
+// regTokenRestoreEligible reports whether a generation-token mismatch
+// may be cured on the HIT path by restoring the snapshot's preserved
+// editorGen over the live one before serving (REA section 5 serve
+// invariant: compiled output is served only with the preserved symbol
+// copy from its compile generation). All of these must hold:
+//
+//   - the snapshot was stored from a good symbol (Meta.SymbolBad is
+//     false; a snapshot stored bad is never restored-and-served);
+//   - a stored generation token and a parseable live symbol exist;
+//   - the live token actually differs from the stored token (an
+//     already-matching token needs no restore);
+//   - the preserved snapshot symbol is parseable, its token equals
+//     the stored token (it is the copy the meta describes), and its
+//     stable hash equals the live stable hash (only the volatile
+//     generation moved; a stable difference is a hard mismatch).
+//
+// Path-set equality is NOT checked here: it is the RegHash half of
+// regGateOKNow. The preserved copy's actual badness (symbolBad) is
+// also not checked here on purpose: when a bad preserved copy still
+// matches on stable/token it is blocked later by
+// hit:symbol-bad-snapshot (and serveHit's defense-in-depth check
+// always blocks it with that reason); bad forms that move
+// stable/token (e.g. emptied ERes Items) already fail eligibility
+// above and block at hit:reggate. This predicate is pure: it reads
+// files but never mutates the live editorGen, so shadow mode can
+// evaluate it.
+func (in *GateInput) regTokenRestoreEligible() bool {
+	if in.Meta.SymbolBad || in.Meta.GenerationToken == "" {
+		return false
+	}
+	liveStable, liveToken := in.symbolPartsNow()
+	if !symbolPartsParseable(liveStable, liveToken) {
+		return false
+	}
+	if liveToken == in.Meta.GenerationToken {
+		return false
+	}
+	snapStable, snapToken := in.snapSymbolPartsNow()
+	if !symbolPartsParseable(snapStable, snapToken) {
+		return false
+	}
+	if snapToken != in.Meta.GenerationToken || snapStable != liveStable {
+		return false
+	}
+	return true
+}
+
 // regGateOKNow is the hit.reggate predicate (REA two-part guard,
 // docs/audits/regid-permutation.md section 5): it passes iff the
 // registrable path-set AND the stable symbol hash both match
-// (encoded in Meta.RegHash vs the current regFingerprint) AND the
-// current symbol's generation token equals the token stored in the
-// snapshot meta at store time. An empty stored token (a snapshot
-// predating Meta.GenerationToken) or an unparseable current symbol
-// never passes. When only the token differs (editor regenerated the
-// volatile ERes* section since the snapshot compile), this FAILS and
-// the spawn full-compiles against the live symbol: restoring the
-// preserved snapshot symbol over the live editorGen and serving with
-// it is a possible future trial, deliberately NOT implemented here
-// (serveHit's egen restore remains the suffix-remap step only, and
-// only runs after this gate passes). The same predicate backs the
-// merge pre-gates via regInputOK/regInputOKMeta, so a token mismatch
-// also blocks merge-serve before tryMergeServe runs.
+// (encoded in Meta.RegHash vs the current regFingerprint) AND either
+// the current symbol's generation token equals the token stored in
+// the snapshot meta at store time, or the mismatch is token-only and
+// the preserved snapshot copy is eligible for restore
+// (regTokenRestoreEligible: good stored symbol, preserved token ==
+// stored token, preserved stable == live stable). In the latter case
+// this gate passes provisionally and serveHit restores the whole
+// preserved editorGen over the live one BEFORE serving compiled
+// blobs or applying any suffix remap, so the output is paired with
+// the symbol generation it was compiled from, never the live
+// regenerated one; a restore failure there fails the serve with
+// hit:regtoken-restore-failed. An empty stored token (a snapshot
+// predating Meta.GenerationToken), an unparseable current symbol, a
+// RegHash mismatch (path-set or stable change), or a bad stored
+// snapshot (Meta.SymbolBad) never passes. This HIT predicate is
+// deliberately broader than regInputOK/regInputOKMeta: those back
+// the merge pre-gates, which compile against the LIVE generation and
+// therefore still require an exact live-token match.
 func (in *GateInput) regGateOKNow() bool {
 	if in.Meta.RegHash == "" || in.Meta.GenerationToken == "" {
 		return false
@@ -108,10 +177,13 @@ func (in *GateInput) regGateOKNow() bool {
 	if !symbolPartsParseable(stable, token) {
 		return false
 	}
-	if token != in.Meta.GenerationToken {
+	if in.Meta.RegHash != in.regHash() {
 		return false
 	}
-	return in.Meta.RegHash == in.regHash()
+	if token == in.Meta.GenerationToken {
+		return true
+	}
+	return in.regTokenRestoreEligible()
 }
 
 func (in *GateInput) currentEgenFP() string {
@@ -190,14 +262,19 @@ func compilerHashOKForDir(prevDir, realExe string) bool {
 }
 
 // regInputOK checks the registrable-input fingerprint, REA two-part
-// form (docs/audits/regid-permutation.md section 5): it passes iff
-// Meta.RegHash equals the current regFingerprint (sorted registrable
-// path-set + stable symbol hash, see (*GateInput).regGateOKNow) AND
-// the current symbol's generation token equals
-// Meta.GenerationToken, the token stored at store time from the
-// snapshot's preserved symbol copy. An empty stored token or an
-// unparseable current symbol never passes. Gate name: regInput
-// ("hit.reggate"); also the merge pre-gate predicate.
+// STRICT form (docs/audits/regid-permutation.md section 5): it passes
+// iff Meta.RegHash equals the current regFingerprint (sorted
+// registrable path-set + stable symbol hash) AND the current
+// symbol's generation token equals Meta.GenerationToken, the token
+// stored at store time from the snapshot's preserved symbol copy. An
+// empty stored token or an unparseable current symbol never passes,
+// and a token-only mismatch fails EVEN when the preserved copy could
+// be restored: this predicate backs only the merge pre-gates, whose
+// isolated compile runs against the live generation, so the live
+// token must already match. The HIT reggate ((*GateInput).regGateOKNow)
+// is broader -- it additionally accepts a restore-eligible token
+// mismatch because serveHit restores the preserved copy before
+// serving. Gate name (merge): "merge:reggate".
 func regInputOK(prevDir, cwd, egenAbs string) bool {
 	pm, ok := loadMeta(prevDir)
 	if !ok {
@@ -388,7 +465,16 @@ var hitGateDefs = []gateDef{
 		return snapSymbolServeOK(in.snapBadNow(), in.Meta.SymbolBad, in.Bad, in.sameGenNow(), doRemap)
 	}},
 	{"hit.egen-fingerprint", "hit:egen-fingerprint", func(in *GateInput) bool {
-		return in.sameGenNow()
+		if in.sameGenNow() {
+			return true
+		}
+		// A restore-eligible token mismatch is cured by the restore
+		// itself: serveHit replaces the whole live editorGen (the
+		// .fcc stream files included) with the preserved copy before
+		// serving, so a .fcc divergence caused by the same editor
+		// regeneration does not block. With a matching token there
+		// is no restore and a .fcc mismatch still blocks (v1).
+		return in.regTokenRestoreEligible()
 	}},
 	{"hit.manifest-load", "hit:manifest-load", func(in *GateInput) bool {
 		_, err := loadManifest(filepath.Join(in.SnapCompiled, scriptManifestName))

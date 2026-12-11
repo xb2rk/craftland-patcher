@@ -25,11 +25,14 @@ func richOptsMut(fn func(o *richSymbolOpts)) richSymbolOpts {
 	return o
 }
 
-// TestRegGateBlocksOnTokenMismatchOnly: an ERes-only ID permutation
-// (editor regeneration) keeps path-set + stable equal, so only the
-// generation token differs -- hit.reggate must FAIL and the decision
-// must be the full path (no restore of the preserved symbol).
-func TestRegGateBlocksOnTokenMismatchOnly(t *testing.T) {
+// TestRegGateTokenMismatchPassesViaRestoreEligibility: an ERes-only
+// ID permutation (editor regeneration) keeps path-set + stable
+// equal, so only the generation token differs. The HIT reggate now
+// passes provisionally (serveHit performs the preserved-copy restore
+// before serving -- covered in restore_test.go), while the strict
+// merge predicate regInputOKMeta must still block on the mismatch:
+// merge compiles against the live generation, HIT restores.
+func TestRegGateTokenMismatchPassesViaRestoreEligibility(t *testing.T) {
 	f := richRegFixture(t)
 	writeTestFile(t, filepath.Join(f.egenAbs, editorGenSymbolName),
 		richSymbolJSON(richOptsMut(func(o *richSymbolOpts) { o.eresID = -987654; o.eresKeyID = 4321 })))
@@ -43,20 +46,25 @@ func TestRegGateBlocksOnTokenMismatchOnly(t *testing.T) {
 		t.Fatal("setup: token must differ under ERes permutation")
 	}
 	if regInputOKMeta(f.meta, f.cwd, f.egenAbs) {
-		t.Fatal("regInputOKMeta must block on generation-token mismatch")
+		t.Fatal("regInputOKMeta (merge predicate) must block on generation-token mismatch")
 	}
 	in := f.gateInput()
-	results := hitGates(in)
-	if len(results) != 5 {
-		t.Fatalf("pipeline must stop at reggate: n=%d (%+v)", len(results), results)
+	if !in.regTokenRestoreEligible() {
+		t.Fatal("token-only mismatch with a good preserved copy must be restore-eligible")
 	}
-	last := results[len(results)-1]
-	if last.Name != "hit.reggate" || last.Pass || last.Reason != "hit:reggate" {
-		t.Fatalf("last gate = %+v, want failing hit.reggate", last)
+	results := hitGates(in)
+	if !hitDecisionPass(results) {
+		t.Fatalf("token-only mismatch must pass all HIT gates provisionally: %+v", results)
 	}
 	d := decideHit(f.gateInput())
-	if d.Pass || d.Path != "full" || len(d.Reasons) != 1 || d.Reasons[0] != "hit:reggate" {
-		t.Fatalf("decision = %+v, want full with [hit:reggate]", d)
+	if !d.Pass || d.Path != "hit" || len(d.Reasons) != 0 {
+		t.Fatalf("decision = %+v, want hit with no reasons", d)
+	}
+	// Pure gates must not have mutated the live symbol: the restore
+	// is serveHit's side-effectful step, not the gate pipeline's.
+	_, liveAfterToken := symbolPartsOfEgen(f.egenAbs)
+	if liveAfterToken != liveToken {
+		t.Fatal("gate evaluation must not restore/mutate the live symbol")
 	}
 }
 
@@ -71,6 +79,8 @@ func TestRegGateBlocksOnStableChanges(t *testing.T) {
 		{"stable enum id change", richOptsMut(func(o *richSymbolOpts) { o.stableEnumID = 100002 })},
 		{"member prop id change", richOptsMut(func(o *richSymbolOpts) { o.propID = 1409 })},
 		{"member rename", richOptsMut(func(o *richSymbolOpts) { o.propName = "PropZ" })},
+		// Stable AND token both moved: restore must not cure a stable change.
+		{"stable+token both change", richOptsMut(func(o *richSymbolOpts) { o.stableEnumID = 100002; o.eresID = -987654 })},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

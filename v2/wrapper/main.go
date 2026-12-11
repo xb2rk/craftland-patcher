@@ -186,6 +186,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 				HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 				ServeMs: time.Since(serveStart).Milliseconds(),
 				Reasons: decision.Reasons, Gates: decision.Gates,
+				RegTokenRestored: res.RegTokenRestored,
 			})
 			obs.Emit(verdictHit, map[string]any{
 				"key": key12(key), "regRemapped": res.DoRemap, "regRemapFiles": res.RemapFiles,

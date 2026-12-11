@@ -30,9 +30,13 @@ type Meta struct {
 	// GenerationToken is the volatile half of the symbol fingerprint
 	// (symbolFingerprintParts): sha256 over the sorted (Name, ID) pairs
 	// of every ERes*/EResKey*/Res entry in the symbol copy stored in
-	// this snapshot's editorGen. The reg gate requires it to match the
-	// current live symbol's token exactly; empty (a snapshot predating
-	// this field) never passes, mirroring CompilerHash.
+	// this snapshot's editorGen. The HIT reg gate requires it to match
+	// the current live symbol's token, or -- when only the token
+	// differs and this snapshot was stored from a good symbol -- to be
+	// cured by restoring that preserved copy before serving (see
+	// regTokenRestoreEligible); the merge pre-gates require an exact
+	// live match. Empty (a snapshot predating this field) never passes
+	// the reg gate, mirroring CompilerHash.
 	GenerationToken string `json:",omitempty"`
 	SymbolBad       bool   `json:",omitempty"`
 }

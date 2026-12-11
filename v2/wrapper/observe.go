@@ -136,6 +136,11 @@ type ShadowV2Record struct {
 	Reasons      []string     `json:"reasons,omitempty"`
 	Gates        []GateResult `json:"gates,omitempty"`
 	Args         string       `json:"args,omitempty"` // delegate-direct only: joined args, truncated to 240 bytes (v1)
+	// RegTokenRestored is true only on an actual serve-mode HIT whose
+	// preserved editorGen was restored over the live one because of a
+	// generation-token mismatch (omitted otherwise; shadow mode never
+	// restores, so it never sets this).
+	RegTokenRestored bool `json:"regTokenRestored,omitempty"`
 }
 
 // V2ShadowRecord is an alias kept for readability at call sites.
