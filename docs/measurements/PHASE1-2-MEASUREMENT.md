@@ -559,3 +559,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - V2 skeleton (v2/wrapper/gates.go) currently implements the old allowance - must be aligned to 1.0.20 semantics before parity work continues.
 - Cost of revert: UI-save episodes return to full-compile-then-store on the following spawn (correct HUD), until a proven-safe symbol-free serve (M1 in compiler-incremental-research.md) is designed with post-hoc invalidation.
 
+## 53. HUD breakage root cause (REA) + PVR parallel-crunch corruption (2026-12-11 evening)
+
+- PVZ HUD: CustomUI creation failed for every UIType (160 log lines 17:33:45-17:39:07, HudAssetID empty). Correlation: every failing run was served by HIT from flagged bad-symbol snapshots (1.0.14 allowance) or skeleton-fingerprint HITs across ERes ID permutations (1.0.17). Fresh full compiles (delegate at 17:39:14) were clean.
+- REA verdicts (docs/audits/regid-permutation.md): compiler LoadSymbolFile is READ-ONLY (UIDSeed -> counter); it never writes EditorGenSymbol.json. Editor rerandomizes ERes/EResKey IDs (Math.random) and the Res graph ID on EVERY GenerateEditorLib. PVZ symbol is 96% volatile ERes section; serving blobs compiled under one ERes generation against another generation's registrations leaves HUD assets unregistered at runtime.
+- Therefore skeleton fingerprinting (1.0.17, IDs dropped) is UNSAFE for HIT serving: skeleton-equal generations can have permuted ERes IDs embedded in blobs vs current symbol. 1.0.21 restores canonical hashing WITH ID values (1.0.16 semantics): any ERes churn -> full compile (correct), identical symbol -> HIT (DigAPet-style).
+- GIF atlas white in game: PVR files regenerated 16:13:36 by the pvr-parallel batch (Promise.allSettled over Android/WebGL/Ios crunch calls on the shared H0 encoder) are corrupted while merged_image.png is correct (8521 nonzero px, 0 white). Mitigation: backed up all three platform PVRs to .bak20261211 for editor regeneration via sequential M() crunch; pvr-parallel spec moved to superseded; final13 candidate built without it (swap on next editor close).
+- Snapshot-vs-current symbol ID diff evidence: 136/219 name->ID entries differ (ERes enums carry random negative IDs per generation).
+

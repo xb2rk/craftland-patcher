@@ -295,96 +295,54 @@ func registrationSuffix(egenAbs string) string {
 // regFingerprint hashes the registrable-asset inputs (.prefab/.ui/.scene/.fab)
 // whose change re-derives the registration suffix. Media files are excluded:
 // pixel/audio content changes do not affect registration identity.
-// symbolSkeletonHash hashes the registration skeleton of EditorGenSymbol.json:
-// namespace name, and per file space the sorted entry names with their
-// sorted member names. All numeric/editor IDs are dropped: the editor and
-// the real compiler assign IDs by their own iteration order for the same
-// semantic content, so raw/canonical byte hashes never converge across
-// writers, while the name skeleton is identical. Unparseable files fall
-// back to the suffix-normalized raw hash.
-func symbolSkeletonHash(data []byte) string {
+// symbolCanonicalHash hashes symbol content in canonical form: suffix-
+// normalized, JSON-parsed, arrays sorted by canonical element form,
+// object keys sorted by Go map marshal. Editor and compiler write the
+// same semantic symbol with different key/array orderings, which this
+// converges; numeric ID VALUES are kept (they are part of the comp-
+// ilation generation: any ID churn must mismatch and force a full
+// compile - serving older blobs against permuted IDs breaks runtime
+// registration lookups, e.g. HUD asset resolution).
+func symbolCanonicalHash(data []byte) string {
 	norm := normalizeSymbolBytes(data)
-	var root map[string]interface{}
-	if json.Unmarshal(norm, &root) != nil {
+	var v interface{}
+	if json.Unmarshal(norm, &v) != nil {
 		sh := sha256.Sum256(norm)
 		return "raw:" + hex.EncodeToString(sh[:])
 	}
-	cb, err := json.Marshal(projectSymbol(root))
+	cb, err := json.Marshal(canonicalizeValue(v))
 	if err != nil {
 		sh := sha256.Sum256(norm)
 		return "raw:" + hex.EncodeToString(sh[:])
 	}
 	sh := sha256.Sum256(cb)
-	return "skel:" + hex.EncodeToString(sh[:])
+	return "canon:" + hex.EncodeToString(sh[:])
 }
 
-func projectSymbol(root map[string]interface{}) map[string]interface{} {
-	out := map[string]interface{}{}
-	if ns, ok := root["NameSpace"].(map[string]interface{}); ok {
-		if n, ok2 := ns["Name"].(string); ok2 {
-			out["NameSpace"] = n
+// canonicalizeValue recursively sorts slices by canonical element form;
+// maps need no work (encoding/json marshals them with sorted keys).
+func canonicalizeValue(v interface{}) interface{} {
+	switch t := v.(type) {
+	case map[string]interface{}:
+		out := make(map[string]interface{}, len(t))
+		for k, val := range t {
+			out[k] = canonicalizeValue(val)
 		}
+		return out
+	case []interface{}:
+		out := make([]interface{}, len(t))
+		for i, e := range t {
+			out[i] = canonicalizeValue(e)
+		}
+		sort.Slice(out, func(i, j int) bool {
+			bi, _ := json.Marshal(out[i])
+			bj, _ := json.Marshal(out[j])
+			return string(bi) < string(bj)
+		})
+		return out
+	default:
+		return v
 	}
-	var spaces []interface{}
-	if arr, ok := root["FileSpaces"].([]interface{}); ok {
-		for _, e := range arr {
-			fs, ok := e.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			path, _ := fs["Path"].(string)
-			sym, _ := fs["Symbol"].(map[string]interface{})
-			spaces = append(spaces, map[string]interface{}{"Path": path, "Symbol": projectSymbolSection(sym)})
-		}
-	}
-	sort.Slice(spaces, func(i, j int) bool {
-		pi, _ := spaces[i].(map[string]interface{})["Path"].(string)
-		pj, _ := spaces[j].(map[string]interface{})["Path"].(string)
-		return pi < pj
-	})
-	out["FileSpaces"] = spaces
-	return out
-}
-
-func projectSymbolSection(sym map[string]interface{}) map[string]interface{} {
-	out := map[string]interface{}{}
-	for secName, secVal := range sym {
-		arr, ok := secVal.([]interface{})
-		if !ok {
-			continue
-		}
-		var parts []string
-		for _, e := range arr {
-			em, ok := e.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			name, _ := em["Name"].(string)
-			var mem []string
-			for _, mk := range []string{"Props", "Funcs", "Vars", "Items", "Params", "Members"} {
-				marr, ok2 := em[mk].([]interface{})
-				if !ok2 {
-					continue
-				}
-				for _, m := range marr {
-					mm, ok3 := m.(map[string]interface{})
-					if !ok3 {
-						continue
-					}
-					if mv, ok4 := mm["Name"].(string); ok4 {
-						mem = append(mem, mv)
-					} else if vv, ok5 := mm["Value"].(string); ok5 {
-						mem = append(mem, vv)
-					}
-				}
-			}
-			sort.Strings(mem)
-			parts = append(parts, name+"("+strings.Join(mem, ",")+")")
-		}
-		sort.Strings(parts)
-		out[secName] = parts
-	}
-	return out
 }
 
 // normalizeSymbolBytes rewrites every registration ID suffix to a constant,
@@ -433,7 +391,7 @@ func regFingerprint(cwd, egenAbs string) string {
 		fmt.Fprintln(h, "reg3:"+r)
 	}
 	if data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName)); err == nil {
-		fmt.Fprintln(h, "symbol:"+symbolSkeletonHash(data))
+		fmt.Fprintln(h, "symbol:"+symbolCanonicalHash(data))
 	} else {
 		fmt.Fprintln(h, "symbol:missing")
 	}

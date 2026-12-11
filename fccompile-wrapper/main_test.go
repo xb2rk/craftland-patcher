@@ -273,3 +273,31 @@ func TestRegFingerprintV3(t *testing.T) {
 		t.Fatal("missing symbol must differ from present symbol")
 	}
 }
+
+// TestRegFingerprintCanonical: key/array reordering of the same semantic
+// symbol hashes equal; any ID value change hashes differ (safety: serving
+// blobs across ID permutations breaks runtime registration lookups).
+func TestRegFingerprintCanonical(t *testing.T) {
+	mk := func(sym string) string {
+		dir := t.TempDir()
+		egen := filepath.Join(dir, "Temp", "UGCLanguage", "editorGen")
+		if err := os.MkdirAll(egen, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(egen, editorGenSymbolName), []byte(sym), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	fp := func(sym string) string {
+		d := mk(sym)
+		return regFingerprint(d, filepath.Join(d, "Temp", "UGCLanguage", "editorGen"))
+	}
+	base := fp(`{"NameSpace":{"Name":"ns","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"Name":"Player","ID":14,"Props":[{"ID":100008,"Name":"Arg0"}]},{"Name":"Collider","ID":165,"Props":[]}],"Events":[{"ID":100007,"Name":"OnTappedButton"}],"Enums":[{"ID":-5,"Name":"EResFCG","Items":[]}]}}]}`)
+	if fp(`{"FileSpaces":[{"Symbol":{"Enums":[{"Items":[],"Name":"EResFCG","ID":-5}],"Events":[{"Name":"OnTappedButton","ID":100007}],"Components":[{"Props":[],"ID":165,"Name":"Collider"},{"Props":[{"Name":"Arg0","ID":100008}],"ID":14,"Name":"Player"}]},"Path":"EditorGenLib.fcc"}],"NameSpace":{"UIDSeed":100010,"ID":0,"Name":"ns"}}`) != base {
+		t.Fatal("reordered serialization must hash equal")
+	}
+	if fp(`{"NameSpace":{"Name":"ns","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"Name":"Player","ID":999,"Props":[{"ID":100008,"Name":"Arg0"}]},{"Name":"Collider","ID":165,"Props":[]}],"Events":[{"ID":100007,"Name":"OnTappedButton"}],"Enums":[{"ID":-5,"Name":"EResFCG","Items":[]}]}}]}`) == base {
+		t.Fatal("ID value change must hash differ")
+	}
+}

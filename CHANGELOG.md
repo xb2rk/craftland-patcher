@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.21 (2026-12-11)
+
+- RegHash symbol component back to canonical WITH IDs (skeleton hashing was unsafe: PVZ HUD broke on every run served across ERes ID permutations). REA-confirmed: editor rerandomizes ERes IDs per regeneration; compiler never writes the symbol. Any ID churn now forces full compile (correct HUD), identical symbols HIT.
+- pvr-parallel spec moved to superseded: parallel per-platform PVR crunch races on the shared encoder and corrupts atlas PVR (GIF atlas white in game). final13 candidate excludes it.
+
 ## v1.0.20 (2026-12-11)
 
 - SAFETY REVERT: bad-symbol snapshots are no longer stored or HIT-served. DigAPet/PVZ HUD creation failed on every run served from flagged snapshots (compiled from incomplete editorGen generations); fresh full compiles were clean. Delegate path now shadow-logs verdict delegate-direct with args.
