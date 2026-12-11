@@ -293,3 +293,14 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Sandbox: cross-session HIT (tien trinh moi, 0,9s), reggate R0-R4, nocap K0-K2 deu PASS tren binary phat hanh 1.0.1 (6d771890...).
 - Live: wrapper 1.0.1 da cai (park 553ce3d1 thanh fccompile_external_v100.exe); app.asar giu final3 baee1c59.
 
+## 23. Compiler deep-dive bench + final4 live (2026-12-11)
+
+- Bench full compile tren fixture (290 file output giong het moi luot): mac dinh median 35,9s (peak WS ~1,4GB);
+  GOMAXPROCS=1 cham hon 57%, GOMAXPROCS=16 tuong duong (+3,3%), GOGC=off cham hon 46% va commit ~20GB (tuyet doi khong dung),
+  GOGC=200 chi -1,5% khong on dinh. Ket luan: khong dat env tuning mac dinh nao cho wrapper; giu mac dinh cua Go.
+- Phan tich tinh: compiler khong tao goroutine nao tu code chinh (0 newproc tu main/fcg_parser), bottleneck la CPU tuan tu
+  o 3 pha lap lai lex/parse + topological sort. Incremental cua wrapper la cach toi uu dung duy nhat tu ben ngoai.
+  Chi tiet: docs/audits/compiler-deep-dive.md.
+- App.asar: final4 (b709fe90...) da thay live sau khi dong Studio, kem xoa HTTP cache profile de pham vi thu sach.
+  Dang cho nguoi dung xac nhan sprite + log noise + minimize + Run; neu on thi day la cau hinh giu lau dai.
+
