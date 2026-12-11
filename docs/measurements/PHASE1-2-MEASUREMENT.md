@@ -372,3 +372,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
   new handler: first request reads disk once, second hits RAM cache, stat change re-reads, stat throw falls back with 200. ALL PASS.
 - Pending: user closes editor -> swap candidate in, user opens and checks sprite/log/minimize/Run. No agent-side long launches.
 
+## 31. final6 + wrapper 1.0.7 installed live (2026-12-11)
+
+- Live session analysis (final5-fixed): Debug server line present, cross-session HITs at 15:14:52/15:18:09/15:21:04 (wrapper 1.0.6), MapLoadingProgress/gfile = 0, is missing! = 2391 lines/session.
+- final6 (FCECEF7F...): log-noise gained flush-level + userLogWarning-level missing filters in common~EGD (ignoreUnityLog already had one since earlier spec).
+- Wrapper 1.0.7 (2E0AE2D6...): runStartTime + ms on every shadow record; HIT records regRemapped/regRemapFiles. go vet/test pass; sandbox stability (baseline 31.8s, HIT 0.8s, PASS 3.2s).
+- Installed together while editor closed: asar FCECEF7F (park rollback = out-spec2/app.final5.asar 6FA49679), exe 2E0AE2D6 (parked fccompile_external_v106.exe).
+- Pending check: user opens editor; count is missing! in new session log; read ms/regRemapFiles on HIT records to resolve first-spawn duration question.
+

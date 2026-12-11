@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.7 (2026-12-11)
+
+- Wrapper shadow-log now records elapsed ms on every record and regRemapped/regRemapFiles on HIT (observability for load-time analysis).
+- App.asar final6: missing-script log spam filtered at handleUnityLogs flush and console.userLogWarning layers (on top of final5-fixed).
+
 ## v1.0.6 (2026-12-11)
 
 - Registration ID suffix remap (per-session random mint in editor JS): cross-session HIT and merge now serve correctly after editor restart.

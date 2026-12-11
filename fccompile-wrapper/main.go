@@ -808,6 +808,9 @@ func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) 
 	return bestDir, best, bestDir != ""
 }
 
+// runStartTime is set when run() starts; logShadow records elapsed ms from it.
+var runStartTime time.Time
+
 // logShadow appends one JSON record to shadow-log.jsonl (the wrapper audit trail).
 func logShadow(cacheRoot string, rec map[string]any) {
 	_ = os.MkdirAll(cacheRoot, 0o755)
@@ -817,6 +820,9 @@ func logShadow(cacheRoot string, rec map[string]any) {
 	}
 	defer f.Close()
 	rec["ts"] = time.Now().Format("15:04:05")
+	if !runStartTime.IsZero() {
+		rec["ms"] = time.Since(runStartTime).Milliseconds()
+	}
 	b, _ := json.Marshal(rec)
 	_, _ = f.Write(append(b, '\n'))
 }
@@ -863,6 +869,7 @@ func main() { os.Exit(run()) }
 // (3) FULL: delegate to the real compiler and store a new snapshot.
 // The registration gate (regGateOK) guards both (1) and (2); see there.
 func run() int {
+	runStartTime = time.Now()
 	exePath, _ := os.Executable()
 	exeDir := filepath.Dir(exePath)
 	realExe := filepath.Join(exeDir, realExePrimaryName)
@@ -976,12 +983,13 @@ func run() int {
 			} else {
 				oldID, newID, doRemap, _ := registrationRemapPair(snapEgen, egenAbs)
 				remapOK := true
+				remapFiles := 0
 				if doRemap {
 					if err := restoreEgen(snapEgen, egenAbs); err != nil {
 						gateReasons = append(gateReasons, "hit:egen-restore")
 						remapOK = false
 					} else {
-						remapIDInDir(egenAbs, oldID, newID)
+						remapFiles += remapIDInDir(egenAbs, oldID, newID)
 					}
 				}
 				if remapOK {
@@ -990,7 +998,7 @@ func run() int {
 						gateReasons = append(gateReasons, "hit:copy-failed")
 					} else {
 						if doRemap {
-							remapIDInDir(outAbs, oldID, newID)
+							remapFiles += remapIDInDir(outAbs, oldID, newID)
 						}
 						if _, err2 := loadManifest(filepath.Join(outAbs, scriptManifestName)); err2 != nil {
 							gateReasons = append(gateReasons, "hit:copy-manifest-load")
@@ -1001,7 +1009,7 @@ func run() int {
 							if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStderrName)); err3 == nil {
 								_, _ = os.Stderr.Write(b)
 							}
-							logShadow(cacheRoot, map[string]any{"verdict": verdictHit, "key": key[:12], "wrapper": wrapperVersion})
+							logShadow(cacheRoot, map[string]any{"verdict": verdictHit, "key": key[:12], "wrapper": wrapperVersion, "regRemapped": doRemap, "regRemapFiles": remapFiles})
 							return hitMeta.Exit
 						}
 					}
