@@ -332,3 +332,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
   Huong moi ra neu can: Ghidra decompiler cho fccompile de rut ham suy suffix dang ky (khi do remap thay vi full compile khi doi asset dang ky),
   phan tich wasm cho freeze/load. Moi thu deu co duong lui an toan la full compile.
 
+## 27. v1.0.4: gate-blocked observability + waitStable symbol (2026-12-11)
+
+- Chan doan cac luot full compile am tham: cac cong trong main() chan truoc tryMergeServe nen khong co shadow record;
+  snapshot truoc 1.0.2 thieu CompilerHash/RegHash nen bi chan hop le, nhung khong nhin thay duoc vi sao.
+- Fix: HIT/merge gate ghi ly do vao shadow-log bang verdict gate-blocked (hit:*/merge:*),
+  va waitStableEgen theo doi ca EditorGenSymbol.json (khong chi .fcc) de khong doc phai file dang ghi do.
+- Sandbox: reggate R0-R4 PASS (R2/R4 ghi gate-blocked dung kien), stability baseline/HIT/PASS dat.
+- Live: wrapper 1.0.4 (ab6d697e...) thay cho 1.0.2 (park fccompile_external_v102.exe); app.asar giu final4.
+

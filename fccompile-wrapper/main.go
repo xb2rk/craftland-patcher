@@ -344,7 +344,7 @@ func waitStableEgen(egenAbs string) {
 		if err == nil {
 			var parts []string
 			for _, e := range entries {
-				if strings.HasSuffix(strings.ToLower(e.Name()), ".fcc") {
+				if strings.HasSuffix(strings.ToLower(e.Name()), ".fcc") || strings.EqualFold(e.Name(), editorGenSymbolName) {
 					if info, err2 := e.Info(); err2 == nil {
 						parts = append(parts, fmt.Sprintf("%s:%d:%d", e.Name(), info.Size(), info.ModTime().UnixNano()))
 					}
@@ -867,37 +867,76 @@ func run() int {
 	ppid := os.Getppid()
 	bad := symbolBad(egenAbs)
 	// HIT path: identical inputs (cache key), same project, same editorGen generation, valid snapshot. Cross-session safe: the key covers all inputs and the compiler/registration gates re-derive safety on every run.
-	if meta, ok := loadMeta(cacheDir); ok && meta.Cwd == cwd && !bad && compilerHashGateOK(meta, realExe) && regGateOK(cacheDir, egenAbs, cwd) {
+	gateReasons := []string{}
+	hitMeta, hitMetaOK := loadMeta(cacheDir)
+	hitGateOK := false
+	switch {
+	case !hitMetaOK:
+		gateReasons = append(gateReasons, "hit:no-snapshot-for-key")
+	case hitMeta.Cwd != cwd:
+		gateReasons = append(gateReasons, "hit:cwd")
+	case bad:
+		gateReasons = append(gateReasons, "hit:symbol-bad")
+	case !compilerHashGateOK(hitMeta, realExe):
+		gateReasons = append(gateReasons, "hit:compiler-hash")
+	case !regGateOK(cacheDir, egenAbs, cwd):
+		gateReasons = append(gateReasons, "hit:reggate")
+	default:
+		hitGateOK = true
+	}
+	if hitGateOK {
 		snapCompiled := filepath.Join(cacheDir, compiledDirName)
 		snapEgen := filepath.Join(cacheDir, editorGenDirName)
-		if !symbolBad(snapEgen) && egenFingerprint(snapEgen) == egenFingerprint(egenAbs) {
-			if _, err := loadManifest(filepath.Join(snapCompiled, scriptManifestName)); err == nil {
+		switch {
+		case symbolBad(snapEgen):
+			gateReasons = append(gateReasons, "hit:symbol-bad-snapshot")
+		case egenFingerprint(snapEgen) != egenFingerprint(egenAbs):
+			gateReasons = append(gateReasons, "hit:egen-fingerprint")
+		default:
+			if _, err := loadManifest(filepath.Join(snapCompiled, scriptManifestName)); err != nil {
+				gateReasons = append(gateReasons, "hit:manifest-load")
+			} else {
 				clearCompiledDir(outAbs)
-				if err := copyTreeDir(snapCompiled, outAbs); err == nil {
-					if _, err2 := loadManifest(filepath.Join(outAbs, scriptManifestName)); err2 == nil {
-						if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStdoutName)); err3 == nil {
-							_, _ = os.Stdout.Write(b)
-						}
-						if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStderrName)); err3 == nil {
-							_, _ = os.Stderr.Write(b)
-						}
-						logShadow(cacheRoot, map[string]any{"verdict": verdictHit, "key": key[:12], "wrapper": wrapperVersion})
-						return meta.Exit
+				if err := copyTreeDir(snapCompiled, outAbs); err != nil {
+					gateReasons = append(gateReasons, "hit:copy-failed")
+				} else if _, err2 := loadManifest(filepath.Join(outAbs, scriptManifestName)); err2 != nil {
+					gateReasons = append(gateReasons, "hit:copy-manifest-load")
+				} else {
+					if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStdoutName)); err3 == nil {
+						_, _ = os.Stdout.Write(b)
 					}
+					if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStderrName)); err3 == nil {
+						_, _ = os.Stderr.Write(b)
+					}
+					logShadow(cacheRoot, map[string]any{"verdict": verdictHit, "key": key[:12], "wrapper": wrapperVersion})
+					return hitMeta.Exit
 				}
-				logf("HIT snapshot invalid or copy failed; falling through")
 			}
 		}
 	}
+
 	prevDir, _, hasPrev := latestPrevSnapshot(cacheRoot, cwd, key)
 	// MERGE-SERVE attempt (previous-space; only with a previous snapshot of
 	// this project whose editorGen is good, and a good current generation).
-	mergeEgenOK := hasPrev && !bad && !symbolBad(filepath.Join(prevDir, editorGenDirName))
-	if mergeEgenOK {
+	mergeEgenOK := false
+	switch {
+	case !hasPrev:
+		gateReasons = append(gateReasons, "merge:no-prev")
+	case bad:
+		gateReasons = append(gateReasons, "merge:symbol-bad-current")
+	case symbolBad(filepath.Join(prevDir, editorGenDirName)):
+		gateReasons = append(gateReasons, "merge:symbol-bad-prev")
+	default:
 		fp := egenFingerprint(filepath.Join(prevDir, editorGenDirName))
-		mergeEgenOK = fp != "" && fp == egenFingerprint(egenAbs)
-		mergeEgenOK = mergeEgenOK && regGateOK(prevDir, egenAbs, cwd)
+		if fp == "" || fp != egenFingerprint(egenAbs) {
+			gateReasons = append(gateReasons, "merge:egen-fingerprint")
+		} else if !regGateOK(prevDir, egenAbs, cwd) {
+			gateReasons = append(gateReasons, "merge:reggate")
+		} else {
+			mergeEgenOK = true
+		}
 	}
+
 	if mergeEgenOK {
 		prevHashes := loadHashes(prevDir)
 		mergedDir, isoOut, isoErr, verdict, detail := tryMergeServe(cwd, vals, hasFlags, outAbs, egenAbs, prevDir, prevHashes, hashes)
@@ -944,6 +983,8 @@ func run() int {
 		storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, normalizedContractHashes(cwd))
 		if !hasPrev {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds())})
+		} else if len(gateReasons) > 0 {
+			logShadow(cacheRoot, map[string]any{"verdict": verdictGateBlocked, "key": key[:12], "wrapper": wrapperVersion, "reasons": strings.Join(gateReasons, ",")})
 		}
 	}
 	return code
