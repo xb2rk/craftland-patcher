@@ -39,8 +39,10 @@ import (
 // Verification is canonical only: per-graph canonGraphStr equality
 // between the shard iso graph (shard-space names) and the transformed
 // graph (prev-space names), manifest entries compared with sorted
-// lists (canonicalManifestString), StringCollection byte-equal to prev
-// (generation-stable per existing gate I7), and a blob-set equality
+// lists (canonicalManifestString), StringCollection held to the
+// set-level union oracle in scunion.go (subset shard compiles cannot
+// byte-equal prev, but their union must reproduce the prev literal
+// set exactly - the set-level form of gate I7), and a blob-set equality
 // check. The staging test additionally compares a full parallel spawn
 // against a full sequential spawn through the same canonical manifest
 // projection and per-graph canonical forms.
@@ -441,6 +443,61 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	prevEventByID := eventIndexByID(prevCompiled)
 	prevStringCollection, scErr := os.ReadFile(filepath.Join(prevCompiled, stringCollectionName))
 	hasPrevSC := scErr == nil
+	var prevSCEntries []scEntry
+	prevSCFake := false
+	if hasPrevSC {
+		entries, fake, errP := parseStringCollection(prevStringCollection)
+		if errP != nil {
+			return fail("sc-union-mismatch")
+		}
+		prevSCEntries, prevSCFake = entries, fake
+	}
+
+	// First pass: load each shard manifest (reused by the merge loop
+	// below) and, when prev has an SC, read+parse each shard SC and
+	// collect its staged files (its closure, in normalized form).
+	// The union oracle then enforces the sequential SC contract at
+	// set level before any shard is merged.
+	shardManifests := make([]map[string]any, len(plans))
+	var shardSCs [][]scEntry
+	var stagedFiles []map[string]bool
+	for i, plan := range plans {
+		res := results[i]
+		shardManifest, err2 := loadManifest(filepath.Join(res.compiledDir, scriptManifestName))
+		if err2 != nil {
+			return fail(fmt.Sprintf("shard-%d-manifest-load", i))
+		}
+		shardManifests[i] = shardManifest
+		if !hasPrevSC {
+			continue
+		}
+		ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, stringCollectionName))
+		if err4 != nil {
+			return fail(fmt.Sprintf("shard-%d-stringcollection", i))
+		}
+		entries, fake, err5 := parseStringCollection(ib)
+		if err5 != nil || fake != prevSCFake {
+			return fail(fmt.Sprintf("shard-%d-stringcollection", i))
+		}
+		shardSCs = append(shardSCs, entries)
+		staged := map[string]bool{}
+		for gid := range plan.Closure {
+			if rel := normalizeSCFile(g2p[gid]); rel != "" {
+				staged[rel] = true
+			}
+		}
+		stagedFiles = append(stagedFiles, staged)
+	}
+	if hasPrevSC {
+		badShard, scReason := scUnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
+		switch scReason {
+		case "":
+		case "subset":
+			return fail(fmt.Sprintf("shard-%d-stringcollection", badShard))
+		default:
+			return fail("sc-union-mismatch")
+		}
+	}
 
 	type shardMerged struct {
 		plan      isoShardPlan
@@ -453,16 +510,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	var infos []shardMerged
 	for i, plan := range plans {
 		res := results[i]
-		shardManifest, err2 := loadManifest(filepath.Join(res.compiledDir, scriptManifestName))
-		if err2 != nil {
-			return fail(fmt.Sprintf("shard-%d-manifest-load", i))
-		}
-		if hasPrevSC {
-			ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, stringCollectionName))
-			if err4 != nil || !bytes.Equal(ib, prevStringCollection) {
-				return fail(fmt.Sprintf("shard-%d-stringcollection", i))
-			}
-		}
+		shardManifest := shardManifests[i]
 		d2 := make(map[string]any, len(detail))
 		for k, v := range detail {
 			d2[k] = v
@@ -520,6 +568,15 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	finalDir = filepath.Join(cacheRoot, fmt.Sprintf("shadow-merged-%d-%d-%d", os.Getppid(), ts, seq))
 	if err := copyTreeDir(infos[0].mergedDir, finalDir); err != nil {
 		return fail(verdictFallbackMergeCopy)
+	}
+	// Final SC is the prev bytes: shard 0's merged dir nominally
+	// already carries them (mergeFromIso copies prevCompiled), but
+	// write them explicitly so the final SC never depends on a
+	// shard merged dir's provenance.
+	if hasPrevSC {
+		if err := os.WriteFile(filepath.Join(finalDir, stringCollectionName), prevStringCollection, 0o644); err != nil {
+			return fail(verdictFallbackWriteBlob)
+		}
 	}
 	writtenBlob := map[string]bool{}
 	for _, rel := range infos[0].plan.Modified {

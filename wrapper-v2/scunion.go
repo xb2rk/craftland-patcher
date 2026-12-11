@@ -1,0 +1,190 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+)
+
+// scunion: StringCollection (SC) set-level oracle for parallel iso
+// shards. The sequential merge path only serves when the SC literal
+// set is unchanged (mergeiso.go byte gate); this file enforces the
+// same contract at set level across subset shard compiles, whose SC
+// files are necessarily subsets of prev. Blobs carry literals inline
+// and never index into SC, so no blob remap is involved: the final
+// output serves the prev SC bytes when this oracle passes.
+//
+// Normalization rule (documented choice): scKey is
+// Input + "\x00" + normalized Position, where the Position file part
+// (split off a trailing ":line:col" when both suffix parts are
+// numeric) is normalized via normalizeSCFile (slash form, leading
+// "./" stripped) and the ":line:col" suffix is reattached verbatim.
+// Line/col are therefore significant: a literal that moved lines is
+// a different key and fails the subset check (same effect as the
+// sequential byte gate).
+
+// scEntry is one StringCollection entry (real schema). The fake
+// compiler schema carries bare literals with no Position.
+type scEntry struct {
+	Input    string
+	Position string
+}
+
+// parseStringCollection parses a StringCollection.json payload. It
+// accepts the real schema with a top-level Collection list of
+// Input/Position objects and the fake-compiler schema with a top-level
+// "strings" list (fakeSchema=true, Position=""). Anything else is an
+// error.
+func parseStringCollection(data []byte) (entries []scEntry, fakeSchema bool, err error) {
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return nil, false, fmt.Errorf("stringcollection: %w", err)
+	}
+	if raw, ok := probe["Collection"]; ok {
+		var coll []struct {
+			Input    string
+			Position string
+		}
+		if err := json.Unmarshal(raw, &coll); err != nil {
+			return nil, false, fmt.Errorf("stringcollection Collection: %w", err)
+		}
+		out := make([]scEntry, 0, len(coll))
+		for _, c := range coll {
+			out = append(out, scEntry{Input: c.Input, Position: c.Position})
+		}
+		return out, false, nil
+	}
+	if raw, ok := probe["strings"]; ok {
+		var lits []string
+		if err := json.Unmarshal(raw, &lits); err != nil {
+			return nil, false, fmt.Errorf("stringcollection strings: %w", err)
+		}
+		out := make([]scEntry, 0, len(lits))
+		for _, s := range lits {
+			out = append(out, scEntry{Input: s, Position: ""})
+		}
+		return out, true, nil
+	}
+	return nil, false, fmt.Errorf("stringcollection: unrecognized schema")
+}
+
+// normalizeSCFile converts p to slash form and strips a leading "./".
+func normalizeSCFile(p string) string {
+	return strings.TrimPrefix(filepath.ToSlash(p), "./")
+}
+
+// splitSCPosition splits a Position of the form "file:line:col" into
+// the file part and the ":line:col" suffix. The suffix is split off
+// only when both trailing colon-separated parts are numeric (rsplit
+// on ":" twice); otherwise the whole string is the file part.
+func splitSCPosition(pos string) (file, suffix string) {
+	i := strings.LastIndex(pos, ":")
+	if i < 0 || !isDigitsOnly(pos[i+1:]) {
+		return pos, ""
+	}
+	j := strings.LastIndex(pos[:i], ":")
+	if j < 0 || !isDigitsOnly(pos[j+1:i]) {
+		return pos, ""
+	}
+	return pos[:j], pos[j:]
+}
+
+// scFileOfPosition returns the normalized source file a Position
+// refers to, without its ":line:col" suffix.
+func scFileOfPosition(pos string) string {
+	file, _ := splitSCPosition(pos)
+	return normalizeSCFile(file)
+}
+
+// scNormalizedPosition returns Position with its file part
+// normalized (see the normalization rule at the top of this file).
+func scNormalizedPosition(pos string) string {
+	file, suffix := splitSCPosition(pos)
+	return normalizeSCFile(file) + suffix
+}
+
+// scKey is the set identity of an entry: literal plus normalized
+// position (fake-schema entries have an empty position).
+func scKey(e scEntry) string {
+	return e.Input + "\x00" + scNormalizedPosition(e.Position)
+}
+
+func scSetsEqual(a, b map[string]bool) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k := range a {
+		if !b[k] {
+			return false
+		}
+	}
+	return true
+}
+
+// scUnionCheck enforces the sequential SC contract for shard compiles.
+//
+// Fake schema: shard SCs are contracts-only, so the union of shard
+// inputs must equal the prev input set exactly.
+//
+// Real schema: (a) subset - every shard entry must already exist in
+// prev (by scKey); the first violating shard is reported. (b) union -
+// expected = {prev entries whose file was staged in no shard} union
+// {all shard entries} must reproduce the prev set exactly, so a
+// literal dropped from a staged file fails even if it passes subset.
+//
+// Returns (-1, "") on success, (i, "subset") or (-1, "union") on
+// failure. Pure: no I/O.
+func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles []map[string]bool) (badShard int, reason string) {
+	if fake {
+		prevInputs := map[string]bool{}
+		for _, e := range prev {
+			prevInputs[e.Input] = true
+		}
+		unionInputs := map[string]bool{}
+		for _, shard := range shardSCs {
+			for _, e := range shard {
+				unionInputs[e.Input] = true
+			}
+		}
+		if scSetsEqual(prevInputs, unionInputs) {
+			return -1, ""
+		}
+		return -1, "union"
+	}
+
+	prevSet := map[string]bool{}
+	for _, e := range prev {
+		prevSet[scKey(e)] = true
+	}
+	// (a) subset, in shard order for a deterministic report.
+	for i, shard := range shardSCs {
+		for _, e := range shard {
+			if !prevSet[scKey(e)] {
+				return i, "subset"
+			}
+		}
+	}
+	// (b) union reconstruction.
+	stagedUnion := map[string]bool{}
+	for _, files := range stagedFiles {
+		for f := range files {
+			stagedUnion[normalizeSCFile(f)] = true
+		}
+	}
+	expected := map[string]bool{}
+	for _, e := range prev {
+		if !stagedUnion[scFileOfPosition(e.Position)] {
+			expected[scKey(e)] = true
+		}
+	}
+	for _, shard := range shardSCs {
+		for _, e := range shard {
+			expected[scKey(e)] = true
+		}
+	}
+	if scSetsEqual(expected, prevSet) {
+		return -1, ""
+	}
+	return -1, "union"
+}
