@@ -1,0 +1,440 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// gates: the HIT gate pipeline as an ordered data table returning
+// []GateResult. Order and reason strings are v1's exactly (v1 run()
+// HIT switch, main.go hit:* reasons); evaluation stops at the first
+// failure, mirroring v1's switch semantics -- only one hit:* reason
+// is ever recorded per spawn, later gates depending on earlier state
+// (snapshot meta) are not evaluated. Side-effectful HIT steps
+// (egen-restore / copy / copy-manifest verification, v1 reasons
+// hit:egen-restore, hit:copy-failed, hit:copy-manifest-load) run in
+// serveHit (serve.go) after this pure pipeline passes; they are not
+// gates here because they cannot be evaluated without mutating disk.
+//
+// Merge-eligibility and merge-post gates are NOT ported yet (no
+// merge-serve in the skeleton); see README.
+
+// GateResult is one gate's outcome. Reason is empty on pass and the
+// exact v1 reason string on failure.
+type GateResult struct {
+	Name   string `json:"name"`
+	Pass   bool   `json:"pass"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// GateInput carries everything HIT gates need, memoized once per
+// spawn (regFingerprint / egenFingerprint / remap pair / snapBad are
+// computed at most once across gates, live and shadow alike).
+type GateInput struct {
+	Cwd            string
+	CacheRoot      string
+	CacheDir       string // <CacheRoot>/<key>
+	Key            string
+	RealExe        string
+	EgenAbs        string
+	OutAbs         string
+	SnapEgen       string // <CacheDir>/editorGen
+	SnapCompiled   string // <CacheDir>/compiled
+	Hashes         map[string]string
+	HashesComplete bool
+
+	Meta   Meta
+	MetaOK bool
+	Bad    bool // current symbol bad, after the entry symbol-wait
+
+	// Memoized derivations (zero value = not computed yet).
+	regHashCurrent string
+	egenFPCurrent  string
+	egenFPComputed bool
+	snapBad        bool
+	snapBadDone    bool
+	sameGen        bool
+	sameGenDone    bool
+	oldID          string
+	newID          string
+	doRemap        bool
+	remapBlocked   bool
+	remapDone      bool
+}
+
+func (in *GateInput) regHash() string {
+	if in.regHashCurrent == "" {
+		in.regHashCurrent = regFingerprint(in.Cwd, in.EgenAbs)
+	}
+	return in.regHashCurrent
+}
+
+func (in *GateInput) currentEgenFP() string {
+	if !in.egenFPComputed {
+		in.egenFPCurrent = egenFingerprint(in.EgenAbs)
+		in.egenFPComputed = true
+	}
+	return in.egenFPCurrent
+}
+
+func (in *GateInput) snapBadNow() bool {
+	if !in.snapBadDone {
+		in.snapBad = symbolBad(in.SnapEgen)
+		in.snapBadDone = true
+	}
+	return in.snapBad
+}
+
+func (in *GateInput) sameGenNow() bool {
+	if !in.sameGenDone {
+		in.sameGen = egenFingerprint(in.SnapEgen) == in.currentEgenFP()
+		in.sameGenDone = true
+	}
+	return in.sameGen
+}
+
+func (in *GateInput) remapPair() (string, string, bool, bool) {
+	if !in.remapDone {
+		in.oldID, in.newID, in.doRemap, in.remapBlocked = registrationRemapPair(in.SnapEgen, in.EgenAbs)
+		in.remapDone = true
+	}
+	return in.oldID, in.newID, in.doRemap, in.remapBlocked
+}
+
+// buildGateInput loads the snapshot meta for inv's key and pre-fills
+// paths. bad is the post-entry-wait symbol state computed by the caller.
+func buildGateInput(inv Invocation, key string, hashes map[string]string, hashesComplete, bad bool) *GateInput {
+	cacheDir := filepath.Join(inv.CacheRoot, key)
+	meta, ok := loadMeta(cacheDir)
+	return &GateInput{
+		Cwd:            inv.Cwd,
+		CacheRoot:      inv.CacheRoot,
+		CacheDir:       cacheDir,
+		Key:            key,
+		RealExe:        inv.RealExe,
+		EgenAbs:        inv.EgenAbs,
+		OutAbs:         inv.OutAbs,
+		SnapEgen:       filepath.Join(cacheDir, editorGenDirName),
+		SnapCompiled:   filepath.Join(cacheDir, compiledDirName),
+		Hashes:         hashes,
+		HashesComplete: hashesComplete,
+		Meta:           meta,
+		MetaOK:         ok,
+		Bad:            bad,
+	}
+}
+
+// compilerHashGateOK reports whether meta was stored against the exact
+// real compiler binary currently on disk. An empty CompilerHash (a
+// snapshot predating this field) or an unreadable current binary hash
+// never passes: the wrapper then falls back to a full compile, which
+// re-establishes the hash. Gate name: compilerHash ("hit.compiler-hash").
+func compilerHashGateOK(meta Meta, realExe string) bool {
+	cur := compilerHashOf(realExe)
+	return cur != "" && meta.CompilerHash != "" && meta.CompilerHash == cur
+}
+
+// compilerHashOKForDir is compilerHashGateOK for a snapshot directory,
+// loading its meta first. A missing/unparseable meta never passes.
+func compilerHashOKForDir(prevDir, realExe string) bool {
+	pm, ok := loadMeta(prevDir)
+	if !ok {
+		return false
+	}
+	return compilerHashGateOK(pm, realExe)
+}
+
+// regInputOK checks the registrable-input fingerprint (RegHash):
+// Meta.RegHash must equal the current regFingerprint (sorted
+// registrable path-set + symbol skeleton hash over
+// normalized symbol bytes). Gate name: regInput ("hit.reggate").
+func regInputOK(prevDir, cwd, egenAbs string) bool {
+	pm, ok := loadMeta(prevDir)
+	if !ok || pm.RegHash == "" {
+		return false
+	}
+	return pm.RegHash == regFingerprint(cwd, egenAbs)
+}
+
+// regInputOKMeta is regInputOK against an already-loaded meta.
+func regInputOKMeta(meta Meta, cwd, egenAbs string) bool {
+	return meta.RegHash != "" && meta.RegHash == regFingerprint(cwd, egenAbs)
+}
+
+// regInputOKForMeta is an alias for regInputOKMeta.
+func regInputOKForMeta(meta Meta, cwd, egenAbs string) bool {
+	return regInputOKMeta(meta, cwd, egenAbs)
+}
+
+// symbolBad reports whether an editorGen generation cannot be trusted
+// for cache/serve paths: EditorGenSymbol.json is missing/unparseable,
+// or some ERes* group has Items but every item Value is empty (the
+// editor wrote a half-generated resource table). A bad generation
+// must never be served from a snapshot. Gate name: symbolBad
+// ("hit.symbol-bad" for the current generation).
+func symbolBad(egenAbs string) bool {
+	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
+	if err != nil {
+		return true // missing generation info cannot be trusted for cache paths
+	}
+	var root interface{}
+	if json.Unmarshal(data, &root) != nil {
+		return true
+	}
+	bad := false
+	var walk func(v interface{})
+	walk = func(v interface{}) {
+		switch t := v.(type) {
+		case map[string]interface{}:
+			if name, ok := t["Name"].(string); ok && strings.HasPrefix(name, "ERes") {
+				if items, ok := t["Items"].([]interface{}); ok && len(items) > 0 {
+					allEmpty := true
+					for _, it := range items {
+						if m, ok2 := it.(map[string]interface{}); ok2 {
+							if v2, ok3 := m["Value"]; ok3 && v2 != nil {
+								if sv, isStr := v2.(string); !isStr || sv != "" {
+									allEmpty = false
+								}
+							}
+						}
+					}
+					if allEmpty {
+						bad = true
+					}
+				}
+			}
+			for _, val := range t {
+				walk(val)
+			}
+		case []interface{}:
+			for _, e := range t {
+				walk(e)
+			}
+		}
+	}
+	walk(root)
+	return bad
+}
+
+// snapSymbolServeOK reports whether a snapshot stored with a bad
+// symbol may still serve a HIT: only same-session (no remap restore),
+// current symbol good, and the .fcc generation fingerprint matches
+// the snapshot's.
+func snapSymbolServeOK(snapBad, metaBad, curBad, sameGen, wouldRemap bool) bool {
+	if !snapBad {
+		return true
+	}
+	return metaBad && !curBad && sameGen && !wouldRemap
+}
+
+// waitGoodSymbol polls symbolBad until the symbol file is present and
+// well-formed (returns true) or the timeout elapses (returns false).
+// The editor rewrites EditorGenSymbol.json around spawns (UI save /
+// open); the compiler rewrites it during compile. Polling the
+// predicate itself is more robust than watching mtimes, which keep
+// moving while the editor finishes regeneration.
+func waitGoodSymbol(egenAbs string, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	start := time.Now()
+	stable := 0
+	prevSig := ""
+	for {
+		if !symbolBad(egenAbs) {
+			return true
+		}
+		sig := egenSignature(egenAbs)
+		if sig != "" && sig == prevSig {
+			stable++
+		} else {
+			stable = 0
+		}
+		prevSig = sig
+		// Bad but completely stable for >=2s: semantic, not transient - stop early.
+		if stable >= 8 && time.Since(start) >= 3*time.Second {
+			return false
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(waitStableEgenPoll)
+	}
+}
+
+// egenSignature fingerprints the editorGen file set (names, sizes,
+// mtimes).
+func egenSignature(egenAbs string) string {
+	entries, err := os.ReadDir(egenAbs)
+	if err != nil {
+		return ""
+	}
+	var parts []string
+	for _, e := range entries {
+		if strings.HasSuffix(strings.ToLower(e.Name()), ".fcc") || strings.EqualFold(e.Name(), editorGenSymbolName) {
+			if info, err2 := e.Info(); err2 == nil {
+				parts = append(parts, fmt.Sprintf("%s:%d:%d", e.Name(), info.Size(), info.ModTime().UnixNano()))
+			}
+		}
+	}
+	return strings.Join(parts, ";")
+}
+
+// loadManifest reads and JSON-decodes a ScriptManifest.json into a
+// generic map (v1 serve.go helper, used by the HIT manifest gates).
+func loadManifest(path string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// gateDef is one row of a gate pipeline: stable name, exact v1 reason
+// on failure, and the check itself.
+type gateDef struct {
+	Name   string
+	Reason string
+	Run    func(in *GateInput) bool
+}
+
+// hitGateDefs is the HIT pipeline in exact v1 evaluation order
+// (design doc P-HIT H1..H9; H10..H12 are serve steps, see serve.go).
+var hitGateDefs = []gateDef{
+	{"hit.snapshot", "hit:no-snapshot-for-key", func(in *GateInput) bool { return in.MetaOK }},
+	{"hit.cwd", "hit:cwd", func(in *GateInput) bool { return in.Meta.Cwd == in.Cwd }},
+	{"hit.symbol-bad", "hit:symbol-bad", func(in *GateInput) bool { return !in.Bad }},
+	{"hit.compiler-hash", "hit:compiler-hash", func(in *GateInput) bool {
+		return compilerHashGateOK(in.Meta, in.RealExe)
+	}},
+	{"hit.reggate", "hit:reggate", func(in *GateInput) bool {
+		return in.Meta.RegHash != "" && in.Meta.RegHash == in.regHash()
+	}},
+	{"hit.regid-length", "hit:regid-length", func(in *GateInput) bool {
+		_, _, _, blocked := in.remapPair()
+		return !blocked
+	}},
+	{"hit.symbol-bad-snapshot", "hit:symbol-bad-snapshot", func(in *GateInput) bool {
+		_, _, doRemap, _ := in.remapPair()
+		return snapSymbolServeOK(in.snapBadNow(), in.Meta.SymbolBad, in.Bad, in.sameGenNow(), doRemap)
+	}},
+	{"hit.egen-fingerprint", "hit:egen-fingerprint", func(in *GateInput) bool {
+		return in.sameGenNow()
+	}},
+	{"hit.manifest-load", "hit:manifest-load", func(in *GateInput) bool {
+		_, err := loadManifest(filepath.Join(in.SnapCompiled, scriptManifestName))
+		return err == nil
+	}},
+}
+
+// runGatePipeline evaluates defs in order, appending one GateResult
+// per gate, stopping after (and including) the first failure -- v1
+// switch semantics.
+func runGatePipeline(defs []gateDef, in *GateInput) []GateResult {
+	out := []GateResult{}
+	for _, d := range defs {
+		if d.Run(in) {
+			out = append(out, GateResult{Name: d.Name, Pass: true})
+		} else {
+			out = append(out, GateResult{Name: d.Name, Pass: false, Reason: d.Reason})
+			break
+		}
+	}
+	return out
+}
+
+// hitGates evaluates the HIT pipeline against in.
+func hitGates(in *GateInput) []GateResult {
+	return runGatePipeline(hitGateDefs, in)
+}
+
+// EvaluateHitGates is the exported-name alias for hitGates.
+func EvaluateHitGates(in *GateInput) []GateResult { return hitGates(in) }
+
+// RunHitGates is an alias for hitGates.
+func RunHitGates(in *GateInput) []GateResult { return hitGates(in) }
+
+// EvaluateGates evaluates the HIT pipeline (the only pipeline ported
+// in the skeleton) and returns its results in order.
+func EvaluateGates(in *GateInput) []GateResult { return hitGates(in) }
+
+// allGatesPass reports whether every evaluated gate passed.
+func allGatesPass(results []GateResult) bool {
+	for _, r := range results {
+		if !r.Pass {
+			return false
+		}
+	}
+	return true
+}
+
+// hitDecisionPass is true only when the full HIT pipeline ran and
+// every gate passed.
+func hitDecisionPass(results []GateResult) bool {
+	return len(results) == len(hitGateDefs) && allGatesPass(results)
+}
+
+// gateReasons extracts the failure reasons (v1 gateReasons content).
+func gateReasons(results []GateResult) []string {
+	var out []string
+	for _, r := range results {
+		if !r.Pass && r.Reason != "" {
+			out = append(out, r.Reason)
+		}
+	}
+	return out
+}
+
+// Decision is the pure outcome of gate evaluation: no side effects
+// have happened yet when a Decision is produced.
+type Decision struct {
+	Pass         bool   // HIT gates all passed
+	Path         string // "hit" | "full"
+	Verdict      string // verdict this decision leads with (HIT or gate-blocked)
+	WouldVerdict string // same as Verdict from decideHit; runCanonical refines for no-prev
+	Gates        []GateResult
+	Reasons      []string
+}
+
+// decideHit runs the HIT pipeline and maps it to a Decision. On gate
+// failure the skeleton path is "full" (merge is not ported) with the
+// gate-blocked family verdict; runCanonical substitutes
+// baseline-stored when there is no previous snapshot, mirroring v1's
+// final-verdict selection for the full path.
+func decideHit(in *GateInput) Decision {
+	results := hitGates(in)
+	pass := hitDecisionPass(results)
+	d := Decision{Pass: pass, Gates: results, Reasons: gateReasons(results)}
+	if pass {
+		d.Path = "hit"
+		d.Verdict = verdictHit
+	} else {
+		d.Path = "full"
+		d.Verdict = verdictGateBlocked
+	}
+	d.WouldVerdict = d.Verdict
+	return d
+}
+
+// DecideHit is the exported-name alias for decideHit.
+func DecideHit(in *GateInput) Decision { return decideHit(in) }
+
+// wouldVerdict predicts the final v1-style verdict of the skeleton
+// serve path assuming a successful full compile: HIT when gates
+// pass, baseline-stored when no previous snapshot exists, else
+// gate-blocked. (Merge PASS is never predicted: not ported.)
+func wouldVerdict(gatesPass, hasPrev bool) string {
+	if gatesPass {
+		return verdictHit
+	}
+	if !hasPrev {
+		return verdictBaselineStored
+	}
+	return verdictGateBlocked
+}

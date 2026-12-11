@@ -1,0 +1,130 @@
+package main
+
+import (
+	"os"
+	"time"
+)
+
+// Centralised environment / file-layout / timeout / boundary constants.
+// String values are byte-for-byte identical to fccompile-wrapper/config.go
+// (v1): env spellings, snapshot file names and the registration prefix are
+// an external contract with the editor / compiler and with existing
+// on-disk v1 snapshots. v2 additions are marked as such.
+
+// v1 environment variables (unchanged spellings).
+const (
+	envWrapperDebug = "FCC_WRAPPER_DEBUG"
+	envStubServe    = "FCC_STUB_SERVE" // reserved in the skeleton: stub-serve is not ported yet
+	envStubShadow   = "FCC_STUB_SHADOW"
+	envCacheDir     = "FCC_CACHE_DIR"
+)
+
+// v2 environment variable / modes. Unset (or any other value) is the safe
+// default: delegate directly to the real compiler, exactly like a
+// non-canonical v1 invocation, writing no shadow logs at all.
+const (
+	envWrapperV2 = "FCC_WRAPPER_V2"
+	modeShadow   = "shadow"
+	modeServe    = "serve"
+)
+
+// wrapperMode returns the v2 mode requested by the environment:
+// "shadow", "serve", or "" (off / safe default).
+func wrapperMode() string {
+	switch os.Getenv(envWrapperV2) {
+	case modeShadow, modeServe:
+		return os.Getenv(envWrapperV2)
+	default:
+		return ""
+	}
+}
+
+const (
+	scriptManifestName      = "ScriptManifest.json"
+	editorGenSymbolName     = "EditorGenSymbol.json"
+	snapshotHashesName      = "hashes.json"
+	snapshotMetaName        = "meta.json"
+	contractsNormalizedName = "contracts-normalized.json" // written only when a contractNorm map is supplied (merge port pending)
+	snapshotStdoutName      = "stdout.bin"
+	snapshotStderrName      = "stderr.bin"
+	lockDirName             = "locks"
+	fcConfigName            = "fcconfig.json"
+	shadowLogName           = "shadow-log.jsonl" // v1 trail (serve mode)
+	shadowV2LogName         = "shadow-v2.jsonl"  // v2-only: shadow decisions and serve decisions
+	stringCollectionName    = "StringCollection.json"
+	fpIndexDirName          = "fpindex" // v2: <cacheRoot>/fpindex/<fpIndexNameForCwd>.json
+
+	assetsDirName        = "Assets"
+	librariesDirName     = "Libraries"
+	compiledDirName      = "compiled"
+	editorGenDirName     = "editorGen"
+	extFCCB              = ".fccb"
+	cacheFallbackDirName = ".fc-cache"
+	cacheDirName         = "craftland-fccompile-cache"
+
+	realExePrimaryName  = "fccompile_external.real.exe"
+	realExeFallbackName = "fccompile.exe"
+
+	snapshotStageSuffix = ".stage" // v1 suffix, kept for parity of leftover names
+	// snapshotOldPrefix is prepended to the ".old-<timestamp>" suffix
+	// used when parking the previous cache dir during storeSnapshot.
+	snapshotOldPrefix = ".old-"
+)
+
+const (
+	lockWaitTimeout  = 240 * time.Second
+	staleLockAge     = 60 * time.Second
+	lockPollInterval = 250 * time.Millisecond
+
+	// TODO(skeleton): heartbeat not implemented. v1 touches the lock mtime
+	// every lockHeartbeatInterval from a goroutine so staleLockAge can
+	// distinguish a live holder from an orphan. The skeleton keeps the
+	// constant and the stale-reclaim behaviour, but a holder running
+	// longer than staleLockAge without heartbeating can have its lock
+	// reclaimed by a waiter. Port the heartbeat goroutine before any
+	// live serve use.
+	lockHeartbeatInterval = 10 * time.Second
+
+	waitStableEgenTimeout = 3 * time.Second
+	waitStableEgenPoll    = 250 * time.Millisecond
+
+	// entrySymbolWaitTimeout matches v1 HEAD run() (20s), NOT the 6s in
+	// docs/audits/v2-wrapper-design.md table P0/G2: the live code is the
+	// evidence and shadow parity must reproduce v1's decision, so code
+	// wins over the design table. Revisit explicitly at cutover.
+	entrySymbolWaitTimeout = 20 * time.Second
+	// postCompileSymbolRecheck matches v1: short recheck only, because
+	// the editor rewrites EditorGenSymbol.json after our exit.
+	postCompileSymbolRecheck = 2 * time.Second
+
+	hashRetryAttempts = 3
+	hashRetryDelay    = 700 * time.Millisecond
+
+	fpIndexVersion = 1
+)
+
+// registrationIDPrefix is the key prefix searched for in
+// EditorGenSymbol.json. The "REGISTERATION" spelling is the compiler's
+// real (mis)spelling in generated files; do not "correct" it.
+const registrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
+
+var regFingerprintExts = map[string]bool{
+	".prefab": true,
+	".ui":     true,
+	".scene":  true,
+	".fab":    true,
+}
+
+// inputHashExts are the source extensions hashed for the cache key in
+// fileHashes (plus their ".meta" sidecars).
+var inputHashExts = map[string]bool{
+	".fcg":  true,
+	".fcc":  true,
+	".fcgt": true,
+}
+
+// wrapperVersion is a var (not a const) so a build can stamp it with
+// -ldflags -X main.wrapperVersion=<version>. The v1 default was
+// "v9.10-reggate" in source; the v2 skeleton default is deliberately
+// distinct so shadow-v2 and v1 shadow-log records are never confused.
+var wrapperVersion = "v2.0-skeleton"

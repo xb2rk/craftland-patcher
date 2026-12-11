@@ -1,0 +1,155 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// Observation: debug logging, the v1 shadow-log.jsonl trail (serve mode
+// only, unchanged record shape), and the new v2 shadow-v2.jsonl trail.
+
+var debugLog = os.Getenv(envWrapperDebug) != ""
+
+// logf writes a debug line to stderr only when FCC_WRAPPER_DEBUG is set.
+func logf(format string, a ...interface{}) {
+	if debugLog {
+		fmt.Fprintf(os.Stderr, "[fcwrap2] "+format+"\n", a...)
+	}
+}
+
+// key12 returns the first 12 characters of s (the whole string when
+// shorter). v1 slices meta.Key[:12] unguarded; the guard here keeps a
+// malformed short key from panicking the wrapper.
+func key12(s string) string {
+	if len(s) > 12 {
+		return s[:12]
+	}
+	return s
+}
+
+// round1 rounds f to one decimal for log/detail fields.
+func round1(f float64) float64 {
+	return float64(int(f*10+0.5)) / 10
+}
+
+// observer carries the per-spawn timing state that v1 kept in the
+// runStartTime/lockWaitMs globals, and appends v1-shaped records to
+// shadow-log.jsonl. Fields are exactly v1's: ts, ms (when Start is set),
+// lockMs (when HasLockWait), key (callers pass key12 themselves),
+// wrapper (auto-filled when absent).
+type observer struct {
+	CacheRoot   string
+	Start       time.Time
+	LockWaitMs  int64
+	HasLockWait bool
+}
+
+// Emit appends one JSON record {verdict, ...fields} to shadow-log.jsonl.
+// Errors are swallowed: logging must never break a compile.
+func (o observer) Emit(verdict string, fields map[string]any) {
+	rec := map[string]any{}
+	for k, v := range fields {
+		rec[k] = v
+	}
+	rec["verdict"] = verdict
+	if _, ok := rec["wrapper"]; !ok {
+		rec["wrapper"] = wrapperVersion
+	}
+	rec["ts"] = time.Now().Format("15:04:05")
+	if !o.Start.IsZero() {
+		rec["ms"] = time.Since(o.Start).Milliseconds()
+		if o.HasLockWait {
+			rec["lockMs"] = o.LockWaitMs
+		}
+	}
+	_ = o.CacheRoot
+	if o.CacheRoot == "" {
+		return
+	}
+	_ = appendJSONLine(filepath.Join(o.CacheRoot, shadowLogName), rec)
+}
+
+// logShadow is the v1-compatible shim (cacheRoot, record-with-verdict).
+// Skeleton deviation: it has no spawn start/lock state, so its records
+// carry no ms/lockMs. Serve-mode records go through observer.Emit and
+// keep the full v1 shape; storeSnapshot's store-failed record uses this
+// shim and therefore lacks ms/lockMs (documented in README).
+func logShadow(cacheRoot string, rec map[string]any) {
+	verdict, _ := rec["verdict"].(string)
+	observer{CacheRoot: cacheRoot}.Emit(verdict, rec)
+}
+
+func appendJSONLine(path string, rec any) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	b, err := json.Marshal(rec)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(b, '\n'))
+	return err
+}
+
+// ShadowV2Record is one line of shadow-v2.jsonl: the verdict v2 WOULD
+// take (shadow mode) or DID take (serve mode), the gate trace, and the
+// phased timings hashMs/lockMs/gateMs/serveMs. Exit is -1 when the v2
+// decision does not determine an exit code (shadow mode delegates
+// execution elsewhere; pre-gate terminal verdicts likewise).
+type ShadowV2Record struct {
+	TS           string       `json:"ts"`
+	Key          string       `json:"key,omitempty"`
+	Key12        string       `json:"key12,omitempty"`
+	Wrapper      string       `json:"wrapper"`
+	WrapperV2    string       `json:"wrapperV2,omitempty"`
+	Mode         string       `json:"mode"` // "shadow" | "serve"
+	Verdict      string       `json:"verdict"`
+	WouldVerdict string       `json:"wouldVerdict,omitempty"`
+	Path         string       `json:"path,omitempty"` // "hit" | "full" | "pre-gate"
+	Exit         int          `json:"exit"`
+	HashMs       int64        `json:"hashMs"`
+	LockMs       int64        `json:"lockMs"`
+	GateMs       int64        `json:"gateMs"`
+	ServeMs      int64        `json:"serveMs"`
+	Reasons      []string     `json:"reasons,omitempty"`
+	Gates        []GateResult `json:"gates,omitempty"`
+}
+
+// V2ShadowRecord is an alias kept for readability at call sites.
+type V2ShadowRecord = ShadowV2Record
+
+// appendShadowV2 fills default fields (ts, wrapper, key12) and appends
+// one JSON line to <cacheRoot>/shadow-v2.jsonl.
+func appendShadowV2(cacheRoot string, rec ShadowV2Record) error {
+	if rec.TS == "" {
+		rec.TS = time.Now().Format(time.RFC3339)
+	}
+	if rec.Wrapper == "" {
+		rec.Wrapper = wrapperVersion
+	}
+	if rec.WrapperV2 == "" {
+		rec.WrapperV2 = wrapperVersion
+	}
+	if rec.Key12 == "" {
+		rec.Key12 = key12(rec.Key)
+	}
+	if rec.WouldVerdict == "" {
+		rec.WouldVerdict = rec.Verdict
+	}
+	return appendJSONLine(filepath.Join(cacheRoot, shadowV2LogName), rec)
+}
+
+// logShadowV2 appends a shadow-v2 record, swallowing errors: shadow
+// bookkeeping must never break or delay the delegate path beyond the
+// write itself.
+func logShadowV2(cacheRoot string, rec ShadowV2Record) {
+	_ = appendShadowV2(cacheRoot, rec)
+}
