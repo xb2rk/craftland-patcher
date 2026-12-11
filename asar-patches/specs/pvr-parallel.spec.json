@@ -1,0 +1,27 @@
+{
+  "id": "pvr-parallel",
+  "title": "Run PVR encodes for Android/WebGL/Ios concurrently (allSettled) in packageAtlas",
+  "risk": "low",
+  "files": [
+    {
+      "path": "js/common~EGD.b50e4727.js",
+      "replacements": [
+        {
+          "find": "await f(a,\"Android\"),await f(a,\"WebGL\"),await f(a,\"Ios\");",
+          "replace": "await Promise.allSettled([f(a,\"Android\"),f(a,\"WebGL\"),f(a,\"Ios\")]);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/1370.085cbc7b.js",
+      "replacements": [
+        {
+          "find": "await p(o,\"Android\"),await p(o,\"WebGL\"),await p(o,\"Ios\");",
+          "replace": "await Promise.allSettled([p(o,\"Android\"),p(o,\"WebGL\"),p(o,\"Ios\")]);",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
