@@ -597,3 +597,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - fccompiler.exe vs fccompile_external.exe: GetCompilerPath prefers external when present (it is, our wrapper) - internal name is only a fallback and the version-probe log text. No shim needed. Release dir fccompile.exe is byte-identical to fccompile_external.real.exe (a5d003dd...).
 - GIF final13 note: live asar was found restored to stock by user session (gif-png-material spec committed 2e5eeba); final14 candidate built from current specs (8846056E...) awaiting editor-close swap.
 
+## 60. Final15 ready; live asar is stock (user bisect state) - swap pending editor close (2026-12-11 evening)
+
+- Live app.asar hash d3105967... (stock) at check time; editor running. User bisect commit 50bd7e3 removed GIF frame-extraction guards from atlas-skip (cached importer branch skips atlas registration -> GIF UI regression).
+- Candidate final15 (CFA8DB77...) built from current specs: final13 set minus frame guards plus gif-png-material. Verified: validate OK, node --check EV/GD OK, leaf diff vs stock = 11 patched files.
+- Baseline on stock since 18:40 (v2/tools/verify_gif_hud.py): HUD failures 0, PVR file present byte-identical to parallel-batch copy (a3f807ca...), wrapper verdicts continue (gate-blocked/full-nostore from editor spawns). GIF visual on stock reported normal by user.
+- Pending (needs one editor close by user): swap final15 in, reopen PVZ, verify GIF on UI + HUD zero failures via verify_gif_hud.py --since <swap time>, then decide gif-png-material keep/drop (PVR LoadImage works on stock, so spec is belt-and-suspenders; PNG path also works).
+- Fake-compiler exe identity confirmed distinct from real compiler (5,088,768 B sha 73a47379... vs 11,980,288 B a5d003dd...).
+
