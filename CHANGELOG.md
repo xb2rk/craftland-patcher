@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.14 (2026-12-11)
+
+- Store full-compile snapshots even when symbol is still bad at exit (flagged SymbolBad in meta); next spawn may HIT-serve them same-session when current symbol is good and .fcc generation matches (snapSymbolServeOK). Post-compile wait cut to 2s (editor writes symbol only after our exit, long waits are deadlock-by-blocks).
+- TestSnapSymbolServeOK added.
+
 ## v1.0.13 (2026-12-11)
 
 - RegHash v3: fingerprint = registrable path set + normalized EditorGenSymbol.json content hash (session suffix normalized out). UI/prefab/scene content edits with unchanged registrations now HIT; added/removed files and symbol changes still full-compile.

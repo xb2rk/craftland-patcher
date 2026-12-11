@@ -506,3 +506,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Tests: TestRegFingerprintV3 (content edit same, symbol change diff, suffix-only same, added file diff, missing symbol diff) + updated TestRegFingerprintExtFiltering; go vet/test + sandbox stability pass.
 - Pending live check: DigAPet UI text edit -> expect HIT after the one-time reg3 transition compile; structural entity add -> expect HIT if symbol unchanged (shadow + symbol diff confirm).
 
+## 46. Triple-spawn per UI save: store bad-symbol snapshots + HIT allowance (1.0.14) (2026-12-11)
+
+- DigAPet pattern per UI save (editor spawns compile A at save, B at build-game, C at start-clients): A full-nostore bad-symbol (symbol completed ~1s after exit - editor writes EditorGenSymbol.json AFTER compile exit, so post-compile waits are blocked by construction), B full+store, C HIT. Episodes: 16:40:48 nostore -> 16:41:19 baseline -> 16:41:39 HIT; 16:44:19 nostore (1.0.11, 15s post wait exhausted) -> 16:44:50 baseline -> HIT; 16:53:21 nostore (1.0.12) -> 16:53:51 baseline -> HIT; 16:56:30 + 16:58:52 nostore (1.0.12) -> 17:00:18 nostore (1.0.13) -> 17:00:49 baseline.
+- 1.0.13 reg3 did not change this pattern for UI saves because spawn A never stores (bad symbol), so B always full-compiles; reg3 only helps once a snapshot exists for the current key+fingerprint (later no-edit spawns HIT, and text edits after a stored baseline HIT directly when symbol is good at entry).
+- Fix 1.0.14: post-compile recheck shortened to 2s; snapshot stored even when still bad, flagged Meta.SymbolBad; HIT gate allows serving such snapshots via snapSymbolServeOK (meta flagged + current symbol good + same .fcc generation + no remap-restore). Merge path unchanged (still blocked by bad prev symbol).
+- Tests: TestSnapSymbolServeOK table (6 cases) + existing suites + sandbox stability all pass. SHA 2BCBF638...
+- Expected: UI save -> A full compile ~25-40s stored (full-stored + symbolBadAtStore), B HIT ~1s, C HIT. If B still full-compiles, shadow will show whether symbolBadAtStore snapshot was rejected by snapSymbolServeOK conditions (reason hit:symbol-bad-snapshot).
+

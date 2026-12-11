@@ -32,6 +32,7 @@ type Meta struct {
 	Exit         int
 	RegHash      string
 	CompilerHash string
+	SymbolBad    bool `json:",omitempty"`
 }
 
 // hashFileHex returns the SHA-256 hex digest of a file's contents.
@@ -438,6 +439,16 @@ func regGateOK(prevDir, egenAbs, cwd string) bool {
 		return false
 	}
 	return pm.RegHash == regFingerprint(cwd, egenAbs)
+}
+
+// snapSymbolServeOK reports whether a snapshot stored with a bad symbol may
+// still serve a HIT: only same-session (no remap restore), current symbol good,
+// and the .fcc generation fingerprint matches the snapshot's.
+func snapSymbolServeOK(snapBad, metaBad, curBad, sameGen, wouldRemap bool) bool {
+	if !snapBad {
+		return true
+	}
+	return metaBad && !curBad && sameGen && !wouldRemap
 }
 
 // waitGoodSymbol polls symbolBad until the symbol file is present and well-formed
@@ -1036,16 +1047,18 @@ func run() int {
 	if hitGateOK {
 		snapCompiled := filepath.Join(cacheDir, compiledDirName)
 		snapEgen := filepath.Join(cacheDir, editorGenDirName)
+		oldID, newID, doRemap, _ := registrationRemapPair(snapEgen, egenAbs)
+		snapBad := symbolBad(snapEgen)
+		sameGen := egenFingerprint(snapEgen) == egenFingerprint(egenAbs)
 		switch {
-		case symbolBad(snapEgen):
+		case snapBad && !snapSymbolServeOK(snapBad, hitMeta.SymbolBad, bad, sameGen, doRemap):
 			gateReasons = append(gateReasons, "hit:symbol-bad-snapshot")
-		case egenFingerprint(snapEgen) != egenFingerprint(egenAbs):
+		case !sameGen:
 			gateReasons = append(gateReasons, "hit:egen-fingerprint")
 		default:
 			if _, err := loadManifest(filepath.Join(snapCompiled, scriptManifestName)); err != nil {
 				gateReasons = append(gateReasons, "hit:manifest-load")
 			} else {
-				oldID, newID, doRemap, _ := registrationRemapPair(snapEgen, egenAbs)
 				remapOK := true
 				remapFiles := 0
 				if doRemap {
@@ -1152,18 +1165,21 @@ func run() int {
 	wasBad := bad
 	code, outBuf, errBuf := fullCompile(realExe, args, cwd, egenAbs)
 	if code == 0 && bad {
-		// The compiler rewrites EditorGenSymbol.json during compile; a symbol
-		// missing/partial at entry (editor mid-regeneration at UI save) is
-		// complete now - re-evaluate so this compile can be stored as the
-		// new baseline instead of re-full-compiling on every following spawn.
-		if waitGoodSymbol(egenAbs, 30*time.Second) {
+		// Short recheck only: the editor rewrites EditorGenSymbol.json after
+		// our exit (its thread is blocked on us), so long waits cannot succeed.
+		// If still bad, store anyway flagged SymbolBad; the next spawn can
+		// HIT-serve this snapshot once its symbol is good and the .fcc
+		// generation matches (see snapSymbolServeOK).
+		if waitGoodSymbol(egenAbs, 2*time.Second) {
 			bad = false
 		}
 	}
-	if code == 0 && !bad {
-		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd, egenAbs), CompilerHash: compilerHashOf(realExe)}
+	if code == 0 {
+		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd, egenAbs), CompilerHash: compilerHashOf(realExe), SymbolBad: bad}
 		storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, normalizedContractHashes(cwd))
-		if !hasPrev {
+		if bad {
+			logShadow(cacheRoot, map[string]any{"verdict": verdictFullStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds()), "symbolWasBad": wasBad, "symbolBadAtStore": true})
+		} else if !hasPrev {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds()), "symbolWasBad": wasBad})
 		} else if len(gateReasons) > 0 {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictGateBlocked, "key": key[:12], "wrapper": wrapperVersion, "reasons": strings.Join(gateReasons, ","), "symbolWasBad": wasBad})

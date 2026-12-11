@@ -273,3 +273,21 @@ func TestRegFingerprintV3(t *testing.T) {
 		t.Fatal("missing symbol must differ from present symbol")
 	}
 }
+
+// TestSnapSymbolServeOK pins when a bad-symbol snapshot may still HIT-serve:
+// only same-session, current symbol good, same .fcc generation, meta flagged.
+func TestSnapSymbolServeOK(t *testing.T) {
+	cases := []struct{ snapBad, metaBad, curBad, sameGen, wouldRemap, want bool }{
+		{false, false, false, false, false, true},
+		{true, true, false, true, false, true},
+		{true, false, false, true, false, false},
+		{true, true, true, true, false, false},
+		{true, true, false, false, false, false},
+		{true, true, false, true, true, false},
+	}
+	for i, c := range cases {
+		if got := snapSymbolServeOK(c.snapBad, c.metaBad, c.curBad, c.sameGen, c.wouldRemap); got != c.want {
+			t.Errorf("case %d: got %v want %v", i, got, c.want)
+		}
+	}
+}
