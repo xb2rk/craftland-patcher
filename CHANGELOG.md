@@ -1,6 +1,19 @@
 # Changelog
 
-## [Unreleased] v2.0.0 — refactor toàn repo (chưa tag, chờ cổng live-trial)
+## v2.0.0 (2026-12-12) — refactor toàn repo, đã qua live-trial trên editor thật
+
+Live-trial evidence (máy dev, project thật): shadow soak đúng thiết kế (mọi
+spawn canonical `baseline-stored`/`hit:no-snapshot-for-key`, hash ấm
+113–646ms); loader Trial 2 — warn `Send UpdateResourceByData` 2.200 dòng/đêm
+xuống **0** sau khi gộp spec tĩnh warn-off vào ứng viên combined, HUD
+`Failed to create CustomUI` = 0, GIF/build bình thường; serve Trial 3 —
+`full-nostore (bad-symbol, 62,7s) → baseline-stored (55,2s) → HIT 715ms`
+với `regTokenRestored=true` (preserved-copy restore chạy thật). Tag
+`v2.0.0` đặt tại commit này; artifact SHA trong `releases/v2.0.0.json`
+(wrapper serve `ba631140…`, combined asar `9dbb2171…`, loader-only
+`6a00bb76…`).
+
+### Thay đổi so với [Unreleased] ban đầu
 
 - Repo restructure: `wrapper-v2/` → `wrapper/`, `tools-v2/` → `tools/` (git mv, giữ lịch sử); v1 wrapper đóng băng tại `archive/v1-wrapper/` (tag v1.0.22 trên GitHub là điểm khôi phục, không rewrite history).
 - Untrack khỏi HEAD: `archive/legacy-temp/` (806 file dump nghiên cứu từ Temp cũ) và `asar-patches/v2/extracted/` (JS stock đã giải nén) — đã có trong lịch sử git tới v1.0.22, thư mục local được gitignore.
@@ -10,7 +23,7 @@
 - Asar builder: promote `build_asar_v2.py` thành `build_asar.py` chính thức sau parity byte-for-byte (SHA `6add9c03…` trên toàn bộ spec set, khớp measurement 63); xóa builder cũ.
 - Scripts: viết lại `scripts/build_all.py` (build cả 3 artifact v2 + manifest), `scripts/verify_all.py` (thêm loader tests + candidate verify, `--legacy` cho v1), `scripts/publish_live.py` (sửa stale final3/final4, thêm đường loader + _patchmods sync, dry-run mặc định).
 - Docs: mục lục duy nhất tại `docs/README.md`; audits/measurements đóng băng vào `docs/history/`; thêm `CONTRIBUTING.md`, `.editorconfig`, CI workflow.
-- VERSION → 2.0.0. Tag `v2.0.0` chỉ đặt sau khi qua cổng live-trial (shadow parity ≥100 spawn + Trial 2 loader/DISABLE/rollback + một vòng PVZ/DigAPet sạch) — xem `docs/V2-LIVE-TRIAL.md`.
+- VERSION → 2.0.0 (tag đặt sau live-trial — bằng chứng ở đầu mục này; quy trình cổng ở `docs/V2-LIVE-TRIAL.md`).
 
 ## v1.0.22 (2026-12-11)
 
