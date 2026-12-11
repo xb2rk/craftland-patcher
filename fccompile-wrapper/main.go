@@ -295,6 +295,54 @@ func registrationSuffix(egenAbs string) string {
 // regFingerprint hashes the registrable-asset inputs (.prefab/.ui/.scene/.fab)
 // whose change re-derives the registration suffix. Media files are excluded:
 // pixel/audio content changes do not affect registration identity.
+// symbolCanonicalHash hashes symbol content in canonical form: suffix-
+// normalized, JSON-parsed, object keys sorted (Go map marshal), arrays
+// sorted by canonical element form. The editor and the real compiler write
+// EditorGenSymbol.json with different key/array orderings for the same
+// semantic content; meta stored after compile (compiler format) must match
+// the next spawn's editor format, which raw byte hashing can never do.
+func symbolCanonicalHash(data []byte) string {
+	norm := normalizeSymbolBytes(data)
+	var v interface{}
+	if json.Unmarshal(norm, &v) != nil {
+		sh := sha256.Sum256(norm)
+		return hex.EncodeToString(sh[:])
+	}
+	cb, err := json.Marshal(canonicalizeValue(v))
+	if err != nil {
+		sh := sha256.Sum256(norm)
+		return hex.EncodeToString(sh[:])
+	}
+	sh := sha256.Sum256(cb)
+	return hex.EncodeToString(sh[:])
+}
+
+// canonicalizeValue recursively sorts slices by canonical element form;
+// maps need no work (encoding/json marshals them with sorted keys).
+func canonicalizeValue(v interface{}) interface{} {
+	switch t := v.(type) {
+	case map[string]interface{}:
+		out := make(map[string]interface{}, len(t))
+		for k, val := range t {
+			out[k] = canonicalizeValue(val)
+		}
+		return out
+	case []interface{}:
+		out := make([]interface{}, len(t))
+		for i, e := range t {
+			out[i] = canonicalizeValue(e)
+		}
+		sort.Slice(out, func(i, j int) bool {
+			bi, _ := json.Marshal(out[i])
+			bj, _ := json.Marshal(out[j])
+			return string(bi) < string(bj)
+		})
+		return out
+	default:
+		return v
+	}
+}
+
 // normalizeSymbolBytes rewrites every registration ID suffix to a constant,
 // so EditorGenSymbol.json content compares equal across editor sessions
 // (suffix is minted per session; the rest is the registration content).
@@ -341,8 +389,7 @@ func regFingerprint(cwd, egenAbs string) string {
 		fmt.Fprintln(h, "reg3:"+r)
 	}
 	if data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName)); err == nil {
-		sh := sha256.Sum256(normalizeSymbolBytes(data))
-		fmt.Fprintln(h, "symbol:"+hex.EncodeToString(sh[:]))
+		fmt.Fprintln(h, "symbol:"+symbolCanonicalHash(data))
 	} else {
 		fmt.Fprintln(h, "symbol:missing")
 	}

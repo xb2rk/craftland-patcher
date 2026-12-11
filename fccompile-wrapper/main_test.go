@@ -344,3 +344,30 @@ func TestAcquireCacheLockStaleAndHeartbeat(t *testing.T) {
 		t.Fatal("heartbeat must refresh lock mtime")
 	}
 }
+
+// TestRegFingerprintCanonical: editor-format vs compiler-format symbol
+// serializations (key order, array order) hash equal; content change differs.
+func TestRegFingerprintCanonical(t *testing.T) {
+	mk := func(sym string) string {
+		dir := t.TempDir()
+		egen := filepath.Join(dir, "Temp", "UGCLanguage", "editorGen")
+		if err := os.MkdirAll(egen, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(egen, editorGenSymbolName), []byte(sym), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	fp := func(sym string) string {
+		d := mk(sym)
+		return regFingerprint(d, filepath.Join(d, "Temp", "UGCLanguage", "editorGen"))
+	}
+	base := fp(`{"B":{"Items":[{"Value":"b"},{"Value":"a"}],"Name":"EResKey"},"A":1}`)
+	if fp(`{"A":1,"B":{"Name":"EResKey","Items":[{"Value":"a"},{"Value":"b"}]}}`) != base {
+		t.Fatal("reordered serialization must hash equal")
+	}
+	if fp(`{"A":1,"B":{"Name":"EResKey","Items":[{"Value":"a"},{"Value":"CHANGED"}]}}`) == base {
+		t.Fatal("symbol content change must hash differ")
+	}
+}
