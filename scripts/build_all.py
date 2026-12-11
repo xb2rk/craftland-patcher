@@ -61,6 +61,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--skip-asar", action="store_true", help="skip both asar candidates")
     ap.add_argument("--skip-wrapper", action="store_true")
+    ap.add_argument("--mode", choices=["off", "shadow", "serve"], default="shadow",
+                    help="wrapper mode baked into the binary via "
+                         "-X main.defaultWrapperMode (default: shadow -- editor spawns "
+                         "never carry FCC_WRAPPER_V2, so an unbaked binary would stay "
+                         "permanently off; use serve only after the parity soak passes)")
     args = ap.parse_args()
 
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -68,11 +73,16 @@ def main():
                 "artifacts": {}, "stock": {}, "rollback": {}}
     if not args.skip_wrapper:
         wdir = ROOT / "wrapper"
-        run(["go", "build", "-trimpath", "-ldflags", f"-s -w -X main.wrapperVersion={version}",
+        ldflags = f"-s -w -X main.wrapperVersion={version}"
+        if args.mode != "off":
+            ldflags += f" -X main.defaultWrapperMode={args.mode}"
+        run(["go", "build", "-trimpath", "-ldflags", ldflags,
              "-o", "fccompile_wrapper.exe", "."], wdir)
         exe = wdir / "fccompile_wrapper.exe"
         manifest["artifacts"]["fccompile_wrapper"] = {
-            "file": "wrapper/fccompile_wrapper.exe", "sha256": sha256(exe)}
+            "file": "wrapper/fccompile_wrapper.exe", "sha256": sha256(exe),
+            "mode": args.mode}
+        print("wrapper mode (baked):", args.mode)
         print("wrapper:", manifest["artifacts"]["fccompile_wrapper"]["sha256"])
     if not args.skip_asar:
         stock = find_stock_asar()
@@ -91,10 +101,17 @@ def main():
         manifest["artifacts"]["app_asar_loader"] = {
             "file": "asar-loader/out/app.loader-dedupe.asar", "sha256": sha256(lout)}
         print("asar candidate (loader):", manifest["artifacts"]["app_asar_loader"]["sha256"])
-    release_dir = studio_dir() / "LocalData" / "Utilities" / "UGCLanguage" / "release"
+    release_dir = studio_dir() / "resources" / "LocalData" / "Utilities" / "UGCLanguage" / "release"
     real = release_dir / "fccompile_external.real.exe"
     if real.exists():
         manifest["stock"]["fccompile_real"] = {"file": real.name, "sha256": sha256(real)}
+    else:
+        live = release_dir / "fccompile_external.exe"
+        if live.exists():
+            # Vanilla install: the live exe is still the genuine compiler
+            # (publish_live.py parks it as .real.exe on first install).
+            manifest["stock"]["fccompile_real_live"] = {
+                "file": live.name, "sha256": sha256(live)}
     manifest["rollback"] = {
         "wrapper_park": "park live fccompile_external.exe before publish (see publish_live.py)",
         "asar_stock_backup": stock.name if not args.skip_asar else "app.asar.stock-d3105967",

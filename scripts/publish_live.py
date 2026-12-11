@@ -57,7 +57,7 @@ def main():
     man = json.loads(man_path.read_text(encoding="utf-8"))
     arts = man.get("artifacts", {})
     studio = studio_dir()
-    release_dir = studio / "LocalData" / "Utilities" / "UGCLanguage" / "release"
+    release_dir = studio / "resources" / "LocalData" / "Utilities" / "UGCLanguage" / "release"
     print(f"publish v{ver} what={args.what} execute={args.execute} studio={studio}")
 
     def checked(key, src):
@@ -70,17 +70,38 @@ def main():
         assert got == want, f"{key}: built {got} != manifest {want} (rebuild first)"
         return want
 
+    # Pinned SHA-256 of the genuine compiler (releases/v1.0.22.json
+    # stock.fccompile_real). Used only to recognise a pristine stock
+    # install that has no .real.exe sibling yet.
+    REAL_COMPILER_SHA256 = "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
     if args.what in ("wrapper", "all"):
         target = release_dir / "fccompile_external.exe"
+        real_sibling = release_dir / "fccompile_external.real.exe"
         src = ROOT / "wrapper" / "fccompile_wrapper.exe"
         want = checked("fccompile_wrapper", src)
+        mode = arts.get("fccompile_wrapper", {}).get("mode", "off(unknown)")
         if running("fccompile_external.exe"):
             raise SystemExit("fccompile is running now; aborting wrapper publish")
-        old = sha256(target)[:8] if target.exists() else "none"
-        print(f" wrapper: {old} -> {want[:12]} (live parked as fccompile_external_{old}.exe)")
+        if not target.exists():
+            raise SystemExit(f"live compiler not found at {target}; refusing to guess the layout")
+        old = sha256(target)[:8]
+        if not real_sibling.exists():
+            # Fresh stock install: the live exe IS the real compiler. The
+            # wrapper resolves its sibling fccompile_external.real.exe, so
+            # park the genuine compiler there first (copy, never move --
+            # the live path keeps a working compiler until the swap).
+            if sha256(target) != REAL_COMPILER_SHA256:
+                raise SystemExit(
+                    "no fccompile_external.real.exe sibling and the live exe is not "
+                    "the pinned genuine compiler; refusing to guess which file is real")
+            print(f" wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe")
+            if args.execute:
+                shutil.copy2(str(target), str(real_sibling))
+                assert sha256(real_sibling) == REAL_COMPILER_SHA256
+                print(" genuine compiler parked:", sha256(real_sibling))
+        print(f" wrapper (mode={mode}): {old} -> {want[:12]} (live parked as fccompile_external_{old}.exe)")
         if args.execute:
-            if target.exists():
-                shutil.copy2(str(target), str(release_dir / f"fccompile_external_{old}.exe"))
+            shutil.copy2(str(target), str(release_dir / f"fccompile_external_{old}.exe"))
             shutil.copy2(str(src), str(target))
             assert sha256(target) == want
             print(" wrapper installed:", sha256(target))
@@ -106,7 +127,7 @@ def main():
             assert sha256(target) == want
             print(f" {label} installed:", sha256(target))
         if args.what in ("loader", "all"):
-            dest = studio / "LocalData" / "Utilities" / "_patchmods"
+            dest = studio / "resources" / "LocalData" / "Utilities" / "_patchmods"
             print(f" _patchmods -> {dest} (sync_patchmods.py --allow-live {'--apply' if args.execute else '(dry-run)'})")
             if args.execute:
                 r = subprocess.run([sys.executable, "tools/sync_patchmods.py",
