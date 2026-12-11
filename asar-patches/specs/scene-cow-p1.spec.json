@@ -1,0 +1,17 @@
+{
+  "id": "scene-cow-p1",
+  "title": "Scene P1: Dt.split copy-on-write (__gd/__chunkArr) in common~E",
+  "risk": "high",
+  "files": [
+    {
+      "path": "js/common~E.09b29c2c.js",
+      "replacements": [
+        {
+          "find": "class Dt{static split(e){const t=(0,q.A)(e),n=new Set,i=t.GraphData??[];for(let s=i.length-1;s>=0;s--){const e=i[s];e&&(St(e.declare??0)&&(e.ID&&n.add(e.ID),i.splice(s,1)))}return t.GraphData=i,0===n.size||(Mt(t.LogicEntityDatas,n),t.ChunkData&&(At(t.ChunkData.SceneChunks,n),At(t.ChunkData.PrefabChunks,n))),{client:t}}}",
+          "replace": "class Dt{static split(e){const t={...e},n=new Set,__gd=(t.GraphData=(e.GraphData??[]).slice());for(let s=__gd.length-1;s>=0;s--){const e=__gd[s];e&&(St(e.declare??0)&&(e.ID&&n.add(e.ID),__gd.splice(s,1)))}if(0!==n.size){if(e.LogicEntityDatas){const s=e.LogicEntityDatas.slice();for(let i=0;i<s.length;i++){const e=s[i],r=e?.GraphIDs;r&&r.some((e=>n.has(e)))&&(s[i]={...e,GraphIDs:r.filter((e=>!n.has(e)))})}t.LogicEntityDatas=s}const s=e.ChunkData;if(s){const o={...s};for(const a of[\"SceneChunks\",\"PrefabChunks\"]){const e=s[a];if(!e)continue;const __chunkArr=e.slice();for(let r=0;r<__chunkArr.length;r++){const e=__chunkArr[r],d=e?.Data;if(!d||0===d.length)continue;let o2;try{o2=i.i.EntityDataChunk.decode(d)}catch(n){console.warn(\"[GameDataSplitter] failed to decode EntityDataChunk, skip stripping refs for this chunk:\",n);continue}Mt(o2.LogicEntityDatas,n)>0&&(__chunkArr[r]={...e,Data:i.i.EntityDataChunk.encode(o2).finish()})}o[a]=__chunkArr}t.ChunkData=o}}return{client:t}}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

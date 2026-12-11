@@ -1,0 +1,287 @@
+# Pha 1 + Pha 2 — Đo lường tính xác định của compiler và kinh tế học closure
+
+Ngày: 2026-12-10. Phạm vi: sandbox thuần (wrapper-test/projUi + thư mục code-phase2). Bản thật không bị đụng: fccompile_external.exe vẫn là v9 56E874ED444422FF (kiểm chứng lại cuối phiên đo).
+Sản phẩm đo: genC/genD/genE (3 full compile cùng nguồn), phase12_ext.py, phase12_iso.py, phase12_libs.py, wrapper-src-cap300 (biến thể sandbox ngưỡng 300, SHA C512B72139A4B0C5), localappdata-cap300 (shadow log end-to-end).
+
+## Pha 1 — Bản đồ tính xác định (3 thế hệ, cùng nguồn, 280 graphs)
+
+So sánh từng cặp C-D, C-E, D-E rồi cộng dồn (840 cặp graph):
+
+| Vị trí / tính chất | Ổn định | Ghi chú |
+|---|---|---|
+| VarDef.TypeID (theo tên biến) | 8124/8124 (100%) | Registry nhỏ 1..379 |
+| DefParam Type/OutType (theo tên hàm) | 12606/12606 (100%) | |
+| Func.Type định nghĩa (theo tên hàm) | 12606/12606 (100%) | User funcs phần lớn là 1011 |
+| Func.Type toàn bộ call site (đa tập/graph) | 840/840 (100%) | |
+| Thứ tự SubCallerData (name+id, theo từng hàm) | 12606/12606 (100%) | Cơ sở cho ghép cặp lai theo thứ tự |
+| Thứ tự Functions (tên hàm) | 840/840 (100%) | |
+| ReturnType registry nhỏ (<100000) | 6783/6783 (100%) | |
+| ReturnType custom (>=100000) | 5805/5823 (99,69%) | Trôi đúng 6 hàm thuộc 3 kiểu logic |
+| Rule.EventType (đa tập/graph) | 729/840 (86,79%) | Trôi ở custom events |
+| Thứ tự Rules (tên caller) | 767/840 (91,31%) | Ghép rule phải theo khoá chuẩn hoá, không theo thứ tự |
+| Thứ tự Variables (tên biến) | 347/840 (41,31%) | Compiler xáo thứ tự phát sinh biến; ghép theo tên không bị ảnh hưởng |
+
+6 hàm có ReturnType trôi (3 kiểu logic do compiler sinh, không có định nghĩa trong assemblies — đúng nhóm both-unknown):
+- RollRarity (ZombieModel.fcg): 100454 / 100861 / 100807 qua C/D/E
+- GetActivePrimary (Client_HudManager, Server_HudManager): 100446 / 100853 / 100799
+- GetActiveModal (Client_HudManager, Server_HudManager) và _ResolveConsumableWarningModal (Server_UIContextActionsV2): 100447 / 100854 / 100800
+
+Manifest giữa 3 thế hệ: ElementEnumValueIDs, ForceExportScripts, GraphID2Path, ModuleDepend bằng nhau tuyệt đối; ScriptDepend khác (chứa ID theo thế hệ). StringCollection.json không xuất hiện trong compiled của cả 3 thế hệ (cổng kiểm tra file này hiện ngủ ở project này).
+
+Thí nghiệm Libraries (Leaderboard closure 72, iso staging dựng thủ công mô phỏng serve.go): có và không có Libraries/fcconfig đều exit 0, cùng tập file (74), thời gian như nhau trong lần đo lặp (7,64s so với 7,65s). Byte-diff 50/74 file (68%) — đối chứng cùng cấu hình giữa hai thế hệ full compile khác nhau 73,4-75,2% số file, nên mức khác biệt này nằm trong nhiễu cấp phát ID theo thế hệ, không phát hiện được ảnh hưởng riêng của Libraries ở graph này. Giới hạn: sandbox TweenEngine không có đoạn cast as entity<Entity> như bản live ở vụ 16:45 nên không kết luận được cho trường hợp đó; mirror Libraries chỉ tốn ~0,02-0,4s staging nên giữ nguyên như bảo hiểm rẻ.
+
+## Pha 2 — Đường cong closure -> thời gian iso-compile
+
+Iso staging dựng thủ công giống serve.go (closure sources + toàn bộ .fcc/.fcgt + egen + Libraries + fcconfig + root streams), đo riêng thời gian compile:
+
+| File | Closure | Stage lõi | Stage Libraries | Iso compile | Số file output |
+|---|---|---|---|---|---|
+| FeatureFlags | 3 | 0,06s | 0,02s | 0,41s | 12 |
+| Client_ZombieVisual | 14 | 0,06s | 0,02s | 1,48s | 21 |
+| LiveOpsMetrics | 21 | 0,08s | 0,02s | 2,52s | 25 |
+| Server_UIWorldLeaderboard | 72 | 0,18s | 0,02s | 6,47s | 74 |
+| Server_UIChangelog | 188 | 0,36s | 0,02s | 20,37s | 189 |
+| Server_DebugUtils | 227 | 0,37s | 0,02s | 24,64s | 228 |
+
+Full compile tham chiếu cùng máy: 30,9-33,9s (genC/D/E), baseline end-to-end qua wrapper 34,9s.
+
+End-to-end với biến thể ngưỡng 300 trong sandbox (cache riêng localappdata-cap300): baseline 35,8s; sửa 1 comment trong Changelog -> PASS, wall 23,1s (isoSec 20,5, closure 188, transformed 1). Chi phí ngoài iso-compile (staging + paired-walk + transform + copy-out + manifest) khoảng 2,5s cả ở closure 72 (Leaderboard PASS wall 10,5s so với iso 8,1s ở các vòng trước) lẫn 188.
+
+Mô hình hoá: isoSec xấp xỉ 0,11s/graph ở vùng closure >= 72 (72: 0,090/graph; 188: 0,108/graph; 227: 0,109/graph). Tổng thời gian merge kỳ vọng = isoSec + ~2,5s.
+
+## Kết luận và khuyến nghị ngưỡng
+
+- Closure 188: merge ~23s so với full ~33s — tiết kiệm ~10s (30%) khi PASS. Nếu PASS thất bại ở khâu sau iso (conflict/gate) thì tổng ~56s, tệ hơn full 23s. Mẫu hub PASS hiện có n=1 (Changelog sandbox) + các PASS closure nhỏ n nhiều.
+- Closure 227: merge kỳ vọng ~27s so với full ~33s — tiết kiệm ~18% nhưng phạt khi trượt cao hơn; EV âm trừ khi tỉ lệ PASS rất cao.
+- Khuyến nghị: nâng ngưỡng cứng 80 lên **190** (điểm mà isoSec còn dưới ~65% fullSec hiện tại), kèm chú thích công thức suy ra (0,6 * fullSec / 0,11s-per-graph) ngay trong code để lần sau hiệu chỉnh khi fullSec thay đổi theo quy mô project. Không khuyến nghị ngưỡng động đọc shadow-log: thêm độ phức tạp và bề mặt lỗi cho lợi ích biên nhỏ so với hằng số có dẫn chứng số liệu.
+- Theo dõi sau khi áp dụng: tỉ lệ fallback-after-iso ở các lượt sửa file hub (isoSec đã tốn nhưng verdict fallback) trong shadow-log; nếu tỉ lệ này cao thì hạ ngưỡng về 120-140.
+
+## Giới hạn của phép đo
+
+- Pha 1 dùng 3 thế hệ cùng một trạng thái nguồn của bản sao sandbox; các bất biến có thể khác ở bản dựng compiler khác — toàn bộ cổng hiện tại (unknown-field, name-gate, unmapped) đều fallback an toàn nếu bất biến bị phá vỡ.
+- Pha 2 n=1 cho mỗi kích thước closure ở tầng end-to-end (điểm 188); đường cong isoSec gồm 6 điểm độc lập.
+- Thí nghiệm Libraries không tái tạo được đoạn code cast của bản live; giữ mirror như bảo hiểm.
+
+
+## 9. Triển khai ngưỡng động (v9.1) và kiểm chứng sandbox
+
+Người dùng chọn phương án ngưỡng động theo fullSec. Triển khai trong wrapper-src (chưa cài live):
+
+- File stats.json trong cache root duy trì hai EMA: FullEmaSec (mỗi full compile thành công, alpha 0,35) và PerGraphEmaSec (mỗi iso-compile thành công, mẫu = isoSec/closure). Mặc định trước khi có mẫu: 33s và 0,11s/graph (số đo Pha 2).
+- closureCapFor: cap = (0,72 * FullEmaSec - 2,5) / PerGraphEmaSec, kẹp trong [80, 260]. Hằng số suy từ Pha 2: tổng thời gian merge ước tính (iso + overhead cố định ~2,5s) phải dưới 72% full compile tham chiếu.
+- Gate ghi vào shadow-log: closureCap, fullRefSec, perGraphSec của từng lượt merge.
+- wrapperVersion đổi thành v9.1-adaptivecap. Binary ứng viên: 19B07D2489AC2564 (sandbox release đã khôi phục về v9 56E874ED sau test).
+
+Kiểm chứng sandbox (cache riêng localappdata-v91):
+
+| Vòng | Kịch bản | Cap tính được | Kết quả |
+|---|---|---|---|
+| A1 | Baseline | — (FullEma=28,7s sau 1 mẫu) | baseline-stored 29,7s |
+| A2 | Sửa Leaderboard (closure 72) | 165 | PASS 8,6s (iso 6,3s); PerGraph EMA cập nhật 0,11 -> 0,0875 |
+| A3 | Sửa Changelog (closure 188) | 207 | PASS 21,9s (iso 19,4s) |
+| A4 | Sửa DebugUtils (closure 227) | 195 | fallback-closure-large + full 29,3s |
+
+Lưu ý vận hành: cap phụ thuộc EMA hiện tại nên thứ tự các lượt sửa ảnh hưởng kết quả ở vùng biên. Với FullEma quanh 25s (máy nhanh/project nhẹ), ước tính cho closure 188 là ~20s tức ~80% full nên cổng sẽ từ chối — đó là chủ ý của hệ số 0,72 (chỉ merge khi lợi ích rõ ràng, tránh phạt iso-rồi-fallback). Hằng số totalRatio nằm trong closureCapFor, chỉnh một chỗ nếu muốn mạo hiểm hơn.
+
+
+## 10. Quan trắc live sau khi cài v9.1 + phép thử cắt closure theo chiều sâu
+
+Nhật ký live từ 18:08 (người dùng vận hành thật): baseline-stored 18:09:16 (fullSec 24,9 tính cả lưu trữ; thời gian compiler thuần suy ra ~19,5s từ FullEma bước đầu). Hai lượt sửa lớn là Server_DebugGarden + Server_DebugScenarios (18:11:49) và Server_DebugScenarios + Server_ShopManager (18:15:25): closure 226, cap động tính được lần lượt 104 và 126 (FullEma 19,5 rồi 22,9; PerGraph đang ở mặc định 0,11 vì IsoSamples=0 — chưa có lượt iso nào trên live). Cả hai fallback-closure-large rồi full compile (31s và 37s theo đồng hồ editor, gồm overhead ngoài compiler). Đúng công thức: iso ước tính cho 226 graph là ~25s, ngang full compiler thuần ~20-29s nên không có lợi ích để đánh đổi rủi ro trượt-sau-iso.
+
+Phép thử cắt closure theo chiều sâu (sandbox, Changelog): chỉ đưa graph phụ thuộc trực tiếp (9 graph) vào staging -> compiler báo thiếu file Server_UIMerge.fcg (được HudManager import ở tầng 2) và abort; depth-2 (55 graph) vẫn thiếu file ở tầng 3 (Server_FeatureDiscoveryState qua Server_MissionQuery). Kết luận: compiler resolve import truyền tệp và đòi mọi file đích tồn tại; cắt theo chiều sâu thuần không dùng được. Hướng slicing khả thi còn lại là stub hoá dependency (sinh nguồn thay thế chỉ chứa khai báo trích từ compiled của snapshot) — chưa đo, rủi ro sai lệch type-check so với dependency thật.
+
+Ba phương án xử lý tính heuristic của ngưỡng:
+1. Bỏ ngưỡng luôn (luôn thử merge): sửa an toàn ở file hub tốn iso ~20-25s + transform khi PASS (tương đương hoặc nhanh hơn full một chút), nhưng khi cổng sau iso từ chối thì tổng thành iso + full (~55s). Đổi tính dự đoán được của latency lấy độ phủ.
+2. Nới hệ số 0,72 -> 0,85: với EMA hiện tại (FullEma 27,5s) cap thành ~189 — Changelog-class (187-188) qua được, Debug hub 226 vẫn fallback. Giữ chắn trước phạt iso-rồi-fallback.
+3. Nghiên cứu stub-slicing: khả năng iso-compile chỉ còn file đã sửa + stub chữ ký, thời gian ~1-3s kể cả hub; cần chứng minh tương đương ngữ nghĩa với iso đầy đủ trên từng mẫu trước khi dùng thật. Đây là hướng duy nhất trong tầm wrapper có thể tiến gần tới phủ sóng toàn phần không heuristic, nhưng là việc nghiên cứu riêng, không hứa hẹn trước khi đo.
+Phương án upstream (ID xác định theo nội dung + cache ở compiler) vẫn là đường bền vững tuyệt đối; bộ bằng chứng đo lường này đã sẵn sàng để đề xuất.
+
+
+## 11. Vá field17 + nới hệ số 0,85 (v9.2) — triển khai và cài đặt
+
+Bug đã chứng minh ở mục 10 được vá trong wrapper-src: paired-walk bổ sung không gian prop cho field17 trong tham số của các lời gọi Get/SetReplicationData (nhận diện theo tên chứa ReplicationData, đệ quy qua List/Map nhưng reset tại FuncValue), transform remap field17 trong đúng ngữ cảnh đó qua flat[prop] và ghi unmapped khi prop đã biết tên mà không có map; cổng tên Comp.Prop (resolve từ assemblies của từng thế hệ: TypeComp -> tên component qua TypeMap của cùng file assembly, prop qua CmpProps) bắt buộc hai phía khớp hoặc cùng không resolve được đều bị chặn khi một phía resolve được. Giá trị sentinel/literal ngoài tập prop được bỏ qua nguyên vẹn ở cả hai phía (đối chứng prev/full đều chứa cùng 7 giá trị sentinel này).
+
+Kiểm chứng hồi quy trong sandbox (cache riêng localappdata-v92, script phase12_v92test.py): baseline lưu stats (FullEma 38,0s lượt này); sửa ZombieVisual PASS với pairs prop=11 — đúng 11 prop ID đã hỏng trong artifact E3 — và kiểm tra field17 trên compiled được serve: missingNormal=0 (trước vá là 11). Leaderboard PASS; Changelog PASS (iso 26,8s trong điều kiện máy tải cao, cap động 222). Chi tiết stats EMA cập nhật đúng đường.
+
+Đơn vị tổngRatio trong closureCapFor: 0,72 -> 0,85. Binary ứng viên C1703B237D06E62F (wrapperVersion v9.2-field17fix) đã được cài nóng lên bản thật lúc 18:38 ngày 2026-12-10: v9.1 park ở fccompile_external_v91.exe, cache xoá (stats học lại từ mặc định). Chưa có kiểm chứng runtime live cho riêng field17 (cần lượt sửa ZombieVisual thật của người dùng rồi đối chiếu compiled trong Temp của project).
+
+
+## 12. Vá tổng quát field17 theo ngữ cảnh (v9.3) + cài đặt
+
+Phân loại từ DebugUtils (stub vs full): 2 lá lệch là event ID Notify_PlayerLoadingState / Notify_DebugSessionRestart trong Params[0].field17 của Invoke DispatchEventToEntity (sigtype 153) — cùng cơ chế ID-theo-thế-hệ-trong-int64 như prop nhưng thuộc không gian event. Census field17 trên genC: DefLocalVar mang slot index cục bộ (7041, ổn định theo vị trí), Set/GetReplicationData mang lẫn prop ID (73 khớp prop) và literal int64 của tham số giá trị (âm/sentinel), DispatchEventToEntity (188) và BroadcastCustomEvent (1) toàn bộ khớp event, còn lại là sentinel/literal nhỏ.
+
+Vá trong wrapper: paired-walk và transform nhận diện ngữ cảnh theo tên hàm gọi — ReplicationData -> không gian prop, DispatchEventToEntity/BroadcastCustomEvent -> không gian event; chỉ ghép/remap khi giá trị iso resolve được trong index của thế hệ iso (prop: Comp.Prop, event: tên event từ assemblies), giá trị còn lại (literal, slot, sentinel) truyền thẳng; cổng tên đối xứng như các không gian khác. Vá này cũng sửa một nhược điểm của v9.2: literal int64 trong tham số replication bị paired trước đây có thể bị remap ngược — nay không còn.
+
+Kiểm chứng sandbox (cache riêng localappdata-v93): ZombieVisual PASS với pairs prop=11 và field17 sạch; Server_GardenInteractionTrigger (closure 4, 2 dispatch) PASS với pairs event=1 và tên event trên bản served bằng snapshot trước (Notify_GardenZoneChanged x2, 0 giá trị treo); Leaderboard/Changelog PASS; DebugUtils fallback-closure-large đúng ngưỡng động (cap 200 < 227 ở thời điểm đó). Binary A71BB940D1A68697 đã cài nóng 2026-12-10 (v9.2 park ở fccompile_external_v92.exe), cache xoá.
+
+Stub-slicing: prototype đã chứng minh ở 5 case (Zombie/LiveOps/Leaderboard/Changelog/DebugUtils, compile 0,64-2,71s) nhưng chưa tích hợp vào wrapper ở chế độ shadow — đó là bước tiếp theo trước khi gỡ heuristic cap.
+
+## 13. Tích hợp stub-slicing shadow-only (v9.4 candidate) + ma trận sandbox
+
+Generator stub được port từ prototype Python sang Go (stubgen.go: cắt thân hàm, thân tổng hợp theo witness/mặc định, VarDef bỏ initializer trừ biến không kiểu, pad dòng gốc). Runner shadow trong stubshadow.go: dựng staging stub (file đã sửa thật, dependency .fcg stub hoá, contract/egen/Libraries thật như đường chính), biên dịch, rồi canonical self-check graph đã sửa giữa stub-iso và full-iso (resolve mọi ID sang tên bằng assemblies của từng thế hệ, gồm enum/prop/event). Chỉ chạy khi FCC_STUB_SHADOW=1; không serve kết quả stub, không cập nhật EMA từ mẫu stub. Móc nối trong tryMergeServe ngay sau iso-compile thành công của đường chính.
+
+Ma trận sandbox (cache riêng, env shadow bật) — mọi lượt đều PASS ở đường chính và stubCanon=true:
+
+| Lượt | Closure | isoSec (full) | stubSec | stubCanon |
+|---|---|---|---|---|
+| ZombieVisual (comment) | 14 | 1,7s | 0,7s | true |
+| Leaderboard (chuỗi) | 72 | 6,8s | 1,6s | true |
+| Changelog (comment) | 188 | 19,9s | 2,6s | true |
+| GardenInteraction (dispatch) | 4 | 0,4s | 0,4s | true |
+| DebugUtils (comment) | 227 | 23,9s | 3,4s | true |
+
+Stats sau ma trận: IsoSamples=5 (chỉ mẫu full-iso), PerGraphEma không bị kéo xuống bởi mẫu stub — tách EMA đúng thiết kế. Ứng viên build 268674A451212B8E (chưa cài live; live vẫn v9.3 A71BB940D1A68697).
+
+Tiêu chí gỡ heuristic cap (đề xuất, chưa áp dụng): chuyển stub sang chế độ serve sau cờ môi trường, đo lại đúng ma trận trên — file hub qua đường stub tốn ~3-4s bất kể closure nên cổng cap chỉ còn áp cho đường full-iso dự phòng; mọi nghi ngờ ở cổng paired-walk/interface/name/unmapped đều rơi xuống full-iso rồi full compile như hiện tại. Trước khi gỡ cap cần thêm các mẫu: sửa thân hàm thật (không phải comment), thêm import mới vào file đã sửa, lỗi cú pháp chỉ nằm trong thân hàm dependency, async/out-param ở dependency.
+
+
+## 14. Serve-mode stub-slicing mặc định bật (v9.4) + cài đặt
+
+Sau khi ma trận shadow đạt (mục 13), stub-slicing được chuyển sang đường serve chính trong wrapper: tryMergeServe thử stub-iso trước (stageAndCompileStub trong stubshadow.go dùng chung với shadow), output stub đi qua nguyên bộ cổng paired-walk/interface/name/unmapped rồi mới merge/serve; bất kỳ thất bại nào ở stub-compile hoặc cổng đều rơi xuống full-iso như trước, rồi full compile. Nhờ vậy cap động chỉ còn áp cho đường full-iso dự phòng — đường chính không còn heuristic theo closure vì chi phí stub-iso đo được 0,4-4,4s trên mọi closure từ 4 tới 227. Tắt đường stub bằng FCC_STUB_SERVE=0. Mẫu stub không bao giờ vào EMA PerGraph (tách bạch theo thiết kế: chỉ full-iso cập nhật IsoSamples).
+
+Ma trận serve-mode sandbox (cache riêng, mặc định bật không đặt env): ZombieVisual PASS stubSec 0,7s (pairs prop=11, field17 sạch), Leaderboard PASS 2,0s, Changelog PASS stubSec 2,9s wall 6,3s, GardenInteraction dispatch PASS với tên event served bằng prev, DebugUtils PASS stubSec 3,4s, AudioManager PASS stubSec 0,6s (closure 1 vốn đã nhanh). Thí nghiệm lỗi cú pháp trong dependency: stub fail ghi stubServeErr, rơi xuống full-iso fail (fallback-isolated-failed) rồi full exit 1 đúng như kỳ vọng; stats FullSamples không đổi sau lượt thất bại này (đã sửa vị trí updateFullStats nằm trước khối if code==0).
+
+Binary C5F01C8B99F21E04 (wrapperVersion v9.4-stubserve) đã cài nóng 2026-12-11 (v9.3 park ở fccompile_external_v93.exe), cache xoá. Kiểm chứng runtime live cho output stub-serve (đặc biệt memberID path:line:col ở các lời gọi liên-file) vẫn cần lượt Run thật của người dùng rồi đối chiếu shadow-log + FE log như các đợt trước.
+
+
+### Đính chính mục 12/14 về file park _v93 (2026-12-11)
+
+Khi cài v9.4, kiểm tra hash trước khi park cho thấy fccompile_external.exe trên bản thật lúc đó đã là compiler thật (A5D003DD8319, timestamp 2026-10-27 giống hệt .real.exe) — tức wrapper v9.3 đã bị thay thế bởi bản sao compiler thật vào một thời điểm nào đó sau 18:53 ngày 2026-12-10 (cơ chế chưa xác định: editor tự sửa file hoặc thao tác thủ công; wrapper không hoạt động trên live trong khoảng này). File fccompile_external_v93.exe được tạo trong đợt cài v9.4 do đó là bản trùng của compiler thật và đã bị xoá để tránh hiểu nhầm; binary v9.3 nguyên bản không còn được giữ (đường lui về thế hệ field17 là v9.2 ở fccompile_external_v92.exe, C1703B237D06). Nội dung kỹ thuật của mục 12 không thay đổi; chỉ có khẳng định về file park là sai và được đính chính tại đây.
+
+## 15. Bỏ qua full-iso sau khi stub thất bại vì lý do ngữ nghĩa (v9.5 candidate)
+
+Khi đường stub thất bại ở các cổng ngữ nghĩa (interface-changed, pair-unstable, name-mismatch, conflicts, unmapped, manifest-*, transform-*), full-iso sẽ cho cùng verdict vì file đã sửa được biên dịch thật ở cả hai đường — chạy lại full-iso chỉ tốn thêm ~20s ở file hub trước khi rơi xuống full compile. Tương tự, khi stub compile lỗi vì thiếu file (import mới chưa có trong closure của manifest cũ) hoặc lỗi nằm trong chính file đã sửa, full-iso cũng sẽ lỗi y hệt. Hook trong tryMergeServe nay bỏ qua full-iso trong các trường hợp đó (detail stubSkipFullIso=true) và rơi thẳng xuống full compile; các thất bại khác của stub (lỗi sinh stub, thiếu blob) vẫn thử full-iso như cũ.
+
+Kiểm chứng sandbox (cache riêng localappdata-skip1, binary 5D70DEB34EFA3F90 chưa cài live):
+- K1 thêm biến mới vào Changelog (đổi interface): verdict fallback-interface-changed, stubSkipFullIso=true, không có isoSec (full-iso bị bỏ qua), exit 0 qua full compile, wall 44,2s (stub ~2,9s + full ~41s lúc máy tải cao) thay vì ~64s nếu chạy cả full-iso.
+- K2 thêm import mới (Client_PlantEntity vào Changelog server): stubServeErr ghi FilePathNotExist, stubSkipFullIso=true, verdict fallback-isolated-failed; full compile thất bại với [Error_ClientAndServerScriptRef] — import tổng hợp vi phạm luật client/server của compiler (đã xác minh bằng compile trực tiếp ngoài wrapper), wrapper truyền exit 1 đúng.
+- K3 hoàn tác import + sửa ZombieVisual: PASS qua stub như thường lệ.
+
+AudioManager đối chiếu: dependency closure bằng 1 (không phụ thuộc graph .fcg nào khác, dù 63 graph phụ thuộc ngược lại nó), full-iso đo được 0,72s — sửa file này đã nhanh từ trước mọi cơ chế; trường hợp đắt là sửa file *phụ thuộc nhiều* (Changelog 188, DebugUtils 227), và với đường stub chúng tốn 2,6-4,4s compile thay vì 20-25s full-iso.
+
+
+## 16. Sửa .fcc có cổng và nới số file sửa đồng thời (v9.7) + cài đặt
+
+Đo hiện trạng trước khi vá (v9.5): sửa comment trong CustomConfig.fcc và sửa 6 file cùng lúc đều rơi xuống full compile (~35s). BigNumber thực chất là BigDecimal.fcg/Client_BigDecimal.fcg (Utils): closure 1, dependents 121 (BigDecimal) và 17 (Client), kích thước 92,7KB mỗi file — trường hợp đắt không phải sửa chính nó (lá) mà là sửa file phụ thuộc nhiều graph như Changelog/DebugUtils.
+
+Thay đổi của v9.7 (80091BE407009427, wrapperVersion v9.7-contractnorm):
+- Trần số file sửa đồng thời 3 -> 12 (mọi cổng ngữ nghĩa vẫn áp dụng cho từng file).
+- Sửa .fcc/.fcgt được phép khi văn bản đã chuẩn hoá (strip comment + gộp khoảng trắng) giống hệt bản ghi trong snapshot (contracts-normalized.json lưu lúc store): comment/thay đổi whitespace PASS qua stub; mọi thay đổi ngữ nghĩa (kể cả đổi giá trị mặc định của tuple — thứ được compiler nhúng vào graph của file tiêu thụ như GameConfig) bị cổng chặn ngay trước iso-compile và rơi thẳng xuống full compile. Cổng đối chiếu toàn thư mục compiled đã thử trước đó bị loại vì false-negative theo ID chưa resolve được — chuẩn hoá văn bản là kiểm tra chính xác cho lớp thay đổi này.
+
+Kiểm chứng sandbox (cache riêng, binary 80091BE4): baseline OK; comment .fcc PASS stub 2,7s; đổi mặc định MaxInventoryCapacity 300->301 bị fallback-assembly-changed + full (exit 0, không tốn iso); hoàn tác trúng HIT; 6 file (gồm Changelog) PASS stub 7,6s (stubSec 4,2); 13 file fallback-too-many-changed + full; BigDecimal comment PASS stub stubSec 1,4s wall 4,4s. Đã cài nóng 2026-12-11 (v9.4 park ở fccompile_external_v94.exe), cache xoá.
+
+Heuristic còn lại: cap động chỉ gác đường full-iso dự phòng (khi stub compile thất bại vì generator) — đường chính qua stub không còn ngưỡng theo closure. Rủi ro stub còn lại đã biết: khẳng định tương đương memberID path:line:col ở runtime chưa có lượt editor thật cho output stub-served; các cổng hiện tại vẫn là lưới an toàn cho mọi nghi ngờ.
+
+## 17. v9.8-newfile: file moi + ra soat edge case (2026-12-11)
+
+- Ung vien: wrapperVersion v9.8-newfile, sha256 b43ddaf392a8ae6b9087b4a8116f1e610e49c8448d1301f2508831112af7f8fd (chua cai live; live van v9.7 80091BE407009427...).
+- File .fcg moi di qua duong merge: staging chep file that (ca stub lan full-iso), closure seed bo sung import cua file moi (importedGIDs), transform bang seed identity/name, dang ky manifest (GraphID2Path + ScriptDepend remap ve khong gian prev; Script GID thuoc tap added/contract duoc chap nhan).
+- Seed sentinel: rtype/event am (int64 < 0, vd -1/-2) identity; truoc day rtype -2 lam fallback-unmapped cho graph moi.
+- Enum seed cho graph moi theo ten item (iso int -> prev int cung ten), khong con identity toan cuc.
+- collectGraphSpaceIDs thu thap ID o moi occurrence cua cac field so don (addAll), khong chi phan tu dau.
+- .meta sidecar bi loai khoi diff khi xet merge; .meta-only thay doi roi xuong nochange->full.
+- importedGIDs them fallback tra cuu duoi Assets/.
+- Merge gate them egenFingerprint(prev)==egenFingerprint(current) (bao ve khi editor/library thay doi lam doi registration space).
+- Stubgen: ham tra ve kieu enum sinh return 0 as Enum thay vi return nil.
+- stubServeErr skip-full-iso nay cung khop theo file them moi, khong chi file sua.
+- Nhan chan doan transform tach vartype/eventtype.
+
+### Ket qua sandbox (phase12_newfile4.py, localappdata-new3)
+
+| Case | Ket qua |
+|---|---|
+| N0 baseline | baseline-stored ~37s |
+| N1 them file clone .fcg | PASS stub 2,8s; manifest co clone, prev entries khong doi (280->281 graphs) |
+| N2 sua clone + ZombieVisual | PASS stub 3,3s |
+| N3 xoa clone | fallback-added-deleted, full 36,8s |
+| N4 sua Changelog (hoi quy) | PASS stub 7,1s |
+| N5 file moi loi cu phap | exit=1, loi compiler dung file |
+| N6 sua Zombie sau khi go file loi | PASS stub 3,2s |
+| N7a them clone lai | PASS stub 3,1s |
+| N7b rename clone thanh clone3 | fallback-added-deleted, full exit0, manifest dung |
+
+### Probe sua than ham (localappdata-probe1)
+
+| Case | Ket qua |
+|---|---|
+| B1 doi gia tri mac dinh bien thanh vien | PASS stub 2,8s |
+| B2 them ham thanh vien moi | fallback-interface-changed full (an toan) |
+| B3 them loi goi ham moi | fallback-pair-unstable full (an toan) |
+| C1 doi ten tham so | PASS stub 2,8s |
+| C2 doi literal trong than event | PASS stub 2,7s |
+| C3 them bien cuc bo moi | fallback-conflicts full (an toan) |
+| C4 xoa ham thanh vien | fallback-interface-changed full (an toan) |
+| BigDecimal sua comment | PASS stub stubSec=1,8s wall 6,2s |
+
+### Gioi han con lai (fallback an toan, chi ton thoi gian)
+
+- Them/xoa ham hoac bien thanh vien trong file cu -> full compile (interface gate). Them loi goi/bien cuc bo moi co the fallback do paired-walk ghep theo vi tri.
+- Doi chu ky ham san co -> fallback (dung thiet ke). >12 file sua dong thoi -> full compile (heuristic con lai cuoi cung).
+- Closure cap dong chi con gac duong full-iso du phong (FCC_STUB_SERVE=0); duong stub khong con nguong closure.
+- File moi import file moi: da xet code nhung chua co test sandbox rieng.
+- Small-registry identity seed dua tren do dac on dinh cung phien ban compiler; snapshot meta chua luu hash compiler that - de xuat bat baseline khi compiler doi.
+- Refactor de xuat (chua lam): helper seed dung chung changed/added; alignment-based pairing cho SubCallerData/Params.
+
+## 18. v9.9-nocap: go hoan toan heuristic nguong (2026-12-11)
+
+- Ung vien thay the v9.8: wrapperVersion v9.9-nocap, sha256 ce31016c656363ba960168c699cf3f90be54eadcda3fe75d467110ecd24e012a.
+- Go closure cap dong (closureCapFor + EMA stats) tren duong full-iso du phong: khong con nguong closure nao o bat ky duong nao. Doi lai: truong hop xu lan nhat (stub fail khong do ngu tri + closure lon) co the ton them mot luot iso compile roi moi fallback full - chi cham, khong sai output.
+- Go tran 12 file sua dong thoi (fallback-too-many-changed): moi file van qua day du cac cong ngu nghia rieng.
+- Don dead code: wrapStats/loadStats/saveStats/emaUpdate/updateFullStats/updateIsoStats/closureCapFor va cac detail closureCap/fullRefSec/perGraphSec.
+
+### Sandbox (phase12_nocaptest.py, localappdata-nocap1)
+
+| Case | Ket qua |
+|---|---|
+| K0 baseline | baseline-stored 34,7s (wrapper v9.9-nocap) |
+| K1 sua 15 file dong thoi | PASS stub 8,7s (stubSec 5,1), changedN=15 - truoc day bi chan boi tran 12 file |
+| K2 BigDecimal + khoi phuc 15 file (16 thay doi) | PASS stub 10,1s (stubSec 6,0) |
+
+- Ngoai heuristic da go, cac cong an toan con nguyen: interface/contract/pair/manifest/enum/prop/event checks, egen fingerprint, special modes.
+
+## 19. v9.10-reggate: registration suffix gate (2026-12-11, khac phuc su co prefab)
+
+- Su co: tren project QA, wrapper PASS o cac luoc 11:00/11:05 nhung game bao no prefab registered toan bo + No EDITOR_GEN_RESOURCE_REGISTERATION_ID script. Compiler that thi chay binh thuong.
+- Nguyen nhan goc: suffix cua EDITOR_GEN_RESOURCE_REGISTERATION_ID... duoc tai suy tu tap asset dang ky hien tai (export/compile), doi theo generation (snapshot cu e6ghyqsjh vs moi b9i45r6yk). Wrapper serve graph chu thoi cu trong khi export dung suffix moi nen Unity khong tim thay script dang ky. egenFingerprint khong bat duoc vi file symbol tren dia chua kip cap nhat.
+- Fix: regGateOK chan merge/HIT khi (a) suffix trong EditorGenSymbol.json cua snapshot khac cua editorGen hien tai, hoac (b) RegHash (hash noi dung .prefab/.ui/.scene/.fab) khac snapshot. Snapshot cu chua co RegHash bi coi la lech (mot luot full compile de thiet lap lai).
+- Cap nhat: wrapperVersion v9.10-reggate, sha256 c52e9a6f176e89a47137360f1dcbf36738569163387f0911c2fbfdb5664df293. Da cai live thay cho compiler that tam dung; app.asar van stock (ban gop da rollback, chua cai lai).
+
+### Sandbox (reggate_test.py, localappdata-reggate1)
+
+| Case | Ket qua |
+|---|---|
+| R0 baseline | baseline-stored, RegHash 06262248ce38 |
+| R1 sua .fcg thuong | PASS stub 3,4s |
+| R2 cham 1 file .prefab | full compile 35,4s, RegHash doi da1869b9b558 |
+| R3 sua .fcg tiep | PASS stub 3,6s |
+| R4 gia lap doi suffix trong EditorGenSymbol | full compile 32,5s |
+
+## 20. Khoanh vung asar: Tier-3-only live PASS (2026-12-11 11:38)
+
+- Ban gop day du (8e1d6f3a) gay hong sprite/texture khi mo editor; stock thi binh thuong.
+- Thu nghiem: chi cai Tier-3 (atlas-tier3/app.asar 64f3faf1...) tren nen stock, wrapper v9.10-reggate van chay.
+  Ket qua nguoi dung xac nhan: editor binh thuong, vao game duoc, sidecar .fp.json duoc tao luc 11:38.
+- Ket luan: Tier-3 vo toi trong vu sprite hong. Thu pham nam o cac patch con lai (cache-server RAM/immutable header, scene COW/P2, mesh-parallel) hoac tuong tac giua chung.
+- Buoc tiep theo: cai bien the no-tier3 (d494d69b...) de thu tiep; neu van hong thi tach cache-server khoi scene bang spec builder (--only).
+- Luu y van hanh: app.asar live hien tai la Tier-3-only 64f3faf1 (rollback = app.asar.stock-d3105967).
+
+## 21. Khoanh vung asar ket thuc: final3 dung lau dai (2026-12-11)
+
+Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
+
+| Ban | Sprite | Ghi chu |
+|---|---|---|
+| stock | OK | - |
+| Tier3-only (64f3faf1) | OK | sidecar sinh dung luc 11:38 |
+| combined (8e1d6f3a) | HONG | ban gop dau tien |
+| no-tier3 (d494d69b) | HONG | cache+scene+warn+mesh |
+| access-only (5b11d1a5) | HONG | cache RAM+header |
+| headers-only (3be1c955, profile sach) | OK | immutable don doc sach khi profile sach |
+| ram-only TTL (55d19f1e) | HONG | RAM TTL la thu pham |
+| final2 cache-v2 stat-validated (53218ebf) | HONG | ke ca stat-validation van hong |
+| final3 khong-cache (baee1c59) | OK (nguoi dung xac nhan) | Tier3+scene+warn+mesh+no-throttle |
+
+- Ket luan: moi dang RAM cache deu khong an toan trong editor nay (file cache bi import/expor ghi de ngay trong luc load; ke ca validate bang size+mtime van hong do mtime/size trung lap khi ghi de nhanh). Cache-server giu nguyen co che phuc vu goc cua stock; cac spec cache-server/cache-ram/cache-headers/cache-server-v2 da chuyen vao superseded, khong dung lai.
+- Cau hinh live cuoi: app.asar BAEE1C59 (final3) + fccompile wrapper refactor 25917d62 (v9.10-reggate). Rollback asar: app.asar.stock-d3105967.
+- Con lai tuy chon (chua lam): song song hoa PVR theo nen tang (phia editor), cac vong doc tuan tu khac trong editorview, loc log missing-script.
+

@@ -1,0 +1,27 @@
+{
+  "id": "scene-gzip-stash-p2",
+  "title": "Scene P2: gzip stash P2a in common~E + reuse stashed gzip P2b in common~",
+  "risk": "high",
+  "files": [
+    {
+      "path": "js/common~E.09b29c2c.js",
+      "replacements": [
+        {
+          "find": "this.zipContentData(g);let f=R.ju.encode(g).finish();u.WriteFileSync(t,f);",
+          "replace": "this.zipContentData(g);e._gzPrebuild=g;let f=R.ju.encode(g).finish();u.WriteFileSync(t,f);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~.2f85043b.js",
+      "replacements": [
+        {
+          "find": "let P=new i.i.UGCVersionControlData({PublicVersion:h.PublicVersion,CompatibleVersion:h.CompatibleVersion,ContentData:h.ContentData,DownloadDesc:i.i.UGCGameDataDownloadDesc.encode(u).finish()});this.zipContentData(P);",
+          "replace": "let _z=a._gzPrebuild;let P=new i.i.UGCVersionControlData({PublicVersion:h.PublicVersion,CompatibleVersion:h.CompatibleVersion,ContentData:_z?_z.ContentData:h.ContentData,IsGzip:_z?_z.IsGzip:h.IsGzip,DownloadDesc:i.i.UGCGameDataDownloadDesc.encode(u).finish()});_z||this.zipContentData(P);",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

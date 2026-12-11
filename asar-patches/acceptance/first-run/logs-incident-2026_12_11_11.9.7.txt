@@ -1,0 +1,14 @@
+LOG C:\Users\hoangtuan.ngo_ctv\AppData\Roaming\FE\logs\2026_12_11_11.9.7.log size=2098388 mtime=2026-12-11T11:09:07+07:00
+PATTERN COUNTS (literal, case-sensitive):
+  Send UpdateResourceByData: 2188
+  load cache: 2776
+  [tier3]: 0
+  GameDataSplitter: 0
+  Failed to read cache: 0
+  no prefab registered: 428
+  EDITOR_GEN_RESOURCE_REGISTERATION_ID: 0
+  Map not initialized: 0
+  example[no prefab registered]: 'Client_EntityPrewarm: no prefab registered for key Plant_00_Carrot_VFX_002\n' +
+RISK FLAGS present: no prefab registered=428  (check example timestamps are inside the Run window before judging the round)
+SUFFIX CHECK: SKIPPED (pass --project <path> to enable)
+EXIT_CODE=0

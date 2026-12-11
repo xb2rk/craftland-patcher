@@ -1,0 +1,11 @@
+# generated outputs (regenerable via scripts/build_all.py)
+asar-patches/out*/
+*.exe
+*.asar
+__pycache__/
+*.pyc
+.cache/
+Temp/
+*.log
+*.tmp
+node_modules/

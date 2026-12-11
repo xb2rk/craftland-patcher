@@ -1,0 +1,169 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+func writeTestFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDiffHashes(t *testing.T) {
+	cur := map[string]string{
+		"same.fcg":  "1",
+		"mod-b.fcg": "2",
+		"mod-a.fcg": "3",
+		"add-b.fcg": "4",
+		"add-a.fcg": "5",
+	}
+	prev := map[string]string{
+		"same.fcg":  "1",
+		"mod-b.fcg": "old",
+		"mod-a.fcg": "old",
+		"del-b.fcg": "6",
+		"del-a.fcg": "7",
+	}
+	modified, added, deleted := diffHashes(cur, prev)
+	if want := []string{"mod-a.fcg", "mod-b.fcg"}; !reflect.DeepEqual(modified, want) {
+		t.Errorf("modified = %v, want %v", modified, want)
+	}
+	if want := []string{"add-a.fcg", "add-b.fcg"}; !reflect.DeepEqual(added, want) {
+		t.Errorf("added = %v, want %v", added, want)
+	}
+	if want := []string{"del-a.fcg", "del-b.fcg"}; !reflect.DeepEqual(deleted, want) {
+		t.Errorf("deleted = %v, want %v", deleted, want)
+	}
+
+	m2, a2, d2 := diffHashes(nil, nil)
+	if len(m2) != 0 || len(a2) != 0 || len(d2) != 0 {
+		t.Errorf("empty diff = %v %v %v, want all empty", m2, a2, d2)
+	}
+}
+
+func TestRegistrationSuffix(t *testing.T) {
+	cases := []struct {
+		name    string
+		content string
+		hasFile bool
+		want    string
+	}{
+		{"underscore suffix", "{\"EDITOR_GEN_RESOURCE_REGISTERATION_ID_ABC123\":1}", true, "_ABC123"},
+		{"alphanum dash underscore suffix", "{\"EDITOR_GEN_RESOURCE_REGISTERATION_IDabc-9_X\":1}", true, "abc-9_X"},
+		{"exact key no suffix", "{\"EDITOR_GEN_RESOURCE_REGISTERATION_ID\":1}", true, ""},
+		{"suffix stops at dot", "{\"EDITOR_GEN_RESOURCE_REGISTERATION_ID_1.5\":1}", true, "_1"},
+		{"prefix absent", "{\"SOME_OTHER_ID\":1}", true, ""},
+		{"missing file", "", false, ""},
+		// Documents current behaviour: first textual occurrence wins,
+		// wherever it appears in the file.
+		{"first occurrence wins", "{\"k\":\"EDITOR_GEN_RESOURCE_REGISTERATION_IDzz\",\"EDITOR_GEN_RESOURCE_REGISTERATION_ID_real\":1}", true, "zz"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if tc.hasFile {
+				writeTestFile(t, filepath.Join(dir, "EditorGenSymbol.json"), tc.content)
+			}
+			if got := registrationSuffix(dir); got != tc.want {
+				t.Errorf("registrationSuffix = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func makeProj(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for rel, content := range files {
+		writeTestFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content)
+	}
+	return dir
+}
+
+func TestRegFingerprintExtFiltering(t *testing.T) {
+	base := map[string]string{
+		"Assets/a.prefab": "v1",
+		"Assets/sub/b.ui": "u1",
+		"Assets/c.png":    "png1",
+		"Assets/d.scene":  "s1",
+		"Assets/e.fab":    "f1",
+		"Assets/f.txt":    "t1",
+		"Assets/g.mp3":    "mp1",
+		"Assets/h.fcg":    "script1",
+	}
+	fpBase := regFingerprint(makeProj(t, base))
+	if fpBase == "" {
+		t.Fatal("regFingerprint returned empty")
+	}
+
+	mediaChanged := make(map[string]string, len(base))
+	for k, v := range base {
+		mediaChanged[k] = v
+	}
+	mediaChanged["Assets/c.png"] = "png2-different-pixels"
+	mediaChanged["Assets/f.txt"] = "t2"
+	mediaChanged["Assets/g.mp3"] = "mp2"
+	mediaChanged["Assets/h.fcg"] = "script2"
+	if got := regFingerprint(makeProj(t, mediaChanged)); got != fpBase {
+		t.Errorf("png/txt/mp3/fcg changes changed fingerprint; media must be excluded")
+	}
+
+	prefabChanged := make(map[string]string, len(base))
+	for k, v := range base {
+		prefabChanged[k] = v
+	}
+	prefabChanged["Assets/a.prefab"] = "v2"
+	if got := regFingerprint(makeProj(t, prefabChanged)); got == fpBase {
+		t.Errorf(".prefab change did not change fingerprint")
+	}
+
+	upperAdded := make(map[string]string, len(base))
+	for k, v := range base {
+		upperAdded[k] = v
+	}
+	upperAdded["Assets/i.PREFAB"] = "x"
+	if got := regFingerprint(makeProj(t, upperAdded)); got == fpBase {
+		t.Errorf("adding .PREFAB did not change fingerprint")
+	}
+
+	emp1 := regFingerprint(makeProj(t, nil))
+	emp2 := regFingerprint(makeProj(t, nil))
+	if emp1 != emp2 {
+		t.Errorf("empty fingerprint unstable: %q vs %q", emp1, emp2)
+	}
+	if emp1 == fpBase {
+		t.Errorf("empty fingerprint equals non-empty fingerprint")
+	}
+}
+
+func TestNormalizedContractHashStable(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "Assets", "C.fcc")
+	writeTestFile(t, path, "// header\ncontract  Foo {\n  int   x = 1 // trailing\n}\n")
+	h1 := normalizedContractHash(dir, "Assets/C.fcc")
+	if h1 == "" || len(h1) != 64 {
+		t.Fatalf("hash = %q, want 64-char sha256 hex", h1)
+	}
+
+	writeTestFile(t, path, "/* header\n multi-line */ contract Foo { int x = 1 }\n")
+	if h2 := normalizedContractHash(dir, "Assets/C.fcc"); h2 != h1 {
+		t.Errorf("comment/whitespace-only change changed hash: %q vs %q", h2, h1)
+	}
+
+	writeTestFile(t, path, "contract Foo { int x = 2 }\n")
+	if h3 := normalizedContractHash(dir, "Assets/C.fcc"); h3 == h1 {
+		t.Errorf("semantic change (x=1 -> x=2) did not change hash")
+	}
+
+	if got := normalizedContractHash(dir, "Assets/Nope.fcc"); got != "" {
+		t.Errorf("missing file hash = %q, want empty", got)
+	}
+}

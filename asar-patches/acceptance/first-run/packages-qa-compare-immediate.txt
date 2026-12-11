@@ -1,0 +1,3 @@
+SUMMARY unchanged=70 changed=0 added=0 deleted=0 totalNow=70
+SIDECAR .fp.json now=12 baseline=12 packagesPayloadWithoutSidecar=46 atlasPckWithoutSidecar=0
+EXIT_CODE=0

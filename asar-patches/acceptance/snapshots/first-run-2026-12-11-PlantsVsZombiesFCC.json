@@ -1,0 +1,577 @@
+{
+  "schema_version": 1,
+  "tool": "check_packages.py",
+  "created_at_utc": "2026-12-11T04:28:28.520513Z",
+  "project": "D:\\Craftland Projects\\PlantsVsZombiesFCC",
+  "options": {
+    "no_hash": false,
+    "include_all_atlas_files": false
+  },
+  "missing_scopes": [],
+  "errors": [],
+  "summary": {
+    "file_count": 78,
+    "total_bytes": 40951668,
+    "by_area": {
+      "Cache/packages": 57,
+      "Cache/Atlas": 21
+    },
+    "fp_json_count": 0,
+    "fp_json_in_packages": 0,
+    "fp_json_in_atlas": 0,
+    "packages_payload_count": 57,
+    "packages_payload_without_sidecar": [
+      "Cache/packages/u61z4Fw9.AutoClient_IZXihmQz/Client",
+      "Cache/packages/u61z4Fw9.AutoClient_RXEXCmdl/Client",
+      "Cache/packages/u61z4Fw9.AutoClient_SB8sgfAJ/Client",
+      "Cache/packages/u61z4Fw9.AutoCommon_E9teLPhp/Client",
+      "Cache/packages/u61z4Fw9.AutoCommon_JmcWl7wa/Client",
+      "Cache/packages/u61z4Fw9.AutoCommon_Nh6jPVG7/Client",
+      "Cache/packages/u61z4Fw9.AutoCommon_PBcmGUqD/Client",
+      "Cache/packages/u61z4Fw9.AutoCommon_TF3iZr8Y/Client",
+      "Cache/packages/u61z4Fw9.AutoCommon_jhLwCsFc/Client",
+      "Cache/packages/u61z4Fw9.AutoCommon_siDKPRs4/Client",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_HPmLVogD/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_HPmLVogD/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_HPmLVogD/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_I2Nmp03p/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_I2Nmp03p/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_I2Nmp03p/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_KoeKhV4T/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_KoeKhV4T/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_KoeKhV4T/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_OGfKnkEY/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_OGfKnkEY/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_OGfKnkEY/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_Q6uTIiED/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_Q6uTIiED/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_Q6uTIiED/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_YPblU4aJ/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_YPblU4aJ/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_YPblU4aJ/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_Z4WIElcF/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_Z4WIElcF/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_Z4WIElcF/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_hBcIh9gP/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_hBcIh9gP/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_hBcIh9gP/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_m5Zzuuzt/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_m5Zzuuzt/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_m5Zzuuzt/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_p4Syscr3/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_p4Syscr3/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_p4Syscr3/WebGL",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_y3Zf8ik0/Android",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_y3Zf8ik0/Ios",
+      "Cache/packages/u61z4Fw9.AutoPlatformed_y3Zf8ik0/WebGL",
+      "Cache/packages/u61z4Fw9.AutoWebglsp_r84ZgqK1/NotWebGL",
+      "Cache/packages/u61z4Fw9.AutoWebglsp_r84ZgqK1/WebGL",
+      "Cache/packages/u61z4Fw9.ColliderCommon_M7IWVwTx/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_O4yzt9oZ/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_OmJVWIsv/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_Q9kK6ROG/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_ZQYXtCD2/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_bHldtWdX/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_pjU9v8D0/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_qJgEd1EK/Client",
+      "Cache/packages/u61z4Fw9.ColliderCommon_yCviaixk/Client",
+      "Cache/packages/u61z4Fw9.StaticCommon_dzxUYR4Z/Client",
+      "Cache/packages/u61z4Fw9.StaticCommon_mGwAHMTz/Client",
+      "Cache/packages/u61z4Fw9.server/Server"
+    ],
+    "atlas_pck_count": 21,
+    "atlas_pck_without_sidecar": [
+      "Cache/Atlas/a-3hprbytm4wt-mwszdfez-cuamd78ke0k/Android.pck",
+      "Cache/Atlas/a-3hprbytm4wt-mwszdfez-cuamd78ke0k/Ios.pck",
+      "Cache/Atlas/a-3hprbytm4wt-mwszdfez-cuamd78ke0k/WebGL.pck",
+      "Cache/Atlas/a-3xa8pos9u6q-mwszcxcf-fywrd39xck4/Android.pck",
+      "Cache/Atlas/a-3xa8pos9u6q-mwszcxcf-fywrd39xck4/Ios.pck",
+      "Cache/Atlas/a-3xa8pos9u6q-mwszcxcf-fywrd39xck4/WebGL.pck",
+      "Cache/Atlas/a-7efm9jk31kq-mxej4asv-lqd2czwicch/Android.pck",
+      "Cache/Atlas/a-7efm9jk31kq-mxej4asv-lqd2czwicch/Ios.pck",
+      "Cache/Atlas/a-7efm9jk31kq-mxej4asv-lqd2czwicch/WebGL.pck",
+      "Cache/Atlas/a-an28uud65d5-mwly49ni-ns9japuir5/Android.pck",
+      "Cache/Atlas/a-an28uud65d5-mwly49ni-ns9japuir5/Ios.pck",
+      "Cache/Atlas/a-an28uud65d5-mwly49ni-ns9japuir5/WebGL.pck",
+      "Cache/Atlas/a-levifccleq-mxej4asw-l91v87dun8/Android.pck",
+      "Cache/Atlas/a-levifccleq-mxej4asw-l91v87dun8/Ios.pck",
+      "Cache/Atlas/a-levifccleq-mxej4asw-l91v87dun8/WebGL.pck",
+      "Cache/Atlas/a-n6gt3kymyxc-mwszcxcf-nbj329vgkf7/Android.pck",
+      "Cache/Atlas/a-n6gt3kymyxc-mwszcxcf-nbj329vgkf7/Ios.pck",
+      "Cache/Atlas/a-n6gt3kymyxc-mwszcxcf-nbj329vgkf7/WebGL.pck",
+      "Cache/Atlas/a-onlk7oy3vrf-mwszcxcf-c1qzxqm25ym/Android.pck",
+      "Cache/Atlas/a-onlk7oy3vrf-mwszcxcf-c1qzxqm25ym/Ios.pck",
+      "Cache/Atlas/a-onlk7oy3vrf-mwszcxcf-c1qzxqm25ym/WebGL.pck"
+    ]
+  },
+  "files": [
+    {
+      "rel_path": "Cache/Atlas/a-3hprbytm4wt-mwszdfez-cuamd78ke0k/Android.pck",
+      "size": 1112106,
+      "sha256": "91914f6d973f1322cb56797d077d1fa884e2a513085e05d42fc49dabfb9380f6",
+      "mtime_utc": "2026-12-10T04:24:28.882679Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-3hprbytm4wt-mwszdfez-cuamd78ke0k/Ios.pck",
+      "size": 1064622,
+      "sha256": "675b30c6696fdb9d2eff9578d8089cc490a0774609a08fbbff9e707e59bd26a0",
+      "mtime_utc": "2026-12-10T04:24:28.933377Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-3hprbytm4wt-mwszdfez-cuamd78ke0k/WebGL.pck",
+      "size": 1027623,
+      "sha256": "513037c6ea1558a961a73e11b474033eea2b031f7a0c9a9faaa1f156d45d3260",
+      "mtime_utc": "2026-12-10T04:24:29.006112Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-3xa8pos9u6q-mwszcxcf-fywrd39xck4/Android.pck",
+      "size": 1066771,
+      "sha256": "8668f40dbf2e463d048745289420e273ea32ea71936cc089eda3e3146be6da95",
+      "mtime_utc": "2026-12-08T11:46:46.323470Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-3xa8pos9u6q-mwszcxcf-fywrd39xck4/Ios.pck",
+      "size": 805713,
+      "sha256": "ebb70ac69ae122daa76bfd095e308ed68bd6330c2cfbf4b864cfd7311b346ed8",
+      "mtime_utc": "2026-12-08T11:46:46.340516Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-3xa8pos9u6q-mwszcxcf-fywrd39xck4/WebGL.pck",
+      "size": 1026502,
+      "sha256": "ce55df58769661baa340a1cc970b5f7087b2058a0df96c3ca879e5a05ebb7100",
+      "mtime_utc": "2026-12-08T11:46:46.377248Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-7efm9jk31kq-mxej4asv-lqd2czwicch/Android.pck",
+      "size": 975554,
+      "sha256": "1d8dac37ff1663b1e3a789d6b3b166359dade3451e31ccb5e4d923e2f286813f",
+      "mtime_utc": "2026-12-10T04:24:28.224323Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-7efm9jk31kq-mxej4asv-lqd2czwicch/Ios.pck",
+      "size": 730996,
+      "sha256": "d9cdbab15465b45c606db0543392a831a9f8d2aa942d4ceecfd708935f88e58a",
+      "mtime_utc": "2026-12-10T04:24:28.245536Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-7efm9jk31kq-mxej4asv-lqd2czwicch/WebGL.pck",
+      "size": 936392,
+      "sha256": "a2b544d37c5660c42e6fd94c0f36140264a2de08e87fc5dd514901c6f8e703d1",
+      "mtime_utc": "2026-12-10T04:24:28.314454Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-an28uud65d5-mwly49ni-ns9japuir5/Android.pck",
+      "size": 38643,
+      "sha256": "33bc02a4423209312311b8c6bc7df99db1ed2f46905067258ece439ca52a4d85",
+      "mtime_utc": "2026-12-10T04:24:28.790830Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-an28uud65d5-mwly49ni-ns9japuir5/Ios.pck",
+      "size": 28270,
+      "sha256": "c3e4a3d196264bf5bb61185a26b9ac8783d31a7baf4f8c5e89d60e574562b54b",
+      "mtime_utc": "2026-12-10T04:24:28.798419Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-an28uud65d5-mwly49ni-ns9japuir5/WebGL.pck",
+      "size": 30549,
+      "sha256": "fcf4295ad9a56463a605138da197f322cde526afcdd4089cb0938c4428c45077",
+      "mtime_utc": "2026-12-10T04:24:28.814431Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-levifccleq-mxej4asw-l91v87dun8/Android.pck",
+      "size": 1134762,
+      "sha256": "11ac7cd6a996ed1a1c7dbf21e2b01210e91bf1411ab84e93418e1909f30df7a7",
+      "mtime_utc": "2026-12-10T04:24:28.653465Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-levifccleq-mxej4asw-l91v87dun8/Ios.pck",
+      "size": 895696,
+      "sha256": "b56f5390b6fdbd63b00da550cbdc42b85e0842329908bcf71d98f3294c9db98d",
+      "mtime_utc": "2026-12-10T04:24:28.687103Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-levifccleq-mxej4asw-l91v87dun8/WebGL.pck",
+      "size": 1133447,
+      "sha256": "b9573cc8d4d271ea3ad182b3456197f5c039614be77026bde5dd726d69a771ff",
+      "mtime_utc": "2026-12-10T04:24:28.761879Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-n6gt3kymyxc-mwszcxcf-nbj329vgkf7/Android.pck",
+      "size": 1203722,
+      "sha256": "080c1e26205ef92c8b7ec23fe77baa9876a637e497acfa578e9a2f68122f4341",
+      "mtime_utc": "2026-12-10T04:24:28.461756Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-n6gt3kymyxc-mwszcxcf-nbj329vgkf7/Ios.pck",
+      "size": 953223,
+      "sha256": "fa5f6901ff00ec4a41e72b816a7908eb3eaaface113fdf8a6325be8ec90cd88a",
+      "mtime_utc": "2026-12-10T04:24:28.489793Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-n6gt3kymyxc-mwszcxcf-nbj329vgkf7/WebGL.pck",
+      "size": 1204701,
+      "sha256": "9580d748b73da45630ac27297e39ad47e6bc641bcb21be0559026805b00c3bad",
+      "mtime_utc": "2026-12-10T04:24:28.568930Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-onlk7oy3vrf-mwszcxcf-c1qzxqm25ym/Android.pck",
+      "size": 380743,
+      "sha256": "1b79ebacaf6a436f3b4ac78032365b3d44d4b91d29270673b438fa7f79a4eade",
+      "mtime_utc": "2026-12-10T04:24:28.363528Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-onlk7oy3vrf-mwszcxcf-c1qzxqm25ym/Ios.pck",
+      "size": 348877,
+      "sha256": "b1af55d1722ab2c4e548862ce74db447e83687bfadc9b942fa6846e317eb3424",
+      "mtime_utc": "2026-12-10T04:24:28.380547Z"
+    },
+    {
+      "rel_path": "Cache/Atlas/a-onlk7oy3vrf-mwszcxcf-c1qzxqm25ym/WebGL.pck",
+      "size": 385697,
+      "sha256": "fa2144b1c280ceaa0a48f130c4a27c3335c240bfeed50653ccd73053812a2300",
+      "mtime_utc": "2026-12-10T04:24:28.405974Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoClient_IZXihmQz/Client",
+      "size": 761,
+      "sha256": "4fe5adde9f1237933ea796251b58296cc3f36478ac1ee0ac598150f6d8a682a3",
+      "mtime_utc": "2026-12-10T04:24:31.130739Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoClient_RXEXCmdl/Client",
+      "size": 484,
+      "sha256": "cf0bdc0a3f6bb1fe084fa64aee031b733b6304dfe6edfb33ab4aed17beacc9af",
+      "mtime_utc": "2026-12-10T04:24:31.112728Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoClient_SB8sgfAJ/Client",
+      "size": 837103,
+      "sha256": "599b0e7aa6b53a249e61b78e96067b2c7a4cd24aa2f688518c4134b0aa7f011b",
+      "mtime_utc": "2026-12-10T04:24:31.067644Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoCommon_E9teLPhp/Client",
+      "size": 75028,
+      "sha256": "86c1b6186825ea6c6aea34a4de08ceaae91e39ebd9d3aa504991d58a3dfb7979",
+      "mtime_utc": "2026-12-10T04:24:31.108755Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoCommon_JmcWl7wa/Client",
+      "size": 17411,
+      "sha256": "44b8ca884f2022a654ac7d071190c15f6f2c26250ed43511100f9a41092108e5",
+      "mtime_utc": "2026-12-10T04:24:31.141260Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoCommon_Nh6jPVG7/Client",
+      "size": 553,
+      "sha256": "d8da989c2b4242470f92788caac9944b18a1522b7941b08f5f06213ba50a70ba",
+      "mtime_utc": "2026-12-10T04:24:31.085209Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoCommon_PBcmGUqD/Client",
+      "size": 5342,
+      "sha256": "30d87e2c3297a66c65365f55efcb9bf20edebe1900ff21579ac4e35b8f3351fb",
+      "mtime_utc": "2026-12-10T04:24:31.126740Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoCommon_TF3iZr8Y/Client",
+      "size": 1502709,
+      "sha256": "0de71129dadc035185e07e8e660df6319e68d969a8d345d01517f0e84907f680",
+      "mtime_utc": "2026-12-10T04:24:31.005790Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoCommon_jhLwCsFc/Client",
+      "size": 25560,
+      "sha256": "87daf2fc77f899fd62037e152f222d8129c985c745b29b509ecbd056321b3b44",
+      "mtime_utc": "2026-12-10T04:24:31.167723Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoCommon_siDKPRs4/Client",
+      "size": 2233,
+      "sha256": "1ee6eef95b79d01316d0c237a3b199977f9fda44445b140a0e8b39a532e78808",
+      "mtime_utc": "2026-12-10T04:24:31.082195Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_HPmLVogD/Android",
+      "size": 115991,
+      "sha256": "3d70ad680f1373a626ad337072cdec6f4602e0d5165ca668ef6d6c867e809e13",
+      "mtime_utc": "2026-12-10T04:24:29.912120Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_HPmLVogD/Ios",
+      "size": 96855,
+      "sha256": "b56ece2096e9ad97723b550e8fc07c4eda58e0aeda366c7c63734caad1200697",
+      "mtime_utc": "2026-12-10T04:24:29.932652Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_HPmLVogD/WebGL",
+      "size": 87521,
+      "sha256": "662b3bc47f32b928bbba127988d16818bb6124ca67915eea762315d105f7d653",
+      "mtime_utc": "2026-12-10T04:24:29.960193Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_I2Nmp03p/Android",
+      "size": 1333544,
+      "sha256": "2f7b1a331703c683632ce0c2d06f342e9921751673e0bf3eeef957e01c2fccb5",
+      "mtime_utc": "2026-12-10T04:24:29.605039Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_I2Nmp03p/Ios",
+      "size": 1701973,
+      "sha256": "0f70f4af4fa95be467810e17b0aaf5b2581558ab45afc1fd62ce804d89099af8",
+      "mtime_utc": "2026-12-10T04:24:29.665711Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_I2Nmp03p/WebGL",
+      "size": 1204079,
+      "sha256": "88f7b28f20650947d867bfc150b7948fd2618e1f88074af71baedc747aea6e10",
+      "mtime_utc": "2026-12-10T04:24:29.721473Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_KoeKhV4T/Android",
+      "size": 444,
+      "sha256": "f4d6cb526b24a0c3331a1b1e1a8d8c8bbbeb35cb06cf81071af705fe4cae64e6",
+      "mtime_utc": "2026-12-10T04:24:31.122758Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_KoeKhV4T/Ios",
+      "size": 482,
+      "sha256": "605a9edfcd175fe65e2aa526e0845045ee8d305c3ea28ed82fa076c03627a668",
+      "mtime_utc": "2026-12-10T04:24:31.123770Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_KoeKhV4T/WebGL",
+      "size": 444,
+      "sha256": "f80fca971c85ea5905a07b4010b7aeabd55a749371492a5c69904662cfd73fad",
+      "mtime_utc": "2026-12-10T04:24:31.125234Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_OGfKnkEY/Android",
+      "size": 117683,
+      "sha256": "6ef7470458d3bf23d07dc5611f33e50c5f6c3e9fa9c881cd97a920135d590658",
+      "mtime_utc": "2026-12-10T04:24:29.745308Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_OGfKnkEY/Ios",
+      "size": 110660,
+      "sha256": "fc8878e774c2f253901f505ad317ba55b12985c57bd2608be0703bf257d4e48f",
+      "mtime_utc": "2026-12-10T04:24:29.754277Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_OGfKnkEY/WebGL",
+      "size": 59522,
+      "sha256": "e2a422796e2df58dd7df2d74891f48456ead3153b1b2d0ef2b2e5979ae32008e",
+      "mtime_utc": "2026-12-10T04:24:29.775723Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_Q6uTIiED/Android",
+      "size": 1553282,
+      "sha256": "f7c757b0e9b97581e48401967496cac8d6e590d1a6207ea22a6e046e8f094e72",
+      "mtime_utc": "2026-12-10T04:24:30.126719Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_Q6uTIiED/Ios",
+      "size": 1256061,
+      "sha256": "615fa5b260ac7e41ad823cbbff851a9eae109991c4794dc56038b29664198e4d",
+      "mtime_utc": "2026-12-10T04:24:30.252171Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_Q6uTIiED/WebGL",
+      "size": 1470891,
+      "sha256": "3a99c6469db18715393e3c5989259809d1fce6f023269335020eb1d6353a702b",
+      "mtime_utc": "2026-12-10T04:24:30.367485Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_YPblU4aJ/Android",
+      "size": 120831,
+      "sha256": "666e03fd433451d5c2edc73e96a8b43e81fa42ed6dc6334dce7ca81a9fa97469",
+      "mtime_utc": "2026-12-10T04:24:29.847240Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_YPblU4aJ/Ios",
+      "size": 110674,
+      "sha256": "0922c98354d0eecdf489d94ef67fc8a8da5eae6856bcdc887d4309dddeaee46a",
+      "mtime_utc": "2026-12-10T04:24:29.859829Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_YPblU4aJ/WebGL",
+      "size": 60894,
+      "sha256": "6b68aa4d2ca88b9f7b52e779807a59f641d347d7890b9cd746da5ea7142e7280",
+      "mtime_utc": "2026-12-10T04:24:29.876714Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_Z4WIElcF/Android",
+      "size": 85631,
+      "sha256": "6a19ba8b84aefdbc9359672d7fa346163c3f78f2f9720252876b8be5e2d61991",
+      "mtime_utc": "2026-12-10T04:24:31.092716Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_Z4WIElcF/Ios",
+      "size": 99129,
+      "sha256": "9ad91694d7d120377b67be6730f36e6edb099693749b2290b1a72a5635de8827",
+      "mtime_utc": "2026-12-10T04:24:31.097733Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_Z4WIElcF/WebGL",
+      "size": 79810,
+      "sha256": "805dfe061d2ba98e76978e8dc8c9cee374b059ad887e2fb6a1dd3775094bb703",
+      "mtime_utc": "2026-12-10T04:24:31.103750Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_hBcIh9gP/Android",
+      "size": 1327683,
+      "sha256": "eb7b2ae3a6207c4307036b48672d0dbfac6244090c0441d2a2dda41543fb94b0",
+      "mtime_utc": "2026-12-10T04:24:29.425692Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_hBcIh9gP/Ios",
+      "size": 1693635,
+      "sha256": "375ab3843255e532c6199ca3fa671b84dfe058a3c2ba399c7b760b11dfadb082",
+      "mtime_utc": "2026-12-10T04:24:29.499649Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_hBcIh9gP/WebGL",
+      "size": 1122582,
+      "sha256": "bf3b9e727337229e4455174ac3845ca40fbf7bd5cdc08ae1a00c1e8d08f819a4",
+      "mtime_utc": "2026-12-10T04:24:29.551276Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_m5Zzuuzt/Android",
+      "size": 25770,
+      "sha256": "1a6d5d0735549c31089e479d51de0082e4ec86c3973acf8f6fbff3541206dae3",
+      "mtime_utc": "2026-12-10T04:24:31.157387Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_m5Zzuuzt/Ios",
+      "size": 17877,
+      "sha256": "4a20ae68b254d72427c52df385724f9fa5810aaf1d2cebe12e6ec490fe7b3b3b",
+      "mtime_utc": "2026-12-10T04:24:31.160388Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_m5Zzuuzt/WebGL",
+      "size": 23555,
+      "sha256": "be4dcef0f6c382fa1676d2d6b01349f912c842f67450b89d662637db766348d2",
+      "mtime_utc": "2026-12-10T04:24:31.163722Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_p4Syscr3/Android",
+      "size": 496007,
+      "sha256": "76f4f4159deafd37fca761c6037ecfd6e204540f8f2a54f1709719ee1f510eb7",
+      "mtime_utc": "2026-12-10T04:24:30.652282Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_p4Syscr3/Ios",
+      "size": 378215,
+      "sha256": "3f293f3d861a1241f13440fb3ff45fe6042157542c1198891d181b76beb907ee",
+      "mtime_utc": "2026-12-10T04:24:30.678402Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_p4Syscr3/WebGL",
+      "size": 483039,
+      "sha256": "c7be37f969ea568f2ee8b22d952e0c270351bc661ec029cc13c1756f1c239ad4",
+      "mtime_utc": "2026-12-10T04:24:30.717425Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_y3Zf8ik0/Android",
+      "size": 84698,
+      "sha256": "9199eb66a6c08ef7f977b1ef604a7ddc86c0b516971139c0f98f65fb71403b26",
+      "mtime_utc": "2026-12-10T04:24:29.793972Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_y3Zf8ik0/Ios",
+      "size": 75521,
+      "sha256": "328f3ea7a5641477bb2a70aaa60d9a63aca2ea335763aeda127d258ece85aa9b",
+      "mtime_utc": "2026-12-10T04:24:29.804986Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoPlatformed_y3Zf8ik0/WebGL",
+      "size": 46699,
+      "sha256": "06c78c9eb4dc8ed13354bc6a69be4deb11d42d43af8fd842949b34bd0ebcaf74",
+      "mtime_utc": "2026-12-10T04:24:29.819035Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoWebglsp_r84ZgqK1/NotWebGL",
+      "size": 1945760,
+      "sha256": "555eeca20a1fdcda6b145f6e9ceea8dc71d96274983fbd3932aa67c79eeb1fdd",
+      "mtime_utc": "2026-12-10T04:24:30.897583Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.AutoWebglsp_r84ZgqK1/WebGL",
+      "size": 3643196,
+      "sha256": "8948e4f7ffee1f94ff00451cab45491be992a48aba11f27c31eef65f448a8ba0",
+      "mtime_utc": "2026-12-10T04:24:30.837806Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_M7IWVwTx/Client",
+      "size": 1496,
+      "sha256": "3213ee5dc303163865730d891d25b35a3e376f93bc186f4aeb46b36e5957fbc5",
+      "mtime_utc": "2026-12-10T04:24:31.138259Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_O4yzt9oZ/Client",
+      "size": 449,
+      "sha256": "482819a29a69e2ab863f22d8ecb7f7e1870716a57301885f4636ae9edc02e810",
+      "mtime_utc": "2026-12-10T04:24:31.114729Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_OmJVWIsv/Client",
+      "size": 387,
+      "sha256": "986798599115480d5c09a38e796619675b0310841ad24b53992eb792fee0eb9a",
+      "mtime_utc": "2026-12-10T04:24:31.145347Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_Q9kK6ROG/Client",
+      "size": 107321,
+      "sha256": "958ad42988a74662be5c23ebae0097208d844fa1c47cca52d98065831e57ccd2",
+      "mtime_utc": "2026-12-10T04:24:31.078675Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_ZQYXtCD2/Client",
+      "size": 384,
+      "sha256": "f244866594f1782b0392f401d4f50a1e296f44120b2489fd73e2a39ddac2bdc9",
+      "mtime_utc": "2026-12-10T04:24:31.169722Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_bHldtWdX/Client",
+      "size": 1240,
+      "sha256": "418d6723c3c9bdcd5d8d739b694a39f6b744611dc5172a3fc8f8e9f68addb762",
+      "mtime_utc": "2026-12-10T04:24:31.170721Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_pjU9v8D0/Client",
+      "size": 1130,
+      "sha256": "b63b856840fd29282fd2170cbebea60dbd793971a70b1d4250060c05ae7df71c",
+      "mtime_utc": "2026-12-10T04:24:31.153387Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_qJgEd1EK/Client",
+      "size": 389,
+      "sha256": "aace5b03fd8bb02e12a3752293b509d482c123e0aa0d177828146e85b82e842f",
+      "mtime_utc": "2026-12-10T04:24:31.136252Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.ColliderCommon_yCviaixk/Client",
+      "size": 684,
+      "sha256": "81f769c57f663fce08742916db2edcb4b2bdbda72cdfdfb35c15fa3b51ae742c",
+      "mtime_utc": "2026-12-10T04:24:31.132244Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.StaticCommon_dzxUYR4Z/Client",
+      "size": 54494,
+      "sha256": "23bd74765bb8fb39b1e837f628c4a6572d55930b511b3e8ffc6107320e796514",
+      "mtime_utc": "2026-12-10T04:24:31.150877Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.StaticCommon_mGwAHMTz/Client",
+      "size": 1137,
+      "sha256": "944bcf583cc72c21198a42156e9da2d1e0f83a7a1295c46617170094bbd7103d",
+      "mtime_utc": "2026-12-10T04:24:31.115729Z"
+    },
+    {
+      "rel_path": "Cache/packages/u61z4Fw9.server/Server",
+      "size": 800126,
+      "sha256": "acb95787a0f996c190ade887c651701abf14488a05158a1665e62061d5934bed",
+      "mtime_utc": "2026-12-10T04:24:31.217104Z"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+LOG C:\Users\hoangtuan.ngo_ctv\AppData\Roaming\FE\logs\2026_12_11.log size=1100138 mtime=2026-12-11T11:27:57+07:00
+PATTERN COUNTS (literal, case-sensitive):
+  Send UpdateResourceByData: 2188
+  load cache: 1091
+  [tier3]: 0
+  GameDataSplitter: 0
+  Failed to read cache: 0
+  no prefab registered: 0
+  EDITOR_GEN_RESOURCE_REGISTERATION_ID: 0
+  Map not initialized: 0
+RISK FLAGS: none (Failed to read cache / no prefab registered / Map not initialized all 0, no [tier3] failure example)
+SUFFIX CHECK project=D:\Craftland Projects\PlantsVsZombiesFCC-ui-sync-qa
+  [1] EditorGenSymbol.json : suffix=y5xw20h1n  (D:\Craftland Projects\PlantsVsZombiesFCC-ui-sync-qa\Temp\UGCLanguage\editorGen\EditorGenSymbol.json mtime=2026-12-11T11:25:56+07:00)
+  [2] compiled blobs       : suffixes={y5xw20h1nx187}  (D:\Craftland Projects\PlantsVsZombiesFCC-ui-sync-qa\Temp\UGCLanguage\compiled files_scanned(<6MB)=292 files_with_marker=41)
+  [3] FEUserLevelData primary: suffixes={y5xw20h1nx188}  (D:\Craftland Projects\PlantsVsZombiesFCC-ui-sync-qa\Temp\Debug\FEUserLevelData.bytes; size=2066532 mtime=2026-12-11T11:17:45+07:00 field2_gzip_bytes=2053740 gunzipped_bytes=22098719 marker_occurrences=188)
+      FE variants (info only; packaging snapshots may legitimately be stale):
+        Build: suffixes={ko7a641es} stale-info
+        Debug: suffixes={y5xw20h1n}
+        Prebuild: suffixes={e6ghyqsjh} stale-info
+        Release: suffixes={ko7a641es} stale-info
+  VERDICT: MATCH (all three sources agree on suffix 'y5xw20h1n')
+EXIT_CODE=0

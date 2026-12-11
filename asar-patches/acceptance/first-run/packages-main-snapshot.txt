@@ -1,0 +1,7 @@
+SNAPSHOT files=78 -> D:\Craftland Projects\_patch-sources\asar-patches\acceptance\snapshots\first-run-2026-12-11-PlantsVsZombiesFCC.json
+  Cache/packages: files=57
+  Cache/Atlas:    files=21
+  sidecar .fp.json: total=0 (packages=0, Atlas=0)
+  packages payload without sidecar: 57/57
+  Atlas .pck without sidecar:       21/21
+EXIT_CODE=0
