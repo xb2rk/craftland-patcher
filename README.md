@@ -7,7 +7,7 @@ Temp/opencode/craftland-perf nhưng Temp có thể bị dọn; repo này là b�
 
 | Artifact | File live | SHA256 | Nguồn tái tạo |
 |---|---|---|---|
-| fccompile wrapper 1.0.2 | Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | 81d8492d39dc5a46a8c558940b9b9905f4a83e8cd6a6adcc10876b1777f945da | fccompile-wrapper/src (go build) |
+| fccompile wrapper 1.0.2 | Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | ab6d697e09d604ffd7510e7b72c11ede9427530cbc3131f51c4fb282143325d8 | fccompile-wrapper/src (go build) |
 | app.asar gộp (cache-server + scene COW/P2 + atlas Tier-3) | Craftland Studio/resources/app.asar | baee1c599be652ca1b20d7d57874ce37b5ac65dadb61f7b90fa59753f9a84095 | asar-patches/build_combined_asar.py |
 | app.asar stock (backup rollback) | resources/app.asar.stock-d3105967 | d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc | - |
 | fccompile_external v9.7 (park) | release/fccompile_external_v97.exe | 80091be40700942701f6dc025d1a9cd0817f2f1472c2aad7fe69b63341625a6a | lịch sử trong measurement/ |

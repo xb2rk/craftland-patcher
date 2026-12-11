@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.4 (2026-12-11)
+
+- gate-blocked shadow records explain every silent full compile by reason code.
+- waitStableEgen also watches EditorGenSymbol.json stability.
+
 ## v1.0.3 (2026-12-11)
 
 - FCC_CACHE_DIR env override for shared/project-local snapshot cache location.
