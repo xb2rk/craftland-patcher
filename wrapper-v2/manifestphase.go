@@ -1,0 +1,368 @@
+// manifestphase: ScriptDepend manifest-rewrite phase of mergeFromIso,
+// extracted verbatim (behavior-preserving) from mergeiso.go into a
+// context-struct method. Gate order, verdict strings and remap
+// semantics are unchanged; nameMapped is returned to the caller for
+// the detail map.
+
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// manifestPhaseCtx carries the mergeFromIso locals the manifest phase needs.
+type manifestPhaseCtx struct {
+	prevManifest  map[string]any
+	isoManifest   map[string]any
+	changedGIDSet map[string]bool
+	added         []string
+	isoCompiled   string
+	prevCompiled  string
+	mergedDir     string
+	mapsI         GenMaps
+	mapsP         GenMaps
+	flat          flatMaps
+	prevEventByID map[uint64]string
+	isoEventByID  map[uint64]string
+}
+
+// run executes the manifest phase. It returns ("", nameMapped) on
+// success or (verdict, nameMappedSoFar) on the first gate failure;
+// the caller maps a non-empty verdict through its fail closure.
+func (c *manifestPhaseCtx) run() (string, int) {
+	prevNameToID := map[string]uint64{}
+	prevNameAmbiguous := false
+	for pid, nm := range c.mapsP.TypeByID {
+		if existing, dup := prevNameToID[nm]; dup && existing != pid {
+			prevNameAmbiguous = true
+		}
+		prevNameToID[nm] = pid
+	}
+	nameMapped := 0
+	prevEventNameToID := map[string]uint64{}
+	prevEventAmbiguous := false
+	for pid, nm := range c.prevEventByID {
+		if existing, dup := prevEventNameToID[nm]; dup && existing != pid {
+			prevEventAmbiguous = true
+		}
+		prevEventNameToID[nm] = pid
+	}
+	isoPropByID := propIndexByID(c.isoCompiled)
+	prevPropByID := propIndexByID(c.prevCompiled)
+	prevPropNameToID := map[string]uint64{}
+	prevPropAmbiguous := false
+	for pid, nm := range prevPropByID {
+		if existing, dup := prevPropNameToID[nm]; dup && existing != pid {
+			prevPropAmbiguous = true
+		}
+		prevPropNameToID[nm] = pid
+	}
+	// Manifest: keep the snapshot's, except changed graphs' ScriptDepend
+	// entries. Every ID-bearing field of those entries must remap from the
+	// isolated generation into the snapshot generation and still describe
+	// the same set of items; any doubt falls back to a full compile.
+	manifestCopyBytes, errMC := json.Marshal(c.prevManifest)
+	if errMC != nil {
+		return verdictFallbackManifestCopy, nameMapped
+	}
+	var manifestCopy map[string]any
+	if err2 := json.Unmarshal(manifestCopyBytes, &manifestCopy); err2 != nil {
+		return verdictFallbackManifestCopy, nameMapped
+	}
+	g2pCopy, _ := manifestCopy["GraphID2Path"].(map[string]any)
+	if g2pCopy == nil {
+		g2pCopy = map[string]any{}
+		manifestCopy["GraphID2Path"] = g2pCopy
+	}
+	prevSD := manifestSD(manifestCopy)
+	isoSD := manifestSD(c.isoManifest)
+	if prevSD == nil || isoSD == nil {
+		return verdictFallbackManifestShape, nameMapped
+	}
+	remapTypeID := func(id uint64) (uint64, bool) {
+		if mv, ok := c.flat["rtype"][id]; ok {
+			return mv, true
+		}
+		nm, hasName := c.mapsI.TypeByID[id]
+		pid, hasPrev := prevNameToID[nm]
+		if prevNameAmbiguous || !hasName || !hasPrev {
+			return 0, false
+		}
+		nameMapped++
+		return pid, true
+	}
+	remapEventID := func(id uint64) (uint64, bool) {
+		if mv, ok := c.flat["event"][id]; ok {
+			return mv, true
+		}
+		nm, hasName := c.isoEventByID[id]
+		pid, hasPrev := prevEventNameToID[nm]
+		if prevEventAmbiguous || !hasName || !hasPrev {
+			return 0, false
+		}
+		nameMapped++
+		return pid, true
+	}
+	numList := func(v any) ([]uint64, bool) {
+		if v == nil {
+			return nil, true
+		}
+		list, ok := v.([]any)
+		if !ok {
+			return nil, false
+		}
+		out := make([]uint64, 0, len(list))
+		for _, x := range list {
+			f, ok := x.(float64)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, uint64(f))
+		}
+		return out, true
+	}
+	sortedIDs := func(ids []uint64) string {
+		cp := append([]uint64{}, ids...)
+		sort.Slice(cp, func(a, b int) bool { return cp[a] < cp[b] })
+		parts := make([]string, len(cp))
+		for i, x := range cp {
+			parts[i] = u64s(x)
+		}
+		return strings.Join(parts, ",")
+	}
+	remapItems := func(field string, entryP, entryI map[string]any, mode int) bool {
+		prevIDs, ok1 := numList(entryP[field])
+		isoIDs, ok2 := numList(entryI[field])
+		if !ok1 || !ok2 {
+			return false
+		}
+		mapped := make([]uint64, 0, len(isoIDs))
+		for _, id := range isoIDs {
+			var mv uint64
+			var ok bool
+			if mode == 0 {
+				mv, ok = remapTypeID(id)
+			} else {
+				mv, ok = remapEventID(id)
+			}
+			if !ok {
+				return false
+			}
+			mapped = append(mapped, mv)
+		}
+		if sortedIDs(mapped) != sortedIDs(prevIDs) {
+			return false
+		}
+		if entryI[field] == nil {
+			entryP[field] = nil
+		} else {
+			out := make([]any, 0, len(mapped))
+			for _, mv := range mapped {
+				out = append(out, float64(mv))
+			}
+			entryP[field] = out
+		}
+		return true
+	}
+	for gid := range c.changedGIDSet {
+		entryP, hasP := prevSD[gid].(map[string]any)
+		entryI, hasI := isoSD[gid].(map[string]any)
+		if !hasP && !hasI {
+			continue
+		}
+		if !hasP || !hasI {
+			return verdictFallbackManifestEntryMissing, nameMapped
+		}
+		if !setsEqualAny(entryP["Scripts"], entryI["Scripts"]) {
+			return verdictFallbackManifestScripts, nameMapped
+		}
+		if !remapItems("ComponentItems", entryP, entryI, 0) ||
+			!remapItems("EnumItems", entryP, entryI, 0) ||
+			!remapItems("EventItems", entryP, entryI, 1) {
+			return verdictFallbackManifestItemsChanged, nameMapped
+		}
+		ppiP, _ := entryP["PartialPropItems"].(map[string]any)
+		ppiI, _ := entryI["PartialPropItems"].(map[string]any)
+		if len(ppiI) > 0 || len(ppiP) > 0 {
+			mappedPPI := map[string]any{}
+			okAll := true
+			for kStr, vAny := range ppiI {
+				kID, err := strconv.ParseUint(kStr, 10, 64)
+				if err != nil {
+					okAll = false
+					break
+				}
+				mvKey, ok := remapTypeID(kID)
+				if !ok {
+					okAll = false
+					break
+				}
+				propIDs, ok := numList(vAny)
+				if !ok {
+					okAll = false
+					break
+				}
+				mappedProps := make([]uint64, 0, len(propIDs))
+				for _, pid := range propIDs {
+					nm, hasName := isoPropByID[pid]
+					ppid, hasPrev := prevPropNameToID[nm]
+					if prevPropAmbiguous || !hasName || !hasPrev {
+						okAll = false
+						break
+					}
+					mappedProps = append(mappedProps, ppid)
+				}
+				if !okAll {
+					break
+				}
+				prevProps, ok := numList(ppiP[u64s(mvKey)])
+				if !ok || sortedIDs(mappedProps) != sortedIDs(prevProps) {
+					okAll = false
+					break
+				}
+				out := make([]any, 0, len(mappedProps))
+				for _, x := range mappedProps {
+					out = append(out, float64(x))
+				}
+				mappedPPI[u64s(mvKey)] = out
+			}
+			if !okAll || len(mappedPPI) != len(ppiP) {
+				return verdictFallbackManifestItemsChanged, nameMapped
+			}
+			entryP["PartialPropItems"] = mappedPPI
+		}
+	}
+	if len(c.added) > 0 {
+		addedGidSet := map[string]bool{}
+		addedGids := map[string]string{}
+		for _, rel := range c.added {
+			pi := findBlobKind(c.isoCompiled, rel, false)
+			if pi == "" {
+				return verdictFallbackManifestEntryMissing, nameMapped
+			}
+			gid := filepath.Base(pi)
+			addedGidSet[gid] = true
+			addedGids[rel] = gid
+		}
+		contractGids := map[string]bool{}
+		if entries, err := os.ReadDir(c.prevCompiled); err == nil {
+			for _, e := range entries {
+				if strings.HasSuffix(e.Name(), extFCCB) {
+					contractGids[strings.TrimSuffix(e.Name(), extFCCB)] = true
+				}
+			}
+		}
+		for _, rel := range c.added {
+			gid := addedGids[rel]
+			entryI, hasI := isoSD[gid].(map[string]any)
+			if !hasI {
+				return verdictFallbackManifestEntryMissing, nameMapped
+			}
+			newEntry := map[string]any{}
+			for field, val := range entryI {
+				switch field {
+				case "Scripts":
+					if val == nil {
+						newEntry[field] = nil
+						continue
+					}
+					list, ok := val.([]any)
+					if !ok {
+						return verdictFallbackManifestShape, nameMapped
+					}
+					for _, s := range list {
+						sg, ok := s.(string)
+						if !ok {
+							return verdictFallbackManifestShape, nameMapped
+						}
+						if _, exists := g2pCopy[sg]; !exists && !addedGidSet[sg] && !contractGids[sg] {
+							return verdictFallbackManifestScripts, nameMapped
+						}
+					}
+					newEntry[field] = val
+				case "ComponentItems", "EnumItems":
+					if val == nil {
+						newEntry[field] = nil
+						continue
+					}
+					ids, ok := numList(val)
+					if !ok {
+						return verdictFallbackManifestShape, nameMapped
+					}
+					out := make([]any, 0, len(ids))
+					for _, id := range ids {
+						mv, ok := remapTypeID(id)
+						if !ok {
+							return verdictFallbackManifestItemsChanged, nameMapped
+						}
+						out = append(out, float64(mv))
+					}
+					newEntry[field] = out
+				case "EventItems":
+					if val == nil {
+						newEntry[field] = nil
+						continue
+					}
+					ids, ok := numList(val)
+					if !ok {
+						return verdictFallbackManifestShape, nameMapped
+					}
+					out := make([]any, 0, len(ids))
+					for _, id := range ids {
+						mv, ok := remapEventID(id)
+						if !ok {
+							return verdictFallbackManifestItemsChanged, nameMapped
+						}
+						out = append(out, float64(mv))
+					}
+					newEntry[field] = out
+				case "PartialPropItems":
+					ppiI, _ := val.(map[string]any)
+					mappedPPI := map[string]any{}
+					for kStr, vAny := range ppiI {
+						kID, err := strconv.ParseUint(kStr, 10, 64)
+						if err != nil {
+							return verdictFallbackManifestItemsChanged, nameMapped
+						}
+						mvKey, ok := remapTypeID(kID)
+						if !ok {
+							return verdictFallbackManifestItemsChanged, nameMapped
+						}
+						propIDs, ok := numList(vAny)
+						if !ok {
+							return verdictFallbackManifestShape, nameMapped
+						}
+						outProps := make([]any, 0, len(propIDs))
+						for _, pid := range propIDs {
+							nm, hasName := isoPropByID[pid]
+							ppid, hasPrev := prevPropNameToID[nm]
+							if prevPropAmbiguous || !hasName || !hasPrev {
+								return verdictFallbackManifestItemsChanged, nameMapped
+							}
+							outProps = append(outProps, float64(ppid))
+						}
+						mappedPPI[u64s(mvKey)] = outProps
+					}
+					newEntry[field] = mappedPPI
+				default:
+					return verdictFallbackManifestShape, nameMapped
+				}
+			}
+			prevSD[gid] = newEntry
+			g2pCopy[gid] = "./" + rel
+		}
+	}
+	mergedManifestBytes, err3 := json.Marshal(manifestCopy)
+	if err3 != nil {
+		return verdictFallbackManifestMarshal, nameMapped
+	}
+	if err3 := os.WriteFile(filepath.Join(c.mergedDir, scriptManifestName), mergedManifestBytes, 0o644); err3 != nil {
+		return verdictFallbackManifestWrite, nameMapped
+	}
+	return "", nameMapped
+}
