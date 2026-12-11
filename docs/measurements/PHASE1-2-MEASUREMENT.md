@@ -489,3 +489,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Expected: UI-save spawn = one full compile (~25s, logged gate-blocked/full-stored with symbolWasBad=true), next spawn HIT warm.
 - Residual (v2 candidate): finer RegHash over registration identity only (ids/names) so text/layout-only .ui edits can merge-serve instead of full compile.
 
+## 44. RegHash finer (registration-identity) + longer post-compile symbol wait - 1.0.12 (2026-12-11)
+
+- DigAPet UI saves kept full-compiling twice: 16:40:23 spawn full-nostore (1.0.10; post wait 15s expired at 16:44:19, symbol completed 16:44:20), 16:40:55 baseline-stored; new UI save 16:43:30 -> 16:44:19 full-nostore (1.0.11, waits exhausted).
+- REA evidence (docs/audits/reghash-finer.md): snapshot symbol (16:39 baseline) vs current symbol after two UI saves are IDENTICAL modulo session suffix (225505 bytes both) - text/layout edits do not change registrations. Old regFingerprint hashed full file contents, hence any UI byte change blocked HIT+merge by design.
+- 1.0.12: regIdentityHash projection (JSON structural keys + _tag type/resourceId + fileId/fileType/type/discriminator/version/_entityName tokens; footer stripped; parse failure -> full-content fallback) under reg2: prefix (one-time full compile to re-baseline, then text/layout edits HIT). Post-compile symbol wait 30s polling symbolBad.
+- Tests: TestRegIdentityFingerprint (text/layout same, fileId diff, added file diff, footer same, malformed tracks content) + TestSymbolBad + TestWaitGoodSymbol; go vet/test + sandbox stability pass.
+- Pending live check: DigAPet text edit -> expect HIT (first spawn may full-compile once for reg2 transition, stored with symbolWasBad as applicable); identity edit (luaScripts fileId) -> full compile by design.
+

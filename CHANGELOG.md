@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.12 (2026-12-11)
+
+- regFingerprint v2: hash registration identity only for .ui/.prefab/.scene/.fab JSON (tags, file refs, types, structural keys); text/layout edits keep fingerprint so HIT/merge survive UI tweaks. Parse failure falls back to full-content hash.
+- Post-compile symbol wait raised to 30s polling symbolBad directly.
+
 ## v1.0.11 (2026-12-11)
 
 - waitGoodSymbol: poll symbolBad itself (6s at entry, 15s after successful full compile) instead of mtime stability. UI-save spawns now store their snapshot on the first compile; next spawn HITs.

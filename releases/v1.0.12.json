@@ -1,0 +1,28 @@
+{
+  "version": "1.0.12",
+  "built_at": "2026-12-11T09:47:54.486711+00:00",
+  "artifacts": {
+    "fccompile_wrapper": {
+      "file": "fccompile-wrapper/fccompile_wrapper.exe",
+      "sha256": "89528c359e1f89db15934b2f734df11adadc82f1ca684f1addeeca043bf60665"
+    },
+    "app_asar_final12": {
+      "file": "asar-patches/out-spec2/app.final12.asar",
+      "sha256": "da7047006393539fc7036f52d11da18f9308d1de0fc445ec2a5778b0d81522e1"
+    }
+  },
+  "stock": {
+    "app_asar": {
+      "file": "app.asar.stock-d3105967",
+      "sha256": "d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc"
+    },
+    "fccompile_real": {
+      "file": "fccompile_external.real.exe",
+      "sha256": "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
+    }
+  },
+  "rollback": {
+    "wrapper_park": "fccompile_external_v111.exe",
+    "asar_stock_backup": "app.asar.stock-d3105967"
+  }
+}

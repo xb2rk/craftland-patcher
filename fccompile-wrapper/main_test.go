@@ -218,3 +218,43 @@ func TestWaitGoodSymbol(t *testing.T) {
 		t.Fatal("missing symbol must stay bad until timeout")
 	}
 }
+
+// TestRegIdentityFingerprint: text/layout-only UI edits keep the fingerprint;
+// identity edits (fileId) change it; malformed JSON falls back to content hash.
+func TestRegIdentityFingerprint(t *testing.T) {
+	mkProj := func(ui string) string {
+		dir := t.TempDir()
+		assets := filepath.Join(dir, "Assets")
+		if err := os.MkdirAll(assets, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(assets, "A.ui"), []byte(ui), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	base := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[10,20],"labelText":"hello","luaScripts":[{"fileId":"f1","fileType":"ugcscript"}]}}`
+	textEdit := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[99,1],"labelText":"changed","luaScripts":[{"fileId":"f1","fileType":"ugcscript"}]}}`
+	idEdit := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[10,20],"labelText":"hello","luaScripts":[{"fileId":"f2","fileType":"ugcscript"}]}}`
+	withFooter := base + string(byte(10)) + "//{FE:{}}"
+	f0 := regFingerprint(mkProj(base))
+	if regFingerprint(mkProj(textEdit)) != f0 {
+		t.Fatal("text/layout-only edit must keep reg fingerprint")
+	}
+	if regFingerprint(mkProj(withFooter)) != f0 {
+		t.Fatal("trailing footer must not change reg fingerprint")
+	}
+	if regFingerprint(mkProj(idEdit)) == f0 {
+		t.Fatal("fileId change must change reg fingerprint")
+	}
+	proj := mkProj(base)
+	if err := os.WriteFile(filepath.Join(proj, "Assets", "B.ui"), []byte(base), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if regFingerprint(proj) == f0 {
+		t.Fatal("added registrable file must change reg fingerprint")
+	}
+	if regFingerprint(mkProj("not json at all")) == regFingerprint(mkProj("not json at all!")) {
+		t.Fatal("malformed asset fallback must track content")
+	}
+}

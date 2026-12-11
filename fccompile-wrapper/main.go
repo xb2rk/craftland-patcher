@@ -310,12 +310,79 @@ func regFingerprint(cwd string) string {
 	sort.Strings(rels)
 	h := sha256.New()
 	for _, r := range rels {
-		fmt.Fprintf(h, "reg:%s:", r)
-		if hx, err := hashFileHex(filepath.Join(cwd, filepath.FromSlash(r))); err == nil {
-			fmt.Fprint(h, hx+"\n")
-		}
+		fmt.Fprintf(h, "reg2:%s:", r)
+		fmt.Fprint(h, regIdentityHash(filepath.Join(cwd, filepath.FromSlash(r)))+"\n")
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// regIdentityHash hashes only registration-identity content of a registrable
+// asset (.ui/.prefab/.scene/.fab JSON): structural keys, _tag type/resourceId,
+// fileId/fileType refs, type/discriminator/version strings, entity names.
+// Layout, text and property VALUES are excluded: UI text/layout edits do not
+// change registrations (verified: EditorGenSymbol.json identical modulo the
+// per-session suffix across text-only UI saves), and compiled script output
+// does not embed UI layout. Unparseable files fall back to the full-content
+// hash (pre-v2 behaviour), so unknown formats stay conservative.
+func regIdentityHash(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	txt := strings.TrimSpace(string(data))
+	if idx := strings.LastIndex(txt, "\n//"); idx >= 0 {
+		txt = strings.TrimSpace(txt[:idx])
+	}
+	var root interface{}
+	if json.Unmarshal([]byte(txt), &root) != nil {
+		hx, err2 := hashFileHex(path)
+		if err2 != nil {
+			return ""
+		}
+		return "raw:" + hx
+	}
+	var toks []string
+	var walk func(v interface{})
+	walk = func(v interface{}) {
+		switch t := v.(type) {
+		case map[string]interface{}:
+			keys := make([]string, 0, len(t))
+			for k := range t {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			toks = append(toks, "keys:"+strings.Join(keys, ","))
+			if tag, ok := t["_tag"].(map[string]interface{}); ok {
+				if tv, ok2 := tag["type"].(string); ok2 {
+					toks = append(toks, "tagtype:"+tv)
+				}
+				if rv, ok2 := tag["resourceId"].(string); ok2 {
+					toks = append(toks, "tagres:"+rv)
+				}
+			}
+			for _, k := range keys {
+				val := t[k]
+				switch k {
+				case "fileId", "fileType", "type", "discriminator", "version", "_entityName":
+					if sv, ok2 := val.(string); ok2 {
+						toks = append(toks, "id:"+k+"="+sv)
+					}
+				}
+				walk(val)
+			}
+		case []interface{}:
+			for _, e := range t {
+				walk(e)
+			}
+		}
+	}
+	walk(root)
+	sort.Strings(toks)
+	h := sha256.New()
+	for _, tok := range toks {
+		fmt.Fprint(h, tok+"\n")
+	}
+	return "id:" + hex.EncodeToString(h.Sum(nil))
 }
 
 // regGateOK reports whether serving prev-generation compiled output is safe
@@ -1126,7 +1193,7 @@ func run() int {
 		// missing/partial at entry (editor mid-regeneration at UI save) is
 		// complete now - re-evaluate so this compile can be stored as the
 		// new baseline instead of re-full-compiling on every following spawn.
-		if waitGoodSymbol(egenAbs, 15*time.Second) {
+		if waitGoodSymbol(egenAbs, 30*time.Second) {
 			bad = false
 		}
 	}
