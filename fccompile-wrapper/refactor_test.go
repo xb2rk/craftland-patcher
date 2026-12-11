@@ -336,3 +336,42 @@ func TestEgenFingerprintIgnoresSymbolFile(t *testing.T) {
 		t.Fatal("lib change did not alter fingerprint")
 	}
 }
+
+// TestRemapIDInBytes pins byte replacement for registration ID remapping.
+func TestRemapIDInBytes(t *testing.T) {
+	out, n := remapIDInBytes([]byte("xEDITOR_GEN_RESOURCE_REGISTERATION_IDaaaaay"), "EDITOR_GEN_RESOURCE_REGISTERATION_IDaaaaa", "EDITOR_GEN_RESOURCE_REGISTERATION_IDbbbbb")
+	if n != 1 || string(out) != "xEDITOR_GEN_RESOURCE_REGISTERATION_IDbbbbby" {
+		t.Fatalf("remap = %q n=%d", out, n)
+	}
+	if _, n2 := remapIDInBytes([]byte("nothing here"), "EDITOR_GEN_RESOURCE_REGISTERATION_IDaaaaa", "EDITOR_GEN_RESOURCE_REGISTERATION_IDbbbbb"); n2 != 0 {
+		t.Fatalf("unexpected replacements: %d", n2)
+	}
+}
+
+// TestRegistrationRemapPair covers equal, remappable and length-blocked pairs.
+func TestRegistrationRemapPair(t *testing.T) {
+	mk := func(id string) string {
+		dir := t.TempDir()
+		body := "{\"Graphs\":[{\"ID\":\"" + id + "\"}]}"
+		if err := os.WriteFile(filepath.Join(dir, "EditorGenSymbol.json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	const pfx = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
+	oldDir := mk(pfx + "aaaaa")
+	sameDir := mk(pfx + "aaaaa")
+	newDir := mk(pfx + "bbbbb")
+	shortDir := mk(pfx + "bbb")
+	if _, _, remap, blocked := registrationRemapPair(oldDir, sameDir); remap || blocked {
+		t.Fatal("equal IDs must neither remap nor block")
+	}
+	if _, _, remap, blocked := registrationRemapPair(oldDir, newDir); !remampSafe(remap, blocked) {
+		t.Fatal("equal-length differing IDs must be remappable")
+	}
+	if _, _, remap, blocked := registrationRemapPair(oldDir, shortDir); remap || !blocked {
+		t.Fatal("different-length IDs must be blocked")
+	}
+}
+
+func remampSafe(remap, blocked bool) bool { return remap && !blocked }

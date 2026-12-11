@@ -350,3 +350,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
   Them unit test TestEgenFingerprintIgnoresSymbolFile (doi symbol khong doi fingerprint; doi lib thi doi).
 - Sandbox: stability baseline/HIT/PASS dat tren binary phat hanh; live: wrapper 1.0.5 thay cho 1.0.4 (park fccompile_external_v104.exe).
 
+## 29. v1.0.6: registration suffix remap (2026-12-11)
+
+- Goc re: suffix dang ky duoc mint o editor JS (editorview/GD): EDITOR_GEN_RESOURCE_REGISTERATION_ID + Math.random().toString(36).substr(2,9),
+  khoi tao mot lan khi module load -> moi phien editor mot suffix khac. Compiler chi la cong cu nhan suffix tu editorGen.
+- Remap: khi snapshot va editorGen hien tai khac suffix nhung cung do dai, serve duoc remap chuoi ID trong blob + symbol
+  (HIT xuyen phien kem restore snapshot editorGen roi remap; merge remap ca output merged). Khac do dai -> fallback-registration-id-length (full compile).
+- Sandbox (remap_test.py, cac tien trinh rieng biet): B khong sua gi + doi suffix -> HIT 1,0s voi 187 cho remap trong 41 blob; C sua script + doi suffix -> PASS 3,7s, remappedFiles=187.
+- Live: wrapper 1.0.6 thay cho 1.0.5 (park fccompile_external_v105.exe); app.asar giu final4.
+

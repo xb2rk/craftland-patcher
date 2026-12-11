@@ -323,6 +323,80 @@ func regFingerprint(cwd string) string {
 // registrable-asset fingerprint must be unchanged since the snapshot.
 // Snapshots predating RegHash are treated as mismatched (one full compile
 // re-establishes the fingerprint).
+// registrationIDOf returns the full registration ID (prefix+suffix) from an
+// editorGen symbol file, or empty when absent.
+func registrationIDOf(egenDir string) string {
+	s := registrationSuffix(egenDir)
+	if s == "" {
+		return ""
+	}
+	return registrationIDPrefix + s
+}
+
+// registrationRemapPair compares snapshot vs current registration IDs.
+// remap is true when they differ but share length (byte-safe remap);
+// blocked is true when they differ with different lengths (must full-compile).
+// The suffix is minted per editor session (Math.random in editor JS), so
+// cross-session serving must remap it to the current session value.
+func registrationRemapPair(oldEgenDir, newEgenDir string) (string, string, bool, bool) {
+	oldID := registrationIDOf(oldEgenDir)
+	newID := registrationIDOf(newEgenDir)
+	if oldID == "" || newID == "" || oldID == newID {
+		return oldID, newID, false, false
+	}
+	if len(oldID) != len(newID) {
+		return oldID, newID, false, true
+	}
+	return oldID, newID, true, false
+}
+
+// registrationRemapBlocked reports whether a remap would be required but is length-unsafe.
+func registrationRemapBlocked(oldEgenDir, newEgenDir string) bool {
+	_, _, _, blocked := registrationRemapPair(oldEgenDir, newEgenDir)
+	return blocked
+}
+
+// regInputOK checks only the registrable-input fingerprint (RegHash), the
+// part of regGateOK that does not depend on the per-session suffix.
+func regInputOK(prevDir, cwd string) bool {
+	pm, ok := loadMeta(prevDir)
+	if !ok || pm.RegHash == "" {
+		return false
+	}
+	return pm.RegHash == regFingerprint(cwd)
+}
+
+// remapIDInBytes replaces all occurrences of oldID with newID in b.
+func remapIDInBytes(b []byte, oldID, newID string) ([]byte, int) {
+	n := bytes.Count(b, []byte(oldID))
+	if n == 0 {
+		return b, 0
+	}
+	return bytes.ReplaceAll(b, []byte(oldID), []byte(newID)), n
+}
+
+// remapIDInDir byte-replaces oldID with newID in every file under dir that
+// contains it; returns the total number of replacements.
+func remapIDInDir(dir, oldID, newID string) int {
+	total := 0
+	_ = filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return nil
+		}
+		data, err2 := os.ReadFile(p)
+		if err2 != nil {
+			return nil
+		}
+		if out, n := remapIDInBytes(data, oldID, newID); n > 0 {
+			if os.WriteFile(p, out, 0o644) == nil {
+				total += n
+			}
+		}
+		return nil
+	})
+	return total
+}
+
 func regGateOK(prevDir, egenAbs, cwd string) bool {
 	oldS := registrationSuffix(filepath.Join(prevDir, editorGenDirName))
 	newS := registrationSuffix(egenAbs)
@@ -881,8 +955,10 @@ func run() int {
 		gateReasons = append(gateReasons, "hit:symbol-bad")
 	case !compilerHashGateOK(hitMeta, realExe):
 		gateReasons = append(gateReasons, "hit:compiler-hash")
-	case !regGateOK(cacheDir, egenAbs, cwd):
+	case !regInputOK(cacheDir, cwd):
 		gateReasons = append(gateReasons, "hit:reggate")
+	case registrationRemapBlocked(filepath.Join(cacheDir, editorGenDirName), egenAbs):
+		gateReasons = append(gateReasons, "hit:regid-length")
 	default:
 		hitGateOK = true
 	}
@@ -898,20 +974,37 @@ func run() int {
 			if _, err := loadManifest(filepath.Join(snapCompiled, scriptManifestName)); err != nil {
 				gateReasons = append(gateReasons, "hit:manifest-load")
 			} else {
-				clearCompiledDir(outAbs)
-				if err := copyTreeDir(snapCompiled, outAbs); err != nil {
-					gateReasons = append(gateReasons, "hit:copy-failed")
-				} else if _, err2 := loadManifest(filepath.Join(outAbs, scriptManifestName)); err2 != nil {
-					gateReasons = append(gateReasons, "hit:copy-manifest-load")
-				} else {
-					if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStdoutName)); err3 == nil {
-						_, _ = os.Stdout.Write(b)
+				oldID, newID, doRemap, _ := registrationRemapPair(snapEgen, egenAbs)
+				remapOK := true
+				if doRemap {
+					if err := restoreEgen(snapEgen, egenAbs); err != nil {
+						gateReasons = append(gateReasons, "hit:egen-restore")
+						remapOK = false
+					} else {
+						remapIDInDir(egenAbs, oldID, newID)
 					}
-					if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStderrName)); err3 == nil {
-						_, _ = os.Stderr.Write(b)
+				}
+				if remapOK {
+					clearCompiledDir(outAbs)
+					if err := copyTreeDir(snapCompiled, outAbs); err != nil {
+						gateReasons = append(gateReasons, "hit:copy-failed")
+					} else {
+						if doRemap {
+							remapIDInDir(outAbs, oldID, newID)
+						}
+						if _, err2 := loadManifest(filepath.Join(outAbs, scriptManifestName)); err2 != nil {
+							gateReasons = append(gateReasons, "hit:copy-manifest-load")
+						} else {
+							if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStdoutName)); err3 == nil {
+								_, _ = os.Stdout.Write(b)
+							}
+							if b, err3 := os.ReadFile(filepath.Join(cacheDir, snapshotStderrName)); err3 == nil {
+								_, _ = os.Stderr.Write(b)
+							}
+							logShadow(cacheRoot, map[string]any{"verdict": verdictHit, "key": key[:12], "wrapper": wrapperVersion})
+							return hitMeta.Exit
+						}
 					}
-					logShadow(cacheRoot, map[string]any{"verdict": verdictHit, "key": key[:12], "wrapper": wrapperVersion})
-					return hitMeta.Exit
 				}
 			}
 		}
@@ -932,7 +1025,7 @@ func run() int {
 		fp := egenFingerprint(filepath.Join(prevDir, editorGenDirName))
 		if fp == "" || fp != egenFingerprint(egenAbs) {
 			gateReasons = append(gateReasons, "merge:egen-fingerprint")
-		} else if !regGateOK(prevDir, egenAbs, cwd) {
+		} else if !regInputOK(prevDir, cwd) {
 			gateReasons = append(gateReasons, "merge:reggate")
 		} else {
 			mergeEgenOK = true
@@ -961,6 +1054,11 @@ func run() int {
 			} else {
 				_, _ = os.Stdout.Write(isoOut)
 				_, _ = os.Stderr.Write(isoErr)
+				if ro, ok1 := detail["regIDOld"].(string); ok1 {
+					if rn, ok2 := detail["regIDNew"].(string); ok2 && ro != "" && rn != "" {
+						remapIDInDir(egenAbs, ro, rn)
+					}
+				}
 				meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: 0, RegHash: regFingerprint(cwd), CompilerHash: compilerHashOf(realExe)}
 				storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, isoOut, isoErr, normalizedContractHashes(cwd))
 				detail["verdict"] = verdict

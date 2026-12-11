@@ -444,7 +444,7 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 	for k, v := range detail {
 		detail2[k] = v
 	}
-	mDir, o3, e3, verdict3, _ := mergeFromIso(stubCompiled, isoManifestS, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, cacheRoot, outBuf, errBuf, detail2)
+	mDir, o3, e3, verdict3, _ := mergeFromIso(stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, cacheRoot, outBuf, errBuf, detail2)
 	if mDir == "" {
 		detail["stubAttemptVerdict"] = verdict3
 		if us, ok := detail2["unmappedSample"]; ok {

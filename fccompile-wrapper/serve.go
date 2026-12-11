@@ -393,7 +393,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	if !compilerHashOKForDir(prevDir, realExePath()) {
 		return "", nil, nil, verdictFallbackCompilerChanged, detail
 	}
-	if !regGateOK(prevDir, egenAbs, cwd) {
+	if !regInputOK(prevDir, cwd) {
 		return "", nil, nil, verdictFallbackRegistrationChanged, detail
 	}
 	if len(deleted) > 0 {
@@ -583,7 +583,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 			return "", nil, nil, verdictFallbackStringCollection, detail
 		}
 	}
-	return mergeFromIso(isoCompiled, isoManifest, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, cacheRoot, isoOut.Bytes(), isoErr.Bytes(), detail)
+	return mergeFromIso(isoCompiled, isoManifest, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, cacheRoot, isoOut.Bytes(), isoErr.Bytes(), detail)
 }
 
 // collectGraphSpaceIDs gathers generation-local ID values used by a graph
@@ -701,8 +701,12 @@ func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, 
 }
 
 // mergeFromIso is the core prev-space merge: paired walks, gates, ID remapping and manifest rewrite; any doubt returns a fallback verdict.
-func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any) {
+func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any) {
 	prevCompiled := filepath.Join(prevDir, compiledDirName)
+	oldRegID, newRegID, regRemap, regBlocked := registrationRemapPair(filepath.Join(prevDir, editorGenDirName), egenAbs)
+	if regBlocked {
+		return "", nil, nil, verdictFallbackRegistrationIDLength, detail
+	}
 	ts := time.Now().UnixNano()
 	mergedDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-merged-%d-%d", os.Getppid(), ts))
 	mapsI := genMaps(isoCompiled)
@@ -1399,5 +1403,11 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	detail["pairs"] = pairInfo
 	detail["componentNameMapped"] = nameMapped
 	detail["transformed"] = len(changed) + len(added)
+	if regRemap {
+		n := remapIDInDir(mergedDir, oldRegID, newRegID)
+		detail["regIDOld"] = oldRegID
+		detail["regIDNew"] = newRegID
+		detail["regIDRemappedFiles"] = n
+	}
 	return mergedDir, isoOut, isoErr, verdictPass, detail
 }

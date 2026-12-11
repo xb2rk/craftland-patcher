@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.6 (2026-12-11)
+
+- Registration ID suffix remap (per-session random mint in editor JS): cross-session HIT and merge now serve correctly after editor restart.
+- Length-mismatched suffix falls back to full compile (fallback-registration-id-length).
+
 ## v1.0.5 (2026-12-11)
 
 - egenFingerprint hashes only .fcc streams (symbol form differs editor- vs compiler-written); suffix gate unchanged.
