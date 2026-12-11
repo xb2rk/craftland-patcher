@@ -221,3 +221,4 @@ Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement
 - cache-server.spec.json: background.js: RAM cache __cc TTL 60s + immutable header; exclude /ld/ /cache/ /temp/ /packages/ from RAM, /atlas/ from immutable
 - server-tuning.spec.json: Cache-server keep-alive timeouts (avoid connection churn between bursts)
 - pvr-parallel.spec.json (moved 2026-12-11 evening): parallel per-platform PVR crunch races on the shared H0 encoder, corrupting atlas PVR output (GIF atlas renders white in game). Removed from active builds; see measurement section 53.
+- gif-png-material.spec.json (added 2026-12-11 evening): editor GIF material loads PNG instead of PVR (LoadImage cannot decode PVR; UI-apply rendered white). See measurement section 54.
