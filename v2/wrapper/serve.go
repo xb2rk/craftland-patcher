@@ -58,7 +58,8 @@ type ServeResult struct {
 }
 
 // serveHit executes a HIT serve for a GateInput whose pure gates have
-// already passed. stdout/stderr receive the snapshot's captured
+// already passed (and re-checks the snapshot symbol itself: bad
+// snapshots are never served, 1.0.20). stdout/stderr receive the snapshot's captured
 // streams (nil means os.Stdout/os.Stderr).
 func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	if stdout == nil {
@@ -69,6 +70,13 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	}
 	oldID, newID, doRemap, _ := in.remapPair()
 	res := ServeResult{DoRemap: doRemap, OldID: oldID, NewID: newID}
+	// Defense in depth (1.0.20): a snapshot whose stored symbol is
+	// bad is never served, even if a caller bypassed the HIT gates.
+	// runCanonical already blocks this at hit:symbol-bad-snapshot.
+	if in.SnapEgen != "" && symbolBad(in.SnapEgen) {
+		res.Reasons = append(res.Reasons, "hit:symbol-bad-snapshot")
+		return res
+	}
 	remapFiles := 0
 	if doRemap {
 		if err := restoreEgen(in.SnapEgen, in.EgenAbs); err != nil {

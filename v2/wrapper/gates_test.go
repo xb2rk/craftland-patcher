@@ -216,18 +216,27 @@ func badSymbolJSON() string {
 	return `{"NameSpace":{"Name":"NS"},"FileSpaces":[],"x":{"Name":"EResThings","Items":[{"Name":"a","Value":""}]}}`
 }
 
-func TestHitGateSnapshotBadAllowance(t *testing.T) {
+func TestHitGateSnapshotBadAlwaysBlocks(t *testing.T) {
 	f := baseHitFixture(t)
-	// Snapshot symbol is bad, but meta was stored flagged bad, the
+	// Snapshot symbol is bad, meta was stored flagged bad, the
 	// current symbol is good, generations match (.fcc unchanged --
 	// the symbol file is not part of egenFingerprint), no remap:
-	// v1 allows the HIT serve (snapSymbolServeOK).
+	// every condition of the pre-1.0.20 allowance holds, yet the HIT
+	// must still block at hit:symbol-bad-snapshot (v1.0.20 safety
+	// revert, measurement section 52: bad snapshots are never served).
 	writeTestFile(t, filepath.Join(f.snapEgen, editorGenSymbolName), badSymbolJSON())
 	in := f.gateInput()
 	in.Meta.SymbolBad = true
 	results := hitGates(in)
-	if !hitDecisionPass(results) {
-		t.Fatalf("bad-snapshot allowance must pass all gates, got %+v", results)
+	if hitDecisionPass(results) {
+		t.Fatalf("bad snapshot must never pass HIT gates, got %+v", results)
+	}
+	last := results[len(results)-1]
+	if last.Name != "hit.symbol-bad-snapshot" || last.Pass || last.Reason != "hit:symbol-bad-snapshot" {
+		t.Fatalf("last gate = %+v, want failing hit.symbol-bad-snapshot", last)
+	}
+	if len(results) != 7 {
+		t.Fatalf("pipeline must stop at symbol-bad-snapshot: n=%d (%+v)", len(results), results)
 	}
 }
 
@@ -260,6 +269,8 @@ func TestSymbolBad(t *testing.T) {
 	}
 }
 
+// Since 1.0.20 only snapBad matters: good snapshots always serve,
+// bad snapshots never do, whatever the other inputs are.
 func TestSnapSymbolServeOKTable(t *testing.T) {
 	cases := []struct {
 		snapBad, metaBad, curBad, sameGen, wouldRemap bool
@@ -267,7 +278,7 @@ func TestSnapSymbolServeOKTable(t *testing.T) {
 	}{
 		{false, false, false, false, false, true}, // good snapshot always ok
 		{false, true, true, false, true, true},
-		{true, true, false, true, false, true}, // the allowance
+		{true, true, false, true, false, false}, // ex-allowance combo: blocks since 1.0.20
 		{true, false, false, true, false, false},
 		{true, true, true, true, false, false},
 		{true, true, false, false, false, false},

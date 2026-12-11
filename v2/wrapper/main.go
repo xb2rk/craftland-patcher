@@ -16,15 +16,21 @@ import (
 //   - shadow: compute fingerprint + lock + HIT gates, append one
 //     shadow-v2.jsonl decision line (would-take verdict + phased
 //     hashMs/lockMs/gateMs/serveMs), then always delegateDirect.
-//     Never serves, never stores, never writes shadow-log.jsonl.
+//     Never serves, never stores; canonical decisions write no
+//     shadow-log.jsonl (delegate-shaped spawns are the exception
+//     below: they emit a v1-shaped delegate-direct line there).
 //   - serve: execute the v2 decision -- HIT serve when gates pass,
 //     else full compile (captured) + atomic snapshot store. Merge-
 //     serve (v1 PASS path) is NOT ported: gate failures fall straight
 //     through to full compile here.
 //
 // Delegate-shaped argument lists (discover: -h/-ver/-agent/.../missing
-// required flags) always delegateDirect in every mode, with no
-// shadow-v2 record, mirroring v1's no-shadow-record delegate rule.
+// required flags) always delegateDirect in every mode. In shadow
+// mode they also emit a delegate-direct record (verdict
+// delegate-direct, joined args truncated to 240 bytes, v1
+// convention) to shadow-v2.jsonl and, v1-shaped, to shadow-log.jsonl
+// -- delegate spawns previously vanished from both trails, which is
+// how the silent 17:39:14 spawn in measurement section 52 hid.
 // A missing real compiler exits 3 before any delegation, as in v1.
 
 func main() { os.Exit(run()) }
@@ -37,12 +43,37 @@ func run() int {
 	}
 	mode := wrapperMode()
 	if mode == "" {
-		return delegateDirect(inv.RealExe, inv.Args, inv.Cwd)
+		return delegateForMode(inv, mode, defaultRunner())
 	}
 	if inv.Delegate {
-		return delegateDirect(inv.RealExe, inv.Args, inv.Cwd)
+		return delegateForMode(inv, mode, defaultRunner())
 	}
 	return runCanonical(inv, mode, defaultRunner(), os.Stdout, os.Stderr)
+}
+
+// delegateForMode delegates to the real compiler attached to stdio.
+// In shadow mode only, it first records a delegate-direct shadow
+// record: verdict delegate-direct with the joined args truncated to
+// 240 bytes (v1 main.go delegate path). The record goes to
+// shadow-v2.jsonl (ShadowV2Record.Args, Path pre-gate, Exit -1: the
+// delegate exit code is decided by the real compiler, not v2) and
+// to shadow-log.jsonl in v1 shape ({verdict, wrapper, args, ts} via
+// observer.Emit) for like-for-like parity with v1's delegate line.
+// Off/serve delegate spawns are not recorded (off writes nothing;
+// serve-mode delegate-direct parity with v1 remains a known gap,
+// see README). Logging errors are swallowed inside the observers:
+// recording must never break or delay the delegate path beyond the
+// write itself.
+func delegateForMode(inv Invocation, mode string, r Runner) int {
+	if mode == modeShadow {
+		joined := truncateStr(strings.Join(inv.Args, " "), delegateArgsMaxLen)
+		logShadowV2(inv.CacheRoot, ShadowV2Record{
+			Mode: mode, Verdict: verdictDelegateDirect, WouldVerdict: verdictDelegateDirect,
+			Path: "pre-gate", Exit: -1, Args: joined,
+		})
+		observer{CacheRoot: inv.CacheRoot}.Emit(verdictDelegateDirect, map[string]any{"args": joined})
+	}
+	return r.Direct(inv.RealExe, inv.Args, inv.Cwd)
 }
 
 // runCanonical is the canonical-invocation orchestrator shared by
@@ -175,19 +206,28 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	t0 := time.Now()
 	wasBad := bad
 	code, outBuf, errBuf := fullCompileWithRunner(r, inv.RealExe, inv.Args, inv.Cwd, inv.EgenAbs)
-	if code == 0 && bad {
-		// Short recheck only (v1): the editor rewrites the symbol
-		// file after our exit, so long waits cannot succeed. If
-		// still bad, store anyway flagged SymbolBad; a later spawn
-		// can HIT-serve once its symbol is good and the generation
-		// matches (snapSymbolServeOK).
-		if waitGoodSymbol(inv.EgenAbs, postCompileSymbolRecheck) {
-			bad = false
+	if code == 0 {
+		// 1.0.20 store guard: store only when the symbol is good
+		// after the post-compile recheck. The recheck is the short
+		// 2s poll (the editor rewrites EditorGenSymbol.json after our
+		// exit, so long waits cannot succeed): a transiently bad
+		// symbol that completes within it still stores. V1 rechecks
+		// only when the symbol was bad at entry; v2 also re-reads
+		// symbolBad here so a symbol that turned bad during compile
+		// blocks the store too -- snapshots with bad symbols are
+		// NEVER stored (measurement section 52). Still bad after the
+		// recheck -> no store, full-nostore/bad-symbol below, and the
+		// next spawn full-compiles again (correct HUD).
+		if bad || symbolBad(inv.EgenAbs) {
+			bad = true
+			if waitGoodSymbol(inv.EgenAbs, postCompileSymbolRecheck) {
+				bad = false
+			}
 		}
 	}
 	var verdict string
 	fields := map[string]any{"key": key12(key)}
-	if code == 0 {
+	if code == 0 && !bad {
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 			Time: time.Now().Format(time.RFC3339), Exit: code,
@@ -198,16 +238,14 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		// input; merge-serve is not ported in the skeleton. A v1
 		// binary reading this snapshot simply fails its contract
 		// gate and full-compiles -- safe, never wrong.
+		// SymbolBad is false here by construction (the !bad guard
+		// above); the field is written for v1 meta layout compatibility.
 		storeSnapshot(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, nil)
 		fullSec := round1(time.Since(t0).Seconds())
 		switch {
-		case bad:
-			verdict = verdictFullStored
-			fields["fullSec"] = fullSec
-			fields["symbolWasBad"] = wasBad
-			fields["symbolBadAtStore"] = true
 		case !hasPrev:
 			verdict = verdictBaselineStored
+			fields["fullSec"] = fullSec
 			fields["symbolWasBad"] = wasBad
 		case len(decision.Reasons) > 0:
 			verdict = verdictGateBlocked
@@ -219,6 +257,8 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			fields["symbolWasBad"] = wasBad
 		}
 	} else {
+		// No store: compile failed, or the symbol is still bad after
+		// the recheck (v1 reason precedence: bad-symbol wins).
 		verdict = verdictFullNoStore
 		reason := "exit-code"
 		if bad {

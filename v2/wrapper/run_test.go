@@ -19,6 +19,9 @@ type fakeRunner struct {
 	captureCalls int
 	directCode   int
 	captureCode  int
+	// captureHook, when set, runs inside Capture (same goroutine) so
+	// tests can mutate the live editorGen mid-compile.
+	captureHook func()
 }
 
 func (f *fakeRunner) Direct(realExe string, args []string, cwd string) int {
@@ -28,6 +31,9 @@ func (f *fakeRunner) Direct(realExe string, args []string, cwd string) int {
 
 func (f *fakeRunner) Capture(realExe string, args []string, cwd string) (int, []byte, []byte) {
 	f.captureCalls++
+	if f.captureHook != nil {
+		f.captureHook()
+	}
 	return f.captureCode, []byte("capture-stdout"), []byte("capture-stderr")
 }
 
@@ -262,5 +268,152 @@ func TestRunShadowGateFailWouldVerdict(t *testing.T) {
 	reasons, _ := recs[0]["reasons"].([]any)
 	if len(reasons) != 1 || reasons[0] != "hit:no-snapshot-for-key" {
 		t.Fatalf("reasons = %v", reasons)
+	}
+}
+
+// --- 1.0.20 bad-symbol store guard + delegate-direct record ---
+
+func assertFullNoStoreBadSymbol(t *testing.T, f runFixture) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(f.inv.CacheRoot, f.key)); !os.IsNotExist(err) {
+		t.Fatalf("bad-symbol full compile must NOT store a snapshot (stat err=%v)", err)
+	}
+	recs := readJSONLines(t, filepath.Join(f.inv.CacheRoot, shadowV2LogName))
+	if len(recs) != 1 || recs[0]["verdict"] != verdictFullNoStore {
+		t.Fatalf("shadow-v2 = %v, want one full-nostore", recs)
+	}
+	if recs[0]["path"] != "full" || recs[0]["exit"] != float64(0) {
+		t.Fatalf("shadow-v2 path/exit = %v/%v, want full/0", recs[0]["path"], recs[0]["exit"])
+	}
+	v1 := readJSONLines(t, filepath.Join(f.inv.CacheRoot, shadowLogName))
+	found := false
+	for _, r := range v1 {
+		if r["verdict"] == verdictFullNoStore {
+			found = true
+			if r["reason"] != "bad-symbol" {
+				t.Fatalf("full-nostore reason = %v, want bad-symbol", r["reason"])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("v1 trail must carry full-nostore/bad-symbol: %v", v1)
+	}
+}
+
+func TestRunServeFullBadSymbolNoStore(t *testing.T) {
+	f := baseRunFixture(t, false)
+	// Symbol already bad at entry and still bad after compile:
+	// no store, full-nostore/bad-symbol (1.0.20).
+	writeTestFile(t, filepath.Join(f.inv.EgenAbs, editorGenSymbolName), badSymbolJSON())
+	fr := &fakeRunner{captureCode: 0}
+	var out, errb bytes.Buffer
+	code := runCanonical(f.inv, modeServe, fr, &out, &errb)
+	if code != 0 || fr.captureCalls != 1 {
+		t.Fatalf("code=%d calls=%+v, want one successful full compile", code, fr)
+	}
+	assertFullNoStoreBadSymbol(t, f)
+}
+
+func TestRunServeFullSymbolTurnsBadDuringCompileNoStore(t *testing.T) {
+	f := baseRunFixture(t, false)
+	// Symbol good at entry, bad by the time the compile finishes:
+	// the post-compile re-read must still block the store.
+	fr := &fakeRunner{captureCode: 0, captureHook: func() {
+		writeTestFile(t, filepath.Join(f.inv.EgenAbs, editorGenSymbolName), badSymbolJSON())
+	}}
+	var out, errb bytes.Buffer
+	code := runCanonical(f.inv, modeServe, fr, &out, &errb)
+	if code != 0 || fr.captureCalls != 1 {
+		t.Fatalf("code=%d calls=%+v", code, fr)
+	}
+	assertFullNoStoreBadSymbol(t, f)
+}
+
+func TestRunServeFullBadSymbolRecoversOnRecheckStores(t *testing.T) {
+	f := baseRunFixture(t, false)
+	// Bad at entry, good again by post-compile recheck: store
+	// proceeds (baseline, symbolWasBad=true in the v1 trail).
+	writeTestFile(t, filepath.Join(f.inv.EgenAbs, editorGenSymbolName), badSymbolJSON())
+	fr := &fakeRunner{captureCode: 0, captureHook: func() {
+		makeGoodEgen(t, f.inv.EgenAbs, "AAA111")
+	}}
+	var out, errb bytes.Buffer
+	code := runCanonical(f.inv, modeServe, fr, &out, &errb)
+	if code != 0 || fr.captureCalls != 1 {
+		t.Fatalf("code=%d calls=%+v", code, fr)
+	}
+	meta, ok := loadMeta(filepath.Join(f.inv.CacheRoot, f.key))
+	if !ok || meta.SymbolBad {
+		t.Fatalf("recovered symbol must store a good snapshot: meta=%+v ok=%v", meta, ok)
+	}
+	recs := readJSONLines(t, filepath.Join(f.inv.CacheRoot, shadowV2LogName))
+	if len(recs) != 1 || recs[0]["verdict"] != verdictBaselineStored {
+		t.Fatalf("shadow-v2 = %v, want baseline-stored", recs)
+	}
+	v1 := readJSONLines(t, filepath.Join(f.inv.CacheRoot, shadowLogName))
+	found := false
+	for _, r := range v1 {
+		if r["verdict"] == verdictBaselineStored {
+			found = true
+			if r["symbolWasBad"] != true {
+				t.Fatalf("baseline symbolWasBad = %v, want true", r["symbolWasBad"])
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("v1 trail must carry baseline-stored: %v", v1)
+	}
+}
+
+func TestDelegateForModeShadowRecord(t *testing.T) {
+	mkDelegateInv := func(t *testing.T) Invocation {
+		t.Helper()
+		exeDir := t.TempDir()
+		writeTestFile(t, filepath.Join(exeDir, realExePrimaryName), "fake-compiler-binary")
+		inv := discover([]string{"-h", strings.Repeat("x", 300)}, t.TempDir(), exeDir)
+		if !inv.Delegate || !inv.RealExeFound {
+			t.Fatalf("fixture invocation bad: delegate=%v found=%v", inv.Delegate, inv.RealExeFound)
+		}
+		inv.CacheRoot = t.TempDir()
+		return inv
+	}
+	joined := truncateStr(strings.Join([]string{"-h", strings.Repeat("x", 300)}, " "), delegateArgsMaxLen)
+	if len(joined) != 240 {
+		t.Fatalf("joined test args len = %d, want 240", len(joined))
+	}
+	// Shadow mode: delegate-direct record in both trails.
+	inv := mkDelegateInv(t)
+	fr := &fakeRunner{directCode: 4}
+	code := delegateForMode(inv, modeShadow, fr)
+	if code != 4 || fr.directCalls != 1 {
+		t.Fatalf("code=%d calls=%+v", code, fr)
+	}
+	recs := readJSONLines(t, filepath.Join(inv.CacheRoot, shadowV2LogName))
+	if len(recs) != 1 || recs[0]["verdict"] != verdictDelegateDirect {
+		t.Fatalf("shadow-v2 = %v, want one delegate-direct", recs)
+	}
+	if recs[0]["mode"] != modeShadow || recs[0]["path"] != "pre-gate" || recs[0]["exit"] != float64(-1) {
+		t.Fatalf("shadow-v2 mode/path/exit = %v/%v/%v", recs[0]["mode"], recs[0]["path"], recs[0]["exit"])
+	}
+	if recs[0]["args"] != joined {
+		t.Fatalf("shadow-v2 args = %q, want the 240-byte truncation", recs[0]["args"])
+	}
+	v1 := readJSONLines(t, filepath.Join(inv.CacheRoot, shadowLogName))
+	if len(v1) != 1 || v1[0]["verdict"] != verdictDelegateDirect || v1[0]["args"] != joined {
+		t.Fatalf("shadow-log = %v, want one v1-shaped delegate-direct", v1)
+	}
+	// Serve/off delegate spawns write no record (documented gap vs v1).
+	for _, mode := range []string{modeServe, ""} {
+		inv2 := mkDelegateInv(t)
+		fr2 := &fakeRunner{directCode: 6}
+		if c := delegateForMode(inv2, mode, fr2); c != 6 || fr2.directCalls != 1 {
+			t.Fatalf("mode %q: code=%d calls=%+v", mode, c, fr2)
+		}
+		if _, err := os.Stat(filepath.Join(inv2.CacheRoot, shadowV2LogName)); !os.IsNotExist(err) {
+			t.Fatalf("mode %q must not write shadow-v2", mode)
+		}
+		if _, err := os.Stat(filepath.Join(inv2.CacheRoot, shadowLogName)); !os.IsNotExist(err) {
+			t.Fatalf("mode %q must not write shadow-log", mode)
+		}
 	}
 }

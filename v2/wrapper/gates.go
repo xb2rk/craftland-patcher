@@ -220,15 +220,24 @@ func symbolBad(egenAbs string) bool {
 	return bad
 }
 
-// snapSymbolServeOK reports whether a snapshot stored with a bad
-// symbol may still serve a HIT: only same-session (no remap restore),
-// current symbol good, and the .fcc generation fingerprint matches
-// the snapshot's.
+// snapSymbolServeOK reports whether a snapshot may be HIT-served
+// with respect to its symbol. Since the v1.0.20 safety revert
+// (measurement section 52) there is NO allowance: a snapshot whose
+// stored editorGen symbol is bad is never HIT-served, even when it
+// was stored flagged bad, the current symbol is good, the .fcc
+// generation matches and no remap is needed -- serving graphs
+// compiled from an incomplete registration generation leaves HUD
+// assets unregistered at runtime. So this returns !snapBad
+// regardless of the other inputs. The extra parameters are retained
+// for call-site/table compatibility and are deliberately ignored;
+// remove them together with the call site when the gate table is
+// next reshaped.
 func snapSymbolServeOK(snapBad, metaBad, curBad, sameGen, wouldRemap bool) bool {
-	if !snapBad {
-		return true
-	}
-	return metaBad && !curBad && sameGen && !wouldRemap
+	_ = metaBad
+	_ = curBad
+	_ = sameGen
+	_ = wouldRemap
+	return !snapBad
 }
 
 // waitGoodSymbol polls symbolBad until the symbol file is present and
@@ -320,6 +329,7 @@ var hitGateDefs = []gateDef{
 		_, _, _, blocked := in.remapPair()
 		return !blocked
 	}},
+	// 1.0.20: bad snapshot always blocks (no allowance); see snapSymbolServeOK.
 	{"hit.symbol-bad-snapshot", "hit:symbol-bad-snapshot", func(in *GateInput) bool {
 		_, _, doRemap, _ := in.remapPair()
 		return snapSymbolServeOK(in.snapBadNow(), in.Meta.SymbolBad, in.Bad, in.sameGenNow(), doRemap)

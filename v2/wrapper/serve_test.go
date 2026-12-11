@@ -119,6 +119,25 @@ func TestServeHitCopyFailedReason(t *testing.T) {
 	}
 }
 
+func TestServeHitBadSnapshotNeverServed(t *testing.T) {
+	f := baseServeFixture(t, "AAA111", "AAA111")
+	// Snapshot symbol bad: serveHit must refuse even when called
+	// directly (gates bypassed), with the exact v1 reason, and must
+	// not copy anything out.
+	writeTestFile(t, filepath.Join(f.cacheDir, editorGenDirName, editorGenSymbolName), badSymbolJSON())
+	var out, errb bytes.Buffer
+	res := serveHitDirs(f.cacheDir, f.outAbs, f.egenAbs, f.meta, &out, &errb)
+	if res.Served {
+		t.Fatal("bad snapshot must never be served")
+	}
+	if len(res.Reasons) != 1 || res.Reasons[0] != "hit:symbol-bad-snapshot" {
+		t.Fatalf("reasons = %v, want [hit:symbol-bad-snapshot]", res.Reasons)
+	}
+	if _, err := os.Stat(filepath.Join(f.outAbs, "blob.txt")); !os.IsNotExist(err) {
+		t.Fatalf("bad snapshot blob must not be copied out (stat err=%v)", err)
+	}
+}
+
 func TestServeHitCopyManifestLoadReason(t *testing.T) {
 	f := baseServeFixture(t, "AAA111", "AAA111")
 	// Snapshot compiled tree exists (copy succeeds) but carries no

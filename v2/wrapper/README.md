@@ -15,13 +15,16 @@ the content-addressed blob store are **not ported yet** (see
 | Value | Behaviour |
 |---|---|
 | unset / anything else (**default**) | Safe off: `delegateDirect` to the real compiler for every invocation. Writes nothing. Exit code is the real compiler's. |
-| `shadow` | Computes fingerprint + lock + HIT gates, appends one decision line to `<cacheRoot>/shadow-v2.jsonl` (verdict it *would* take, gate trace, `hashMs`/`lockMs`/`gateMs`/`serveMs`), then always `delegateDirect`. Never serves, never stores, never writes `shadow-log.jsonl`. |
-| `serve` | Executes the v2 decision: HIT serve when all HIT gates pass, otherwise full compile (captured) + atomic snapshot store. Writes both `shadow-v2.jsonl` (decision) and `shadow-log.jsonl` (v1-shaped verdict trail). **No merge path** — gate failures go straight to full compile. |
+| `shadow` | Computes fingerprint + lock + HIT gates, appends one decision line to `<cacheRoot>/shadow-v2.jsonl` (verdict it *would* take, gate trace, `hashMs`/`lockMs`/`gateMs`/`serveMs`), then always `delegateDirect`. Never serves, never stores; canonical decisions write no `shadow-log.jsonl` (delegate-shaped spawns excepted, see below). |
+| `serve` | Executes the v2 decision: HIT serve when all HIT gates pass, otherwise full compile (captured) + atomic snapshot store — but only when the symbol is good after the post-compile 2s recheck (1.0.20); still bad means no store, `full-nostore`/`bad-symbol`. Writes both `shadow-v2.jsonl` (decision) and `shadow-log.jsonl` (v1-shaped verdict trail). **No merge path** — gate failures go straight to full compile. |
 
 Delegate-shaped argument lists (`-h`, `-ver`, `-agent`, `-session`,
 `-elog`, missing flag values, unknown flags, positionals, missing
-`-i/-o/-e/-s`) delegate directly in **every** mode with no shadow
-record, exactly like v1. A missing real compiler
+`-i/-o/-e/-s`) delegate directly in **every** mode. In `shadow` mode
+they emit a `delegate-direct` record (joined args truncated to 240
+bytes, v1 convention) to both `shadow-v2.jsonl` and, v1-shaped,
+`shadow-log.jsonl`; in `serve`/off mode they write no record (a
+known gap vs v1, which logs delegate-direct in all modes). A missing real compiler
 (`fccompile_external.real.exe`, fallback `fccompile.exe`, beside the
 wrapper exe) prints an error and exits `3` before anything else, as
 in v1.
@@ -38,7 +41,7 @@ gates.Decide → serve/runner/store → observe.
 | `discover.go` | Args parsing with the delegate/value/bool flag behaviour as a **data table** (`flagSpecs`); single real-exe resolver; cache-root resolution (`FCC_CACHE_DIR` abs → `UserCacheDir/craftland-fccompile-cache` → `<exeDir>/.fc-cache`) | `run()` arg parsing + `realExePath` (serve.go) — the two resolvers are merged into `resolveRealExe` |
 | `fingerprint.go` | Pure hashing: `hashFileHex`, `compilerHashOf` (in-process cache), `computeKey`, `egenFingerprint` (`.fcc` only), registration suffix/pair, `normalizeSymbolBytes`, symbol skeleton hash, `regFingerprint` (registrable path-set + symbol skeleton), `remapIDInBytes` | main.go, byte-for-byte (keys and RegHash interoperate with v1 snapshots) |
 | `fpindex.go` | Incremental index `<cacheRoot>/fpindex/<sha256(cwd)[:8]>.json`: rel → `{size, mtimeNs, sha256}` + checksum; stat-walk → index hits reused, misses hashed by a worker pool (`min(8, NumCPU)`); missing/corrupt/version/cwd/checksum mismatch discards the whole index and full-rehashes; atomic tmp+rename save | **New.** Replaces v1's re-hash-everything `fileHashes` (kept here too, parallel, same map output) |
-| `gates.go` | HIT pipeline as ordered data (`hitGateDefs`) returning `[]GateResult{Name, Pass, Reason}`; stops at first failure (v1 switch semantics). Implements `compilerHash`, `regInput`, `symbolBad`, `egenFingerprint`, `snapSymbolServeOK`, `waitGoodSymbol`, manifest load. Memoizes reg/egen fingerprints + remap pair once per spawn | main.go HIT switch + `compilerHashGateOK`/`regInputOK`/`snapSymbolServeOK` helpers |
+| `gates.go` | HIT pipeline as ordered data (`hitGateDefs`) returning `[]GateResult{Name, Pass, Reason}`; stops at first failure (v1 switch semantics). Implements `compilerHash`, `regInput`, `symbolBad`, `egenFingerprint`, `snapSymbolServeOK` (1.0.20: no allowance — a bad snapshot always blocks HIT with `hit:symbol-bad-snapshot`), `waitGoodSymbol`, manifest load. Memoizes reg/egen fingerprints + remap pair once per spawn | main.go HIT switch + `compilerHashGateOK`/`regInputOK`/`snapSymbolServeOK` helpers |
 | `lock.go` | Per-project lock `<cacheRoot>/locks/<sha256(cwd)[:8]>.lock`, `O_EXCL` create, stale reclaim after 60s, 240s wait | main.go `acquireCacheLock` — **simplified: no heartbeat goroutine yet** (`lockHeartbeatInterval` constant + TODO kept; see limitations) |
 | `store.go` | Snapshot store, v1 layout (`compiled/`, `editorGen/`, `meta.json` incl. `SymbolBad`, `hashes.json`, `stdout.bin`/`stderr.bin`, optional `contracts-normalized.json`); atomic commit via unique stage dir → park old → rename → drop old, one 500ms retry | main.go `storeSnapshot` — stage name is now unique per process (v1's fixed `.stage`); **no prune sweep** (v1's global prune could delete another project's in-flight stage — design §0.9/§5.4) |
 | `serve.go` | HIT execution only: restore snapshot editorGen + byte-remap registration IDs in egen and output when lengths are equal, clear+copy compiled out, verify manifest, replay captured stdout/stderr; v1 reasons `hit:egen-restore` / `hit:copy-failed` / `hit:copy-manifest-load` | main.go HIT tail + `remapIDInDir` |
@@ -46,7 +49,7 @@ gates.Decide → serve/runner/store → observe.
 | `observe.go` | `FCC_WRAPPER_DEBUG` logf; v1-shaped `shadow-log.jsonl` via `observer` (serve mode); new `shadow-v2.jsonl` records (`appendShadowV2`) | main.go `logShadow` + globals `runStartTime`/`lockWaitMs` become explicit `observer` state |
 | `verdict.go` / `config.go` | Verdict strings and env/file/timeout constants **verbatim from v1** (external contract — do not rename values) | unchanged |
 | `main.go` | `run()` orchestration + mode dispatch | the ~270-line v1 `run()` shrinks to orchestration |
-| `*_test.go` | Table tests for discover, gates (order, first-failure reasons, snapshot-bad allowance), fingerprint/index (hit/miss/corrupt-fallback), normalize, locks (name uniqueness/format, timeout, stale reclaim), HIT serve with fake dirs (incl. equal-length remap), store round-trip, and shadow/serve integration with a fake runner | — |
+| `*_test.go` | Table tests for discover, gates (order, first-failure reasons, snapshot-bad always blocks), fingerprint/index (hit/miss/corrupt-fallback), normalize, locks (name uniqueness/format, timeout, stale reclaim), HIT serve with fake dirs (incl. equal-length remap), store round-trip, and shadow/serve integration with a fake runner | — |
 
 Frozen contracts kept byte-identical to v1: all verdict strings
 (`verdict.go`), all `hit:*` gate reasons, `computeKey` inputs,

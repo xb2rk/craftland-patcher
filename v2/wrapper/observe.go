@@ -35,6 +35,20 @@ func round1(f float64) float64 {
 	return float64(int(f*10+0.5)) / 10
 }
 
+// delegateArgsMaxLen caps the args string recorded on a
+// delegate-direct shadow record (v1 main.go delegate path: joined
+// args truncated to the first 240 bytes).
+const delegateArgsMaxLen = 240
+
+// truncateStr caps s at n bytes for log/detail fields (v1 serve.go
+// helper, ported for the delegate-direct args record).
+func truncateStr(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
 // observer carries the per-spawn timing state that v1 kept in the
 // runStartTime/lockWaitMs globals, and appends v1-shaped records to
 // shadow-log.jsonl. Fields are exactly v1's: ts, ms (when Start is set),
@@ -121,6 +135,7 @@ type ShadowV2Record struct {
 	ServeMs      int64        `json:"serveMs"`
 	Reasons      []string     `json:"reasons,omitempty"`
 	Gates        []GateResult `json:"gates,omitempty"`
+	Args         string       `json:"args,omitempty"` // delegate-direct only: joined args, truncated to 240 bytes (v1)
 }
 
 // V2ShadowRecord is an alias kept for readability at call sites.
