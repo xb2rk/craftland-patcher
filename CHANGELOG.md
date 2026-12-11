@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.11 (2026-12-11)
+
+- waitGoodSymbol: poll symbolBad itself (6s at entry, 15s after successful full compile) instead of mtime stability. UI-save spawns now store their snapshot on the first compile; next spawn HITs.
+- TestWaitGoodSymbol added.
+
 ## v1.0.10 (2026-12-11)
 
 - After a successful full compile, re-evaluate symbolBad (compiler rewrites EditorGenSymbol.json during compile) and store the snapshot when now good. Fixes perpetual cold compile after every UI save on DigAPet (missing-symbol race at spawn).

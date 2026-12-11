@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func writeTestFile(t *testing.T, path, content string) {
@@ -197,5 +198,23 @@ func TestSymbolBad(t *testing.T) {
 		if got := symbolBad(mk(c.body)); got != c.want {
 			t.Fatalf("%s: symbolBad=%v want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// TestWaitGoodSymbol: a symbol file completed shortly after spawn becomes good
+// within the timeout; a permanently bad symbol times out false.
+func TestWaitGoodSymbol(t *testing.T) {
+	dir := t.TempDir()
+	good := "{\"G\":{\"Name\":\"EResKey\",\"Items\":[{\"Value\":\"a\"}]}}"
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		_ = os.WriteFile(filepath.Join(dir, editorGenSymbolName), []byte(good), 0o644)
+	}()
+	if !waitGoodSymbol(dir, 5*time.Second) {
+		t.Fatal("expected good within timeout after writer completes")
+	}
+	badDir := t.TempDir()
+	if waitGoodSymbol(badDir, 400*time.Millisecond) {
+		t.Fatal("missing symbol must stay bad until timeout")
 	}
 }

@@ -481,3 +481,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - go vet/test + sandbox stability pass. SHA 0F471EEA...
 - Pending: swap 1.0.10 on editor close; verify DigAPet UI-save spawn records gate-blocked/full-stored with symbolWasBad=true and next spawn HITs same key.
 
+## 43. DigAPet UI-save double full-compile: post-compile symbol wait budget (1.0.11) (2026-12-11)
+
+- DigAPet sequence: 16:38:19 + 16:38:53 full-nostore (1.0.9), 16:39:29 baseline-stored, 16:39:55 HIT, UI save Mail_V2.ui at 16:40:23 -> spawn 16:40:23 full-nostore (1.0.10, 25s) -> spawn 16:40:55 baseline-stored (24.6s). One UI text edit cost TWO full compiles (~50s) because post-compile recheck (waitStableEgen 3s) expired while editor was still regenerating editorGen for the next spawn.
+- UI saves legitimately change RegHash (.ui is registrable) -> merge/HIT blocked by design -> one full compile + store is correct; the second full compile was the bug (first did not store).
+- Fix 1.0.11: waitGoodSymbol polls symbolBad predicate directly (6s at entry when bad; 15s after successful full compile) instead of mtime-signature stability. TestWaitGoodSymbol added; go vet/test + sandbox stability pass.
+- Expected: UI-save spawn = one full compile (~25s, logged gate-blocked/full-stored with symbolWasBad=true), next spawn HIT warm.
+- Residual (v2 candidate): finer RegHash over registration identity only (ids/names) so text/layout-only .ui edits can merge-serve instead of full compile.
+

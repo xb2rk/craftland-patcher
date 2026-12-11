@@ -410,6 +410,24 @@ func regGateOK(prevDir, egenAbs, cwd string) bool {
 	return pm.RegHash == regFingerprint(cwd)
 }
 
+// waitGoodSymbol polls symbolBad until the symbol file is present and well-formed
+// (returns true) or the timeout elapses (returns false). The editor rewrites
+// EditorGenSymbol.json around spawns (UI save / open); the compiler rewrites it
+// during compile. Polling the predicate itself is more robust than watching
+// mtimes, which keep moving while the editor finishes regeneration.
+func waitGoodSymbol(egenAbs string, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		if !symbolBad(egenAbs) {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(waitStableEgenPoll)
+	}
+}
+
 // waitStableEgen waits until the editorGen .fcc set stops changing (or timeout) so prepRoot copies a settled generation.
 func waitStableEgen(egenAbs string) {
 	deadline := time.Now().Add(waitStableEgenTimeout)
@@ -961,8 +979,9 @@ func run() int {
 	if bad {
 		// Editor may still be rewriting editorGen when it spawns us (open/UI-save);
 		// a transiently bad symbol must not silently force an unstored full compile.
-		waitStableEgen(egenAbs)
-		bad = symbolBad(egenAbs)
+		if waitGoodSymbol(egenAbs, 6*time.Second) {
+			bad = false
+		}
 	}
 	// HIT path: identical inputs (cache key), same project, same editorGen generation, valid snapshot. Cross-session safe: the key covers all inputs and the compiler/registration gates re-derive safety on every run.
 	gateReasons := []string{}
@@ -1107,8 +1126,9 @@ func run() int {
 		// missing/partial at entry (editor mid-regeneration at UI save) is
 		// complete now - re-evaluate so this compile can be stored as the
 		// new baseline instead of re-full-compiling on every following spawn.
-		waitStableEgen(egenAbs)
-		bad = symbolBad(egenAbs)
+		if waitGoodSymbol(egenAbs, 15*time.Second) {
+			bad = false
+		}
 	}
 	if code == 0 && !bad {
 		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd), CompilerHash: compilerHashOf(realExe)}
