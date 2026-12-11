@@ -1,4 +1,4 @@
-"""Build release artifacts (wrapper + asar final3) and write releases/<version>.json."""
+"""Build release artifacts (wrapper + asar candidate) and write releases/<version>.json."""
 # Build all release artifacts from repo sources and write the release manifest.
 # Usage: python scripts/build_all.py [--skip-asar] [--skip-wrapper]
 import hashlib, json, pathlib, subprocess, sys
@@ -43,15 +43,15 @@ def main():
         stock = find_stock_asar()
         manifest["stock"]["app_asar"] = {"file": stock.name, "sha256": sha256(stock)}
         adir = ROOT / "asar-patches"
-        out = adir / "out-spec2" / "app.final4.asar"
+        out = adir / "out-spec2" / "app.candidate.asar"
         run([sys.executable, "tools/build_asar.py", "--base", stock,
              "--exclude", "cache-server-v2", "--out", out], adir)
-        manifest["artifacts"]["app_asar_final4"] = {"file": "asar-patches/out-spec2/app.final4.asar", "sha256": sha256(out)}
-        print("asar final4:", manifest["artifacts"]["app_asar_final4"]["sha256"])
+        manifest["artifacts"]["app_asar_" + out.stem.replace("app.", "")] = {"file": "asar-patches/out-spec2/" + out.name, "sha256": sha256(out)}
+        print("asar candidate:", sha256(out))
     real = RELEASE_DIR / "fccompile_external.real.exe"
     if real.exists():
         manifest["stock"]["fccompile_real"] = {"file": real.name, "sha256": sha256(real)}
-    manifest["rollback"] = {"wrapper_park": "fccompile_external_v910ref.exe",
+    manifest["rollback"] = {"wrapper_park": "fccompile_external_v" + version.replace(".", "") + ".exe",
                             "asar_stock_backup": "app.asar.stock-d3105967"}
     rel_dir = ROOT / "releases"
     rel_dir.mkdir(parents=True, exist_ok=True)
