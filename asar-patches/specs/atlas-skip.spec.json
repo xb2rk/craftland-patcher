@@ -1,0 +1,22 @@
+{
+  "id": "atlas-skip",
+  "title": "Skip redundant GIF atlas rebuild: do not repack merged_image.png when image_info.json unchanged; do not re-crunch WebGL PVR when PVR is at least as new as the png (editorview O/M).",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "const y=u.JoinPath(m,\"image_info.json\");u.WriteFileSync(y,JSON.stringify(b),\"utf8\"),await(0,p.dc)(m,_.gap>=2);",
+          "replace": "const y=u.JoinPath(m,\"image_info.json\");const __jb=JSON.stringify(b);let __old=null;try{__old=u.ReadFileSync(y,\"utf8\")}catch(_){}if(__old===__jb&&u.ExistsSync(u.JoinPath(m,\"merged_image.png\")));else u.WriteFileSync(y,__jb,\"utf8\"),await(0,p.dc)(m,_.gap>=2);",
+          "count": 1
+        },
+        {
+          "find": "async function M(e,t=!1){const a=r.V.Get(s.Ol),i=a.JoinPath(e,\"WebGL\",\"merged_image.pvr\");if(!t&&a.ExistsSync(i))return i;",
+          "replace": "async function M(e,t=!1){const a=r.V.Get(s.Ol),i=a.JoinPath(e,\"WebGL\",\"merged_image.pvr\");try{const __sp=a.ExistsSync(i)?a.StatSync(i):null,__sn=__sp?x(e):null;if(__sp&&__sn){const __sa=a.StatSync(__sn);if(__sa&&__sp.mtimeMs>=__sa.mtimeMs)return i}}catch(_){}if(!t&&a.ExistsSync(i))return i;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

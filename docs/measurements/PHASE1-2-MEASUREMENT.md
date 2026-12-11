@@ -398,3 +398,13 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Audio: no import/conversion lines in diag session log; audio import cost (if any) is Unity import pipeline, separate from cache serving. Not addressed by atlas-cache work.
 - Restored final6 (FCECEF7F...) live after cycle. Diag candidate retained at out-spec2/app.diag.asar.
 
+## 34. Step 3A: atlas-skip guard (GIF atlas rebuild) (2026-12-11)
+
+- Root cause of rebuild-every-open/run: editorview GIF atlas builder O() has NO skip guard - it rewrites image_info.json, repacks merged_image.png via dc(), and M() re-crunches WebGL PVR when forced, every time the GIF texture is needed. Normal (non-GIF) atlases already skip via GetSaved() in buildAtlasEntity (1370) and did not rebuild in diag session.
+- a-an28uud65d5 confirmed GIF atlas (39 frames Sp0001.., frames under Cache/Gif/...).
+- New spec atlas-skip (editorview): O() skips WriteFileSync+dc when existing image_info.json equals new content and png exists. M() returns existing PVR when PVR mtime >= png mtime (PVR derived from current png) even if caller forces; otherwise original logic (crunch when png newer / PVR missing).
+- Correctness: any frame change alters image_info (source paths/layout/md5s), forcing repack; any png rewrite makes png newer than PVR, forcing re-crunch. Unchanged inputs => identical outputs, skip is safe.
+- Candidate app.final7.asar C3415818...; node --check editorview/background OK. Harnesses (actual patched M/x segment + exact O replacement): M 4/4 pass (forced-but-newer no crunch; png-newer crunch; missing crunch; unforced no crunch), O 4/4 pass (unchanged skip; changed rebuild; png-missing rebuild; no-info rebuild).
+- Assets (individual texture PVRs under Cache/<hash>/webgl-noresize/): already content-addressed dirs; conversion is import-pipeline md5-gated. No change needed.
+- Pending: user closes editor -> swap final7 -> open+Run twice, verify a-an28 png/pvr mtimes stop changing and GIF sprite still animates/displays correctly.
+
