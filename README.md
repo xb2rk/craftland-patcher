@@ -39,8 +39,8 @@ bằng SHA-256 trong `releases/`.
 | `fake-compiler/` | Compiler giả lập + scenario runner (12 kịch bản) |
 | `asar-loader/` | Loader bootstrap, modules ngoài, tools build/verify/sync |
 | `asar-patches/` | Specs + builder + nghiệm thu cho app.asar |
-| `tools/` | Báo cáo parity shadow, kiểm chứng GIF/HUD |
-| `scripts/` | `build_all.py` · `verify_all.py` · `publish_live.py` |
+| `tools/` | Báo cáo parity shadow, kiểm chứng GIF/HUD, phân tích thời gian build từ FE log (`analyze_build_log.py`) |
+| `scripts/` | `build_all.py` · `verify_all.py` · `publish_live.py` · `headless_spawn.py` (spawn compiler không cần editor) |
 | `docs/` | Tài liệu vận hành — mục lục tại [`docs/README.md`](docs/README.md) |
 | `releases/` | Manifest từng đợt phát hành (SHA artifact + đường lui) |
 | `archive/v1-wrapper/` | v1 đóng băng tại `v1.0.22` (chỉ rollback) |
