@@ -133,9 +133,10 @@ func scSetsEqual(a, b map[string]bool) bool {
 // {all shard entries} must reproduce the prev set exactly, so a
 // literal dropped from a staged file fails even if it passes subset.
 //
-// Returns (-1, "") on success, (i, "subset") or (-1, "union") on
-// failure. Pure: no I/O.
-func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles []map[string]bool) (badShard int, reason string) {
+// Returns (-1, "", "") on success, (i, "subset", sample) or
+// (-1, "union", sample) on failure; sample describes the first
+// offending entry for observability. Pure: no I/O.
+func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles []map[string]bool) (badShard int, reason string, sample string) {
 	if fake {
 		prevInputs := map[string]bool{}
 		for _, e := range prev {
@@ -148,9 +149,9 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 			}
 		}
 		if scSetsEqual(prevInputs, unionInputs) {
-			return -1, ""
+			return -1, "", ""
 		}
-		return -1, "union"
+		return -1, "union", ""
 	}
 
 	prevSet := map[string]bool{}
@@ -161,7 +162,7 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 	for i, shard := range shardSCs {
 		for _, e := range shard {
 			if !prevSet[scKey(e)] {
-				return i, "subset"
+				return i, "subset", fmt.Sprintf("%q @ %s", e.Input, e.Position)
 			}
 		}
 	}
@@ -184,7 +185,116 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 		}
 	}
 	if scSetsEqual(expected, prevSet) {
-		return -1, ""
+		return -1, "", ""
 	}
-	return -1, "union"
+	for k := range prevSet {
+		if !expected[k] {
+			return -1, "union", "missing:" + k
+		}
+	}
+	for k := range expected {
+		if !prevSet[k] {
+			return -1, "union", "extra:" + k
+		}
+	}
+	return -1, "union", ""
+}
+
+// extractSourceSCEntries scans one source file for double-quoted
+// string literals and returns them in StringCollection entry form.
+// Position col is the 0-based byte offset of the opening quote in
+// its line, matching the compiler convention (verified against
+// prev-generation SC entries). Line comments, block comments and
+// single-quoted char literals are skipped. Escape decoding covers
+// the n, t and r escapes; any other escape keeps the escaped char
+// verbatim. Mismatches against prev SC fail closed downstream.
+func extractSourceSCEntries(data []byte, relPath string) []scEntry {
+	rel := normalizeSCFile(relPath)
+	var out []scEntry
+	line := 1
+	lineStart := 0
+	i := 0
+	for i < len(data) {
+		c := data[i]
+		switch {
+		case c == 10:
+			line++
+			i++
+			lineStart = i
+		case c == 47 && i+1 < len(data) && data[i+1] == 47:
+			for i < len(data) && data[i] != 10 {
+				i++
+			}
+		case c == 47 && i+1 < len(data) && data[i+1] == 42:
+			i += 2
+			for i+1 < len(data) && !(data[i] == 42 && data[i+1] == 47) {
+				if data[i] == 10 {
+					line++
+					i++
+					lineStart = i
+				} else {
+					i++
+				}
+			}
+			if i+1 < len(data) {
+				i += 2
+			}
+		case c == 39:
+			i++
+			for i < len(data) && data[i] != 39 && data[i] != 10 {
+				if data[i] == 92 {
+					i++
+				}
+				i++
+			}
+			if i < len(data) && data[i] == 39 {
+				i++
+			}
+		case c == 34:
+			col := i - lineStart
+			startLine := line
+			i++
+			var sb strings.Builder
+			for i < len(data) && data[i] != 34 && data[i] != 10 {
+				if data[i] == 92 && i+1 < len(data) {
+					switch data[i+1] {
+					case 110:
+						sb.WriteByte(10)
+					case 116:
+						sb.WriteByte(9)
+					case 114:
+						sb.WriteByte(13)
+					default:
+						sb.WriteByte(data[i+1])
+					}
+					i += 2
+					continue
+				}
+				sb.WriteByte(data[i])
+				i++
+			}
+			if i < len(data) && data[i] == 34 {
+				i++
+			}
+			segBytes := data[lineStart : lineStart+col]
+			for len(segBytes) > 0 && (segBytes[len(segBytes)-1] == 32 || segBytes[len(segBytes)-1] == 9) {
+				segBytes = segBytes[:len(segBytes)-1]
+			}
+			word := ""
+			for j := len(segBytes) - 1; j >= 0; j-- {
+				cc := segBytes[j]
+				if (cc >= 97 && cc <= 122) || (cc >= 65 && cc <= 90) || (cc >= 48 && cc <= 57) || cc == 95 {
+					word = string(cc) + word
+				} else {
+					break
+				}
+			}
+			if word != "import" && word != "from" {
+				out = append(out, scEntry{Input: sb.String(), Position: fmt.Sprintf("%s:%d:%d", rel, startLine, col)})
+			}
+		default:
+			i++
+		}
+	}
+	return out
 }

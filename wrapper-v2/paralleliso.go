@@ -460,6 +460,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	// set level before any shard is merged.
 	shardManifests := make([]map[string]any, len(plans))
 	var shardSCs [][]scEntry
+	var scMissing []bool
 	var stagedFiles []map[string]bool
 	for i, plan := range plans {
 		res := results[i]
@@ -472,14 +473,29 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 			continue
 		}
 		ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, stringCollectionName))
-		if err4 != nil {
+		var entries []scEntry
+		scMiss := false
+		switch {
+		case err4 != nil && os.IsNotExist(err4):
+			// A shard whose staged graphs contain no string literals
+			// produces no SC file at all: treat as the empty set.
+			scMiss = true
+		case err4 != nil:
+			detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d read: %v", i, err4), 300)
 			return fail(fmt.Sprintf("shard-%d-stringcollection", i))
-		}
-		entries, fake, err5 := parseStringCollection(ib)
-		if err5 != nil || fake != prevSCFake {
-			return fail(fmt.Sprintf("shard-%d-stringcollection", i))
+		case len(bytes.TrimSpace(ib)) == 0:
+			// Empty SC file: the empty set, same as a missing one.
+			scMiss = true
+		default:
+			parsed, fake, err5 := parseStringCollection(ib)
+			if err5 != nil || fake != prevSCFake {
+				detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
+				return fail(fmt.Sprintf("shard-%d-stringcollection", i))
+			}
+			entries = parsed
 		}
 		shardSCs = append(shardSCs, entries)
+		scMissing = append(scMissing, scMiss)
 		staged := map[string]bool{}
 		for gid := range plan.Closure {
 			if rel := normalizeSCFile(g2p[gid]); rel != "" {
@@ -489,7 +505,28 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		stagedFiles = append(stagedFiles, staged)
 	}
 	if hasPrevSC {
-		badShard, scReason := scUnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
+		for i, plan := range plans {
+			if i >= len(scMissing) || !scMissing[i] {
+				continue
+			}
+			var ex []scEntry
+			for gid := range plan.Closure {
+				rel := g2p[gid]
+				if rel == "" {
+					continue
+				}
+				data, errR := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(normalizeSCFile(rel))))
+				if errR != nil {
+					continue
+				}
+				ex = append(ex, extractSourceSCEntries(data, rel)...)
+			}
+			shardSCs[i] = ex
+		}
+		badShard, scReason, scSample := scUnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
+		if scSample != "" {
+			detail["parallelIsoScBad"] = truncateStr(scSample, 300)
+		}
 		switch scReason {
 		case "":
 		case "subset":
