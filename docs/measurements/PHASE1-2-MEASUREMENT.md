@@ -465,3 +465,11 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Wrapper 1.0.8 (7143BFE0...): fileHashes retry 3x700ms before giving up; shadow-log verdicts lock-timeout-fallback / hash-incomplete added. go vet/test + sandbox stability pass (baseline 40.3s, HIT 0.8s, PASS 3.3s).
 - Pending: swap wrapper 1.0.8 on editor close; next open first-Run spawn should HIT (or record hash-incomplete if retry also fails, making any remaining cold path visible).
 
+## 41. UI-save silent full-compile loop (symbolBad race) -> wrapper 1.0.9 (2026-12-11)
+
+- DigAPet session: baseline-stored 16:26:04 (25s, new key after UI edit), HIT 16:28:42 (451ms), then silent full compiles 16:29:19 (26s) and 16:30:28 (27s) with NO shadow record and NO new snapshot (only one DigAPet snapshot exists).
+- Root cause (final silent path): FULL branchcondition code==0 && !bad - when symbolBad(egenAbs) is true, wrapper full-compiles but neither stores snapshot nor logs. symbolBad true when EditorGenSymbol.json missing/truncated (editor mid-rewrite at spawn after UI save) or an ERes enum is all-empty. Result: every UI-save spawn re-full-compiles forever, never stored => perceived perpetual cold compile. UI edits legitimately change RegHash, so even with good symbol they take gate-blocked full compile + store (by design); the bug was bad-symbol spawns never storing.
+- Fix 1.0.9: if symbolBad, waitStableEgen(egenAbs) then re-check (zero cost on good path); FULL outcome always logged (full-stored / full-nostore+reason). TestSymbolBad added. go vet/test + sandbox stability pass. SHA D56AC394...
+- Answer to cold/warm question: no-change spawns HIT warm (~0.5-1s same session, ~1-2s cross-session with remap); UI-save spawns are cold BY DESIGN (registration fingerprint changed) - with 1.0.9 they store the new baseline so the NEXT spawn is warm HIT again instead of cold forever.
+- Pending: swap 1.0.9 on editor close; verify DigAPet UI-save spawn stores snapshot (full-stored or gate-blocked record) and follow-up spawn HITs.
+

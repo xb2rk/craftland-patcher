@@ -23,6 +23,8 @@ const (
 	verdictGateBlocked                      = "gate-blocked"
 	verdictLockTimeoutFallback              = "lock-timeout-fallback"
 	verdictHashIncomplete                   = "hash-incomplete"
+	verdictFullStored                       = "full-stored"
+	verdictFullNoStore                      = "full-nostore"
 	verdictFallbackRegistrationIDLength     = "fallback-registration-id-length"
 	verdictFallbackAddedDeleted             = "fallback-added-deleted"
 	verdictFallbackAddedContract            = "fallback-added-contract"

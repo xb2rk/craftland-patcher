@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.9 (2026-12-11)
+
+- Fix silent full-compile loop: wait for editorGen stability before symbolBad check (editor rewriting symbol at spawn made every UI-save spawn recompile without storing).
+- Shadow-log now records every full-compile outcome (full-stored / full-nostore with reason); TestSymbolBad added.
+
 ## v1.0.8 (2026-12-11)
 
 - Wrapper retries input hashing up to 3x700ms when incomplete (editor writing Assets at open made first spawn per session silently full-compile).

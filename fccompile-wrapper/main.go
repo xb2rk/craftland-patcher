@@ -958,6 +958,12 @@ func run() int {
 	cacheDir := filepath.Join(cacheRoot, key)
 	ppid := os.Getppid()
 	bad := symbolBad(egenAbs)
+	if bad {
+		// Editor may still be rewriting editorGen when it spawns us (open/UI-save);
+		// a transiently bad symbol must not silently force an unstored full compile.
+		waitStableEgen(egenAbs)
+		bad = symbolBad(egenAbs)
+	}
 	// HIT path: identical inputs (cache key), same project, same editorGen generation, valid snapshot. Cross-session safe: the key covers all inputs and the compiler/registration gates re-derive safety on every run.
 	gateReasons := []string{}
 	hitMeta, hitMetaOK := loadMeta(cacheDir)
@@ -1102,7 +1108,15 @@ func run() int {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds())})
 		} else if len(gateReasons) > 0 {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictGateBlocked, "key": key[:12], "wrapper": wrapperVersion, "reasons": strings.Join(gateReasons, ",")})
+		} else {
+			logShadow(cacheRoot, map[string]any{"verdict": verdictFullStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds())})
 		}
+	} else {
+		reason := "exit-code"
+		if bad {
+			reason = "bad-symbol"
+		}
+		logShadow(cacheRoot, map[string]any{"verdict": verdictFullNoStore, "key": key[:12], "wrapper": wrapperVersion, "reason": reason, "fullSec": round1(time.Since(t0).Seconds())})
 	}
 	return code
 }

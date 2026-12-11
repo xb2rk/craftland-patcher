@@ -167,3 +167,35 @@ func TestNormalizedContractHashStable(t *testing.T) {
 		t.Errorf("missing file hash = %q, want empty", got)
 	}
 }
+
+// TestSymbolBad pins symbolBad criteria: missing/truncated symbol file is bad;
+// an ERes enum whose items are all empty is bad; valued items are good.
+func TestSymbolBad(t *testing.T) {
+	mk := func(body string) string {
+		dir := t.TempDir()
+		if body != "@MISSING@" {
+			if err := os.WriteFile(filepath.Join(dir, editorGenSymbolName), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+	cases := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"missing file", "@MISSING@", true},
+		{"truncated json", `{"Graphs":[`, true},
+		{"empty file", "", true},
+		{"eres all empty values", `{"G":{"Name":"EResKey","Items":[{"Value":""},{"Value":""}]}}`, true},
+		{"eres with values", `{"G":{"Name":"EResKey","Items":[{"Value":"a"}]}}`, false},
+		{"non-eres empty items", `{"G":{"Name":"Other","Items":[{"Value":""}]}}`, false},
+		{"no graphs", "{}", false},
+	}
+	for _, c := range cases {
+		if got := symbolBad(mk(c.body)); got != c.want {
+			t.Fatalf("%s: symbolBad=%v want %v", c.name, got, c.want)
+		}
+	}
+}
