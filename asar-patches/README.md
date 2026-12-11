@@ -1,5 +1,7 @@
 # asar-patches — vá app.asar của Craftland Studio theo patch-spec
 
+> Cap nhat 2026-12-11: builder chinh thuc van la tools/build_asar.py nhu mo ta ben duoi; tools/build_asar_v2.py (moi) them phat hien ban sao trung + ghi nguyen tu + chan spec bi loai, output giong het ban production. Stack live hien tai (final13 + wrapper 1.0.21) xem ../README.md va ../docs/ADDENDUM-2026-12-11.md.
+
 Thư mục này chứa **toolchain vá theo spec** cho `app.asar` của editor (Electron shell), gồm các spec JSON trong `specs/`, builder trong `tools/build_asar.py`, bộ nghiệm thu chỉ-đọc trong `acceptance/` và toàn bộ báo cáo thực nghiệm trong `reports/`. Mô tả kiến trúc tổng thể xem [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); quy trình port khi Studio đổi bản xem [docs/UPDATE-STUDIO.md](../docs/UPDATE-STUDIO.md); quyết định loại cache-server xem [ADR-004](../docs/decisions/ADR-004-reject-cache-server.md) và quyết định chuyển sang spec xem [ADR-005](../docs/decisions/ADR-005-spec-driven-asar-patches.md).
 
 ## Định dạng spec
