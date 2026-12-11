@@ -613,3 +613,10 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Delta isolation: final15 vs stock for this atlas texture = gif-png-material (frame guards already removed by user bisect 50bd7e3; atlas-skip freshness guards do not alter texture bytes/URL). Conclusion: supersede gif-png-material; final13 white-box cause was the frame-guard atlas-registration skip (B() cached branch), already fixed in specs.
 - Action: spec moved to specs/superseded/; candidate final16 rebuilt from current specs (no gif-png-material), PVR texture URL restored. Swap pending editor close; verify via tools-v2/verify_gif_hud.py --since <swap>.
 
+## 62. GIF verified working on final16 (2026-12-11 evening) - GIF issue closed
+
+- final16 (0899E299...) swapped live at 18:54:52 (editor closed; final15 parked as resources/app.asar.final15-CFA8DB77). User confirms GIF animated again on UI.
+- Evidence (tools-v2/verify_gif_hud.py --since 18:54:52): HUD failures 0, PVR load-cache fetches 1, PVR file intact (4194372 B, sha16 a3f807cae96c...). RESULT PASS rc=0.
+- Root-cause chain closed: (a) white box = atlas-skip GIF frame-extraction guards skipping atlas registration on cached importer branch - removed by user bisect 50bd7e3; (b) transparent/stalled = gif-png-material feeding PNG into the PVR-expecting editor texture pipeline - spec superseded, PVR URL restored in final16. Game builds unaffected throughout (pck-embedded PVR).
+- Tag v1.0.22 present on GitHub (ls-remote refs/tags/v1.0.22). V2 restructure step1+step2 committed/pushed; wrapper-v2 refactor split + parallel-iso integration committed 78bd66f (parallel subagent README finalization + REA audit still pending at this writing).
+
