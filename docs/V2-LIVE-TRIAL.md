@@ -1,5 +1,13 @@
 # V2 live trial checklist (soak parity + loader/dedupe)
 
+> **Cổng chặn tag `v2.0.0`:** refactor v2 ở repo đã xong và `verify_all.py`
+> xanh toàn bộ từ repo sạch; nhưng tag/phát hành production chỉ đặt sau khi
+> cả 3 trial dưới đây đạt trên editor thật. Đây là phần việc cần người dùng
+> (đóng/mở editor, dùng editor bình thường để soak) — agent không tự thay
+> được. Trial 2 dùng artifact hiện tại: `asar-loader/out/app.loader-dedupe.asar`
+> (SHA `6a00bb76…`, rebuild bằng `scripts/build_all.py`) cài bằng
+> `scripts/publish_live.py --what loader --execute`.
+
 Loaded with: wrapper soak binary live since 2026-12-11 evening (v2 shadow ->
 v1.0.21 executor), asar final13 live, PVRs restored byte-identical
 (sequential regen == parallel batch, sha a3f807ca... - parallel crunch
@@ -12,7 +20,7 @@ Every spawn now dual-logs: decision in shadow-v2.jsonl, execution in
 shadow-log.jsonl (written by the v1 executor). Target: >=100 paired spawns.
 
 When done, analysis (agent runs):
-  python v2/tools/parity_report.py --since <soak-start HH:MM:SS>
+  python tools/parity_report.py --since <soak-start HH:MM:SS>
 Pass criteria: agreement >=98% of non-equiv pairs; every divergence
 explained by a documented class (PASS equiv, delegate, hash-incomplete
 retry differences, fpindex cold-warm differences). Any unexplained
@@ -24,12 +32,12 @@ in hatch scripts already handles in-flight spawns).
 
 ## Trial 2 - loader + dedupe live trial (needs one editor close/open cycle)
 
-Prerequisites ready in repo: candidate v2/asar-loader/out/app.loader-dedupe.asar
+Prerequisites ready in repo: candidate asar-loader/out/app.loader-dedupe.asar
 (sha 6a00bb76...), _patchmods staging copy verified by sync tool.
 
 Steps (agent executes, user just closes/opens editor when told):
 1. Editor fully closed. Backup live app.asar hash; swap candidate2 in.
-2. Sync modules: python v2/asar-loader/tools/sync_patchmods.py --dest <Studio>/resources/LocalData/Utilities/_patchmods --allow-live --apply
+2. Sync modules: python asar-loader/tools/sync_patchmods.py --dest <Studio>/resources/LocalData/Utilities/_patchmods --allow-live --apply
 3. Reopen editor. Probe (from FE log + shadow logs):
    - loader log lines present, modules loaded (warn-off + compile-dedupe), no [patchmod] failures.
    - Save a UI text edit: expect ONE fccompile spawn total for save+Run

@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Compiler incremental research — remaining full-compile causes and "rebuild only what changed" v2
 
 Date: 2026-12-11. Scope: research/analysis only — no code changes, no live swaps.
@@ -5,7 +7,7 @@ Repo: `D:\Craftland Projects\_patch-sources`.
 Data sources (all read live during this analysis):
 
 - Wrapper shadow log: `%LOCALAPPDATA%\craftland-fccompile-cache\shadow-log.jsonl` — **70 records, 9,042 bytes** at analysis time (file is append-only and live; counts below are that snapshot).
-- Wrapper Go source: `fccompile-wrapper/serve.go` (`tryMergeServe` gates ll.373-587, `mergeFromIso` ll.703-1414), `stubshadow.go` (`stageAndCompileStub`/`tryStubServeAttempt`), `main.go` (`run()` HIT/merge gate reasons ll.1073-1240, `regFingerprint`/`regInputOK`/`egenFingerprint`/`symbolBad`), `merge.go` (`interfaceSetsEqual` l.839, `collectPairs`, `transformGraph`), `verdict.go` (verdict-string contract), `stubgen.go` (`makeStubGen`).
+- Wrapper Go source: `wrapper/serve.go` (`tryMergeServe` gates ll.373-587, `mergeFromIso` ll.703-1414), `stubshadow.go` (`stageAndCompileStub`/`tryStubServeAttempt`), `main.go` (`run()` HIT/merge gate reasons ll.1073-1240, `regFingerprint`/`regInputOK`/`egenFingerprint`/`symbolBad`), `merge.go` (`interfaceSetsEqual` l.839, `collectPairs`, `transformGraph`), `verdict.go` (verdict-string contract), `stubgen.go` (`makeStubGen`).
 - `docs/measurements/PHASE1-2-MEASUREMENT.md` §§1-47 (sandbox matrices used where live n is tiny).
 - `docs/audits/ghidra-findings.md` — compiler is single-threaded (0 `newproc` from project code), 3 repeated lex/parse phases, map-iteration nondeterminism is structural (`GenPreCompileAssembly` 3× `mapiterinit`, `BuildIdentifierCache` 2×, `_TopologicalSort` 2× + sort). Consequence used throughout: **byte-equality across generations is unattainable by design; any incremental verification must be canonical/name-space based, never byte based.**
 - `docs/audits/reghash-finer.md` + `compiler-deep-dive.md` (GOMAXPROCS=1 is +57% slower; no env tuning helps — §23 of measurements).

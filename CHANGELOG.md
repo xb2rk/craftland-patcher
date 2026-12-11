@@ -1,4 +1,21 @@
 # Changelog
+
+## [Unreleased] v2.0.0 — refactor toàn repo (chưa tag, chờ cổng live-trial)
+
+- Repo restructure: `wrapper-v2/` → `wrapper/`, `tools-v2/` → `tools/` (git mv, giữ lịch sử); v1 wrapper đóng băng tại `archive/v1-wrapper/` (tag v1.0.22 trên GitHub là điểm khôi phục, không rewrite history).
+- Untrack khỏi HEAD: `archive/legacy-temp/` (806 file dump nghiên cứu từ Temp cũ) và `asar-patches/v2/extracted/` (JS stock đã giải nén) — đã có trong lịch sử git tới v1.0.22, thư mục local được gitignore.
+- Wrapper v2: thêm test in-process cho các vùng trước đây chỉ phủ qua subprocess (stage parsers, collectPairs/transformGraph, exec runner thật, manifest helpers) — coverage 42,2% → 57,1%; xóa dead alias (EvaluateHitGates/EvaluateGates/DecideHit/parseInvocation); tách `stage.go` → `stage_parse.go` (parser thuần), `paralleliso.go` → `paralleliso_plan.go`; triển khai scoped prune sau store (giữ 3 snapshot/project mới nhất, chỉ dọn stage/old của chính key vừa store). Lock heartbeat đã có từ trước (README cũ ghi sai là chưa port).
+- Fake-compiler: tách `main.go` → `main.go`/`symbol.go`/`emit.go`; thêm knob `FAKE_SC_POISON` + scenario thứ 12 (12/12 PASS).
+- Asar loader: gộp `verify_candidate.py` + `verify_candidate2.py` thành một verifier tham số hóa; thêm 9 assertion fail-safe (manifest hỏng/thiếu/không có, module thiếu file, stockPackage lệch) — 38/38 PASS; bỏ hardcode đường dẫn máy cũ trong các tool loader (env `CRAFTLAND_STUDIO_DIR`/`CRAFTLAND_STOCK_ASAR`). Candidate loader tái tạo đúng SHA đã ghi `6a00bb76…`.
+- Asar builder: promote `build_asar_v2.py` thành `build_asar.py` chính thức sau parity byte-for-byte (SHA `6add9c03…` trên toàn bộ spec set, khớp measurement 63); xóa builder cũ.
+- Scripts: viết lại `scripts/build_all.py` (build cả 3 artifact v2 + manifest), `scripts/verify_all.py` (thêm loader tests + candidate verify, `--legacy` cho v1), `scripts/publish_live.py` (sửa stale final3/final4, thêm đường loader + _patchmods sync, dry-run mặc định).
+- Docs: mục lục duy nhất tại `docs/README.md`; audits/measurements đóng băng vào `docs/history/`; thêm `CONTRIBUTING.md`, `.editorconfig`, CI workflow.
+- VERSION → 2.0.0. Tag `v2.0.0` chỉ đặt sau khi qua cổng live-trial (shadow parity ≥100 spawn + Trial 2 loader/DISABLE/rollback + một vòng PVZ/DigAPet sạch) — xem `docs/V2-LIVE-TRIAL.md`.
+
+## v1.0.22 (2026-12-11)
+
+- Bare `-c` is a bool flag in the discover table (optimize compiles no longer silently delegate). Tag `v1.0.22` là điểm đóng băng v1 trên GitHub; artifact: wrapper SHA `1dbbb7aa…` (xem `releases/v1.0.22.json`), app.asar final12 `da704700…`.
+
 ## v1.0.21 (2026-12-11)
 
 - RegHash symbol component back to canonical WITH IDs (skeleton hashing was unsafe: PVZ HUD broke on every run served across ERes ID permutations). REA-confirmed: editor rerandomizes ERes IDs per regeneration; compiler never writes the symbol. Any ID churn now forces full compile (correct HUD), identical symbols HIT.
@@ -7,7 +24,7 @@
 ## v1.0.20 (2026-12-11)
 
 - SAFETY REVERT: bad-symbol snapshots are no longer stored or HIT-served. DigAPet/PVZ HUD creation failed on every run served from flagged snapshots (compiled from incomplete editorGen generations); fresh full compiles were clean. Delegate path now shadow-logs verdict delegate-direct with args.
-- Note: v2 skeleton in v2/wrapper currently carries the old allowance in gates.go - must align to this semantics before merge-serve port/parity.
+- Note: v2 skeleton in wrapper currently carries the old allowance in gates.go - must align to this semantics before merge-serve port/parity.
 
 ## v1.0.19 (2026-12-11)
 

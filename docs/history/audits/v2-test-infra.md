@@ -1,8 +1,10 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # v2 Test Infrastructure — Audit & Design
 
 > Status: DESIGN ONLY (no code changed by this document). Implementation is follow-up work.
 > Repo: `D:\Craftland Projects\_patch-sources` · Date: 2026-12-11
-> Scope: `fccompile-wrapper/` (Go), `asar-patches/tests/harnesses/` (JS), `fccompile-wrapper/tests/` (Python sandbox),
+> Scope: `wrapper/` (Go), `asar-patches/tests/harnesses/` (JS), `wrapper/tests/` (Python sandbox),
 > `scripts/verify_all.py`, `fixtures/`. Companion: `docs/audits/code-audit-2026-12-11.md` §1–2 (this doc supersedes its test-infra items with evidence + concrete designs).
 
 ## 0. Executive summary
@@ -21,7 +23,7 @@
 
 ## 1. Audit of existing test assets
 
-### 1.1 Go unit tests — `fccompile-wrapper/*_test.go` (23 tests)
+### 1.1 Go unit tests — `wrapper/*_test.go` (23 tests)
 
 All tests are `package main` white-box unit tests using `t.TempDir()` (no Temp-fixture paths — good). Table-driven cases are numerous.
 
@@ -57,7 +59,7 @@ Each harness embeds a hand-copied snippet of patched chunk code + stubs, prints 
 
 `asar-patches/tests/test_asar_tooling.py` (stdlib unittest: `asar_io` parse/build/integrity/replacements + `validate_specs`) passes in 0.33 s measured but is **not wired into `verify_all.py`**.
 
-### 1.3 Python sandbox scripts — `fccompile-wrapper/tests/`
+### 1.3 Python sandbox scripts — `wrapper/tests/`
 
 Canonical invocation for all: wrapper exe with `-i Assets -o Temp/UGCLanguage/compiled -e Temp/UGCLanguage/editorGen -s …/EditorGenSymbol.json -g -bnd -----------boundary----------- -d`, `LOCALAPPDATA` pointed at a test cache dir, verdicts read from `shadow-log.jsonl`.
 
@@ -106,7 +108,7 @@ Additional untested risk surfaces: `prepRoot/cleanRoot` (copies editorGen `.fcc`
 ### 2.1 Principles & key constraint
 
 - **It must be a Windows PE executable.** The wrapper locates the real compiler strictly as a sibling of its own exe — `fccompile_external.real.exe` (primary) or `fccompile.exe` (fallback) (`serve.go: realExePath()`, `main.go run()`); there is **no env override**. A `.py` script cannot be `exec.Command`-ed on Windows. → Implement the fake in **Go**, built to `<stage>/fccompile_external.real.exe` and staged beside a copy of the wrapper (reuse the staging logic already in `run_sandbox_suite.py: resolve_wrapper()` — it copies wrapper + real exe + `.fcc/.json/.bytes` siblings when no sibling exists).
-- **Reuse the wrapper's wire codec by file copy, not by import.** `wire.go`+`schemas.go` are `package main`; the fake lives in its own dir (`fccompile-wrapper/tests/fakecompiler/`) as `package main` with verbatim copies of those two files (plus a header comment "copied from ../../wire.go — keep in sync; guarded by TestWireRoundtrip parity run"). This makes fake blobs byte-valid for `decodeMsg(..., "Graph"/"Assembly")` and lets merge paths be exercised. Sync risk is acceptable and detectable (verify step runs both binaries' roundtrip tests).
+- **Reuse the wrapper's wire codec by file copy, not by import.** `wire.go`+`schemas.go` are `package main`; the fake lives in its own dir (`wrapper/tests/fakecompiler/`) as `package main` with verbatim copies of those two files (plus a header comment "copied from ../../wire.go — keep in sync; guarded by TestWireRoundtrip parity run"). This makes fake blobs byte-valid for `decodeMsg(..., "Graph"/"Assembly")` and lets merge paths be exercised. Sync risk is acceptable and detectable (verify step runs both binaries' roundtrip tests).
 - **Deterministic by default; nondeterminism opt-in per scenario** (per-invocation generation IDs, suffix spoiling, delays). All nondeterminism is env-controlled and logged.
 - **Assertions are count-based, not wall/verdict-only.** Every fake invocation appends one JSONL record to `$FCC_FAKE_LOG`; the driver asserts invocation *counts per context* (HIT ⇒ 0 new invocations; PASS ⇒ exactly the iso/stub invocations; fallback ⇒ full-compile invocation present). This removes the documented PASS-vs-fallback flakiness of the real-compiler suite.
 - No real compiler, no Temp fixtures, no editor. Everything generated inside the repo work area (§2.7).
@@ -188,7 +190,7 @@ Generated per scenario by `fixtures/gen_fixture.py --target <tmp> --suffix <sfx>
 - writes `Temp/UGCLanguage/editorGen/EditorGenSymbol.json` in **editor order** (good per `symbolBad`: one `EResKey` graph with valued items + `ID = prefix+<sfx>` as the *first textual occurrence* of the prefix — `registrationSuffix` takes the first match) and `EditorGenLib.fcc` placeholder stream.
 Driver copies the generated tree per scenario (fresh `t.TempDir`-equivalent under `<work>/`), so scenarios never mutate the committed fixture and parallel runs are safe. `bootstrap_fixture.py` + real compiler remain the opt-in "full" lane (§3) — the fake lane never needs `editorGen-good`.
 
-### 2.8 Sandbox driver design (`fccompile-wrapper/tests/sandbox_fake.py`, new)
+### 2.8 Sandbox driver design (`wrapper/tests/sandbox_fake.py`, new)
 
 Mirrors `run_sandbox_suite.py` structure (config from env/flags, staging, in-memory backups, verdict table) but: builds wrapper+fake via `go build` into `<work>/stage`, points wrapper at fixture via `cwd`, sets **`FCC_CACHE_DIR=<work>/cache-<scenario>`** (absolute — supported by `run()`; cleaner than the `LOCALAPPDATA` hack the real suite needs), sets `FCC_FAKE_LOG/STATE` per scenario, `FCC_WRAPPER_DEBUG=1`. Default per-run timeout 60 s (fake compiles are ms; stream-retry scenario needs ≥4 s). Assertions per step: exit code, shadow verdict (exact where deterministic — the point of the fake), fake-invocation delta, manifest membership, registration-ID presence/absence in compiled blobs (byte scan), snapshot-dir invariants where relevant.
 
@@ -252,7 +254,7 @@ Scenario table (each row = one gate from §1.5):
 | 8 | ASAR rebuild-check vs pinned SHA | resolve stock (assert sha == manifest `stock.app_asar.sha256`, full 64-hex); `python asar-patches/tools/build_asar.py --base <stock> --exclude cache-server-v2 --out <work>/app.verify.asar` (asar-patches); sha256(out) == manifest asar artifact sha | (E) measure first run; budget 120 s — 70 MiB asar, pure-Python repack+extract | `--skip-asar` (existing flag, keep) |
 | 9 | `node --check` extracted chunks | walk `<work>/extracted/**/*.js` (build_asar extraction dir), `node --check` each; **fail if 0 files found** | ~0.1 s/file (E) | with `--skip-asar` |
 | 10 | COW test | `python asar-patches/tests/gen_cow_test.py` + `node asar-patches/out-spec2/cow-test.mjs` (paths as today) | <2 s (E) | — |
-| 11 | Fake-compiler sandbox | build wrapper+fake (`go build -trimpath -ldflags "-X main.wrapperVersion=<VERSION>"`); `python fccompile-wrapper/tests/sandbox_fake.py --work <work>` (scenarios F1–F21 subset per §2.9 staging) | target <30 s total (E; stream-retry scenario alone ≥4 s by design) | `--skip-sandbox` |
+| 11 | Fake-compiler sandbox | build wrapper+fake (`go build -trimpath -ldflags "-X main.wrapperVersion=<VERSION>"`); `python wrapper/tests/sandbox_fake.py --work <work>` (scenarios F1–F21 subset per §2.9 staging) | target <30 s total (E; stream-retry scenario alone ≥4 s by design) | `--skip-sandbox` |
 | 12 | (opt-in) Fuzz smoke | `go test -run=NONE -fuzz=Fuzz<each> -fuzztime=20s ./...` per target (§4) | ~20 s×targets (E) | `--fuzz` off by default |
 | 13 | (opt-in) Real sandbox | existing `run_sandbox_suite.py` (+ `soak_test.py --cycles N`) against Temp projUi + real exe | minutes (M-typical: suite <10 min, soak <10 min per README-tests) | `--real-sandbox` off by default |
 
@@ -285,7 +287,7 @@ Runner-side expect-tables (no harness edits needed initially): required = `DONE`
 
 ## 4. Fuzz / property test targets
 
-Go native fuzzing (`testing.F`) + generator-based property tests. Seeds committed under `fccompile-wrapper/testdata/fuzz/<Target>/`. Default verify lane runs seeds as unit tests (`go test` runs fuzz corpus regression); `--fuzz` (§3 step 12) does timed fuzzing. Each target lists the property that must hold for **all** inputs — a violation is a bug report with a minimized corpus entry.
+Go native fuzzing (`testing.F`) + generator-based property tests. Seeds committed under `wrapper/testdata/fuzz/<Target>/`. Default verify lane runs seeds as unit tests (`go test` runs fuzz corpus regression); `--fuzz` (§3 step 12) does timed fuzzing. Each target lists the property that must hold for **all** inputs — a violation is a bug report with a minimized corpus entry.
 
 | # | Target (funcs) | Generator / seeds | Properties (must hold) |
 |---|---|---|---|
@@ -343,5 +345,5 @@ python asar-patches/tools/validate_specs.py              # OK: 15 spec(s) valid 
 python asar-patches/tests/test_asar_tooling.py           # pass (~0.33s), not in verify_all
 python -c "import json; m=json.load(open('releases/v1.0.15.json')); print(list(m['artifacts']))"
 # -> ['fccompile_wrapper', 'app_asar_final12']  (verify_all.py:28 expects app_asar_final4 → KeyError)
-rg -n "craftland-perf|projUi" fccompile-wrapper/tests    # hardcoded Temp paths in stability/remap/phase12_*
+rg -n "craftland-perf|projUi" wrapper/tests    # hardcoded Temp paths in stability/remap/phase12_*
 ```

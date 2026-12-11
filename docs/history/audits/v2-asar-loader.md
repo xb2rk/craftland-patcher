@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # v2 asar loader — duplication inventory + bootstrap loader design
 
 - Date: 2026-12-11. Scope: research + design only. No live `app.asar`, no spec, and no candidate build was modified.

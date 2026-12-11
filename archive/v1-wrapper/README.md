@@ -1,3 +1,7 @@
+# ⛔ ARCHIVED — v1 đóng băng, KHÔNG sửa/phát triển thêm
+
+> Thư mục này là wrapper v1 tại tag **`v1.0.22`** (đã có trên GitHub). Chỉ dùng cho rollback và tái tạo binary cũ (`scripts/verify_all.py --legacy`); mọi phát triển nằm ở [`../../wrapper/`](../../wrapper/README.md). Đừng sửa code ở đây — sửa sẽ làm lệch SHA tái tạo so với manifest `releases/v1.0.22.json`.
+
 # fccompile-wrapper — wrapper biên dịch incremental cho Craftland Studio
 
 Wrapper Go (module `fcwrap`, package main) đứng tại vị trí `fccompile_external.exe` của editor: chặn cuộc gọi biên dịch, trả lời bằng snapshot/merge khi đủ điều kiện an toàn, còn lại delegate compiler thật (`fccompile_external.real.exe`, fallback `fccompile.exe`; thiếu cả hai → exit 3). Kiến trúc và các chốt an toàn xem [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); điểm giòn khi compiler đổi protocol và các nghi ngờ bug đã ghi nhận xem [REFACTOR-NOTES.md](REFACTOR-NOTES.md).

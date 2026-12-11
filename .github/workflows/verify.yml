@@ -1,0 +1,32 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: wrapper/go.mod
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # No stock app.asar exists on the runner, so the stock-dependent
+      # asar builds are skipped; everything else (Go suites, fake-compiler
+      # scenarios, spec validation, loader unit tests) runs for real.
+      - name: Run verification battery (skip stock-dependent asar builds)
+        run: python scripts/verify_all.py --skip-asar

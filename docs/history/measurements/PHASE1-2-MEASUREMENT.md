@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Pha 1 + Pha 2 — Đo lường tính xác định của compiler và kinh tế học closure
 
 Ngày: 2026-12-10. Phạm vi: sandbox thuần (wrapper-test/projUi + thư mục code-phase2). Bản thật không bị đụng: fccompile_external.exe vẫn là v9 56E874ED444422FF (kiểm chứng lại cuối phiên đo).
@@ -307,7 +309,7 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 ## 24. Comment coverage ve 0 (2026-12-11)
 
 - Go: 71 ham con thieu doc comment da duoc bo sung trong refactor truoc; audit lai 0.
-- Python (pham vi repo-owned: scripts/, asar-patches/tools+acceptance+tests, fixtures/, fccompile-wrapper/tests/):
+- Python (pham vi repo-owned: scripts/, asar-patches/tools+acceptance+tests, fixtures/, wrapper/tests/):
   moi module va moi ham top-level/class-method/ham long deu co docstring; audit lai undoc=[] tren tat ca file.
   Cac harness lich su phase12_* duoc danh dau ro la superseded boi run_sandbox_suite.py o module docstring.
 - Ngoai pham vi: archive/legacy-temp (LFS, dong bang) va cac file sinh tu dong o out*/ khong nam trong audit nay.
@@ -556,7 +558,7 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - PVZ: CustomUI creation failed for ALL UI types (160 log lines, HudAssetID empty) on runs at 17:33:45-17:39:07. Correlation: every failing run was served by HIT from a snapshot stored with SymbolBad=true (stores at 17:29:09 flagged -> HITs 17:31:03/17:32:41; 17:37:02 flagged -> HITs 17:37:05/17:38:15). The HIT at 17:39:14 took the silent delegate path (fresh real compile) and HUD worked again (user-confirmed).
 - Mechanism: snapshots compiled from incomplete editorGen generations embed an incomplete registration graph; serving them (even with skeleton-equal fingerprints) leaves HUD assets unregistered at runtime. The 1.0.14 allowance (store-bad + serve-when-current-good) is therefore unsafe - removed in 1.0.20: bad snapshots are neither stored nor served; post-compile recheck still converts transient-bad to good stores when the symbol completes within 2s.
 - Also: delegateDirect now shadow-logs verdict delegate-direct with joined args (the 17:39:14 silent spawn was the last unlogged path; its trigger args will be visible next time).
-- V2 skeleton (v2/wrapper/gates.go) currently implements the old allowance - must be aligned to 1.0.20 semantics before parity work continues.
+- V2 skeleton (wrapper/gates.go) currently implements the old allowance - must be aligned to 1.0.20 semantics before parity work continues.
 - Cost of revert: UI-save episodes return to full-compile-then-store on the following spawn (correct HUD), until a proven-safe symbol-free serve (M1 in compiler-incremental-research.md) is designed with post-hoc invalidation.
 
 ## 53. HUD breakage root cause (REA) + PVR parallel-crunch corruption (2026-12-11 evening)
@@ -577,7 +579,7 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 
 - Staging: live fccompile_external.exe is now the v2 soak build (wrapperVersion 2.0.0-shadow, defaultWrapperMode=shadow baked in, executorOverride=fccompile_external_v121.exe). V2 computes fingerprint+gates, logs shadow-v2.jsonl decision, RELEASES its lock, then delegates execution to the parked v1.0.21 binary (normal caching behavior from the editor point of view). The real compiler sibling is unchanged; v1 executor resolves it as before.
 - Smoke (manual invocation in DigAPet cwd): exit 0, 58.4s wall (v2 cold fpindex hash 11.7s + v1 executor baseline-stored 46.3s after reg3->canonical transition... v1 record at 18:31:28 baseline-stored wrapper 1.0.21). v2 predicted baseline-stored (hit:reggate) - MATCH. Delegate -ver probe produced paired delegate-direct records in both logs.
-- Parity tooling: v2/tools/parity_report.py aligns records per key12 by order, maps verdicts to families (hit/pass-equiv/full/delegate), reports agreement + divergences with count slack made explicit. Smoke window since 18:30: 3 paired, 100% agreement, 2 count-slack groups (delegate/keyless records).
+- Parity tooling: tools/parity_report.py aligns records per key12 by order, maps verdicts to families (hit/pass-equiv/full/delegate), reports agreement + divergences with count slack made explicit. Smoke window since 18:30: 3 paired, 100% agreement, 2 count-slack groups (delegate/keyless records).
 - Soak protocol: user runs editor normally (DigAPet + PVZ); target >=100 paired spawns; then analyze agreement + divergences before any serve-mode trial. Rollback anytime: restore fccompile_external_v121.exe over live exe (v1.0.21), shadow-v2 logging stops.
 - Known soak cost: v2 shadow compute adds latency per spawn (cold fpindex ~12s first DigAPet spawn, index-warm expected <<1s). If editor spawns feel slow during soak, that overhead is the measurement instrument, not a regression - v1 behavior underneath is unchanged.
 
@@ -601,7 +603,7 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 
 - Live app.asar hash d3105967... (stock) at check time; editor running. User bisect commit 50bd7e3 removed GIF frame-extraction guards from atlas-skip (cached importer branch skips atlas registration -> GIF UI regression).
 - Candidate final15 (CFA8DB77...) built from current specs: final13 set minus frame guards plus gif-png-material. Verified: validate OK, node --check EV/GD OK, leaf diff vs stock = 11 patched files.
-- Baseline on stock since 18:40 (v2/tools/verify_gif_hud.py): HUD failures 0, PVR file present byte-identical to parallel-batch copy (a3f807ca...), wrapper verdicts continue (gate-blocked/full-nostore from editor spawns). GIF visual on stock reported normal by user.
+- Baseline on stock since 18:40 (tools/verify_gif_hud.py): HUD failures 0, PVR file present byte-identical to parallel-batch copy (a3f807ca...), wrapper verdicts continue (gate-blocked/full-nostore from editor spawns). GIF visual on stock reported normal by user.
 - Pending (needs one editor close by user): swap final15 in, reopen PVZ, verify GIF on UI + HUD zero failures via verify_gif_hud.py --since <swap time>, then decide gif-png-material keep/drop (PVR LoadImage works on stock, so spec is belt-and-suspenders; PNG path also works).
 - Fake-compiler exe identity confirmed distinct from real compiler (5,088,768 B sha 73a47379... vs 11,980,288 B a5d003dd...).
 
@@ -611,14 +613,14 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Full merged_image inventory on stock: 36 occurrences. Editor Texture2D-resource URLs built from CacheServerUrl exist at exactly 2 sites (GD M() @607409, EV L() @828008) - both were covered by gif-png-material. Remaining .pvr refs in final15 extracted (10) are packaging/local-crunch paths (1370/EGD packageAtlas, GD G()/EV M() local PVR ensure) - correct to keep for game builds.
 - GD M() evidence: texture resource data = URL string f (L(A, path/Texture, Texture2D, S(f))); material Unlit/Transparent Colored _MainTex=A; UIAtlas sprites from atlas.json. Stock PVR texture renders in editor (user-verified), so the Unity-side Texture2D pipeline DOES decode PVR here - the LoadImage-cannot-decode-PVR premise of gif-png-material is refuted for this path. Feeding PNG bytes to the PVR-expecting decoder plausibly yields alpha-0 (transparent), and the frame-switch animation then appears not to run.
 - Delta isolation: final15 vs stock for this atlas texture = gif-png-material (frame guards already removed by user bisect 50bd7e3; atlas-skip freshness guards do not alter texture bytes/URL). Conclusion: supersede gif-png-material; final13 white-box cause was the frame-guard atlas-registration skip (B() cached branch), already fixed in specs.
-- Action: spec moved to specs/superseded/; candidate final16 rebuilt from current specs (no gif-png-material), PVR texture URL restored. Swap pending editor close; verify via tools-v2/verify_gif_hud.py --since <swap>.
+- Action: spec moved to specs/superseded/; candidate final16 rebuilt from current specs (no gif-png-material), PVR texture URL restored. Swap pending editor close; verify via tools/verify_gif_hud.py --since <swap>.
 
 ## 62. GIF verified working on final16 (2026-12-11 evening) - GIF issue closed
 
 - final16 (0899E299...) swapped live at 18:54:52 (editor closed; final15 parked as resources/app.asar.final15-CFA8DB77). User confirms GIF animated again on UI.
-- Evidence (tools-v2/verify_gif_hud.py --since 18:54:52): HUD failures 0, PVR load-cache fetches 1, PVR file intact (4194372 B, sha16 a3f807cae96c...). RESULT PASS rc=0.
+- Evidence (tools/verify_gif_hud.py --since 18:54:52): HUD failures 0, PVR load-cache fetches 1, PVR file intact (4194372 B, sha16 a3f807cae96c...). RESULT PASS rc=0.
 - Root-cause chain closed: (a) white box = atlas-skip GIF frame-extraction guards skipping atlas registration on cached importer branch - removed by user bisect 50bd7e3; (b) transparent/stalled = gif-png-material feeding PNG into the PVR-expecting editor texture pipeline - spec superseded, PVR URL restored in final16. Game builds unaffected throughout (pck-embedded PVR).
-- Tag v1.0.22 present on GitHub (ls-remote refs/tags/v1.0.22). V2 restructure step1+step2 committed/pushed; wrapper-v2 refactor split + parallel-iso integration committed 78bd66f (parallel subagent README finalization + REA audit still pending at this writing).
+- Tag v1.0.22 present on GitHub (ls-remote refs/tags/v1.0.22). V2 restructure step1+step2 committed/pushed; wrapper refactor split + parallel-iso integration committed 78bd66f (parallel subagent README finalization + REA audit still pending at this writing).
 
 ## 63. REA verdict: PVR crunch parallel-safe across platforms; pvr-parallel restored (2026-12-11 evening)
 
@@ -628,7 +630,7 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 
 ## 64. Parallel iso-compile complete; REA amendment + empirical two-run diff (2026-12-11 evening)
 
-- Parallel iso-compile (wrapper-v2/paralleliso.go): partition by connected components over ScriptDepend reachability between changed graphs (never split linked graphs), bounded workers min(4,NumCPU), each shard iso-compiled in own temp dir/editorGen copy, per-shard mergeFromIso, union in prev space; canonical oracle only (canonGraphStr per graph, StringCollection gate, blob-set + canonicalManifestString + GraphID2Path == prev); any failure falls back to sequential with detail parallelIsoFallback. Env FCC_V2_PARALLEL_ISO, default OFF. Added graphs always fall back; missing-path guard + test included in final diff.
+- Parallel iso-compile (wrapper/paralleliso.go): partition by connected components over ScriptDepend reachability between changed graphs (never split linked graphs), bounded workers min(4,NumCPU), each shard iso-compiled in own temp dir/editorGen copy, per-shard mergeFromIso, union in prev space; canonical oracle only (canonGraphStr per graph, StringCollection gate, blob-set + canonicalManifestString + GraphID2Path == prev); any failure falls back to sequential with detail parallelIsoFallback. Env FCC_V2_PARALLEL_ISO, default OFF. Added graphs always fall back; missing-path guard + test included in final diff.
 - Staging evidence (fake compiler, FAKE_ID_DRIFT=0, FAKE_SLEEP_MS=700): sequential PASS 1 call 1.19-1.42s; parallel PASS 4 calls concurrent (log span 17-45ms), canonical manifest/per-graph forms equal sequential baseline, untouched blob byte-identical; wall not asserted (fixed 700ms sleep dominates both). Divergence flagged by implementer: production runs no second sequential compile per spawn (would negate gains); always-on oracle = per-shard gates + canonical checks.
 - REA amendment (rea-parallel-safety.md section 6): REA provider_timeout (Ghidra 330s startup deadline; targeted _TopologicalSort decompile same timeout, not retried per bounds). Residual risk stays OPEN but narrowed: _TopologicalSort ranges two maps early, no sort.* in app binary, PushFile2Schedule preserves discovery order - static evidence cannot tell if queue seeds from ordered list or map range.
 - Empirical two-run diff (real compiler, DigAPet, same inputs, sequential runs 86.5s/67.9s): 215 output files both runs, 70 byte-identical, 145 differ, 0 only-in-one-run; compiler does NOT write EditorGenSymbol.json (bytes unchanged). Byte diff therefore confirms Q2b nondeterminism but cannot isolate ID permutation from element-order randomization. Mitigation stands: canonical (name-resolved) gating everywhere, never raw blob/ID equality across compilations; parallel iso oracle is canonical-only.
@@ -636,7 +638,7 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 
 ## 65. Parallel-iso LIVE trial (real compiler, DigAPet): wiring proven, StringCollection gate blocks serving (2026-12-11 evening)
 
-- Live exe rebuilt from current wrapper-v2 (parallel-iso included, env default OFF) = 28EA3B2C...; previous serve parked as fcwrap2_preparallel_C1FC6EEF.exe. Post-swap HIT and full paths verified working (exit 0).
+- Live exe rebuilt from current wrapper (parallel-iso included, env default OFF) = 28EA3B2C...; previous serve parked as fcwrap2_preparallel_C1FC6EEF.exe. Post-swap HIT and full paths verified working (exit 0).
 - Trial 1 (Mail+Weather blank-line edits, FCC_V2_PARALLEL_ISO=1): merge attempted, detail parallelIsoFallback=single-dependency-component (both graphs sit in the one 195-graph ScriptDepend component - DigAPet graph is a single giant component plus 18 singletons). Sequential stub then failed StringCollection (PlayerData identifier), full compile stored baseline for the new key. 151s total, exit 0, sources restored byte-exact.
 - Trial 2 (prev normalized via HIT on Mail/Weather state, then OnlineRewardSaveCodec + DailyLoginSaveCodec blank-line edits - both singleton components): parallelIsoShards=2, parallelIsoWorkers=4, concurrent shard iso in 1.9s, but shard-0 failed the StringCollection gate -> parallelIsoFallback=shard-0-stringcollection -> sequential stub also fallback-stringcollection -> full compile stored baseline (71s), exit 0, all 4 sources restored byte-exact.
 - Conclusion: StringCollection is project-global, not per-graph-literal-derived, so a shard iso-compile cannot pass the SC gate as-is. Parallel serve would need an SC union + blob SC-index remap design (new transform, needs its own staging proof) before FCC_V2_PARALLEL_ISO can be enabled live. Until then flag stays default OFF; the attempt is fail-closed (correct outputs via fallthrough, proven twice live). Same SC gate also blocks sequential stub-serve on DigAPet (pre-existing).

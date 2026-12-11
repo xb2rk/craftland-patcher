@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Atlas/asset cache — Step 1 findings (2026-12-11)
 
 Question: why did RAM/HTTP caching of project assets distort sprites, and what is safe to cache?

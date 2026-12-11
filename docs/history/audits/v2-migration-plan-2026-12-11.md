@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Ke hoach v2 / migration (2026-12-11) - viet lai sach, khong port
 
 Muc tieu: thay doi cach lam de ve sau khong can LLM moi lan Studio update.

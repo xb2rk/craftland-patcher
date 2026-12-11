@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Code audit 2026-12-11 - toan bo repo (wrapper Go + builder/spec Python)
 
 Phuong phap: do truc tiep tren repo (so dong/ham, go test -cover, gofmt, py_compile,

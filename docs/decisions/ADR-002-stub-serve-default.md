@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (đã cài live qua v9.9-nocap / v9.10-reggate)
 - Ngày: 2026-12-11
-- Liên quan: [ARCHITECTURE mục 3d–3e](../ARCHITECTURE.md), [fccompile-wrapper/README.md](../../fccompile-wrapper/README.md)
+- Liên quan: [ARCHITECTURE mục 3d–3e](../ARCHITECTURE.md), [wrapper/README.md](../../wrapper/README.md)
 
 ## Bối cảnh
 

@@ -1,7 +1,9 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # V2 drift audit (2026-12-11) - lech, loi, thieu, can refactor gi
 
-Do truc tiep tren cay hien tai: v2/wrapper (coverage 36.7%, ~6.900 dong nguon chua ke test),
-v2/fake-compiler (monolith 1.199 dong), v2/asar-loader (prototype + dedupe da gan DI).
+Do truc tiep tren cay hien tai: wrapper (coverage 36.7%, ~6.900 dong nguon chua ke test),
+fake-compiler (monolith 1.199 dong), asar-loader (prototype + dedupe da gan DI).
 Ket luan theo muc do nghiêm trong; cac muc da duoc ghi nhan trong bao cao tung luong thi dan ve do.
 
 ## 1. Drift co chu dich (khac v1 nhung da co quyet dinh + tai lieu)

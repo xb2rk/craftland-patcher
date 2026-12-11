@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # V2 Master Plan (2026-12-11) - tong hop tu cac luong nghien cuu song song
 
 Tai lieu nay tong hop tu: docs/audits/v2-wrapper-design.md, docs/audits/v2-asar-loader.md,

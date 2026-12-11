@@ -1,6 +1,8 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Thiết kế wrapper v2 — phân rã module, gate pipeline dạng dữ liệu, fingerprint index, snapshot store v2, shadow parity
 
-Ngày: 2026-12-11. Phạm vi: **chỉ wrapper Go** (`fccompile-wrapper/`). Tài liệu này là research + design, không thay đổi code.
+Ngày: 2026-12-11. Phạm vi: **chỉ wrapper Go** (`wrapper/`). Tài liệu này là research + design, không thay đổi code.
 Baseline đã kiểm chứng khi viết: HEAD `f4352d8` (release v1.0.16, canonical symbol hashing cho RegHash), working tree sạch.
 Lưu ý baseline: brief ban đầu nhắc v1.0.15; trong lúc nghiên cứu, parent session đã commit v1.0.16 (thêm `symbolCanonicalHash`/`canonicalizeValue`, `main.go:304`/`main.go:322`, và đổi dòng symbol trong `regFingerprint`). Mọi số dòng dưới đây là theo HEAD `f4352d8`; nếu HEAD đổi trước khi triển khai, phải re-verify số dòng và — quan trọng hơn — **đóng băng thuật toán RegHash** trước khi bắt đầu shadow parity (xem mục 6), vì RegHash là đầu vào của gate `regInputOK` và được lưu trong `Meta.RegHash`.
 
@@ -12,7 +14,7 @@ Lưu ý baseline: brief ban đầu nhắc v1.0.15; trong lúc nghiên cứu, par
 |---|---|---|
 | Tổng Go (không tính test) | main 1295, serve 1413, merge 859, stubgen 731, stubshadow 471, wire 355, schemas 149, config 85, verdict 58 dòng | đếm file |
 | Hàm dài nhất | `mergeFromIso` 710 dòng (`serve.go:704`–`serve.go:1413`), `transformGraph` ~348 (`merge.go:491`), `collectPairs` ~307 (`merge.go:139`), `makeStubGen` ~300 (`stubgen.go:431`), `run()` ~273 (`main.go:1020`–`main.go:1292`), `tryMergeServe` ~219 (`serve.go:373`) | audit 2026-12-11 ghi main 1113 dòng/`run` 239 dòng — nay đã tăng do các vá symbol-bad §41–§46 |
-| Test coverage | **15.4% statements** (`go test -cover -count=1 ./...`), audit cũ ghi 12.5% | thư mục `fccompile-wrapper/` |
+| Test coverage | **15.4% statements** (`go test -cover -count=1 ./...`), audit cũ ghi 12.5% | thư mục `wrapper/` |
 | `logShadow` call site | 13 chỗ gọi + 1 định nghĩa (`main.go:961`) | grep: `main.go:819,1098,1106,1182,1223,1230,1245,1253,1274,1276,1278,1280,1287` |
 | Verdict strings | 44 hằng trong `verdict.go:15`–`verdict.go:58` + 2 họ tiền tố `fallback-manifest-*` / `fallback-transform-*` | `verdict.go:8`–`verdict.go:13` |
 
@@ -41,7 +43,7 @@ Hợp đồng bất biến (không mục nào dưới đây được phá vỡ):
 
 ### 1.1 Nguyên tắc cấu trúc
 
-- **Giữ một binary, một `package main`, file-per-module.** Module hiện tại (`go.mod` ở `fccompile-wrapper/`) là package đơn; tách subpackage `internal/discover`… sẽ bắt buộc export gần như toàn bộ (`Msg`, `GenMaps`, `Meta`, …) và tạo churn import lớn so với giá trị. Thay vào đó: mỗi module đích là một file (hoặc cụm 2 file cùng tiền tố) trong `package main`, giao tiếp qua các struct giá trị trong `main.go` (`Invocation`, `Ctx`, `Decision`). Khi nào binary cần được tái dùng như library thì mới tách subpackage.
+- **Giữ một binary, một `package main`, file-per-module.** Module hiện tại (`go.mod` ở `wrapper/`) là package đơn; tách subpackage `internal/discover`… sẽ bắt buộc export gần như toàn bộ (`Msg`, `GenMaps`, `Meta`, …) và tạo churn import lớn so với giá trị. Thay vào đó: mỗi module đích là một file (hoặc cụm 2 file cùng tiền tố) trong `package main`, giao tiếp qua các struct giá trị trong `main.go` (`Invocation`, `Ctx`, `Decision`). Khi nào binary cần được tái dùng như library thì mới tách subpackage.
 - **Ba mặt phân cách duy nhất**: (a) `discover` biến `os.Args`+cwd thành `Invocation` đã validate (hoặc quyết định delegate); (b) `gates` biến `Invocation`+fingerprint+snapshot-metadata thành `Decision` (thuần dữ liệu, không side-effect); (c) `serve`/`runner`/`store` thực thi `Decision`. `run()` đích chỉ còn là orchestration mỏng nối ba mặt này — đây cũng là seam để shadow mode (mục 6) chạy `gates` của v2 mà không thực thi.
 - **Xóa global ngầm**: `runStartTime`/`lockWaitMs` (`main.go:955`/`main.go:958`, chỉ `run()` ghi, `logShadow` đọc — audit P1-6) chuyển vào `Ctx{Start time.Time, LockWaitMs int64}` truyền tường minh. Đây là thay đổi nội bộ không đổi record format.
 - **Sleep/timeout qua seam**: các hằng chờ hiện hardcode rải rác (`time.Sleep(700ms)` retry hash trong `run()`, backoff `1s/2.5s` trong `fullCompile` `main.go:636`, `500ms` retry trong `storeSnapshot` `main.go:811`, timeout trong `config.go:50`–`config.go:55`). Giá trị mặc định không đổi; đưa vào `Ctx{Now, Sleep}` + trường config của runner để test không phải chờ thật (audit P0-2). Đây là điều kiện tiên quyết để viết edge-test cho gate mà không cần fake-clock hack.
@@ -537,4 +539,4 @@ Các rủi ro phụ đã ghi trong thân tài liệu: bug prune toàn cục (m�
 
 ---
 
-*Evidence chính đã dùng để viết tài liệu này: `fccompile-wrapper/{main,serve,merge,stubgen,stubshadow,wire,config,verdict,schemas}.go` tại HEAD `f4352d8`; `docs/audits/code-audit-2026-12-11.md`; `docs/audits/v2-migration-plan-2026-12-11.md`; `docs/audits/ghidra-findings.md`; `docs/audits/compiler-deep-dive.md`; `docs/measurements/PHASE1-2-MEASUREMENT.md` mục 1–13 (đo lường compiler/closure/stub) và 29–47 (các thay đổi wrapper v1.0.6→v1.0.15).*
+*Evidence chính đã dùng để viết tài liệu này: `wrapper/{main,serve,merge,stubgen,stubshadow,wire,config,verdict,schemas}.go` tại HEAD `f4352d8`; `docs/audits/code-audit-2026-12-11.md`; `docs/audits/v2-migration-plan-2026-12-11.md`; `docs/audits/ghidra-findings.md`; `docs/audits/compiler-deep-dive.md`; `docs/measurements/PHASE1-2-MEASUREMENT.md` mục 1–13 (đo lường compiler/closure/stub) và 29–47 (các thay đổi wrapper v1.0.6→v1.0.15).*

@@ -2,7 +2,7 @@
 
 Áp dụng khi compiler thật (`fccompile_external.real.exe` nằm cạnh wrapper trên máy cài) có phiên bản mới: đổi hash, đổi định dạng output (proto mới), hoặc đổi bất biến nào trong các bất biến đo ở Pha 1. Mục tiêu: chứng minh lại tính xác định theo từng không gian ID trước khi bật lại merge, thay vì tin giả định cũ.
 
-Nguồn phương pháp: [đo lường Pha 1–2 mục 1, 4, 12, 17–19](measurements/PHASE1-2-MEASUREMENT.md) và [REFACTOR-NOTES mục 4](../fccompile-wrapper/REFACTOR-NOTES.md) (các điểm giòn xếp theo mức độ có thể vỡ âm thầm).
+Nguồn phương pháp: [đo lường Pha 1–2 mục 1, 4, 12, 17–19](measurements/PHASE1-2-MEASUREMENT.md) và [REFACTOR-NOTES mục 4](../wrapper/REFACTOR-NOTES.md) (các điểm giòn xếp theo mức độ có thể vỡ âm thầm).
 
 ## Bước 0 — Lấy hash và đóng băng hiện trạng
 
@@ -53,7 +53,7 @@ Khi protocol đổi, phải sửa đồng bộ một lượt cả ba chỗ:
 
 Field lạ được giữ trong `Msg.U` và bị `hasUnknownFields` chặn ở merge path — sau khi cập nhật Schemas, kiểm tra `Msg.U` của output compiler mới trên docs mẫu phải rỗng trước khi cho merge chạy.
 
-Kiểm chứng tối thiểu sau khi sửa `Schemas`: `go test ./...` xanh, đặc biệt `TestWireRoundtrip`/`TestWireEmptyMsg` trong `wire_test.go` (tự dựng Msg nhỏ gồm Graph→Rule→FuncCaller→VarValue + 1 unknown field, re-encode byte-identical). Xem [fccompile-wrapper/README.md mục Test](../fccompile-wrapper/README.md).
+Kiểm chứng tối thiểu sau khi sửa `Schemas`: `go test ./...` xanh, đặc biệt `TestWireRoundtrip`/`TestWireEmptyMsg` trong `wire_test.go` (tự dựng Msg nhỏ gồm Graph→Rule→FuncCaller→VarValue + 1 unknown field, re-encode byte-identical). Xem [wrapper/README.md mục Test](../wrapper/README.md).
 
 ## Bước 3 — Kiểm tra lại các điểm ngữ cảnh cụ thể
 
@@ -96,9 +96,9 @@ Theo [README gốc mục quy trình cập nhật](../README.md) (bước 5): sau
 Chỉ bật lại merge (cài wrapper trên live) khi đủ cả năm điều kiện sau; thiếu một điều kiện thì giữ FULL (delegate compiler thật) cho tới khi bổ sung được:
 
 1. **Bảng ổn định đa thế hệ đã đo lại** (bước 1): các không gian registry nhỏ identity 100%; mọi không gian trôi đã có đường remap theo tên và cổng `unmapped` bắt được trường hợp không resolve. Ghi bảng mới cạnh bảng mục 1 đo lường để đối chiếu.
-2. **Schemas đồng bộ + test xanh**: bảng `Schemas`, số field cứng ở `merge.go`/`serve.go`/`stubshadow.go`, blob unwrap/wrap đã sửa đồng bộ nếu protocol đổi; `gofmt -l .` sạch, `go vet ./...` pass, `go test ./...` pass (đặc biệt wire roundtrip) — xem [fccompile-wrapper/README.md](../fccompile-wrapper/README.md).
+2. **Schemas đồng bộ + test xanh**: bảng `Schemas`, số field cứng ở `merge.go`/`serve.go`/`stubshadow.go`, blob unwrap/wrap đã sửa đồng bộ nếu protocol đổi; `gofmt -l .` sạch, `go vet ./...` pass, `go test ./...` pass (đặc biệt wire roundtrip) — xem [wrapper/README.md](../wrapper/README.md).
 3. **Census field 17 theo ngữ cảnh khớp lại** (bước 3a): prop/event/slot/literal phân loại được trên output mới; không còn giá trị treo sau remap (mẫu kiểm chứng mục 12: `missingNormal=0`).
-4. **Sandbox suite xanh trên fixture dựng lại**: các script `phase12_newfile4.py` (thêm/xoá/đổi tên file, sửa thân hàm), `phase12_nocaptest.py` (sửa nhiều file đồng thời), `phase12_bodyprobe2.py`, `phase12_bigprobe.py` trong `fccompile-wrapper/tests/` — fixture sandbox (`wrapper-test/projUi`) nằm ở Temp, dựng lại theo [fixtures/bootstrap_fixture.py](../fixtures/bootstrap_fixture.py) (mặc định dry-run, `--execute` mới chép thật). Tiêu chí PASS cụ thể lấy từ các bảng sandbox mục 17–19 đo lường (baseline-stored, PASS qua stub, full exit 1 đúng khi file mới lỗi cú pháp, `RegHash` đổi khi chạm `.prefab` → full compile).
+4. **Sandbox suite xanh trên fixture dựng lại**: các script `phase12_newfile4.py` (thêm/xoá/đổi tên file, sửa thân hàm), `phase12_nocaptest.py` (sửa nhiều file đồng thời), `phase12_bodyprobe2.py`, `phase12_bigprobe.py` trong `wrapper/tests/` — fixture sandbox (`wrapper-test/projUi`) nằm ở Temp, dựng lại theo [fixtures/bootstrap_fixture.py](../fixtures/bootstrap_fixture.py) (mặc định dry-run, `--execute` mới chép thật). Tiêu chí PASS cụ thể lấy từ các bảng sandbox mục 17–19 đo lường (baseline-stored, PASS qua stub, full exit 1 đúng khi file mới lỗi cú pháp, `RegHash` đổi khi chạm `.prefab` → full compile).
 5. **Registration gate về MATCH end-to-end**: sau lượt full compile đầu trên live với compiler mới, chạy cổng suffix của [acceptance/RUNBOOK.md mục 3](../asar-patches/acceptance/RUNBOOK.md) bằng `check_logs.py --project` — chỉ Run tiếp khi `VERDICT: MATCH` ở cả ba nơi. `MISMATCH`/`INCONCLUSIVE` = không được Run, không sửa tay suffix.
 
 Sau khi bật lại, theo dõi `shadow-log.jsonl` trong cache root: tỉ lệ `fallback-*` bất thường (đặc biệt `fallback-unknown-field`, `fallback-manifest-shape`, `fallback-unmapped` tăng vọt so với trước) là tín hiệu quay lại bước 1–3, không phải tín hiệu tắt hẳn merge — vì mọi fallback đều kết thúc bằng full compile đúng generation.

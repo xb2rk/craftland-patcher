@@ -1,6 +1,6 @@
 # Spec inventory - diem va tung spec (sinh mot phan tu specs/*.json)
 
-Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement deu co neo (find) va ban thay the (replace) nguyen van. Builder khang dinh find xuat hien dung so lan ghi trong spec (thuong la 1); lech neo => builder dung ngay, khong ap dung mot phan. Chi tiet ly do tung dot nam o docs/measurements/PHASE1-2-MEASUREMENT.md (muc tuong ung) va docs/ADDENDUM-2026-12-11.md.
+Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement deu co neo (find) va ban thay the (replace) nguyen van. Builder khang dinh find xuat hien dung so lan ghi trong spec (thuong la 1); lech neo => builder dung ngay, khong ap dung mot phan. Chi tiet ly do tung dot nam o docs/history/measurements/PHASE1-2-MEASUREMENT.md (muc tuong ung) va docs/history/ADDENDUM-2026-12-11.md.
 
 ## atlas-skip
 

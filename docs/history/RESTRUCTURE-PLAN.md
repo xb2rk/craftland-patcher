@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Restructure plan (sau khi V2 dat chuan) - 2026-12-11
 
 Muc tieu: sau khi parity soak + live trial loader dat, dong bang V1 lam tag
@@ -13,9 +15,9 @@ cuoi (v1.0.21 + final13), dua V2 len mac dinh va tai cau truc repo mot lan.
 ## Layout dich (de xuat)
 
     / (nhanh main sau tai cau truc)
-      wrapper/            <- v2/wrapper (Go module fcwrap2, binary mac dinh)
-      fake-compiler/      <- v2/fake-compiler
-      asar-loader/        <- v2/asar-loader (bootstrap + modules + sync tools)
+      wrapper/            <- wrapper (Go module fcwrap2, binary mac dinh)
+      fake-compiler/      <- fake-compiler
+      asar-loader/        <- asar-loader (bootstrap + modules + sync tools)
       asar-patches/       <- giu nguyen (specs/tools/out-spec2) trong giai doan dau
       docs/ scripts/ releases/ fixtures/
       archive/
@@ -27,8 +29,8 @@ cuoi (v1.0.21 + final13), dua V2 len mac dinh va tai cau truc repo mot lan.
 
 1. Dong bang: tag v1.0.21 giu nguyen (da co tren GitHub); them tag
    v2.0.0 dang ky v2 tai diem dat chuan (binary + asar ung vien tuong ung).
-2. Di chuyen thu muc bang git mv (giu lich su): v2/wrapper -> wrapper/,
-   v2/fake-compiler -> fake-compiler/, v2/asar-loader -> asar-loader/,
+2. Di chuyen thu muc bang git mv (giu lich su): wrapper -> wrapper/,
+   fake-compiler -> fake-compiler/, asar-loader -> asar-loader/,
    fccompile-wrapper -> archive/v1-wrapper/. (step2 DONE 2026-12-11: fccompile-wrapper moved to archive/v1-wrapper; build/publish/verify scripts repointed)
 3. Cap nhat duong dan trong scripts/(verify_all, build_all), docs
    (FEATURE-MAP, ADDENDUM, playbooks) va README goc theo layout moi;

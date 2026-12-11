@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # rea-parallel-safety — PVR crunch (JS H0) and fccompile determinism/concurrency
 
 Date: 2026-12-11. Research only; no code or live binaries were modified. This doc

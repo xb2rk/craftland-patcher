@@ -1,6 +1,8 @@
 # Kiến trúc hệ thống vá Craftland Studio
 
-Tài liệu này mô tả cách hai artifact đang cài phối hợp với nhau: **fccompile wrapper** (Go, thay vị trí gọi compiler) và **app.asar đã vá** (Electron shell của editor). Mọi khẳng định kỹ thuật trong tài liệu này truy được về [README gốc](../README.md), [đo lường Pha 1–2](measurements/PHASE1-2-MEASUREMENT.md) hoặc [REFACTOR-NOTES](../fccompile-wrapper/REFACTOR-NOTES.md).
+Tài liệu này mô tả cách hai artifact đang cài phối hợp với nhau: **fccompile wrapper** (Go, thay vị trí gọi compiler) và **app.asar đã vá** (Electron shell của editor). Mọi khẳng định kỹ thuật trong tài liệu này truy được về [README gốc](../README.md), [đo lường Pha 1–2](history/measurements/PHASE1-2-MEASUREMENT.md) hoặc [REFACTOR-NOTES](../archive/v1-wrapper/REFACTOR-NOTES.md).
+
+> Trạng thái repo hiện tại: **v2 là đường chính** (`wrapper/`, module `fcwrap2`; asar gồm loader candidate + spec patches). Wrapper v1 đóng băng tại `archive/v1-wrapper/` (tag `v1.0.22` trên GitHub). Tài liệu này mô tả hành vi hệ thống chung của cả hai thế hệ; khi dẫn chứng theo file thì đó là file v2 trừ khi ghi rõ v1. Mục lục tài liệu: [docs/README.md](README.md).
 
 ## 1. Sơ đồ luồng
 
@@ -11,7 +13,7 @@ Craftland Studio (editor)
   │  spawn fccompile_external.exe  (file này thực chất là wrapper Go)
   │  với các tham số của compiler: -i/-o/-e/-s/-g/-bnd/-d ...
   ▼
-fccompile wrapper  (fccompile-wrapper/, module fcwrap)
+fccompile wrapper  (wrapper/, module fcwrap2)
   │  Thiếu đủ tham số -i/-o/-e/-s → delegate thẳng compiler thật, không cache.
   │  Tính cache key từ: cwd + toàn bộ args + hash Libraries/*.library
   │  + fcconfig.json + hash đầu vào .fcg/.fcc/.fcgt (+ .meta) dưới -i.
@@ -38,7 +40,7 @@ fccompile wrapper  (fccompile-wrapper/, module fcwrap)
                            Verdict: baseline-stored (lần đầu) hoặc fallback-*.
 ```
 
-Trước mỗi lần delegate, `prepRoot` đặt các file `.fcc` ở root của project (xem `run()` trong `main.go`, mô tả tại [REFACTOR-NOTES mục 1](../fccompile-wrapper/REFACTOR-NOTES.md)).
+Trước mỗi lần delegate, `prepRoot` đặt các file `.fcc` ở root của project (xem `run()` trong `wrapper/main.go`, mô tả tại [REFACTOR-NOTES mục 1](../archive/v1-wrapper/REFACTOR-NOTES.md)).
 
 ### 1b. Đóng gói và chạy game: export → packages → game
 
@@ -67,13 +69,13 @@ Stock mỗi lần Run đều xoá `Cache/packages` rồi gzip + ghi lại toàn 
 
 | Thành phần | Nằm ở đâu trong repo | Trách nhiệm | Không làm gì |
 |---|---|---|---|
-| Wrapper biên dịch (Go) | `fccompile-wrapper/` (`main.go`, `serve.go`, `merge.go`, `stubgen.go`, `stubshadow.go`, `wire.go`, `verdict.go`) | Chặn cuộc gọi compiler của editor; HIT/MERGE/FULL; replay stdout/stderr; lưu snapshot trong cache root | Không sửa nguồn `.fcg`; không khởi động editor; không đụng `app.asar` |
+| Wrapper biên dịch (Go) | `wrapper/` (`main.go`, `serve.go`, `merge.go`, `stubgen.go`, `stubshadow.go`, `wire.go`, `verdict.go`) | Chặn cuộc gọi compiler của editor; HIT/MERGE/FULL; replay stdout/stderr; lưu snapshot trong cache root | Không sửa nguồn `.fcg`; không khởi động editor; không đụng `app.asar` |
 | Compiler thật | `fccompile_external.real.exe` cạnh wrapper trên máy cài (ngoài repo) | Biên dịch dứt điểm khi FULL; là nguồn của mọi output "đúng generation" | Không nằm trong repo; repo chỉ chứa wrapper bọc quanh nó |
 | Cache-server stock | Bên trong `app.asar` gốc của Studio (main process) | Phục vụ file `Cache/` cho renderer theo cơ chế gốc | Repo **không** vá nó nữa (ADR-004) |
 | Patch-spec asar | `asar-patches/specs/*.spec.json` + `asar-patches/tools/build_asar.py` | Áp các thay thế theo neo chuỗi lên stock, đóng gói lại kèm integrity, tự kiểm chứng unchanged == stock | Builder không tự cài lên bản thật, không khởi động editor |
 | Acceptance checkers | `asar-patches/acceptance/check_logs.py`, `check_packages.py` | Chỉ đọc: đếm marker trong log FE (`%APPDATA%/FE/logs`), snapshot/compare `Cache/packages` + `Cache/Atlas`, kiểm tra suffix đăng ký ở 3 nơi trên đĩa | Không sửa project gốc, không sửa bản cài |
 
-Cache của wrapper nằm tại `%LocalAppData%\\craftland-fccompile-cache` (qua `os.UserCacheDir`), fallback `<exeDir>/.fc-cache`. Mỗi thư mục theo-key chứa `compiled/`, `editorGen/`, `stdout.bin`, `stderr.bin`, `hashes.json`, `meta.json` (gồm `RegHash`), `contracts-normalized.json`; staging qua `<key>.stage` rồi rename; khoá `.lock`; log `shadow-log.jsonl` (chi tiết tại [REFACTOR-NOTES mục 1](../fccompile-wrapper/REFACTOR-NOTES.md)).
+Cache của wrapper nằm tại `%LocalAppData%\\craftland-fccompile-cache` (qua `os.UserCacheDir`), fallback `<exeDir>/.fc-cache`. Mỗi thư mục theo-key chứa `compiled/`, `editorGen/`, `stdout.bin`, `stderr.bin`, `hashes.json`, `meta.json` (gồm `RegHash`), `contracts-normalized.json`; staging qua `<key>.stage` rồi rename; khoá `.lock`; log `shadow-log.jsonl` (chi tiết tại [REFACTOR-NOTES mục 1](../wrapper/REFACTOR-NOTES.md)).
 
 ## 3. Các chốt an toàn theo lớp
 
@@ -142,12 +144,12 @@ Hệ quả thực tế: khi điều tra sự cố, `fallback-*` trong shadow-log
 
 - [README gốc](../README.md) — trạng thái artifact đang cài, cấu trúc repo, quy trình cài/rollback tổng quan.
 - [Đo lường Pha 1–2](measurements/PHASE1-2-MEASUREMENT.md) — toàn bộ lịch sử đo lường và quyết định của pha compiler (mục 1–21).
-- [fccompile-wrapper/REFACTOR-NOTES.md](../fccompile-wrapper/REFACTOR-NOTES.md) — cấu trúc source Go sau refactor, điểm giòn khi compiler đổi protocol, các nghi ngờ bug đã ghi nhận.
-- [fccompile-wrapper/README.md](../fccompile-wrapper/README.md) — build/test/chạy sandbox của wrapper.
+- [wrapper/REFACTOR-NOTES.md](../wrapper/REFACTOR-NOTES.md) — cấu trúc source Go sau refactor, điểm giòn khi compiler đổi protocol, các nghi ngờ bug đã ghi nhận.
+- [wrapper/README.md](../wrapper/README.md) — build/test/chạy sandbox của wrapper.
 - [asar-patches/README.md](../asar-patches/README.md) — định dạng spec và quy trình build biến thể asar.
 - [asar-patches/acceptance/RUNBOOK.md](../asar-patches/acceptance/RUNBOOK.md) — nghiệm thu từng đợt vá app.asar (cổng suffix trước mỗi lần Run).
 - Các quyết định: [ADR-001](decisions/ADR-001-prev-space.md) · [ADR-002](decisions/ADR-002-stub-serve-default.md) · [ADR-003](decisions/ADR-003-registration-gate.md) · [ADR-004](decisions/ADR-004-reject-cache-server.md) · [ADR-005](decisions/ADR-005-spec-driven-asar-patches.md).
 
 ## Addendum 2026-12-11
 
-Stack live final12: them startup-cache (app:// install files), atlas-skip/audio-skip/cache-uptodate-fix (bo lam lai thua o import/dung atlas), wrapper 1.0.7 shadow ms+remap va 1.0.8 hash-retry luc mo editor. Chi tiet: docs/ADDENDUM-2026-12-11.md. Cache-server cho file project da bi loai vinh vien (ADR-004) - khong phai mot lop co the bat lai.
+Stack live final12: them startup-cache (app:// install files), atlas-skip/audio-skip/cache-uptodate-fix (bo lam lai thua o import/dung atlas), wrapper 1.0.7 shadow ms+remap va 1.0.8 hash-retry luc mo editor. Chi tiet: docs/history/ADDENDUM-2026-12-11.md. Cache-server cho file project da bi loai vinh vien (ADR-004) - khong phai mot lop co the bat lai.

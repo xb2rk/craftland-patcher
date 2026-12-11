@@ -1,3 +1,5 @@
+> **Historical snapshot** — tài liệu tại thời điểm ghi, không còn được cập nhật. Đường dẫn trong nội dung có thể đã cũ; xem docs/README.md để tới tài liệu hiện hành.
+
 # Audit chuyên sâu compiler Craftland Studio — cơ hội tối ưu tốc độ full compile
 
 Ngày đo: 2026-12-11 · Binary: `resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.real.exe`
