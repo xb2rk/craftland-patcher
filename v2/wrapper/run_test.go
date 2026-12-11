@@ -80,8 +80,9 @@ func baseRunFixture(t *testing.T, withSnapshot bool) runFixture {
 		writeTestFile(t, filepath.Join(cacheDir, snapshotStderrName), "snap-err")
 		meta := Meta{
 			Key: key, Cwd: cwd, Exit: 3, Time: "2026-01-01T00:00:00Z",
-			RegHash:      regFingerprint(cwd, egenAbs),
-			CompilerHash: compilerHashOf(inv.RealExe),
+			RegHash:         regFingerprint(cwd, egenAbs),
+			CompilerHash:    compilerHashOf(inv.RealExe),
+			GenerationToken: generationTokenOfEgen(egenAbs),
 		}
 		b, _ := json.MarshalIndent(meta, "", "  ")
 		writeTestFile(t, filepath.Join(cacheDir, snapshotMetaName), string(b))
@@ -231,6 +232,12 @@ func TestRunServeFullFallbackStores(t *testing.T) {
 	}
 	if meta.CompilerHash != compilerHashOf(f.inv.RealExe) {
 		t.Fatal("stored CompilerHash must equal current compiler hash")
+	}
+	if meta.GenerationToken == "" || meta.GenerationToken != generationTokenOfEgen(f.inv.EgenAbs) {
+		t.Fatalf("stored GenerationToken = %q, want token of stored symbol copy", meta.GenerationToken)
+	}
+	if meta.GenerationToken != generationTokenOfEgen(filepath.Join(cacheDir, editorGenDirName)) {
+		t.Fatal("stored GenerationToken must equal token of snapshot editorGen copy")
 	}
 	// No previous snapshot existed => baseline-stored verdict.
 	recs := readJSONLines(t, filepath.Join(f.inv.CacheRoot, shadowV2LogName))

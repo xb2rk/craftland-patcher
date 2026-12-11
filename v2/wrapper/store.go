@@ -27,7 +27,14 @@ type Meta struct {
 	Exit         int
 	RegHash      string
 	CompilerHash string
-	SymbolBad    bool `json:",omitempty"`
+	// GenerationToken is the volatile half of the symbol fingerprint
+	// (symbolFingerprintParts): sha256 over the sorted (Name, ID) pairs
+	// of every ERes*/EResKey*/Res entry in the symbol copy stored in
+	// this snapshot's editorGen. The reg gate requires it to match the
+	// current live symbol's token exactly; empty (a snapshot predating
+	// this field) never passes, mirroring CompilerHash.
+	GenerationToken string `json:",omitempty"`
+	SymbolBad       bool   `json:",omitempty"`
 }
 
 // loadMeta loads meta.json from a snapshot directory.
@@ -168,6 +175,13 @@ func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs,
 func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
 	if meta.CompilerHash == "" {
 		meta.CompilerHash = compilerHashOf(realExePath())
+	}
+	if meta.GenerationToken == "" {
+		// From the exact symbol copy about to be stored as this
+		// snapshot's editorGen (egenAbs is the copy source), so the
+		// token always describes the preserved generation the
+		// compiled outputs were produced from.
+		meta.GenerationToken = generationTokenOfEgen(egenAbs)
 	}
 	parent := filepath.Dir(cacheDir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {

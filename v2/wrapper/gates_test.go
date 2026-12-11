@@ -36,8 +36,9 @@ func baseHitFixture(t *testing.T) hitFixture {
 
 	meta := Meta{
 		Key: key, Cwd: cwd, Exit: 0, Time: "2026-01-01T00:00:00Z",
-		RegHash:      regFingerprint(cwd, egenAbs),
-		CompilerHash: compilerHashOf(realExe),
+		RegHash:         regFingerprint(cwd, egenAbs),
+		CompilerHash:    compilerHashOf(realExe),
+		GenerationToken: generationTokenOfEgen(egenAbs),
 	}
 	cacheDir := filepath.Join(cacheRoot, key)
 	snapEgen := filepath.Join(cacheDir, editorGenDirName)

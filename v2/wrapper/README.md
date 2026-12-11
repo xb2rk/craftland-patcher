@@ -39,11 +39,11 @@ gates.Decide → serve/runner/store → observe.
 | v2 file | Owns | Ported from (v1) |
 |---|---|---|
 | `discover.go` | Args parsing with the delegate/value/bool flag behaviour as a **data table** (`flagSpecs`); single real-exe resolver; cache-root resolution (`FCC_CACHE_DIR` abs → `UserCacheDir/craftland-fccompile-cache` → `<exeDir>/.fc-cache`) | `run()` arg parsing + `realExePath` (serve.go) — the two resolvers are merged into `resolveRealExe` |
-| `fingerprint.go` | Pure hashing: `hashFileHex`, `compilerHashOf` (in-process cache), `computeKey`, `egenFingerprint` (`.fcc` only), registration suffix/pair, `normalizeSymbolBytes`, symbol skeleton hash, `regFingerprint` (registrable path-set + symbol skeleton), `remapIDInBytes` | main.go, byte-for-byte (keys and RegHash interoperate with v1 snapshots) |
+| `fingerprint.go` | Pure hashing: `hashFileHex`, `compilerHashOf` (in-process cache), `computeKey`, `egenFingerprint` (`.fcc` only), registration suffix/pair, `normalizeSymbolBytes`, `symbolFingerprintParts` (REA two-part stable hash + generation token), `regFingerprint` (registrable path-set + stable hash), `remapIDInBytes` | main.go for the byte-for-byte parts; `symbolFingerprintParts` and the `regFingerprint` symbol line are a deliberate v2 divergence (see Symbol fingerprint below); `computeKey` stays byte-identical |
 | `fpindex.go` | Incremental index `<cacheRoot>/fpindex/<sha256(cwd)[:8]>.json`: rel → `{size, mtimeNs, sha256}` + checksum; stat-walk → index hits reused, misses hashed by a worker pool (`min(8, NumCPU)`); missing/corrupt/version/cwd/checksum mismatch discards the whole index and full-rehashes; atomic tmp+rename save | **New.** Replaces v1's re-hash-everything `fileHashes` (kept here too, parallel, same map output) |
-| `gates.go` | HIT pipeline as ordered data (`hitGateDefs`) returning `[]GateResult{Name, Pass, Reason}`; stops at first failure (v1 switch semantics). Implements `compilerHash`, `regInput`, `symbolBad`, `egenFingerprint`, `snapSymbolServeOK` (1.0.20: no allowance — a bad snapshot always blocks HIT with `hit:symbol-bad-snapshot`), `waitGoodSymbol`, manifest load. Memoizes reg/egen fingerprints + remap pair once per spawn | main.go HIT switch + `compilerHashGateOK`/`regInputOK`/`snapSymbolServeOK` helpers |
+| `gates.go` | HIT pipeline as ordered data (`hitGateDefs`) returning `[]GateResult{Name, Pass, Reason}`; stops at first failure (v1 switch semantics). Implements `compilerHash`, `regInput` (REA two-part: path-set + stable hash via `RegHash`, plus generation token vs `Meta.GenerationToken`), `symbolBad`, `egenFingerprint`, `snapSymbolServeOK` (1.0.20: no allowance -- a bad snapshot always blocks HIT with `hit:symbol-bad-snapshot`), `waitGoodSymbol`, manifest load. Memoizes reg/egen fingerprints, symbol parts + remap pair once per spawn | main.go HIT switch + `compilerHashGateOK`/`regInputOK`/`snapSymbolServeOK` helpers (reg predicate is the REA two-part form, not v1) |
 | `lock.go` | Per-project lock `<cacheRoot>/locks/<sha256(cwd)[:8]>.lock`, `O_EXCL` create, stale reclaim after 60s, 240s wait | main.go `acquireCacheLock` — **simplified: no heartbeat goroutine yet** (`lockHeartbeatInterval` constant + TODO kept; see limitations) |
-| `store.go` | Snapshot store, v1 layout (`compiled/`, `editorGen/`, `meta.json` incl. `SymbolBad`, `hashes.json`, `stdout.bin`/`stderr.bin`, optional `contracts-normalized.json`); atomic commit via unique stage dir → park old → rename → drop old, one 500ms retry | main.go `storeSnapshot` — stage name is now unique per process (v1's fixed `.stage`); **no prune sweep** (v1's global prune could delete another project's in-flight stage — design §0.9/§5.4) |
+| `store.go` | Snapshot store, v1 layout (`compiled/`, `editorGen/`, `meta.json` incl. `SymbolBad`, `GenerationToken`, `hashes.json`, `stdout.bin`/`stderr.bin`, optional `contracts-normalized.json`); atomic commit via unique stage dir → park old → rename → drop old, one 500ms retry | main.go `storeSnapshot` — stage name is now unique per process (v1's fixed `.stage`); **no prune sweep** (v1's global prune could delete another project's in-flight stage — design §0.9/§5.4) |
 | `serve.go` | HIT execution only: restore snapshot editorGen + byte-remap registration IDs in egen and output when lengths are equal, clear+copy compiled out, verify manifest, replay captured stdout/stderr; v1 reasons `hit:egen-restore` / `hit:copy-failed` / `hit:copy-manifest-load` | main.go HIT tail + `remapIDInDir` |
 | `merge.go` | Merge-serve orchestration (design §1.1 mergeiso role): `tryMergeServe` pre-gates P1–P10, stub attempt, isolated compile, `mergeFromIso` post-gates + manifest rewrite, `mergeEligibility` (M1–M5), contract-norm/diff helpers; v1 verdicts and detail fields verbatim | serve.go `tryMergeServe`/`mergeFromIso` + main.go contract/diff helpers (real-exe path threaded explicitly, design §1.3) |
 | `graphpair.go` | Paired-walk ID mapping (`collectPairs`) and iso→prev graph transform (`transformGraph`), generation maps, interface-set equality | merge.go verbatim |
@@ -57,15 +57,70 @@ gates.Decide → serve/runner/store → observe.
 
 Frozen contracts kept byte-identical to v1: all verdict strings
 (`verdict.go`), all `hit:*` gate reasons, `computeKey` inputs,
-`regFingerprint` ("reg3" path-set + symbol skeleton over
-`normalizeSymbolBytes`), snapshot file names/layout, lock naming,
-delegate argument semantics. Changing any of these is a keyspace/
-log-contract change and must be a deliberate, separately-gated step.
+snapshot file names/layout, lock naming, delegate argument
+semantics. One deliberate exception, changed with this fingerprint
+work: the `regFingerprint` symbol line (see Symbol fingerprint
+below) and the new `Meta.GenerationToken` field. Changing any
+frozen contract is a keyspace/log-contract change and must be a
+deliberate, separately-gated step -- the RegHash break below was
+gated on the REA audit (docs/audits/regid-permutation.md section 5).
 
 One evidence note: the design doc's gate table lists the entry
 symbol-wait as 6s, but live v1 HEAD waits 20s (`entrySymbolWaitTimeout`).
 Shadow parity must reproduce v1's decision, so the code value wins;
 revisit explicitly at cutover.
+
+### Symbol fingerprint (REA two-part guard)
+
+`EditorGenSymbol.json` is fingerprinted in two parts
+(`symbolFingerprintParts`, computed over `normalizeSymbolBytes`
+output, so a registration-suffix-only change moves neither part):
+
+- **Stable hash** -- `NameSpace.Name`+`NameSpace.ID` (not `UIDSeed`),
+  plus per FileSpace (sorted by `Path`) and section (sorted):
+  non-ERes entries contribute `(Name, ID, member (collection, Name,
+  ID) triples)`; `ERes*`/`EResKey*` entries contribute `(Name, sorted
+  Items (Name, Value) pairs)` and never their IDs. The editor assigns
+  stable-section IDs from persisted IntValues but rerandomizes
+  ERes/EResKey/Res IDs on every regeneration (`Math.random`), so this
+  half is generation-independent. It is the symbol line of
+  `regFingerprint`: `Meta.RegHash` equality = registrable path-set
+  equality + stable-hash equality.
+- **Generation token** -- `generation:<sha256>` over the sorted
+  `(Name, ID)` pairs of all `ERes*`/`EResKey*`/`Res` entries. It is
+  persisted in snapshot meta (`Meta.GenerationToken`) at store time
+  from the symbol copy stored in the snapshot's `editorGen`, and the
+  reg gate (`hit.reggate`, also the merge pre-gates via `regInputOK`)
+  requires it to match the live symbol's token exactly. An empty
+  stored token (pre-field snapshot) or an unparseable symbol
+  (fallback markers, never valid-as-equal) blocks.
+
+HIT serve therefore proceeds only when the live symbol is the same
+editor generation the snapshot was compiled from. A token mismatch
+with stable+paths equal fails `hit.reggate` and falls through to
+merge eligibility / full compile against the live symbol. Restoring
+the preserved snapshot symbol over the live editorGen on token
+mismatch and serving with that copy is a documented future trial --
+not implemented here (the only egen restore on the HIT path remains
+the equal-length suffix remap in `serveHit`, which runs after the
+token gate passes).
+
+Intentional divergences from v1.0.21 canonical RegHash (the
+whole-symbol canonical hash with all IDs in production v1
+`fccompile-wrapper/`): the two-part gate is outcome-equivalent for
+ID churn (ERes churn blocks via the token, stable churn via the
+stable hash), but it is not byte-subsumed -- (1) RegHash values
+differ, so v1.0.17-skeleton and v1.0.21-canonical snapshots mismatch
+v2 and re-baseline with one full compile per project/key (and
+v2-stored snapshots likewise do not HIT-match a v1 binary);
+(2) UIDSeed-only changes pass v2 (excluded by design; canonical
+blocks); (3) changes confined to fields outside the projection
+(unknown top-level/entry/member keys, non-ERes member `Value`s
+without IDs) pass v2 (canonical blocks). Conversely, the
+decomposition is what a future preserved-copy serve needs: it can
+distinguish 'same stable content, new volatile generation' (token
+only) from a stable change (must full-compile), which a single
+canonical hash cannot.
 
 ## Build & test
 

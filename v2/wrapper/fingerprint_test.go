@@ -106,10 +106,10 @@ func TestRegFingerprintPathSetAndSymbol(t *testing.T) {
 	if base == "" || base != regFingerprint(cwd, egen) {
 		t.Fatal("regFingerprint must be non-empty and deterministic")
 	}
-	// Suffix-only change (new editor session): skeleton unchanged.
+	// Suffix-only change (new editor session): stable hash unchanged.
 	writeTestFile(t, filepath.Join(egen, editorGenSymbolName), goodSymbolJSON("BBB222"))
 	if got := regFingerprint(cwd, egen); got != base {
-		t.Fatal("registration suffix change (same skeleton) must not change regFingerprint")
+		t.Fatal("registration suffix change (same stable hash) must not change regFingerprint")
 	}
 	// Content change of a registrable file does NOT change it (path-set
 	// semantics): rename/add does.

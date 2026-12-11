@@ -56,8 +56,9 @@ func baseMergeFixture(t *testing.T) *mergeFixture {
 	writeTestFile(t, filepath.Join(prevDir, compiledDirName, scriptManifestName), string(mb))
 	meta := Meta{
 		Key: "prevkey1234567890", Cwd: cwd, Time: "2026-01-01T00:00:00Z", Exit: 0,
-		RegHash:      regFingerprint(cwd, egenAbs),
-		CompilerHash: compilerHashOf(realExe),
+		RegHash:         regFingerprint(cwd, egenAbs),
+		CompilerHash:    compilerHashOf(realExe),
+		GenerationToken: generationTokenOfEgen(egenAbs),
 	}
 	b, _ := json.MarshalIndent(meta, "", "  ")
 	writeTestFile(t, filepath.Join(prevDir, snapshotMetaName), string(b))
@@ -311,7 +312,7 @@ func TestMergeEligibilityTable(t *testing.T) {
 		prevDir := filepath.Join(inv.CacheRoot, "prevkey123456")
 		makeGoodEgen(t, filepath.Join(prevDir, editorGenDirName), "AAA111")
 		meta := Meta{Key: "prevkey1234567890", Cwd: cwd, Time: "2026-01-01T00:00:00Z",
-			RegHash: regFingerprint(cwd, egenAbs)}
+			RegHash: regFingerprint(cwd, egenAbs), GenerationToken: generationTokenOfEgen(egenAbs)}
 		b, _ := json.MarshalIndent(meta, "", "  ")
 		writeTestFile(t, filepath.Join(prevDir, snapshotMetaName), string(b))
 		in := &GateInput{Cwd: cwd, EgenAbs: egenAbs}

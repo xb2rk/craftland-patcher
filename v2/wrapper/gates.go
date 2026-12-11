@@ -55,6 +55,9 @@ type GateInput struct {
 	regHashCurrent string
 	egenFPCurrent  string
 	egenFPComputed bool
+	symStable      string
+	symToken       string
+	symPartsDone   bool
 	snapBad        bool
 	snapBadDone    bool
 	sameGen        bool
@@ -71,6 +74,44 @@ func (in *GateInput) regHash() string {
 		in.regHashCurrent = regFingerprint(in.Cwd, in.EgenAbs)
 	}
 	return in.regHashCurrent
+}
+
+func (in *GateInput) symbolPartsNow() (string, string) {
+	if !in.symPartsDone {
+		in.symStable, in.symToken = symbolPartsOfEgen(in.EgenAbs)
+		in.symPartsDone = true
+	}
+	return in.symStable, in.symToken
+}
+
+// regGateOKNow is the hit.reggate predicate (REA two-part guard,
+// docs/audits/regid-permutation.md section 5): it passes iff the
+// registrable path-set AND the stable symbol hash both match
+// (encoded in Meta.RegHash vs the current regFingerprint) AND the
+// current symbol's generation token equals the token stored in the
+// snapshot meta at store time. An empty stored token (a snapshot
+// predating Meta.GenerationToken) or an unparseable current symbol
+// never passes. When only the token differs (editor regenerated the
+// volatile ERes* section since the snapshot compile), this FAILS and
+// the spawn full-compiles against the live symbol: restoring the
+// preserved snapshot symbol over the live editorGen and serving with
+// it is a possible future trial, deliberately NOT implemented here
+// (serveHit's egen restore remains the suffix-remap step only, and
+// only runs after this gate passes). The same predicate backs the
+// merge pre-gates via regInputOK/regInputOKMeta, so a token mismatch
+// also blocks merge-serve before tryMergeServe runs.
+func (in *GateInput) regGateOKNow() bool {
+	if in.Meta.RegHash == "" || in.Meta.GenerationToken == "" {
+		return false
+	}
+	stable, token := in.symbolPartsNow()
+	if !symbolPartsParseable(stable, token) {
+		return false
+	}
+	if token != in.Meta.GenerationToken {
+		return false
+	}
+	return in.Meta.RegHash == in.regHash()
 }
 
 func (in *GateInput) currentEgenFP() string {
@@ -148,21 +189,33 @@ func compilerHashOKForDir(prevDir, realExe string) bool {
 	return compilerHashGateOK(pm, realExe)
 }
 
-// regInputOK checks the registrable-input fingerprint (RegHash):
-// Meta.RegHash must equal the current regFingerprint (sorted
-// registrable path-set + symbol skeleton hash over
-// normalized symbol bytes). Gate name: regInput ("hit.reggate").
+// regInputOK checks the registrable-input fingerprint, REA two-part
+// form (docs/audits/regid-permutation.md section 5): it passes iff
+// Meta.RegHash equals the current regFingerprint (sorted registrable
+// path-set + stable symbol hash, see (*GateInput).regGateOKNow) AND
+// the current symbol's generation token equals
+// Meta.GenerationToken, the token stored at store time from the
+// snapshot's preserved symbol copy. An empty stored token or an
+// unparseable current symbol never passes. Gate name: regInput
+// ("hit.reggate"); also the merge pre-gate predicate.
 func regInputOK(prevDir, cwd, egenAbs string) bool {
 	pm, ok := loadMeta(prevDir)
-	if !ok || pm.RegHash == "" {
+	if !ok {
 		return false
 	}
-	return pm.RegHash == regFingerprint(cwd, egenAbs)
+	return regInputOKMeta(pm, cwd, egenAbs)
 }
 
 // regInputOKMeta is regInputOK against an already-loaded meta.
 func regInputOKMeta(meta Meta, cwd, egenAbs string) bool {
-	return meta.RegHash != "" && meta.RegHash == regFingerprint(cwd, egenAbs)
+	if meta.RegHash == "" || meta.GenerationToken == "" {
+		return false
+	}
+	stable, token := symbolPartsOfEgen(egenAbs)
+	if !symbolPartsParseable(stable, token) || token != meta.GenerationToken {
+		return false
+	}
+	return meta.RegHash == regFingerprint(cwd, egenAbs)
 }
 
 // regInputOKForMeta is an alias for regInputOKMeta.
@@ -323,7 +376,7 @@ var hitGateDefs = []gateDef{
 		return compilerHashGateOK(in.Meta, in.RealExe)
 	}},
 	{"hit.reggate", "hit:reggate", func(in *GateInput) bool {
-		return in.Meta.RegHash != "" && in.Meta.RegHash == in.regHash()
+		return in.regGateOKNow()
 	}},
 	{"hit.regid-length", "hit:regid-length", func(in *GateInput) bool {
 		_, _, _, blocked := in.remapPair()

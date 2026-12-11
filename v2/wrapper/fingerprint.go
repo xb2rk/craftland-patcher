@@ -15,11 +15,14 @@ import (
 )
 
 // fingerprint: pure content hashing and fingerprint derivations.
-// computeKey, egenFingerprint, regFingerprint (via symbolSkeletonHash
-// over normalizeSymbolBytes), registrationSuffix/remap-pair logic and
+// computeKey, egenFingerprint, registrationSuffix/remap-pair logic and
 // normalizeSymbolBytes are byte-for-byte ports of v1 (fccompile-wrapper/
-// main.go) so cache keys, RegHash values and gate inputs are identical
-// against v1 snapshots. The incremental persistent index lives in
+// main.go). regFingerprint deliberately diverges: its symbol line is
+// the REA two-part stable hash (symbolFingerprintParts), not v1.0.17's
+// name skeleton (the previous v2 skeleton) nor v1.0.21's whole-symbol
+// canonical hash -- see symbolFingerprintParts and README. The volatile
+// half of that split is NOT in RegHash; it travels separately as
+// Meta.GenerationToken. The incremental persistent index lives in
 // fpindex.go; this file stays pure hashing.
 
 // hashFileHex returns the SHA-256 hex digest of a file's contents.
@@ -201,37 +204,122 @@ func registrationRemapBlocked(oldEgenDir, newEgenDir string) bool {
 	return blocked
 }
 
-// symbolSkeletonHash hashes the registration skeleton of
-// EditorGenSymbol.json: namespace name, and per file space the sorted
-// entry names with their sorted member names. All numeric/editor IDs
-// are dropped: the editor and the real compiler assign IDs by their
-// own iteration order for the same semantic content, so raw hashes
-// never converge across writers, while the name skeleton is identical.
-// Unparseable files fall back to the suffix-normalized raw hash.
-func symbolSkeletonHash(data []byte) string {
+// Unparseable-symbol fallback markers for symbolFingerprintParts.
+// Valid parts are always "<kind>:<64 lowercase hex>", so these strings
+// can never collide with a valid part; the reg gate additionally
+// treats them as a hard mismatch via symbolPartsParseable (two
+// identical unparseable symbols must never pass as equal).
+const (
+	symbolStableUnparseable     = "stable:unparseable"
+	symbolGenerationUnparseable = "generation:unparseable"
+)
+
+// symbolMemberCollections are the entry-level member arrays whose
+// (collection, Name, ID) triples enter the stable projection for
+// non-ERes entries.
+var symbolMemberCollections = []string{"Props", "Funcs", "Vars", "Items", "Params", "Members", "APIs"}
+
+// symbolValueString renders a JSON value canonically (Go marshal:
+// object keys sorted, numbers via float64) for fingerprinting. A
+// missing key renders as "<missing>", distinct from null/0/"".
+func symbolValueString(v interface{}, present bool) string {
+	if !present {
+		return "<missing>"
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%#v", v)
+	}
+	return string(b)
+}
+
+func symbolEntryName(m map[string]interface{}) string {
+	if s, ok := m["Name"].(string); ok {
+		return s
+	}
+	return ""
+}
+
+func symbolEntryIDString(m map[string]interface{}) string {
+	v, present := m["ID"]
+	return symbolValueString(v, present)
+}
+
+func symbolSortKey(v interface{}) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprintf("%#v", v)
+	}
+	return string(b)
+}
+
+func sortSymbolParts(parts []interface{}) {
+	sort.SliceStable(parts, func(i, j int) bool {
+		return symbolSortKey(parts[i]) < symbolSortKey(parts[j])
+	})
+}
+
+// isEResName matches the volatile resource enums: the static ERes*
+// enums and the graph-map EResKey* enums (the latter also carry the
+// ERes prefix, so one prefix check covers both families).
+func isEResName(name string) bool { return strings.HasPrefix(name, "ERes") }
+
+// isVolatileSymbolName matches every entry whose ID the editor
+// rerandomizes per regeneration: ERes*, EResKey* and the Res graph.
+func isVolatileSymbolName(name string) bool {
+	return strings.HasPrefix(name, "ERes") || name == "Res"
+}
+
+// symbolFingerprintParts splits EditorGenSymbol.json content into the
+// two REA-recommended parts (docs/audits/regid-permutation.md
+// section 5):
+//
+//   - stableHash ("stable:<hex>"): NameSpace Name+ID (UIDSeed
+//     excluded), plus per FileSpace (sorted by Path) and section
+//     (sorted by name) the sorted entries. Non-ERes entries contribute
+//     (Name, ID, sorted member (collection, Name, ID) triples);
+//     ERes*/EResKey* entries contribute (Name, sorted Items
+//     (Name, Value) pairs) and NEVER their IDs -- the editor assigns
+//     those with Math.random() on every regeneration, while
+//     stable-section IDs are persisted IntValues.
+//   - generationToken ("generation:<hex>"): sha256 over the sorted
+//     (Name, ID) pairs of the volatile entries (ERes*, EResKey* and
+//     the Res graph). It identifies the exact editor generation a
+//     compile consumed; storeSnapshot persists it in Meta from the
+//     symbol copy stored in the snapshot's editorGen.
+//
+// Both parts are computed from suffix-normalized bytes
+// (normalizeSymbolBytes before parsing), so a registration-suffix-only
+// change (new editor session; the Res graph ID) leaves stableHash AND
+// the token unchanged -- the suffix is byte-remapped on HIT serve, it
+// is not part of generation identity here. Key/array serialization
+// order across writers is normalized away by sorted maps/slices at
+// every level, so editor-format and compiler-format serializations of
+// the same generation converge in both parts.
+//
+// Parse failure returns the *-unparseable fallback markers, distinct
+// from every valid part; callers must treat them as mismatches, never
+// as equal (symbolPartsParseable). Fields outside this projection
+// (UIDSeed, unknown top-level/entry/member keys, non-array sections)
+// are deliberately not fingerprinted -- a divergence from v1.0.21's
+// whole-symbol canonical hash, documented in README.
+func symbolFingerprintParts(data []byte) (string, string) {
 	norm := normalizeSymbolBytes(data)
 	var root map[string]interface{}
 	if json.Unmarshal(norm, &root) != nil {
-		sh := sha256.Sum256(norm)
-		return "raw:" + hex.EncodeToString(sh[:])
+		return symbolStableUnparseable, symbolGenerationUnparseable
 	}
-	cb, err := json.Marshal(projectSymbol(root))
-	if err != nil {
-		sh := sha256.Sum256(norm)
-		return "raw:" + hex.EncodeToString(sh[:])
-	}
-	sh := sha256.Sum256(cb)
-	return "skel:" + hex.EncodeToString(sh[:])
-}
-
-func projectSymbol(root map[string]interface{}) map[string]interface{} {
-	out := map[string]interface{}{}
+	nsName := ""
+	nsID := "<missing>"
 	if ns, ok := root["NameSpace"].(map[string]interface{}); ok {
-		if n, ok2 := ns["Name"].(string); ok2 {
-			out["NameSpace"] = n
-		}
+		nsName = symbolEntryName(ns)
+		nsID = symbolEntryIDString(ns)
 	}
-	var spaces []interface{}
+	type fileSpace struct {
+		path string
+		sym  map[string]interface{}
+	}
+	var spaces []fileSpace
 	if arr, ok := root["FileSpaces"].([]interface{}); ok {
 		for _, e := range arr {
 			fs, ok := e.(map[string]interface{})
@@ -240,57 +328,121 @@ func projectSymbol(root map[string]interface{}) map[string]interface{} {
 			}
 			path, _ := fs["Path"].(string)
 			sym, _ := fs["Symbol"].(map[string]interface{})
-			spaces = append(spaces, map[string]interface{}{"Path": path, "Symbol": projectSymbolSection(sym)})
+			spaces = append(spaces, fileSpace{path: path, sym: sym})
 		}
 	}
-	sort.Slice(spaces, func(i, j int) bool {
-		pi, _ := spaces[i].(map[string]interface{})["Path"].(string)
-		pj, _ := spaces[j].(map[string]interface{})["Path"].(string)
-		return pi < pj
-	})
-	out["FileSpaces"] = spaces
-	return out
-}
-
-func projectSymbolSection(sym map[string]interface{}) map[string]interface{} {
-	out := map[string]interface{}{}
-	for secName, secVal := range sym {
-		arr, ok := secVal.([]interface{})
-		if !ok {
-			continue
+	sort.SliceStable(spaces, func(i, j int) bool {
+		if spaces[i].path != spaces[j].path {
+			return spaces[i].path < spaces[j].path
 		}
-		var parts []string
-		for _, e := range arr {
-			em, ok := e.(map[string]interface{})
-			if !ok {
-				continue
+		return symbolSortKey(spaces[i].sym) < symbolSortKey(spaces[j].sym)
+	})
+	stableSpaces := []interface{}{}
+	tokenPairs := []interface{}{}
+	for _, sp := range spaces {
+		secNames := make([]string, 0, len(sp.sym))
+		for secName, secVal := range sp.sym {
+			if _, ok := secVal.([]interface{}); ok {
+				secNames = append(secNames, secName)
 			}
-			name, _ := em["Name"].(string)
-			var mem []string
-			for _, mk := range []string{"Props", "Funcs", "Vars", "Items", "Params", "Members"} {
-				marr, ok2 := em[mk].([]interface{})
-				if !ok2 {
+		}
+		sort.Strings(secNames)
+		secProj := map[string]interface{}{}
+		for _, secName := range secNames {
+			arr := sp.sym[secName].([]interface{})
+			entries := []interface{}{}
+			for _, e := range arr {
+				em, ok := e.(map[string]interface{})
+				if !ok {
+					entries = append(entries, []interface{}{"raw", symbolValueString(e, true)})
 					continue
 				}
-				for _, m := range marr {
-					mm, ok3 := m.(map[string]interface{})
-					if !ok3 {
+				name := symbolEntryName(em)
+				if isVolatileSymbolName(name) {
+					tokenPairs = append(tokenPairs, []interface{}{name, symbolEntryIDString(em)})
+				}
+				if isEResName(name) {
+					items := []interface{}{}
+					if iarr, ok2 := em["Items"].([]interface{}); ok2 {
+						for _, it := range iarr {
+							if im, ok3 := it.(map[string]interface{}); ok3 {
+								vv, present := im["Value"]
+								items = append(items, []interface{}{symbolEntryName(im), symbolValueString(vv, present)})
+							} else {
+								items = append(items, []interface{}{"", symbolValueString(it, true)})
+							}
+						}
+					}
+					sortSymbolParts(items)
+					entries = append(entries, []interface{}{"eres", name, items})
+					continue
+				}
+				members := []interface{}{}
+				for _, coll := range symbolMemberCollections {
+					marr, ok2 := em[coll].([]interface{})
+					if !ok2 {
 						continue
 					}
-					if mv, ok4 := mm["Name"].(string); ok4 {
-						mem = append(mem, mv)
-					} else if vv, ok5 := mm["Value"].(string); ok5 {
-						mem = append(mem, vv)
+					for _, m := range marr {
+						if mm, ok3 := m.(map[string]interface{}); ok3 {
+							members = append(members, []interface{}{coll, symbolEntryName(mm), symbolEntryIDString(mm)})
+						} else {
+							members = append(members, []interface{}{coll, "", symbolValueString(m, true)})
+						}
 					}
 				}
+				sortSymbolParts(members)
+				entries = append(entries, []interface{}{"entry", name, symbolEntryIDString(em), members})
 			}
-			sort.Strings(mem)
-			parts = append(parts, name+"("+strings.Join(mem, ",")+")")
+			sortSymbolParts(entries)
+			secProj[secName] = entries
 		}
-		sort.Strings(parts)
-		out[secName] = parts
+		stableSpaces = append(stableSpaces, map[string]interface{}{"Path": sp.path, "Symbol": secProj})
 	}
-	return out
+	stableProj := map[string]interface{}{
+		"NameSpace":  []interface{}{nsName, nsID},
+		"FileSpaces": stableSpaces,
+	}
+	cb, err := json.Marshal(stableProj)
+	if err != nil {
+		return symbolStableUnparseable, symbolGenerationUnparseable
+	}
+	sh := sha256.Sum256(cb)
+	stableHash := "stable:" + hex.EncodeToString(sh[:])
+	sortSymbolParts(tokenPairs)
+	tb, err := json.Marshal(tokenPairs)
+	if err != nil {
+		return symbolStableUnparseable, symbolGenerationUnparseable
+	}
+	th := sha256.Sum256(tb)
+	return stableHash, "generation:" + hex.EncodeToString(th[:])
+}
+
+// symbolPartsParseable reports whether both parts came from a
+// parseable symbol (neither empty nor an unparseable fallback). The
+// reg gate requires this in addition to equality: two identical
+// unparseable symbols must never pass as "equal".
+func symbolPartsParseable(stableHash, generationToken string) bool {
+	return stableHash != "" && generationToken != "" &&
+		stableHash != symbolStableUnparseable && generationToken != symbolGenerationUnparseable
+}
+
+// symbolPartsOfEgen reads EditorGenSymbol.json under egenAbs and
+// returns its fingerprint parts; a missing/unreadable file yields the
+// unparseable fallbacks.
+func symbolPartsOfEgen(egenAbs string) (string, string) {
+	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
+	if err != nil {
+		return symbolStableUnparseable, symbolGenerationUnparseable
+	}
+	return symbolFingerprintParts(data)
+}
+
+// generationTokenOfEgen is the generation-token half of
+// symbolPartsOfEgen, for store-time persistence into Meta.
+func generationTokenOfEgen(egenAbs string) string {
+	_, token := symbolPartsOfEgen(egenAbs)
+	return token
 }
 
 // normalizeSymbolBytes rewrites every registration ID suffix to a
@@ -322,10 +474,10 @@ func normalizeSymbolBytes(data []byte) []byte {
 	return out
 }
 
-// normalizedSymbolHash is sha256(normalizeSymbolBytes(data)) hex.
-// regFingerprint below uses the stricter symbolSkeletonHash (v1
-// RegHash, frozen for snapshot compatibility); this helper is the
-// plain normalized-content hash the design summary refers to.
+// normalizedSymbolHash is sha256(normalizeSymbolBytes(data)) hex:
+// the plain normalized-content hash. regFingerprint below does NOT
+// use it (it uses the stable half of symbolFingerprintParts); this
+// helper is kept for callers/tests that want raw normalized content.
 func normalizedSymbolHash(data []byte) string {
 	sh := sha256.Sum256(normalizeSymbolBytes(data))
 	return hex.EncodeToString(sh[:])
@@ -333,10 +485,16 @@ func normalizedSymbolHash(data []byte) string {
 
 // regFingerprint hashes the registrable-asset inputs
 // (.prefab/.ui/.scene/.fab) whose change re-derives the registration
-// suffix, plus the symbol skeleton hash. Media files are excluded:
-// pixel/audio content changes do not affect registration identity.
-// Byte-for-byte v1 ("reg3:" path-set lines + "symbol:" line), so
-// Meta.RegHash values inter-operate with v1 snapshots.
+// suffix, plus the stable half of the symbol fingerprint
+// (symbolFingerprintParts over normalizeSymbolBytes). Media files are
+// excluded: pixel/audio content changes do not affect registration
+// identity. The "reg3:" path-set lines are unchanged from v1; the
+// "symbol:" line now carries the stable hash, so RegHash is a
+// deliberate keyspace break vs both v1.0.17 skeleton and v1.0.21
+// canonical snapshots (one full compile re-baselines a project).
+// RegHash equality is exactly path-set equality + stable equality;
+// the volatile generation token is checked separately by the reg
+// gate against Meta.GenerationToken.
 func regFingerprint(cwd, egenAbs string) string {
 	var rels []string
 	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
@@ -356,7 +514,8 @@ func regFingerprint(cwd, egenAbs string) string {
 		fmt.Fprintln(h, "reg3:"+r)
 	}
 	if data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName)); err == nil {
-		fmt.Fprintln(h, "symbol:"+symbolSkeletonHash(data))
+		stable, _ := symbolFingerprintParts(data)
+		fmt.Fprintln(h, "symbol:"+stable)
 	} else {
 		fmt.Fprintln(h, "symbol:missing")
 	}

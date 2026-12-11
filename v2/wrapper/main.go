@@ -244,8 +244,9 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 				meta := Meta{
 					Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 					Time: time.Now().Format(time.RFC3339), Exit: 0,
-					RegHash:      regFingerprint(inv.Cwd, inv.EgenAbs),
-					CompilerHash: compilerHashOf(inv.RealExe),
+					RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
+					CompilerHash:    compilerHashOf(inv.RealExe),
+					GenerationToken: generationTokenOfEgen(inv.EgenAbs),
 				}
 				// Store result deliberately unchecked (v1): a failed store
 				// only adds a store-failed record, never changes verdict/exit.
@@ -299,8 +300,10 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 			Time: time.Now().Format(time.RFC3339), Exit: code,
-			RegHash:      regFingerprint(inv.Cwd, inv.EgenAbs),
-			CompilerHash: compilerHashOf(inv.RealExe), SymbolBad: bad,
+			RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
+			CompilerHash:    compilerHashOf(inv.RealExe),
+			GenerationToken: generationTokenOfEgen(inv.EgenAbs),
+			SymbolBad:       bad,
 		}
 		// contracts-normalized.json is a merge-gate input for the NEXT
 		// spawn (v1 stores it on every successful full compile).

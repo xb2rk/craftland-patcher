@@ -19,7 +19,7 @@ func TestStoreSnapshotRoundTrip(t *testing.T) {
 	meta := Meta{
 		Key: "keyABC1234567890", Cwd: filepath.Join(root, "proj"),
 		Time: "2026-01-01T00:00:00Z", Exit: 0,
-		RegHash: "reghash", CompilerHash: "comphash", SymbolBad: true,
+		RegHash: "reghash", CompilerHash: "comphash", GenerationToken: "generation:preset00", SymbolBad: true,
 	}
 	hashes := map[string]string{"Assets/A.fcg": "h1"}
 	ok := storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs,
@@ -32,7 +32,7 @@ func TestStoreSnapshotRoundTrip(t *testing.T) {
 		t.Fatal("loadMeta must round-trip")
 	}
 	if loaded.Key != meta.Key || loaded.RegHash != "reghash" ||
-		loaded.CompilerHash != "comphash" || loaded.Exit != 0 {
+		loaded.CompilerHash != "comphash" || loaded.GenerationToken != "generation:preset00" || loaded.Exit != 0 {
 		t.Fatalf("meta round-trip drift: %+v", loaded)
 	}
 	if !loaded.SymbolBad {
@@ -106,5 +106,46 @@ func TestStoreSnapshotFailureKeepsOld(t *testing.T) {
 	loaded, ok := loadMeta(cacheDir)
 	if !ok || loaded.RegHash != "r1" {
 		t.Fatalf("old snapshot must survive failed store, got %+v ok=%v", loaded, ok)
+	}
+}
+func TestStoreSnapshotGenerationToken(t *testing.T) {
+	root := t.TempDir()
+	cacheDir := filepath.Join(root, "cache", "keyTOK")
+	outAbs := filepath.Join(root, "proj", "compiled")
+	egenAbs := filepath.Join(root, "proj", "Temp", "UGCLanguage", "editorGen")
+	writeTestFile(t, filepath.Join(outAbs, scriptManifestName), "{}")
+	writeTestFile(t, filepath.Join(outAbs, "blob.bin"), "blob")
+	makeGoodEgen(t, egenAbs, "AAA111")
+
+	// Absent token: store fills it from the exact symbol copy stored
+	// in the snapshot's editorGen (egenAbs is the copy source).
+	meta := Meta{Key: "keyTOK1234567890", Cwd: filepath.Join(root, "proj"),
+		Time: "2026-01-01T00:00:00Z", Exit: 0, RegHash: "r", CompilerHash: "c"}
+	if !storeSnapshot(cacheDir, meta, map[string]string{}, outAbs, egenAbs, nil, nil, nil) {
+		t.Fatal("store must succeed")
+	}
+	loaded, ok := loadMeta(cacheDir)
+	if !ok {
+		t.Fatal("loadMeta must round-trip")
+	}
+	wantFromSource := generationTokenOfEgen(egenAbs)
+	wantFromStored := generationTokenOfEgen(filepath.Join(cacheDir, editorGenDirName))
+	if loaded.GenerationToken == "" || loaded.GenerationToken == symbolGenerationUnparseable {
+		t.Fatalf("stored GenerationToken = %q, want a valid token", loaded.GenerationToken)
+	}
+	if loaded.GenerationToken != wantFromSource || loaded.GenerationToken != wantFromStored {
+		t.Fatalf("GenerationToken = %q, want %q (source) / %q (stored copy)",
+			loaded.GenerationToken, wantFromSource, wantFromStored)
+	}
+
+	// Explicit token is preserved verbatim (no recomputation overwrite).
+	meta2 := meta
+	meta2.GenerationToken = "generation:preset"
+	if !storeSnapshot(cacheDir, meta2, map[string]string{}, outAbs, egenAbs, nil, nil, nil) {
+		t.Fatal("second store must succeed")
+	}
+	loaded2, _ := loadMeta(cacheDir)
+	if loaded2.GenerationToken != "generation:preset" {
+		t.Fatalf("explicit GenerationToken overwritten: %q", loaded2.GenerationToken)
 	}
 }
