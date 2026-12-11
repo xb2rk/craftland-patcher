@@ -428,3 +428,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Note: same CheckCacheUpToDate mismatch likely affects terrain/FBX importers too (central fix deferred; audio is the user-visible one). Settings-change reimport: audio guard uses source-vs-snapshot mtimes; explicit RefreshFile/force path (a=true) bypasses guard entirely.
 - Pending: swap final9 on editor close; open (expect NO Audio import lines), Run x2 (expect a-an28 mtimes frozen at 15:56:09, GIF correct).
 
+## 37. final9 live: audio-skip works; atlas frames regenerated per open defeat mtime guard -> dc md5 guard (final10) (2026-12-11)
+
+- final9 session (4 user runs): ZERO audio import lines; sound .info mtimes untouched since 15:55:38 (final8 era). Audio-skip works from first open. What user saw at cold runs was Loading game progress text (runtime asset loading), not import.
+- Compile: wrapper HIT 788-1020ms on all spawns (shadow-log 1.0.7). Long spawn->exit pairs (32.9s/31.4s) are editor-side packaging+logging skew, not wrapper.
+- Atlas STILL rebuilt 16:02:26/27: GIF frames (39) are re-extracted every open (mtimes 16:01:38 today), making sources newer than png -> dc mtime guard correctly passes through to rebuild. Frame extraction itself has no guard (deferred; small cost).
+- dc guard v2: compare per-sprite md5 (file hash util u.v) against atlas.json md5Info instead of mtimes. Identical regenerated frames -> skip png/PVR rebuild regardless of mtimes. Harness E 4/4 (content-same skip; content-changed/layout/no-md5Info rebuild).
+- Candidate app.final10.asar 278ADE60...; node --check GD/EGD OK. Baseline a-an28 mtimes after final9 session: all 16:02:26/27.
+- Pending: swap final10 on close; open + 2 Runs; verify a-an28 png/pvr mtimes frozen at 16:02:27 and GIF correct; audio import remains absent.
+
