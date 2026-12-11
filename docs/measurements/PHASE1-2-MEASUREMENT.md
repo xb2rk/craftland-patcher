@@ -497,3 +497,12 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
 - Tests: TestRegIdentityFingerprint (text/layout same, fileId diff, added file diff, footer same, malformed tracks content) + TestSymbolBad + TestWaitGoodSymbol; go vet/test + sandbox stability pass.
 - Pending live check: DigAPet text edit -> expect HIT (first spawn may full-compile once for reg2 transition, stored with symbolWasBad as applicable); identity edit (luaScripts fileId) -> full compile by design.
 
+## 45. RegHash v3: fingerprint = path set + normalized symbol content (1.0.13) (2026-12-11)
+
+- Evidence: DigAPet snapshot EditorGenSymbol.json (16:39 baseline) vs current (after two UI saves) identical modulo session suffix (225505 bytes). EditorGenSymbol is generated from script type defines + resource registrations (GenerateSymbolFile/GenerateResourceGraphSymbolInfo), not from .ui internals.
+- v2 projection (1.0.12) was superseded before it could be live-verified for structural edits: it still changed fingerprint on entity-tree edits (structural keys tokens). v3 fingerprints the registration content DIRECTLY: sorted registrable paths + sha256 of symbol bytes with registration suffix normalized to a constant. Missing symbol = explicit marker (mismatch -> full compile, safe).
+- Transition: reg3 prefix makes old snapshots mismatch once (one full compile re-baselines), then text/layout/structure edits inside existing .ui/.prefab/.scene HIT; added/removed files and symbol-content changes full-compile by design.
+- Post-compile symbol wait now polls symbolBad predicate up to 30s (was mtime-stability 15s in 1.0.12; 16:44:19 miss-by-1s evidence).
+- Tests: TestRegFingerprintV3 (content edit same, symbol change diff, suffix-only same, added file diff, missing symbol diff) + updated TestRegFingerprintExtFiltering; go vet/test + sandbox stability pass.
+- Pending live check: DigAPet UI text edit -> expect HIT after the one-time reg3 transition compile; structural entity add -> expect HIT if symbol unchanged (shadow + symbol diff confirm).
+

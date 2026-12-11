@@ -51,3 +51,14 @@ doi mot ky tu text la doi fingerprint -> cong regInput chan ca HIT lan merge.
   doi; them file -> doi; footer -> khong doi; hong JSON -> theo noi dung.
 - Live can doi chieu: sua text UI -> ky vong HIT (key khong doi vi .ui khong
   nam trong input hash cua compiler); doi luaScripts fileId -> full compile luu baseline.
+
+## V3 (1.0.13) - fingerprint truc tiep tren noi dung dang ky
+
+Thay the projection tu suy doan bang do truc tiep: RegHash = tap duong dan dang ky +
+sha256 cua EditorGenSymbol.json sau khi chuan hoa hau to phien thanh hang so.
+Day la dinh nghia chinh xac nhat cua 'dang ky co doi hay khong': symbol doi = dang ky doi.
+Sua text/layout/cau truc ben trong file khong doi symbol (da chung minh bang doi chieu snapshot)
+nen giu nguyen fingerprint -> HIT. Them/go file dang ky hoac symbol doi -> full compile.
+Symbol thieu/khong doc duoc danh dau rieng (symbol:missing) -> khong khop snapshot -> full compile an toan.
+Chuyen tiep tu reg2 chi ton mot lan full compile de luu baseline reg3.
+

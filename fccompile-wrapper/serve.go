@@ -393,7 +393,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	if !compilerHashOKForDir(prevDir, realExePath()) {
 		return "", nil, nil, verdictFallbackCompilerChanged, detail
 	}
-	if !regInputOK(prevDir, cwd) {
+	if !regInputOK(prevDir, cwd, egenAbs) {
 		return "", nil, nil, verdictFallbackRegistrationChanged, detail
 	}
 	if len(deleted) > 0 {

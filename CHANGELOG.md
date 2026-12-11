@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.13 (2026-12-11)
+
+- RegHash v3: fingerprint = registrable path set + normalized EditorGenSymbol.json content hash (session suffix normalized out). UI/prefab/scene content edits with unchanged registrations now HIT; added/removed files and symbol changes still full-compile.
+- Post-compile symbol wait polls symbolBad for up to 30s (was 15s mtime-stability).
+
 ## v1.0.12 (2026-12-11)
 
 - regFingerprint v2: hash registration identity only for .ui/.prefab/.scene/.fab JSON (tags, file refs, types, structural keys); text/layout edits keep fingerprint so HIT/merge survive UI tweaks. Parse failure falls back to full-content hash.

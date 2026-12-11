@@ -294,7 +294,34 @@ func registrationSuffix(egenAbs string) string {
 // regFingerprint hashes the registrable-asset inputs (.prefab/.ui/.scene/.fab)
 // whose change re-derives the registration suffix. Media files are excluded:
 // pixel/audio content changes do not affect registration identity.
-func regFingerprint(cwd string) string {
+// normalizeSymbolBytes rewrites every registration ID suffix to a constant,
+// so EditorGenSymbol.json content compares equal across editor sessions
+// (suffix is minted per session; the rest is the registration content).
+func normalizeSymbolBytes(data []byte) []byte {
+	out := make([]byte, 0, len(data))
+	i := 0
+	for i < len(data) {
+		if bytes.HasPrefix(data[i:], []byte(registrationIDPrefix)) {
+			out = append(out, registrationIDPrefix...)
+			out = append(out, 'X')
+			i += len(registrationIDPrefix)
+			for i < len(data) {
+				c := data[i]
+				if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+					i++
+				} else {
+					break
+				}
+			}
+			continue
+		}
+		out = append(out, data[i])
+		i++
+	}
+	return out
+}
+
+func regFingerprint(cwd, egenAbs string) string {
 	var rels []string
 	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
@@ -310,79 +337,15 @@ func regFingerprint(cwd string) string {
 	sort.Strings(rels)
 	h := sha256.New()
 	for _, r := range rels {
-		fmt.Fprintf(h, "reg2:%s:", r)
-		fmt.Fprint(h, regIdentityHash(filepath.Join(cwd, filepath.FromSlash(r)))+"\n")
+		fmt.Fprintln(h, "reg3:"+r)
+	}
+	if data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName)); err == nil {
+		sh := sha256.Sum256(normalizeSymbolBytes(data))
+		fmt.Fprintln(h, "symbol:"+hex.EncodeToString(sh[:]))
+	} else {
+		fmt.Fprintln(h, "symbol:missing")
 	}
 	return hex.EncodeToString(h.Sum(nil))
-}
-
-// regIdentityHash hashes only registration-identity content of a registrable
-// asset (.ui/.prefab/.scene/.fab JSON): structural keys, _tag type/resourceId,
-// fileId/fileType refs, type/discriminator/version strings, entity names.
-// Layout, text and property VALUES are excluded: UI text/layout edits do not
-// change registrations (verified: EditorGenSymbol.json identical modulo the
-// per-session suffix across text-only UI saves), and compiled script output
-// does not embed UI layout. Unparseable files fall back to the full-content
-// hash (pre-v2 behaviour), so unknown formats stay conservative.
-func regIdentityHash(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	txt := strings.TrimSpace(string(data))
-	if idx := strings.LastIndex(txt, "\n//"); idx >= 0 {
-		txt = strings.TrimSpace(txt[:idx])
-	}
-	var root interface{}
-	if json.Unmarshal([]byte(txt), &root) != nil {
-		hx, err2 := hashFileHex(path)
-		if err2 != nil {
-			return ""
-		}
-		return "raw:" + hx
-	}
-	var toks []string
-	var walk func(v interface{})
-	walk = func(v interface{}) {
-		switch t := v.(type) {
-		case map[string]interface{}:
-			keys := make([]string, 0, len(t))
-			for k := range t {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			toks = append(toks, "keys:"+strings.Join(keys, ","))
-			if tag, ok := t["_tag"].(map[string]interface{}); ok {
-				if tv, ok2 := tag["type"].(string); ok2 {
-					toks = append(toks, "tagtype:"+tv)
-				}
-				if rv, ok2 := tag["resourceId"].(string); ok2 {
-					toks = append(toks, "tagres:"+rv)
-				}
-			}
-			for _, k := range keys {
-				val := t[k]
-				switch k {
-				case "fileId", "fileType", "type", "discriminator", "version", "_entityName":
-					if sv, ok2 := val.(string); ok2 {
-						toks = append(toks, "id:"+k+"="+sv)
-					}
-				}
-				walk(val)
-			}
-		case []interface{}:
-			for _, e := range t {
-				walk(e)
-			}
-		}
-	}
-	walk(root)
-	sort.Strings(toks)
-	h := sha256.New()
-	for _, tok := range toks {
-		fmt.Fprint(h, tok+"\n")
-	}
-	return "id:" + hex.EncodeToString(h.Sum(nil))
 }
 
 // regGateOK reports whether serving prev-generation compiled output is safe
@@ -425,12 +388,12 @@ func registrationRemapBlocked(oldEgenDir, newEgenDir string) bool {
 
 // regInputOK checks only the registrable-input fingerprint (RegHash), the
 // part of regGateOK that does not depend on the per-session suffix.
-func regInputOK(prevDir, cwd string) bool {
+func regInputOK(prevDir, cwd, egenAbs string) bool {
 	pm, ok := loadMeta(prevDir)
 	if !ok || pm.RegHash == "" {
 		return false
 	}
-	return pm.RegHash == regFingerprint(cwd)
+	return pm.RegHash == regFingerprint(cwd, egenAbs)
 }
 
 // remapIDInBytes replaces all occurrences of oldID with newID in b.
@@ -474,7 +437,7 @@ func regGateOK(prevDir, egenAbs, cwd string) bool {
 	if !ok || pm.RegHash == "" {
 		return false
 	}
-	return pm.RegHash == regFingerprint(cwd)
+	return pm.RegHash == regFingerprint(cwd, egenAbs)
 }
 
 // waitGoodSymbol polls symbolBad until the symbol file is present and well-formed
@@ -1063,7 +1026,7 @@ func run() int {
 		gateReasons = append(gateReasons, "hit:symbol-bad")
 	case !compilerHashGateOK(hitMeta, realExe):
 		gateReasons = append(gateReasons, "hit:compiler-hash")
-	case !regInputOK(cacheDir, cwd):
+	case !regInputOK(cacheDir, cwd, egenAbs):
 		gateReasons = append(gateReasons, "hit:reggate")
 	case registrationRemapBlocked(filepath.Join(cacheDir, editorGenDirName), egenAbs):
 		gateReasons = append(gateReasons, "hit:regid-length")
@@ -1134,7 +1097,7 @@ func run() int {
 		fp := egenFingerprint(filepath.Join(prevDir, editorGenDirName))
 		if fp == "" || fp != egenFingerprint(egenAbs) {
 			gateReasons = append(gateReasons, "merge:egen-fingerprint")
-		} else if !regInputOK(prevDir, cwd) {
+		} else if !regInputOK(prevDir, cwd, egenAbs) {
 			gateReasons = append(gateReasons, "merge:reggate")
 		} else {
 			mergeEgenOK = true
@@ -1168,7 +1131,7 @@ func run() int {
 						remapIDInDir(egenAbs, ro, rn)
 					}
 				}
-				meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: 0, RegHash: regFingerprint(cwd), CompilerHash: compilerHashOf(realExe)}
+				meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: 0, RegHash: regFingerprint(cwd, egenAbs), CompilerHash: compilerHashOf(realExe)}
 				storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, isoOut, isoErr, normalizedContractHashes(cwd))
 				detail["verdict"] = verdict
 				detail["key"] = key[:12]
@@ -1198,7 +1161,7 @@ func run() int {
 		}
 	}
 	if code == 0 && !bad {
-		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd), CompilerHash: compilerHashOf(realExe)}
+		meta := Meta{Key: key, Cwd: cwd, ParentPID: ppid, Time: time.Now().Format(time.RFC3339), Exit: code, RegHash: regFingerprint(cwd, egenAbs), CompilerHash: compilerHashOf(realExe)}
 		storeSnapshot(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, normalizedContractHashes(cwd))
 		if !hasPrev {
 			logShadow(cacheRoot, map[string]any{"verdict": verdictBaselineStored, "key": key[:12], "wrapper": wrapperVersion, "fullSec": round1(time.Since(t0).Seconds()), "symbolWasBad": wasBad})

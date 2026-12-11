@@ -100,45 +100,47 @@ func TestRegFingerprintExtFiltering(t *testing.T) {
 		"Assets/g.mp3":    "mp1",
 		"Assets/h.fcg":    "script1",
 	}
-	fpBase := regFingerprint(makeProj(t, base))
+	fpOf := func(files map[string]string) string {
+		dir := makeProj(t, files)
+		return regFingerprint(dir, filepath.Join(dir, "Temp", "UGCLanguage", "editorGen"))
+	}
+	fpBase := fpOf(base)
 	if fpBase == "" {
 		t.Fatal("regFingerprint returned empty")
 	}
-
 	mediaChanged := make(map[string]string, len(base))
 	for k, v := range base {
 		mediaChanged[k] = v
 	}
-	mediaChanged["Assets/c.png"] = "png2-different-pixels"
+	mediaChanged["Assets/c.png"] = "png2"
 	mediaChanged["Assets/f.txt"] = "t2"
 	mediaChanged["Assets/g.mp3"] = "mp2"
 	mediaChanged["Assets/h.fcg"] = "script2"
-	if got := regFingerprint(makeProj(t, mediaChanged)); got != fpBase {
+	if got := fpOf(mediaChanged); got != fpBase {
 		t.Errorf("png/txt/mp3/fcg changes changed fingerprint; media must be excluded")
 	}
-
-	prefabChanged := make(map[string]string, len(base))
+	// reg3 semantics: registrable content-only edits keep the fingerprint
+	// (registration identity = path set + symbol content).
+	contentChanged := make(map[string]string, len(base))
 	for k, v := range base {
-		prefabChanged[k] = v
+		contentChanged[k] = v
 	}
-	prefabChanged["Assets/a.prefab"] = "v2"
-	if got := regFingerprint(makeProj(t, prefabChanged)); got == fpBase {
-		t.Errorf(".prefab change did not change fingerprint")
+	contentChanged["Assets/a.prefab"] = "v2-different-content"
+	if got := fpOf(contentChanged); got != fpBase {
+		t.Errorf("registrable content-only change changed reg3 fingerprint")
 	}
-
 	upperAdded := make(map[string]string, len(base))
 	for k, v := range base {
 		upperAdded[k] = v
 	}
 	upperAdded["Assets/i.PREFAB"] = "x"
-	if got := regFingerprint(makeProj(t, upperAdded)); got == fpBase {
+	if got := fpOf(upperAdded); got == fpBase {
 		t.Errorf("adding .PREFAB did not change fingerprint")
 	}
-
-	emp1 := regFingerprint(makeProj(t, nil))
-	emp2 := regFingerprint(makeProj(t, nil))
+	emp1 := fpOf(nil)
+	emp2 := fpOf(nil)
 	if emp1 != emp2 {
-		t.Errorf("empty fingerprint unstable: %q vs %q", emp1, emp2)
+		t.Errorf("empty fingerprint unstable")
 	}
 	if emp1 == fpBase {
 		t.Errorf("empty fingerprint equals non-empty fingerprint")
@@ -219,42 +221,55 @@ func TestWaitGoodSymbol(t *testing.T) {
 	}
 }
 
-// TestRegIdentityFingerprint: text/layout-only UI edits keep the fingerprint;
-// identity edits (fileId) change it; malformed JSON falls back to content hash.
-func TestRegIdentityFingerprint(t *testing.T) {
-	mkProj := func(ui string) string {
+// TestRegFingerprintV3: fingerprint = registrable path set + normalized
+// symbol content. UI content edits and suffix-only symbol changes keep it;
+// symbol content changes and added files change it.
+func TestRegFingerprintV3(t *testing.T) {
+	mkProj := func(ui string, sym string) string {
 		dir := t.TempDir()
 		assets := filepath.Join(dir, "Assets")
+		egen := filepath.Join(dir, "Temp", "UGCLanguage", "editorGen")
 		if err := os.MkdirAll(assets, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(egen, 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(assets, "A.ui"), []byte(ui), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		if sym != "@MISSING@" {
+			if err := os.WriteFile(filepath.Join(egen, editorGenSymbolName), []byte(sym), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 		return dir
 	}
-	base := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[10,20],"labelText":"hello","luaScripts":[{"fileId":"f1","fileType":"ugcscript"}]}}`
-	textEdit := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[99,1],"labelText":"changed","luaScripts":[{"fileId":"f1","fileType":"ugcscript"}]}}`
-	idEdit := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[10,20],"labelText":"hello","luaScripts":[{"fileId":"f2","fileType":"ugcscript"}]}}`
-	withFooter := base + string(byte(10)) + "//{FE:{}}"
-	f0 := regFingerprint(mkProj(base))
-	if regFingerprint(mkProj(textEdit)) != f0 {
-		t.Fatal("text/layout-only edit must keep reg fingerprint")
+	egenOf := func(dir string) string { return filepath.Join(dir, "Temp", "UGCLanguage", "editorGen") }
+	fp := func(dir string) string { return regFingerprint(dir, egenOf(dir)) }
+	ui1 := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[10,20],"labelText":"hello","luaScripts":[{"fileId":"f1","fileType":"ugcscript"}]}}`
+	ui2 := `{"root":{"_tag":{"type":"UIRootEntity","resourceId":""},"_entityId":"e1","pos":[99,1],"labelText":"changed","luaScripts":[{"fileId":"f2","fileType":"ugcscript"}]}}`
+	s1 := `{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDabc123def","G":{"Name":"EResKey","Items":[{"Value":"a"}]}}`
+	s2 := `{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDzz999yyyy","G":{"Name":"EResKey","Items":[{"Value":"b"}]}}`
+	f0 := fp(mkProj(ui1, s1))
+	if fp(mkProj(ui2, s1)) != f0 {
+		t.Fatal("UI content edit with same symbol must keep reg fingerprint")
 	}
-	if regFingerprint(mkProj(withFooter)) != f0 {
-		t.Fatal("trailing footer must not change reg fingerprint")
+	if fp(mkProj(ui1, s2)) == f0 {
+		t.Fatal("symbol content change must change reg fingerprint")
 	}
-	if regFingerprint(mkProj(idEdit)) == f0 {
-		t.Fatal("fileId change must change reg fingerprint")
+	s1b := `{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_IDqq111wwww","G":{"Name":"EResKey","Items":[{"Value":"a"}]}}`
+	if fp(mkProj(ui1, s1b)) != fp(mkProj(ui1, s1)) {
+		t.Fatal("suffix-only symbol change must keep reg fingerprint")
 	}
-	proj := mkProj(base)
-	if err := os.WriteFile(filepath.Join(proj, "Assets", "B.ui"), []byte(base), 0o644); err != nil {
+	proj := mkProj(ui1, s1)
+	if err := os.WriteFile(filepath.Join(proj, "Assets", "B.ui"), []byte(ui1), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if regFingerprint(proj) == f0 {
+	if fp(proj) == f0 {
 		t.Fatal("added registrable file must change reg fingerprint")
 	}
-	if regFingerprint(mkProj("not json at all")) == regFingerprint(mkProj("not json at all!")) {
-		t.Fatal("malformed asset fallback must track content")
+	if fp(mkProj(ui1, "@MISSING@")) == f0 {
+		t.Fatal("missing symbol must differ from present symbol")
 	}
 }
