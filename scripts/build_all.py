@@ -43,11 +43,11 @@ def main():
         stock = find_stock_asar()
         manifest["stock"]["app_asar"] = {"file": stock.name, "sha256": sha256(stock)}
         adir = ROOT / "asar-patches"
-        out = adir / "out-spec2" / "app.final3.asar"
+        out = adir / "out-spec2" / "app.final4.asar"
         run([sys.executable, "tools/build_asar.py", "--base", stock,
              "--exclude", "cache-server-v2", "--out", out], adir)
-        manifest["artifacts"]["app_asar_final3"] = {"file": "asar-patches/out-spec2/app.final3.asar", "sha256": sha256(out)}
-        print("asar final3:", manifest["artifacts"]["app_asar_final3"]["sha256"])
+        manifest["artifacts"]["app_asar_final4"] = {"file": "asar-patches/out-spec2/app.final4.asar", "sha256": sha256(out)}
+        print("asar final4:", manifest["artifacts"]["app_asar_final4"]["sha256"])
     real = RELEASE_DIR / "fccompile_external.real.exe"
     if real.exists():
         manifest["stock"]["fccompile_real"] = {"file": real.name, "sha256": sha256(real)}

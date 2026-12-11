@@ -586,7 +586,22 @@ func loadMeta(cacheDir string) (Meta, bool) {
 }
 
 // storeSnapshot atomically stores a snapshot (stage, park previous, rename into place, prune) and reports success.
+// storeSnapshot stores with one retry: freshly written compiler outputs
+// can be momentarily locked by antivirus scanners, which used to fail
+// the copy silently and force full compiles on every following run.
 func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
+	if storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) {
+		return true
+	}
+	time.Sleep(500 * time.Millisecond)
+	if storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) {
+		return true
+	}
+	logShadow(filepath.Dir(cacheDir), map[string]any{"verdict": verdictStoreFailed, "key": meta.Key[:12]})
+	return false
+}
+
+func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
 	if meta.CompilerHash == "" {
 		meta.CompilerHash = compilerHashOf(realExePath())
 	}

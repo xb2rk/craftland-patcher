@@ -312,3 +312,10 @@ Ma tran thuc nghiem live (mo lai editor + Run QA sau moi lan thay asar):
   Cac harness lich su phase12_* duoc danh dau ro la superseded boi run_sandbox_suite.py o module docstring.
 - Ngoai pham vi: archive/legacy-temp (LFS, dong bang) va cac file sinh tu dong o out*/ khong nam trong audit nay.
 
+## 25. v1.0.2: store retry + naming cleanup (2026-12-11)
+
+- Nguyen nhan cac luot full compile am tham sau 1.0.1: snapshot truoc do thieu CompilerHash/RegHash nen cac cong chan ca HIT lan merge (mot luot full de thiet lap lai la dung thiet ke).
+- storeSnapshot them mot lan thu lai sau 500ms khi copy that bai (thuong do antivirus khoa file vua ghi) va ghi verdict store-failed neu van that bai, thay vi am tham mat snapshot.
+- build_all/verify_all/publish_live doi ten artifact asar thanh final4 cho khop ten spec hien hanh (hash khong doi: b709fe90...).
+- Live: wrapper 1.0.2 (401cdb2b...) thay cho 1.0.1 (park fccompile_external_v101.exe); app.asar giu final4.
+

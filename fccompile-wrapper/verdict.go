@@ -19,6 +19,7 @@ const (
 	verdictFallbackMergeCopy                = "fallback-merge-copy"
 	verdictFallbackRegistrationChanged      = "fallback-registration-changed"
 	verdictFallbackCompilerChanged          = "fallback-compiler-changed"
+	verdictStoreFailed                      = "store-failed"
 	verdictFallbackAddedDeleted             = "fallback-added-deleted"
 	verdictFallbackAddedContract            = "fallback-added-contract"
 	verdictFallbackNoChange                 = "fallback-nochange"

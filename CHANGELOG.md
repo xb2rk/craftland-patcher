@@ -1,4 +1,9 @@
 # Changelog
+## v1.0.2 (2026-12-11)
+
+- storeSnapshot retry once on copy failure + store-failed shadow verdict.
+- Release scripts renamed final3 -> final4 to match current spec set (same asar hash).
+
 ## v1.0.1 (2026-12-11)
 
 - Cross-session HIT: mo lai editor khong sua gi dung snapshot thay vi full compile.

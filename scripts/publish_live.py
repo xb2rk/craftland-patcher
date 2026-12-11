@@ -39,8 +39,8 @@ def main():
             print(" wrapper installed:", sha256(target))
     if what in ("asar", "both"):
         target = STUDIO_RES / "app.asar"
-        src = ROOT / "asar-patches" / "out-spec2" / "app.final3.asar"
-        want = man["artifacts"]["app_asar_final3"]["sha256"]
+        src = ROOT / "asar-patches" / "out-spec2" / "app.final4.asar"
+        want = man["artifacts"]["app_asar_final4"]["sha256"]
         assert src.exists() and sha256(src) == want, "asar final3 does not match release manifest (rebuild first)"
         if running("Craftland Studio.exe"):
             raise SystemExit("Studio is running; close it completely before publishing app.asar")

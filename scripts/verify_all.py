@@ -25,7 +25,7 @@ def main():
         man_path = ROOT / "releases" / f"v{ver}.json"
         expected = None
         if man_path.exists():
-            expected = json.loads(man_path.read_text(encoding="utf-8"))["artifacts"]["app_asar_final3"]["sha256"]
+            expected = json.loads(man_path.read_text(encoding="utf-8"))["artifacts"]["app_asar_final4"]["sha256"]
         ok = step("build asar final3 (verify)", [sys.executable, "tools/build_asar.py",
                     "--exclude", "cache-server-v2", "--out", "out-spec2/app.verify.asar"], adir)
         if ok and expected:
