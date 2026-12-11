@@ -92,3 +92,7 @@ Build xanh không đồng nghĩa nghiệm thu xong. Sau khi cài ứng viên lê
 4. Mở lại editor trên project copy, chờ compile trên một generation, đóng editor, chạy cổng suffix — phải `MATCH` trên stock rồi mới Run lại (RUNBOOK mục 6).
 
 Mốc rollback hiện tại cho máy này: `app.asar.stock-d3105967` (`d3105967bad9...`); bản live cuối là final3 `baee1c59...`. Khi port sang stock mới phải thiết lập mốc backup mới tương ứng và ghi hash vào evidence pack của đợt (RUNBOOK mục 7), không dùng lẫn mốc cũ–mới.
+
+## Addendum 2026-12-11 (spec moi sau final4)
+
+Stack live hien tai la final12 + wrapper 1.0.8. Cac spec moi can luu y khi neo lech: startup-cache (createScheme), atlas-skip (editorview O/B, GD N + dc(), 1370 buildAtlasEntity), audio-skip (EGD audio importer), cache-uptodate-fix (ED CheckCacheUpToDate). Delta chi tiet, inventory spec, harness va gioi han con lai xem docs/ADDENDUM-2026-12-11.md muc 2 va muc 4. Nguyen tac: neo lech thi dung lai dinh vi bang marker dac trung, khong doan mo; moi chot skip phai giu dieu kien dung nhu ADDENDUM neu.

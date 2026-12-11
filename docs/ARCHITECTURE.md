@@ -147,3 +147,7 @@ Hệ quả thực tế: khi điều tra sự cố, `fallback-*` trong shadow-log
 - [asar-patches/README.md](../asar-patches/README.md) — định dạng spec và quy trình build biến thể asar.
 - [asar-patches/acceptance/RUNBOOK.md](../asar-patches/acceptance/RUNBOOK.md) — nghiệm thu từng đợt vá app.asar (cổng suffix trước mỗi lần Run).
 - Các quyết định: [ADR-001](decisions/ADR-001-prev-space.md) · [ADR-002](decisions/ADR-002-stub-serve-default.md) · [ADR-003](decisions/ADR-003-registration-gate.md) · [ADR-004](decisions/ADR-004-reject-cache-server.md) · [ADR-005](decisions/ADR-005-spec-driven-asar-patches.md).
+
+## Addendum 2026-12-11
+
+Stack live final12: them startup-cache (app:// install files), atlas-skip/audio-skip/cache-uptodate-fix (bo lam lai thua o import/dung atlas), wrapper 1.0.7 shadow ms+remap va 1.0.8 hash-retry luc mo editor. Chi tiet: docs/ADDENDUM-2026-12-11.md. Cache-server cho file project da bi loai vinh vien (ADR-004) - khong phai mot lop co the bat lai.

@@ -1,75 +1,106 @@
 # Patch sources - Craftland Studio (fccompile wrapper + app.asar patches)
 
-Repo nguồn bền vững cho hai artifact đang cài trên máy này. Bản gốc làm việc nằm trong
-Temp/opencode/craftland-perf nhưng Temp có thể bị dọn; repo này là bản canonical để mở rộng sau này.
+Repo nguồn canonical cho hai artifact đang cài trên máy này. Gốc làm việc lịch sử nằm
+trong Temp/opencode/craftland-perf nhưng Temp có thể bị dọn; mọi sửa đổi từ nay làm tại đây.
 
-## Đang cài trên máy (điểm bắt đầu)
+## Đang cài trên máy (live stack 2026-12-11)
 
 | Artifact | File live | SHA256 | Nguồn tái tạo |
 |---|---|---|---|
-| fccompile wrapper 1.0.2 | Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | 7143bfe03e604d7b9def3fb39bde0e95baac96e14166409534647610095f6ae4 | fccompile-wrapper/src (go build) |
-| app.asar gộp (cache-server + scene COW/P2 + atlas Tier-3) | Craftland Studio/resources/app.asar | baee1c599be652ca1b20d7d57874ce37b5ac65dadb61f7b90fa59753f9a84095 | asar-patches/build_combined_asar.py |
+| fccompile wrapper 1.0.8 | resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe | 7143bfe03e604d7b9def3fb39bde0e95baac96e14166409534647610095f6ae4 | fccompile-wrapper/ (go build -X main.wrapperVersion=1.0.8) |
+| app.asar final12 | resources/app.asar | da7047006393539fc7036f52d11da18f9308d1de0fc445ec2a5778b0d81522e1 | asar-patches/tools/build_asar.py + specs/*.spec.json (loại cache-server-v2) |
 | app.asar stock (backup rollback) | resources/app.asar.stock-d3105967 | d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc | - |
-| fccompile_external v9.7 (park) | release/fccompile_external_v97.exe | 80091be40700942701f6dc025d1a9cd0817f2f1472c2aad7fe69b63341625a6a | lịch sử trong measurement/ |
+| fccompile_external.real.exe (compiler thật) | release/fccompile_external.real.exe | a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970 | - |
 
-Cả hai artifact đã được chứng minh tái tạo byte-for-byte từ repo này (build lại cho cùng SHA256).
+Parked rollbacks trong thư mục release: fccompile_external_v105.exe, _v106.exe (2a7248b0...),
+_v107.exe (2e0ae2d6...). Ứng viên asar lui về: asar-patches/out-spec2/app.final5.asar (6fa49679...),
+app.final6.asar (fcecef7f...), app.final11.asar (903b3b44...), app.diag.asar (2ce79210..., chẩn đoán).
+
+Cả hai artifact đều tái tạo byte-for-byte từ repo này (build lại cho cùng SHA256; đã kiểm chứng
+ở các đợt phát hành, xem releases/*.json).
 
 ## Cấu trúc
 
-- fccompile-wrapper/src: toàn bộ Go source của wrapper (main/serve/merge/stubgen/stubshadow/wire + go.mod) và thư mục patches-archive-v2-v54 (các script vá lịch sử v2-v5.4).
-- fccompile-wrapper/tests: bộ test sandbox cuối (nocap nhiều-file, newfile, bodyprobe, bigprobe). Các script này trỏ tới fixture sandbox trong Temp (wrapper-test/projUi) - cần dựng lại fixture đó nếu muốn chạy lại; xem measurement/PHASE1-2-MEASUREMENT.md.
-- asar-patches/build_combined_asar.py: builder ứng viên gộp. Tự tìm app.asar stock theo SHA đầu d3105967 (ưu tiên bản backup .stock-d3105967), áp các thay thế theo neo chuỗi (mỗi neo khẳng định xuất hiện đúng 1 lần), đóng gói lại kèm integrity, tự kiểm chứng bản dựng-unchanged khớp byte với stock.
-- asar-patches/tier3/common~EGD.b50e4727.js: chunk EGD đã vá Tier-1+Tier-3 (đi kèm theo dạng file nguyên vẹn; xem lưu ý cập nhật bên dưới).
-- asar-patches/gen_cow_test.py + out/cow-test.mjs: trích St/Mt/At/Dt.split từ chunk đã vá và kiểm chứng COW tương đương stock trên 5 case biên.
-- asar-patches/reports: PATCH-REPORT.md, COMBINED-REPORT.md, SCENE-ATLAS-SCOUT.md, atlas-patch.md, scene-patch.md, atlas-tier3-ACCEPTANCE.md, scene-patch-sim.mjs.
-- asar-patches/tier3-tools: repack_asar.py + verify_asar.py gốc của đợt Tier-3 (tham chiếu đường dẫn Temp, dùng như mẫu kỹ thuật đóng gói).
-- asar-patches/out: đầu ra tái tạo (app.combined.asar 66MB + extracted/) - xoá được, chạy lại builder là có.
-- measurement/PHASE1-2-MEASUREMENT.md: toàn bộ lịch sử đo lường và quyết định của pha compiler.
+- fccompile-wrapper/: Go module ở gốc thư mục (main/serve/merge/stubgen/stubshadow/wire/
+  config/schemas/verdict + unit test). README.md + REFACTOR-NOTES.md trong thư mục.
+- asar-patches/specs/: đặc tả patch dạng JSON (mỗi replacement neo chuỗi nguyên văn, builder
+  khẳng định đúng số lần xuất hiện). specs/superseded/: đặc tả đã loại (cache-server các đời,
+  server-tuning, cache-diagnostic) - giữ làm lịch sử, KHÔNG áp dụng.
+- asar-patches/tools/build_asar.py: builder chính thức từ đặc tả. tools/validate_specs.py kiểm tra.
+- asar-patches/out-spec2/: ứng viên đã dựng (final3...final12, diag) + extracted/ của lần dựng cuối.
+- docs/ARCHITECTURE.md: kiến trúc (luồng compile/đóng gói/các chốt an toàn).
+- docs/UPDATE-STUDIO.md: playbook khi app.asar đổi bản (neo lệch, khoanh vùng, nghiệm thu, rollback).
+- docs/UPDATE-COMPILER.md: playbook khi compiler thật đổi bản (đo đa thế hệ, schemas, cổng ngữ nghĩa).
+- docs/TROUBLESHOOTING.md: xử lý sự cố thường gặp.
+- docs/ADDENDUM-2026-12-11.md: tổng kết stack live hiện tại, delta cho spec mới, giới hạn còn lại.
+- docs/decisions/ADR-001..005: quyết định kiến trúc gốc (prev-space, stub-serve mặc định,
+  registration gate, từ chối cache-server, spec-driven asar patches).
+- docs/audits/: ghidra-findings.md, atlas-cache-step1.md.
+- docs/measurements/PHASE1-2-MEASUREMENT.md: nhật ký đo lường/tiêm sự cố xuyên suốt (mục 1-40).
+- releases/v1.0.0.json ... v1.0.8.json: manifest từng đợt phát hành (SHA artifact + đường lui).
+- scripts/build_all.py: build wrapper + asar ứng viên. scripts/verify_all.py: kiểm chứng nhanh.
+- archive/legacy-temp: nguồn Temp cũ đã chọn lọc (MANIFEST.md mô tả).
 
 ## Rebuild và kiểm chứng
 
 Wrapper (cần Go toolchain):
-~~~
-cd fccompile-wrapper/src
-go vet ./...
-go build -trimpath -ldflags '-s -w' -o fccompile_wrapper.exe .
-~~~
-App.asar gộp (cần Python 3 + Node để kiểm tra cú pháp):
-~~~
-cd asar-patches
-python build_combined_asar.py
-python gen_cow_test.py
-node out/cow-test.mjs
-node --check out/extracted/background.js
-node --check "out/extracted/js/common~E.09b29c2c.js"
-~~~
+
+    cd fccompile-wrapper
+    go vet ./...
+    go test ./...
+    go build -trimpath -ldflags '-s -w -X main.wrapperVersion=1.0.8' -o fccompile_wrapper.exe .
+
+App.asar (cần Python 3 + Node để kiểm tra cú pháp):
+
+    cd asar-patches
+    python tools/validate_specs.py
+    python tools/build_asar.py --base <đường dẫn app.asar.stock-*> --exclude cache-server-v2 --out out-spec2/app.finalNN.asar
+    node --check out-spec2/extracted/background.js
+    node --check "out-spec2/extracted/js/common~EGD.b50e4727.js"
+    (kiểm tra thêm các chunk đã chạm khác tùy đợt)
 
 ## Cài đặt / rollback (chỉ khi được duyệt riêng từng đợt)
 
-- Wrapper: đóng Studio nếu cần, park bản cũ thành fccompile_external_vNN.exe trong thư mục release, chép bản mới đè fccompile_external.exe. Kiểm tra SHA256 trước/sau.
-- App.asar: đóng hẳn Studio, backup bản gốc thành app.asar.stock-<sha16>, chép ứng viên đè app.asar. Rollback: chép lại file backup.
-- Sau khi cài thử: mở project, Run, đối chiếu log FE (%APPDATA%/FE/logs) theo COMBINED-REPORT.md.
+- Wrapper: đóng Studio, park bản cũ thành fccompile_external_vNN.exe trong thư mục release,
+  chép bản mới đè fccompile_external.exe. Kiểm tra SHA256 trước/sau.
+- App.asar: đóng hẳn Studio, chép ứng viên đè app.asar (stock backup luôn ở app.asar.stock-d3105967
+  hoặc theo SHA mới sau update). Rollback: chép lại backup/ứng viên cũ hơn.
+- Sau khi cài thử: mở project, Run, đối chiếu log FE (%APPDATA%/FE/logs), shadow-log của wrapper
+  (%LOCALAPPDATA%/craftland-fccompile-cache/shadow-log.jsonl) và acceptance trong asar-patches/acceptance.
 
 ## Quy trình khi Studio / compiler có bản cập nhật
 
-1. Lấy hash của app.asar và fccompile_external.real.exe mới; backup chúng làm mốc stock mới (đổi tiền tố kỳ vọng trong builder nếu cần).
-2. Wrapper: build lại từ source. Nếu compiler đổi định dạng output (proto mới), cập nhật Schemas trong wire.go theo phương pháp đo ở measurement/ (đa thế hệ + đối chứng), chạy lại bộ test sandbox rồi mới cài.
-3. App.asar: chạy builder. Mọi thay thế neo theo chuỗi nguyên văn và khẳng định đúng 1 lần xuất hiện - nếu Studio đổi code, builder dừng ngay tại neo lệch thay vì vá sai. Khi đó trích lại vùng code tương ứng bằng marker đặc trưng (như [GameDataSplitter], load cache, Send UpdateResourceByData), viết lại chuỗi thay thế giữ nguyên ngữ nghĩa, rồi node --check + COW test trước khi đóng gói.
-4. Lưu ý riêng Tier-3: chunk common~EGD trong repo được đóng gói theo bản stock hiện tại. Sau cập nhật lớn, phải vá lại Tier-1/Tier-3 trên chunk mới theo asar-patches/reports/atlas-patch.md và atlas-tier3-ACCEPTANCE.md (đây là phần tốn công nhất khi nâng cấp).
-5. Sau cập nhật lớn, cân nhắc xoá cache wrapper (%LOCALAPPDATA%/craftland-fccompile-cache) để lượt đầu là baseline sạch thay vì merge từ snapshot thời compiler cũ; cổng egenFingerprint trong wrapper đã chặn phần lớn trường hợp này.
+Chi tiết trong docs/UPDATE-STUDIO.md và docs/UPDATE-COMPILER.md; delta cho các spec mới
+(startup-cache, atlas-skip, audio-skip, cache-uptodate-fix) xem docs/ADDENDUM-2026-12-11.md.
+Tóm tắt:
 
-## Trạng thái tính năng (để mở rộng tiếp)
+1. Backup stock mới (asar + compiler thật), ghi SHA vào releases manifest mới.
+2. Wrapper: build lại từ source; nếu protocol/output đổi, cập nhật schemas trong wire.go theo
+   phương pháp đo đa thế hệ trong UPDATE-COMPILER.md; chạy go test + sandbox rồi mới cài.
+   Cân nhắc xoá cache wrapper cũ để lượt đầu là baseline sạch (cổng egenFingerprint đã chặn phần lớn).
+3. App.asar: chạy validate + builder. Neo lệch => builder dừng ngay tại replacement lệch thay vì
+   vá sai. Định vị lại vùng code bằng marker đặc trưng, viết lại chuỗi neo giữ nguyên ngữ nghĩa,
+   node --check + harness liên quan trước khi đóng gói. TUYỆT ĐỐI không áp lại cache-server
+   (ADR-004: đã bị thực nghiệm bác bỏ, sprite hỏng - xem ADDENDUM mục giới hạn).
+4. Cài từng đợt sau khi sandbox/harness đạt; tăng VERSION, manifest releases/, CHANGELOG, nhãn git.
 
-- Đã xong và đang cài: compiler incremental không heuristic ngưỡng (stub-serve mặc định), file mới qua merge, cache-server RAM+immutable, tắt warn, đọc mesh song song, scene COW + gzip stash, atlas Tier-3 skip .pck.
-- Chưa làm: lọc log missing-script phía Unity, song song hoá các vòng đọc tuần tự còn lại trong editorview, song song mã hoá PVR theo nền tảng (phía image_merge), cách ly atlas cũ a-3xa8 trong Cache.
---
+## Trạng thái tính năng (2026-12-11)
 
-## Trang thai tich hop 2026-12-11 (sau dot refactor 5 luong)
+Đã xong và đang cài (final12 + wrapper 1.0.8):
 
-- Wrapper: ban da refactor (verdict constants + unit test) da pass regression sandbox (nocap + reggate) va la ban dang cai live (25917d62...); ban c52e9a6f... park tai release/fccompile_external_v910a.exe.
-- App.asar: live van STOCK (d3105967...). Ung vien spec-built tai asar-patches/out-spec2/: ban day du 8e1d6f3a... (kem Tier-3) va ban no-tier3 d494d69b...; viec cai thu no-tier3 de khoanh vung loi sprite dang cho dong Studio.
-- asar-patches/specs + tools/build_asar.py la toolchain chinh thuc; build_combined_asar.py giu lai lam tham chieu doi chieu hash.
-- asar-patches/acceptance: checker packages/log + RUNBOOK ngiem thu.
-- migration/: nguon Temp da chon loc (63,6MB) + MANIFEST + bootstrap_fixture.py; repo nay la canonical, Temp chi con gia tri lich su.
+- Compiler incremental không heuristic ngưỡng: stub-slicing là đường serve chính mặc định;
+  cross-session HIT kèm remap suffix đăng ký theo phiên (marker Math.random phía editor JS);
+  snapshot pruning giữ 3/project; cổng compiler-hash/egenFingerprint/regInput; shadow-log đủ
+  trường ms + remap; thử lại hashing đầu vào khi editor đang ghi file lúc mở (1.0.8).
+- App.asar: Tier-3 atlas, scene COW + gzip stash, tắt warn, đọc mesh/Mesh2Collider song song,
+  PVR song song, chống throttle, lọc log (MapLoadingProgress/gfile desc = 0), startup-cache
+  RAM có validate bằng stat cho file cài đặt qua app://, atlas-skip (bỏ dựng lại PNG/PVR thừa
+  ở mọi đường: editorview O, buildAtlasEntity 1370, dc() dùng chung, trích frame GIF),
+  audio-skip + sửa tập trung CheckCacheUpToDate (hết import lại audio/frame mỗi lần mở).
 
-App.asar live hien tai la ban final3 (baee1c59...): Tier-3 + scene COW/P2 + warn-off + mesh-parallel + no-throttle, khong co cache-server (da bi loai qua thuc nghiem khoanh vung, xem measurement muc 21).
+Chưa làm / giới hạn còn lại (chi tiết trong ADDENDUM):
+
+- Lọc log "is missing!" theo kênh thật (userLogWarning qua locKey) - hiện vẫn còn ~1,4k dòng/phiên.
+- Pha đóng gói JS ("build game...") và nạp scene/game của Unity: chi phí engine, chưa có chốt tối ưu.
+- Lợi ích PVR song song chưa có lần đóng gói atlas thật để đo.
+- Cache-server RAM/HTTP cho file project: đã loại vĩnh viễn (ADR-004), không thử lại.
