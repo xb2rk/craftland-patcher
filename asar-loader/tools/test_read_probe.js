@@ -41,6 +41,9 @@ fs.writeFileSync(path.join(modulesDir, "read-probe.enabled"), "");
 mod(makeApi("renderer", modulesDir));
 const wrapped = fs.readFileSync;
 check("P1 installed with sentinel", wrapped !== origRead && !!wrapped.__patchmodReadProbe);
+// Install marker must exist immediately (before any flush).
+const markerFile = path.join(tmp, "fc-read-probe.jsonl");
+check("P1 install marker written", fs.existsSync(markerFile) && fs.readFileSync(markerFile, "utf8").includes('"installed":true'));
 const c1 = fs.readFileSync(dataFile, "utf8");
 const c2 = fs.readFileSync(dataFile, "utf8");
 check("P1 passthrough content", c1 === "graph G1 {}\n" && c2 === c1);

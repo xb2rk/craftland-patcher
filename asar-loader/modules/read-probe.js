@@ -101,6 +101,12 @@ module.exports = function (api) {
     if (origExists.__patchmodFreezeGuard) wrappedExists.__patchmodFreezeGuard = origExists.__patchmodFreezeGuard;
     try { fs.existsSync = wrappedExists; } catch (e) { return; }
   }
+  // Immediate install marker: distinguishes "module never loaded"
+  // (no file) from "loaded but flush failing" (marker only). Written
+  // synchronously at install, before the first interval flush.
+  try {
+    fs.appendFileSync(outPath, JSON.stringify({ ts: new Date().toISOString(), installed: true }) + "\n");
+  } catch (e) { /* probe must never disturb the editor */ }
   const timer = setInterval(flush, FLUSH_MS);
   if (timer && typeof timer.unref === "function") timer.unref();
   if (typeof api.mark === "function") api.mark("read-probe");

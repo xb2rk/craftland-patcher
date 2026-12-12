@@ -26,11 +26,23 @@ func mergeEligibility(inv Invocation, in *GateInput, prevDir string, hasPrev, ba
 	switch {
 	case !hasPrev:
 		return "merge:no-prev", false
-	case bad:
-		return "merge:symbol-bad-current", false
 	case symbolBad(filepath.Join(prevDir, editorGenDirName)):
 		return "merge:symbol-bad-prev", false
 	default:
+		// Snapshot-generation path: when the preserved editorGen
+		// passes regInputOK and the live generation is the same
+		// registrations (stable equal, or core-equal while
+		// live-bad), the isolated compile runs against the
+		// preserved copy (see compileEgenForMerge) — live token
+		// drift, .fcc-stream regeneration and live badness no
+		// longer block merge. This is the live-editor norm: the
+		// editor regenerates editorGen before most spawns.
+		if _, snapChosen, _ := compileEgenForMerge(prevDir, inv.Cwd, inv.EgenAbs); snapChosen {
+			return "", true
+		}
+		if bad {
+			return "merge:symbol-bad-current", false
+		}
 		fp := egenFingerprint(filepath.Join(prevDir, editorGenDirName))
 		if fp == "" || fp != in.currentEgenFP() {
 			return "merge:egen-fingerprint", false

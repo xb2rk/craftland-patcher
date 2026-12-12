@@ -339,8 +339,22 @@ func TestMergeEligibilityTable(t *testing.T) {
 			wantWhy: "merge:no-prev",
 		},
 		{
-			name: "current bad",
+			// Flag-only bad (files identical good): the snapshot
+			// generation path is eligible — compile runs against the
+			// preserved copy, so live badness alone no longer blocks.
+			name: "current bad cured via snapshot generation",
 			mutate: func(t *testing.T, inv *Invocation, in *GateInput, prevDir, egenAbs string) (bool, bool) {
+				return true, true
+			},
+			wantOK: true,
+		},
+		{
+			// Live symbol genuinely bad AND core-diverged from the
+			// snapshot: no snapshot path, live badness blocks.
+			name: "current bad core diverged",
+			mutate: func(t *testing.T, inv *Invocation, in *GateInput, prevDir, egenAbs string) (bool, bool) {
+				writeTestFile(t, filepath.Join(egenAbs, editorGenSymbolName),
+					`{"NameSpace":{"Name":"NS","ID":0},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Enums":[{"ID":7,"Name":"EResThings","Items":[{"Name":"a","Value":""}]}]}}]}`+"\n")
 				return true, true
 			},
 			wantWhy: "merge:symbol-bad-current",
@@ -354,9 +368,26 @@ func TestMergeEligibilityTable(t *testing.T) {
 			wantWhy: "merge:symbol-bad-prev",
 		},
 		{
-			name: "egen fingerprint mismatch",
+			// Snapshot egen stream set diverges from live: the
+			// snapshot-generation compile path makes the live
+			// fingerprint comparison moot (iso runs against the
+			// preserved copy), so this is eligible now.
+			name: "egen fingerprint mismatch cured via snapshot",
 			mutate: func(t *testing.T, inv *Invocation, in *GateInput, prevDir, egenAbs string) (bool, bool) {
 				writeTestFile(t, filepath.Join(prevDir, editorGenDirName, "extra.fcc"), "other generation")
+				return true, false
+			},
+			wantOK: true,
+		},
+		{
+			// Snapshot path unavailable (snapshot symbol stable
+			// diverged from meta) AND fingerprint mismatch: the
+			// live path still blocks at egen-fingerprint.
+			name: "egen fingerprint mismatch live path",
+			mutate: func(t *testing.T, inv *Invocation, in *GateInput, prevDir, egenAbs string) (bool, bool) {
+				writeTestFile(t, filepath.Join(prevDir, editorGenDirName, "extra.fcc"), "other generation")
+				writeTestFile(t, filepath.Join(prevDir, editorGenDirName, editorGenSymbolName),
+					`{"NameSpace":{"Name":"NS","ID":0},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"ID":14,"Name":"OtherComp","Props":[]}]}}]}`+"\n")
 				return true, false
 			},
 			wantWhy: "merge:egen-fingerprint",

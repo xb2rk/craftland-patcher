@@ -53,7 +53,24 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	if !compilerHashOKForDir(prevDir, realExe) {
 		return "", nil, nil, verdictFallbackCompilerChanged, detail
 	}
-	if !regInputOK(prevDir, cwd, egenAbs) {
+	// Compile-generation selection (live-editor reggate fix): the
+	// editor regenerates editorGen (new volatile token) before most
+	// spawns, so the strict live regInputOK almost never holds in
+	// the live editor and merge was effectively dead there
+	// (2026-12-13 trial: merge:reggate on every edit). When the
+	// snapshot's preserved editorGen itself passes regInputOK, run
+	// the isolated compile against THAT generation instead: its
+	// token matches the snapshot meta by construction, pair
+	// transform stays in prev space, and the merge-serve success
+	// path already restores the preserved copy over the live one
+	// before serving (runCanonical), maintaining the pairing
+	// invariant. Path-set/stable mismatches still block via the
+	// same regInputOK check.
+	compileEgen, snapChosen, eligible := compileEgenForMerge(prevDir, cwd, egenAbs)
+	if snapChosen {
+		detail["compileEgenSnapshot"] = true
+	}
+	if !eligible {
 		return "", nil, nil, verdictFallbackRegistrationChanged, detail
 	}
 	if len(deleted) > 0 {
@@ -126,14 +143,14 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	detail["closureGraphs"] = len(closure)
 	cacheRoot := filepath.Dir(prevDir)
 	if parallelIsoEnabled() {
-		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, detail); okP {
+		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, detail); okP {
 			return mergedDirP, outP, errP, verdictP, detail
 		}
 		// detail["parallelIsoFallback"] records why; fall through to the
 		// sequential stub/full isolated compile below.
 	}
 	if stubServeEnabled() {
-		if mergedDirS, outS, errS, verdictS, okS := tryStubServeAttempt(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, modified, changedGIDs, added, prevDir, prevManifest, detail); okS {
+		if mergedDirS, outS, errS, verdictS, okS := tryStubServeAttempt(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, closure, changedGIDSet, g2p, modified, changedGIDs, added, prevDir, prevManifest, detail); okS {
 			return mergedDirS, outS, errS, verdictS, detail
 		}
 		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
@@ -211,7 +228,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		_ = os.WriteFile(filepath.Join(isoDir, fcConfigName), data, 0o644)
 	}
 	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", editorGenDirName)
-	_ = copyTreeDir(egenAbs, isoEgen)
+	_ = copyTreeDir(compileEgen, isoEgen)
 	created := prepRoot(isoDir, isoEgen)
 	bnd := vals["-bnd"]
 	if bnd == "" {
@@ -249,7 +266,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 			return "", nil, nil, verdictFallbackStringCollection, detail
 		}
 	}
-	return mergeFromIso(isoCompiled, isoManifest, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, cacheRoot, isoOut.Bytes(), isoErr.Bytes(), detail)
+	return mergeFromIso(isoCompiled, isoManifest, prevDir, compileEgen, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, cacheRoot, isoOut.Bytes(), isoErr.Bytes(), detail)
 }
 
 // collectGraphSpaceIDs gathers generation-local ID values used by a graph
@@ -402,6 +419,44 @@ func addedTypeSeeds(ids map[uint64]bool, isoTypeByID map[uint64]string, prevType
 		}
 	}
 	return seeds, false
+}
+
+// compileEgenForMerge picks the generation the isolated compile
+// runs against. The editor regenerates editorGen (new volatile
+// token, sometimes rewritten .fcc streams) before most live spawns,
+// so the strict live regInputOK almost never holds in the live
+// editor and merge was effectively dead there (2026-12-13 trial:
+// every edit gate-blocked at merge:reggate -> full compile).
+//
+// When the snapshot's preserved editorGen itself passes regInputOK
+// AND the live generation is the same registrations (stable hash
+// equal, or core-equal while live-bad mid-regeneration), the
+// isolated compile runs against the preserved copy: its token
+// matches the snapshot meta by construction, pair-transform stays
+// in prev space, and the merge-serve success path already restores
+// the preserved copy over the live one before serving. A genuine
+// stable divergence keeps the live-generation path (and its strict
+// reggate), so user registration changes are never silently
+// restored over.
+//
+// Returns (chosenDir, snapshotChosen, eligible).
+func compileEgenForMerge(prevDir, cwd, liveEgenAbs string) (string, bool, bool) {
+	snapEgenAbs := filepath.Join(prevDir, editorGenDirName)
+	if regInputOK(prevDir, cwd, snapEgenAbs) {
+		liveStable, _ := symbolPartsOfEgen(liveEgenAbs)
+		snapStable, _ := symbolPartsOfEgen(snapEgenAbs)
+		if liveStable == snapStable && liveStable != symbolStableUnparseable {
+			return snapEgenAbs, true, true
+		}
+		if symbolBad(liveEgenAbs) {
+			liveCore, lok := symbolCoreOfEgen(liveEgenAbs)
+			snapCore, sok := symbolCoreOfEgen(snapEgenAbs)
+			if lok && sok && liveCore == snapCore {
+				return snapEgenAbs, true, true
+			}
+		}
+	}
+	return liveEgenAbs, false, regInputOK(prevDir, cwd, liveEgenAbs)
 }
 
 // mergeFromIso is the core prev-space merge: paired walks, gates, ID remapping and manifest rewrite; any doubt returns a fallback verdict.
