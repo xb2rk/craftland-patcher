@@ -105,6 +105,16 @@ def stage_project(src, dst, reuse):
     cfg = src / "fcconfig.json"
     if cfg.exists():
         shutil.copy2(cfg, proj / "fcconfig.json")
+    # The editor-generated fcconfig (Temp/UGCLanguage/fcconfig.json)
+    # carries the absolute CorePath the compiler resolves
+    # StdLibrary.fcc through. Without it the staged compiler falls
+    # back to <proj>/StdLibrary.fcc and dies immediately (found by
+    # P0 cold-measure run, 2026-12-12).
+    ugc_cfg = src / "Temp" / "UGCLanguage" / "fcconfig.json"
+    if ugc_cfg.exists():
+        ugc_dst = proj / "Temp" / "UGCLanguage" / "fcconfig.json"
+        ugc_dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ugc_cfg, ugc_dst)
     egen_src = src / "Temp" / "UGCLanguage" / "editorGen"
     egen_dst = proj / "Temp" / "UGCLanguage" / "editorGen"
     if egen_src.is_dir():
@@ -175,6 +185,36 @@ def main():
             )
         shutil.copy2(real_src, stage_bin / "fccompile_external.real.exe")
         print(f"staged real compiler: {real_src.name} sha256={h[:12]}...")
+        # The genuine compiler resolves its core .fcc libraries
+        # (StdLibrary.fcc, Math.fcc, ...) relative to its own exe
+        # directory — in the editor that directory is the populated
+        # release dir. Stage the same core set beside the staged
+        # exes or every spawn dies on <proj>/StdLibrary.fcc
+        # (found by P0 cold-measure run, 2026-12-12; the earlier
+        # fcconfig-copy fix alone was insufficient).
+        import json as _json
+
+        core_path = None
+        for cfg_name in ("Temp/UGCLanguage/fcconfig.json", "fcconfig.json"):
+            cfg_file = src / cfg_name
+            if cfg_file.exists():
+                try:
+                    core_path = _json.loads(cfg_file.read_text(encoding="utf-8")).get(
+                        "CorePath"
+                    )
+                except Exception:
+                    core_path = None
+                if core_path:
+                    break
+        if core_path and pathlib.Path(core_path).is_dir():
+            copied = 0
+            for core_file in pathlib.Path(core_path).iterdir():
+                if core_file.suffix.lower() in (".fcc", ".json", ".bytes"):
+                    shutil.copy2(core_file, stage_bin / core_file.name)
+                    copied += 1
+            print(f"staged {copied} core file(s) from CorePath={core_path}")
+        else:
+            print("warning: CorePath not resolvable; core staging skipped")
     else:
         fake_exe = ROOT / "fake-compiler" / "fccompile_external.real.exe"
         if not fake_exe.exists():
