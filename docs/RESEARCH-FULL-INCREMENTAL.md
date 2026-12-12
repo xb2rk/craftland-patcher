@@ -123,6 +123,20 @@ custom types introduced by the edit, and any dangling reference.
   position ID changes break rename pairing (delta classifies as
   delete+append) -> reference gate blocks -> fallback. Safe.
 
+## Live frequency check (2026-12-13, 41 shadow records)
+
+Live serve cache at decision time: HIT 21, delegate-direct 12,
+full-nostore 5, gate-blocked 2 (both the pre-fix `merge:reggate`
+trial edits), baseline-stored 1. Zero `interfaceAppendOnly`, zero
+pair-unstable (retype), zero unmapped (added-graph) records.
+Sample is small and HIT-dominated, but there is currently **no
+observed live demand** for retype serving or added-graph stub
+seeding. Both stay documented fail-closed fallbacks until shadow
+data shows otherwise — implementing them speculatively would add
+risk to the transform path for unmeasured benefit. Revisit when
+`stubPairMismatch` (retype) or added-graph `fallback-unmapped`
+records accumulate in live logs.
+
 ## Remaining before default-enable
 
 1. Live-editor trial (rename/delete edits in daily use) — shadow
@@ -132,4 +146,4 @@ custom types introduced by the edit, and any dangling reference.
    pattern as M2).
 3. Retype serving and added-graph seeding by name in the stub iso
    TypeMap — both documented fallbacks above; revisit only with
-   blob-level evidence.
+   blob-level evidence and observed frequency (see check above).
