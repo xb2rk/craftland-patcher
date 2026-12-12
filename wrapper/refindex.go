@@ -80,19 +80,31 @@ func buildMemberReferenceIndex(compiledDir string, g2p map[string]string) map[st
 	return index
 }
 
-// danglingDeltaRefs reports the first deleted/renamed member (by raw
-// ID) still referenced from a graph outside the changed set, as
-// "<rawID> <- <referrerRel>". Conservative for renames: references
-// embed the position ID, which a rename does not change, so a
-// referrer would actually keep working — but until that is proven
-// member-by-member, renames with external referrers fall back too.
-func danglingDeltaRefs(index map[string]map[string]bool, d interfaceDelta, changedRelSet map[string]bool) (string, bool) {
-	for _, rawID := range append(append([]string{}, d.deletedRawIDs...), d.renamedRawIDs...) {
+// danglingDeltaRefs reports the first DELETED member (by raw ID)
+// still referenced from a graph outside the changed set, as
+// "<rawID> <- <referrerRel>", and counts external referrer graphs
+// for renamed members.
+//
+// Renames are not blocked: differential probes (2026-12-13) proved
+// referrer blobs embed the defining member's position ID verbatim
+// and a rename changes only the carried name string — the ID (and
+// therefore runtime resolution) is untouched. The count is recorded
+// in shadow detail so live-trial data can confirm or refute this.
+func danglingDeltaRefs(index map[string]map[string]bool, d interfaceDelta, changedRelSet map[string]bool) (string, bool, int) {
+	for _, rawID := range d.deletedRawIDs {
 		for referrer := range index[rawID] {
 			if !changedRelSet[referrer] {
-				return rawID + " <- " + referrer, true
+				return rawID + " <- " + referrer, true, 0
 			}
 		}
 	}
-	return "", false
+	externalRenames := 0
+	for _, rawID := range d.renamedRawIDs {
+		for referrer := range index[rawID] {
+			if !changedRelSet[referrer] {
+				externalRenames++
+			}
+		}
+	}
+	return "", false, externalRenames
 }

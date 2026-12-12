@@ -103,11 +103,24 @@ func TestCollectMemberRefsAndDanglingGate(t *testing.T) {
 		targetID: {"Assets/G2.fcg": true, "Assets/G1.fcg": true},
 	}
 	delta := interfaceDelta{deletedRawIDs: []string{targetID}}
-	if who, bad := danglingDeltaRefs(index, delta, map[string]bool{"Assets/G1.fcg": true}); !bad || !strings.Contains(who, "G2") {
+	if who, bad, _ := danglingDeltaRefs(index, delta, map[string]bool{"Assets/G1.fcg": true}); !bad || !strings.Contains(who, "G2") {
 		t.Fatalf("unchanged referrer must block: who=%q bad=%v", who, bad)
 	}
-	if _, bad := danglingDeltaRefs(index, delta, map[string]bool{"Assets/G1.fcg": true, "Assets/G2.fcg": true}); bad {
+	if _, bad, _ := danglingDeltaRefs(index, delta, map[string]bool{"Assets/G1.fcg": true, "Assets/G2.fcg": true}); bad {
 		t.Fatal("referrers inside the changed set must not block")
+	}
+	// Renames do not block (references are ID-addressed; the rename
+	// preserves the position ID) but external referrers are counted.
+	renameDelta := interfaceDelta{renamedRawIDs: []string{targetID}}
+	_, bad, ext := danglingDeltaRefs(index, renameDelta, map[string]bool{"Assets/G1.fcg": true})
+	if bad {
+		t.Fatal("rename with external referrers must not block (ID-addressed refs)")
+	}
+	if ext != 1 {
+		t.Fatalf("external rename referrers = %d, want 1 (G2)", ext)
+	}
+	if _, bad, ext := danglingDeltaRefs(index, renameDelta, map[string]bool{"Assets/G1.fcg": true, "Assets/G2.fcg": true}); bad || ext != 0 {
+		t.Fatalf("rename with referrers only inside changed set: bad=%v ext=%d, want false/0", bad, ext)
 	}
 }
 

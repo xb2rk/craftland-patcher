@@ -578,13 +578,19 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		}
 		if needRefGate {
 			refIndex := buildMemberReferenceIndex(prevCompiled, g2p)
+			externalRenames := 0
 			for _, ch := range changed {
-				if who, bad := danglingDeltaRefs(refIndex, ch.delta, changedRelSet); bad {
+				who, bad, extRenames := danglingDeltaRefs(refIndex, ch.delta, changedRelSet)
+				externalRenames += extRenames
+				if bad {
 					detail["danglingRef"] = truncateStr(who, 300)
 					return "", nil, nil, verdictFallbackInterfaceChanged, detail
 				}
 			}
 			detail["fullIncrementalRefsChecked"] = true
+			if externalRenames > 0 {
+				detail["renameExternalRefs"] = externalRenames
+			}
 		}
 	}
 	// Per-space pair gates. The double-compile experiment proved the small

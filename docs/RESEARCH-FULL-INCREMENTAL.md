@@ -91,15 +91,45 @@ custom types introduced by the edit, and any dangling reference.
   rename widely-referenced member → reference-gate fallback with
   correct full-compile output).
 
+## Follow-up probes (2026-12-13, staged PVZ copy, genuine compiler)
+
+- **Rename with external referrers — gate loosened.** Renaming
+  `GetEffectKey` (called from `Client_ZombieVisual`) and recompiling
+  both sides changed the referrer blob by exactly one string
+  (`Invoke GetEffectKey` -> `Invoke GetEffectKeyProbe`); the embedded
+  position ID `...fcg:75:7` was identical. References are
+  ID-addressed with the name carried alongside. The reference gate
+  therefore no longer blocks renames; external referrer count is
+  recorded (`renameExternalRefs`) for live-trial confirmation.
+  Deleting the definition alone still fails the full compile at the
+  dangling call site, as expected.
+- **Retype (int -> string field)** — deliberate fallback, evidenced:
+  `fallback-pair-unstable` (`vartype iso 5 -> prev 3 (stable
+  registry)`); serving would require name-based type reseeding for
+  the retyped member, which crosses the stable-registry invariant.
+  Documented fallback, correct output via full compile.
+- **Big refactor in one spawn** (rename own field + append new
+  function + logic edit): merge **PASS** 14.3s.
+- **Added graph** (new file importing and calling an existing graph):
+  merge falls back `fallback-unmapped` (`rtype 100943`) because the
+  stub iso generation's TypeMap lacks a name for the new graph's
+  return type; output correct via full compile. Added-graph serving
+  limitation, safe direction.
+- **Non-code asset touch** (.prefab byte change): fingerprint key
+  unchanged -> HIT. The fingerprint covers compiler inputs only;
+  prefabs/assets are read live by the editor/runtime, so serving
+  the script snapshot remains correct.
+- **Rename combined with line drift above the member**: raw
+  position ID changes break rename pairing (delta classifies as
+  delete+append) -> reference gate blocks -> fallback. Safe.
+
 ## Remaining before default-enable
 
 1. Live-editor trial (rename/delete edits in daily use) — shadow
-   detail fields: `danglingRef`, `fullIncrementalRefsChecked`.
+   detail fields: `danglingRef`, `fullIncrementalRefsChecked`,
+   `renameExternalRefs`.
 2. Frequency data for delete/rename fallbacks (same instrumentation
-   pattern as M2): if rename-with-referrers dominates, revisit the
-   conservative rename gate with a name-reference-aware profile
-   (references embed ID *and* name in blobs; a name-aware index may
-   prove renames with referrers safe when referrers are recompiled
-   by the editor's own regeneration — needs blob-level evidence).
-3. Retype serving: needs the same reference discipline plus type
-   seeding by name for the new type; currently pair gates reject.
+   pattern as M2).
+3. Retype serving and added-graph seeding by name in the stub iso
+   TypeMap — both documented fallbacks above; revisit only with
+   blob-level evidence.
