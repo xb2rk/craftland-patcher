@@ -456,13 +456,33 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	// registries (VarDef.TypeID, DefParam types, Func.Type, and the small
 	// ranges of ReturnType/EventType) are stable across generations, so a
 	// non-identity pair there means the declaration itself changed.
-	// Custom (>= 100000) return/event type IDs drift per generation and
-	// must keep the same resolved name.
+	// Custom (>= 100000) type IDs drift per generation and must keep the
+	// same resolved name — that allowance historically covered only
+	// rtype/event, but unnamed logic types also appear as VarDef.TypeID
+	// (vartype), Func.Type (sigtype) and DefParam types (defparam) on
+	// real projects (parallel-iso A/B rejected 3/3 there). Apply the
+	// rtype rule to all type spaces: both sides >= 100000 with matching
+	// resolved names (or both unnamed, positional pairing as evidence)
+	// is accepted; a name asymmetry or a small-registry change is not.
 	for _, sp := range []string{"sigtype", "vartype", "defparam"} {
 		for iv, fvs := range globalPairs[sp] {
 			for fv := range fvs {
-				detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> prev %d", sp, iv, fv)
-				return "", nil, nil, verdictFallbackPairUnstable, detail
+				ni, okI := mapsI.TypeByID[iv]
+				np, okP := mapsP.TypeByID[fv]
+				switch {
+				case iv < 100000 || fv < 100000:
+					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> prev %d (stable registry)", sp, iv, fv)
+					return "", nil, nil, verdictFallbackPairUnstable, detail
+				case okI && okP && ni != np:
+					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
+					return "", nil, nil, verdictFallbackPairNameMismatch, detail
+				case okI != okP:
+					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
+					return "", nil, nil, verdictFallbackPairNameMismatch, detail
+				}
+				// Both unnamed (>= 100000, no TypeMap entry on either
+				// side): positional pairing is the only evidence,
+				// mirroring the rtype handling below.
 			}
 		}
 	}

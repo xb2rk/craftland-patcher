@@ -390,6 +390,10 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		tempDirs = append(tempDirs, mDir)
 		// Canonical form of each shard iso graph, computed in the
 		// shard generation's own name space (kept for the oracle below).
+		// Unnamed type IDs (>= 100000) are translated iso -> prev via
+		// the collectPairs correspondence so canon comparison happens
+		// in prev space (canonGraphStrTr); without this, generation-
+		// local allocation makes "#<id>" renderings never match.
 		mapsI := genMaps(res.compiledDir)
 		propI := propNameIndex(res.compiledDir)
 		evI := eventIndexByID(res.compiledDir)
@@ -400,7 +404,22 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 				return fail(fmt.Sprintf("shard-%d-blob-missing:%s", i, rel))
 			}
 			gi := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
-			isoCanon[rel] = canonGraphStr(gi, mapsI, propI, evI)
+			var typeTr map[uint64]uint64
+			if pp := findBlobKind(prevCompiled, rel, false); pp != "" {
+				prevG := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+				pairs, _, _ := collectPairs(gi, prevG, mapsI, propI, evI)
+				typeTr = map[uint64]uint64{}
+				for _, sp := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
+					for iv, fvs := range pairs[sp] {
+						if len(fvs) == 1 {
+							for fv := range fvs {
+								typeTr[iv] = fv
+							}
+						}
+					}
+				}
+			}
+			isoCanon[rel] = canonGraphStrTr(gi, mapsI, propI, evI, typeTr)
 		}
 		mManifest, err2 := loadManifest(filepath.Join(mDir, scriptManifestName))
 		if err2 != nil {

@@ -13,7 +13,10 @@ import (
 )
 
 // Staging test for parallel isolated compiles (FCC_V2_PARALLEL_ISO=1)
-// against the v2 fake compiler (FAKE_ID_DRIFT=0 explicitly).
+// against the v2 fake compiler (FAKE_ID_DRIFT=0 explicitly, but with
+// FAKE_LOGIC_TYPES/FAKE_SHUFFLE on: unnamed logic-type IDs differ per
+// invocation generation and VarDef order shuffles, like the genuine
+// compiler — the oracle must survive both via pair-map canon).
 //
 // Two independent harnesses run the same project through the same
 // edit (four independent logic-only graph edits plus one untouched
@@ -114,6 +117,8 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 			"FCC_STUB_SERVE=1",
 			"FAKE_SESSION_SUFFIX=fake00001",
 			"FAKE_ID_DRIFT=0",
+			"FAKE_LOGIC_TYPES=3",
+			"FAKE_SHUFFLE=1",
 			"FAKE_LOG="+logPath,
 			"FAKE_STATE="+filepath.Join(stage, "fake-state.json"))
 		mergeEnv := append([]string{}, baseEnv...)
@@ -311,7 +316,39 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 		t.Fatalf("canon rel counts differ: parallel %d sequential %d", len(par.canonByRel), len(seq.canonByRel))
 	}
 	for rel, want := range seq.canonByRel {
-		if par.canonByRel[rel] != want {
+		got := par.canonByRel[rel]
+		if got != want {
+			// Cross-scenario generations allocate unnamed logic-type
+			// IDs independently, so plain canon numbers legitimately
+			// differ. Re-render the parallel graph through the
+			// collectPairs correspondence into sequential space —
+			// the same generation-neutral comparison the oracle
+			// itself performs internally.
+			parCompiled := filepath.Join(stageRoot, "parallel", "proj", "Temp", "UGCLanguage", "compiled")
+			seqCompiled := filepath.Join(stageRoot, "sequential", "proj", "Temp", "UGCLanguage", "compiled")
+			pp := findBlobKind(parCompiled, rel, false)
+			sp := findBlobKind(seqCompiled, rel, false)
+			if pp != "" && sp != "" {
+				parG := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+				seqG := decodeMsg(unwrapBlob(readFileBytes(sp)), "Graph")
+				mapsPar := genMaps(parCompiled)
+				propPar := propNameIndex(parCompiled)
+				evPar := eventIndexByID(parCompiled)
+				pairs, _, _ := collectPairs(parG, seqG, mapsPar, propPar, evPar)
+				tr := map[uint64]uint64{}
+				for _, spn := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
+					for iv, fvs := range pairs[spn] {
+						if len(fvs) == 1 {
+							for fv := range fvs {
+								tr[iv] = fv
+							}
+						}
+					}
+				}
+				got = canonGraphStrTr(parG, mapsPar, propPar, evPar, tr)
+			}
+		}
+		if got != want {
 			t.Fatalf("canon mismatch for %s:\nparallel:    %q\nsequential: %q", rel, par.canonByRel[rel], want)
 		}
 	}

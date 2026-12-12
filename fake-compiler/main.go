@@ -14,6 +14,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	mrand "math/rand"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,6 +49,8 @@ type fakeConfig struct {
 	idDrift       bool
 	driftSeed     int64 // effective seed, valid only when idDrift
 	scPoison      bool  // FAKE_SC_POISON: inject a sentinel literal into StringCollection.json
+	logicTypes    int   // FAKE_LOGIC_TYPES: unnamed logic types (IDs >= 100000) emitted per graph, generation-local allocation
+	shuffle       bool  // FAKE_SHUFFLE: shuffle VarDef order per graph (map-iteration nondeterminism stand-in)
 }
 
 // envVal reads FAKE_<name>, falling back to FCC_FAKE_<name> (design-doc prefix).
@@ -153,6 +156,13 @@ func loadConfig() fakeConfig {
 	switch strings.ToLower(strings.TrimSpace(envVal("SC_POISON"))) {
 	case "1", "true", "yes", "on":
 		cfg.scPoison = true
+	}
+	if n, ok := envInt("LOGIC_TYPES"); ok && n > 0 {
+		cfg.logicTypes = int(n)
+	}
+	switch strings.ToLower(strings.TrimSpace(envVal("SHUFFLE"))) {
+	case "1", "true", "yes", "on":
+		cfg.shuffle = true
 	}
 	if cfg.idDrift {
 		if rawSeed := strings.TrimSpace(envVal("DRIFT_SEED")); rawSeed != "" {
@@ -432,8 +442,22 @@ func run() int {
 		fmt.Fprintf(os.Stderr, "fake-compiler: write failed: %v\n", err)
 		return finish(1)
 	}
+	// One generation offset + shuffle RNG per invocation (see
+	// freshGenOffset): stub and shard spawns are separate fake
+	// processes, so their unnamed logic-type IDs differ exactly
+	// like genuine compiler generations.
+	genOffset := freshGenOffset()
+	var shuffleRNG *mrand.Rand
+	if cfg.shuffle {
+		var seedBytes [8]byte
+		if _, err := crand.Read(seedBytes[:]); err == nil {
+			shuffleRNG = mrand.New(mrand.NewSource(int64(binary.BigEndian.Uint64(seedBytes[:]))))
+		} else {
+			shuffleRNG = mrand.New(mrand.NewSource(int64(os.Getpid())))
+		}
+	}
 	for _, sf := range sources {
-		if err := writeFile(filepath.Join(outAbs, blobToken(sf.display)), graphBlob(sf, regID)); err != nil {
+		if err := writeFile(filepath.Join(outAbs, blobToken(sf.display)), graphBlobEx(sf, regID, cfg.logicTypes, genOffset, shuffleRNG)); err != nil {
 			return failWrite(err)
 		}
 	}

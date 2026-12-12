@@ -51,14 +51,31 @@ func reprValsLocal(vals []any) string {
 
 // resolveTypeID maps a type ID to its name in this generation, falling back to a hash-prefixed numeric form.
 func resolveTypeID(maps GenMaps, id uint64) string {
+	return resolveTypeIDTr(maps, id, nil)
+}
+
+// resolveTypeIDTr is resolveTypeID with an optional cross-generation
+// translation for unnamed IDs: when the ID has no TypeMap name in this
+// generation but the pair correspondence (iso -> prev, from
+// collectPairs) knows its counterpart, render the counterpart number.
+// This is what makes canonical comparison generation-neutral for
+// unnamed logic types (>= 100000) whose allocation drifts per
+// generation — the parallel-iso oracle renders the iso side through
+// it (paralleliso.go), everything else passes nil.
+func resolveTypeIDTr(maps GenMaps, id uint64, tr map[uint64]uint64) string {
 	if n, ok := maps.TypeByID[id]; ok {
 		return n
+	}
+	if tr != nil {
+		if pid, ok := tr[id]; ok {
+			return fmt.Sprintf("#%d", pid)
+		}
 	}
 	return fmt.Sprintf("#%d", id)
 }
 
 // canonVarValueStr renders a VarValue in name space (IDs resolved) for cross-generation comparison.
-func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, enumCtx, replSpace string) string {
+func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, enumCtx, replSpace string, typeTr map[uint64]uint64) string {
 	if v == nil {
 		return "nil"
 	}
@@ -124,7 +141,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 			var sub []string
 			for _, x := range vals {
 				if sm, ok := x.(*Msg); ok {
-					sub = append(sub, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace))
+					sub = append(sub, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
@@ -132,7 +149,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 			var sub []string
 			for _, x := range vals {
 				if sm, ok := x.(*Msg); ok {
-					sub = append(sub, canonFuncStr(sm, maps, enumsByName, propNames, eventNames))
+					sub = append(sub, canonFuncStr(sm, maps, enumsByName, propNames, eventNames, typeTr))
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
@@ -146,12 +163,12 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 				var ks, vs []string
 				for _, e := range mv.V[mapValueFieldKeys] {
 					if sm, ok2 := e.(*Msg); ok2 {
-						ks = append(ks, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace))
+						ks = append(ks, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 					}
 				}
 				for _, e := range mv.V[mapValueFieldValues] {
 					if sm, ok2 := e.(*Msg); ok2 {
-						vs = append(vs, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace))
+						vs = append(vs, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 					}
 				}
 				sub = append(sub, "K["+strings.Join(ks, ";")+"]V["+strings.Join(vs, ";")+"]")
@@ -177,18 +194,18 @@ func replSpaceOfFunc(f *Msg) string {
 }
 
 // canonFuncStr renders a FuncCaller canonically: normalised member IDs, resolved type names, recursed params.
-func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string) string {
+func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
 	replSpace := replSpaceOfFunc(f)
 	defs := msgList(f, funcCallerFieldDefParamInfos)
 	var defStrs []string
 	for _, d := range defs {
 		tn := "-"
 		if v, ok := msgVar(d, funcDefParamFieldType); ok {
-			tn = resolveTypeID(maps, v)
+			tn = resolveTypeIDTr(maps, v, typeTr)
 		}
 		on := "-"
 		if v, ok := msgVar(d, funcDefParamFieldOutType); ok {
-			on = resolveTypeID(maps, v)
+			on = resolveTypeIDTr(maps, v, typeTr)
 		}
 		defStrs = append(defStrs, reprVarLocal(d, funcDefParamFieldIsUpvalue)+"|"+tn+"|"+on)
 	}
@@ -197,25 +214,25 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 		ctx := ""
 		if i < len(defs) {
 			if dt, ok := msgVar(defs[i], funcDefParamFieldType); ok {
-				tn := resolveTypeID(maps, dt)
+				tn := resolveTypeIDTr(maps, dt, typeTr)
 				if _, isEnum := enumsByName[tn]; isEnum {
 					ctx = tn
 				}
 			}
 		}
-		params = append(params, canonVarValueStr(p, maps, enumsByName, propNames, eventNames, ctx, replSpace))
+		params = append(params, canonVarValueStr(p, maps, enumsByName, propNames, eventNames, ctx, replSpace, typeTr))
 	}
 	var subs []string
 	for _, s := range msgList(f, funcCallerFieldSubCallerData) {
-		subs = append(subs, canonFuncStr(s, maps, enumsByName, propNames, eventNames))
+		subs = append(subs, canonFuncStr(s, maps, enumsByName, propNames, eventNames, typeTr))
 	}
 	typeName := "-"
 	if v, ok := msgVar(f, funcCallerFieldType); ok {
-		typeName = resolveTypeID(maps, v)
+		typeName = resolveTypeIDTr(maps, v, typeTr)
 	}
 	retName := "-"
 	if v, ok := msgVar(f, funcCallerFieldReturnType); ok {
-		retName = resolveTypeID(maps, v)
+		retName = resolveTypeIDTr(maps, v, typeTr)
 	}
 	return fmt.Sprintf("F(%s|%s|T%s|R%s|U%s|D[%s]|P[%s]|S[%s])",
 		normMemberID(msgStr(f, funcCallerFieldID)), msgStr(f, funcCallerFieldName), typeName, retName, reprVarLocal(f, funcCallerFieldUseUpvalue),
@@ -224,6 +241,14 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 
 // canonGraphStr renders a whole graph canonically (sorted lines) for equality checks.
 func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string) string {
+	return canonGraphStrTr(g, maps, propNames, eventNames, nil)
+}
+
+// canonGraphStrTr is canonGraphStr with a cross-generation type-ID
+// translation applied to unnamed type IDs (see resolveTypeIDTr). The
+// parallel-iso oracle renders shard graphs through it so unnamed
+// logic-type numbers compare in prev-generation space.
+func canonGraphStrTr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
 	enumsByName, okE := enumIndexByName(maps)
 	if !okE {
 		enumsByName = map[string]EnumInfo{}
@@ -233,14 +258,14 @@ func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string
 		tn := "-"
 		ctx := ""
 		if tid, ok := msgVar(v, varDefFieldTypeID); ok {
-			tn = resolveTypeID(maps, tid)
+			tn = resolveTypeIDTr(maps, tid, typeTr)
 			if _, isEnum := enumsByName[tn]; isEnum {
 				ctx = tn
 			}
 		}
 		valStr := "none"
 		if fv := msgFirst(v, varDefFieldValue); fv != nil {
-			valStr = canonVarValueStr(fv, maps, enumsByName, propNames, eventNames, ctx, "")
+			valStr = canonVarValueStr(fv, maps, enumsByName, propNames, eventNames, ctx, "", typeTr)
 		}
 		key := normMemberID(msgStr(v, varDefFieldID)) + "|" + msgStr(v, varDefFieldName)
 		varLines[key] = tn + "=" + valStr
@@ -248,18 +273,18 @@ func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string
 	funcLines := map[string]string{}
 	for _, f := range msgList(g, graphFieldFunctions) {
 		key := normMemberID(msgStr(f, funcCallerFieldID)) + "|" + msgStr(f, funcCallerFieldName)
-		funcLines[key] = canonFuncStr(f, maps, enumsByName, propNames, eventNames)
+		funcLines[key] = canonFuncStr(f, maps, enumsByName, propNames, eventNames, typeTr)
 	}
 	var ruleLines []string
 	for _, r := range msgList(g, graphFieldRules) {
 		eid, _ := msgVar(r, ruleFieldEventType)
 		en := eventNames[eid]
 		if en == "" {
-			en = resolveTypeID(maps, eid)
+			en = resolveTypeIDTr(maps, eid, typeTr)
 		}
 		cs := ""
 		if caller := msgFirst(r, ruleFieldCallerData); caller != nil {
-			cs = canonFuncStr(caller, maps, enumsByName, propNames, eventNames)
+			cs = canonFuncStr(caller, maps, enumsByName, propNames, eventNames, typeTr)
 		}
 		ruleLines = append(ruleLines, en+"|"+cs)
 	}

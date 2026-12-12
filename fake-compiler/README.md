@@ -145,6 +145,8 @@ skeleton equality + invocation-log counts and merely reports blob equality.
 | `FAKE_LOG` | path | Append one JSON line per invocation (best-effort, never fails a compile): `{ts, args, argsHash, cwd, mode, symbolMode, sessionSuffix, idDrift, exit}` plus `driftSeed` iff `FAKE_ID_DRIFT` is on (the effective seed, explicit or freshly minted). `argsHash` = sha256 hex of args joined with `\x00`. Drivers snapshot the line count before a wrapper run and assert on the delta (HIT ⇒ 0 new lines). |
 | `FAKE_STATE` | path | JSON state `{streamErrorsSeen, invocations}` for `stream-error-once`. Default `<exeDir>/fakecompiler-state.json` (staged dir is per-scenario, so the default is isolated). Concurrent invocations race read-modify-write — acceptable for tests. |
 | `FAKE_EXIT` | int | Exit-code override for `FAKE_MODE=fail`. |
+| `FAKE_LOGIC_TYPES` | int (def 0) | Emit N unnamed logic types per graph blob: extra VarDefs whose `TypeID` is `100000 + per-invocation random offset + i` with no TypeMap entry — the genuine compiler's generation-local allocation. Stub and shard invocations therefore produce different numeric IDs for the same declarations, exercising the wrapper's pair-map canon translation. |
+| `FAKE_SHUFFLE` | `1` (def off) | Shuffle VarDef order within each graph blob (per-invocation RNG), standing in for map-iteration write-order nondeterminism. Pairing in the wrapper is by member key, so order must not matter. |
 
 Invalid numeric env values are treated as unset. All knobs are read by the
 stub only — the wrapper invocation stays byte-identical to production.

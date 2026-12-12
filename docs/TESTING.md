@@ -27,10 +27,13 @@ python scripts/verify_all.py --legacy   # thêm test v1 đóng băng
 ≥85% là mục tiêu), đừng đọc một con số tổng.
 
 **Lưu ý fake-compiler:** fake là bản sao độc lập có chủ đích (kể cả wire
-codec) và *hiện chưa* tạo logic-type ≥100000 như compiler thật — đó là lý
-do parallel-iso xanh ở staging nhưng đỏ ở project thật (xem
-`docs/REA-2026-12-12.md` §3). Đừng suy ra “song song an toàn” từ staging
-một mình; cổng quyết định là A/B trên bản sao project thật.
+codec). Từ 2026-12-12 fake tạo được unnamed logic-type ≥100000 với
+allocation lệch theo từng invocation (`FAKE_LOGIC_TYPES`) và xáo thứ tự
+VarDef (`FAKE_SHUFFLE`) — staging parallel-iso chạy với cả hai bật, và
+oracle đã được sửa bằng pair-map canon (đỏ `fallback-pair-unstable` →
+xanh) + A/B PASS trên bản sao PVZ thật (parallelIso, 3 shards, wall
+23,7s). Cổng quyết định vẫn là A/B trên bản sao project thật trước khi
+bật mặc định.
 
 ## Không cần editor: đo/A-B bằng headless
 

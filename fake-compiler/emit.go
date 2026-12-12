@@ -1,10 +1,12 @@
 package main
 
 import (
+	crand "crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	mrand "math/rand"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -155,7 +157,26 @@ func blobToken(display string) string {
 
 // ---------- blob builders ----------
 
+// freshGenOffset returns a per-invocation random offset for unnamed
+// logic-type IDs (>= 100000). The genuine compiler allocates these
+// from a generation-local counter seeded by map iteration, so two
+// compilations of the same source produce different numeric IDs —
+// exactly the nondeterminism the wrapper's canonical oracle must
+// survive. Each fake invocation is its own "generation".
+func freshGenOffset() uint64 {
+	var b [4]byte
+	if _, err := crand.Read(b[:]); err != nil {
+		sum := sha256.Sum256([]byte(fmt.Sprintf("%d-%d", os.Getpid(), len(os.Args))))
+		return uint64(binary.BigEndian.Uint32(sum[:4])) % 700000
+	}
+	return uint64(binary.BigEndian.Uint32(b[:])) % 700000
+}
+
 func graphBlob(sf sourceFile, regID string) []byte {
+	return graphBlobEx(sf, regID, 0, 0, nil)
+}
+
+func graphBlobEx(sf sourceFile, regID string, logicTypes int, genOffset uint64, rng *mrand.Rand) []byte {
 	sum := sha256.Sum256(sf.content)
 	hashInt := uint64(binary.BigEndian.Uint32(sum[:4]))
 	name := graphName(sf)
@@ -180,10 +201,26 @@ func graphBlob(sf sourceFile, regID string) []byte {
 		3: {uint64(5)},
 		4: {&Msg{V: map[int][]any{5: {hashInt}, 7: {regID}}}},
 	}}
+	varDefs := []any{varDef}
+	// Unnamed logic types: VarDefs whose TypeID (>= 100000) has no
+	// TypeMap entry — the wrapper canon renders them "#<id>", and
+	// the per-invocation genOffset makes those numbers differ
+	// across stub/iso generations like the genuine compiler.
+	for i := 0; i < logicTypes; i++ {
+		logicID := uint64(100000) + genOffset + uint64(i)
+		varDefs = append(varDefs, &Msg{V: map[int][]any{
+			1: {fmt.Sprintf("logicvar_%d", i)},
+			2: {fmt.Sprintf("logic%d", i)},
+			3: {logicID},
+		}})
+	}
+	if rng != nil && len(varDefs) > 1 {
+		rng.Shuffle(len(varDefs), func(a, b int) { varDefs[a], varDefs[b] = varDefs[b], varDefs[a] })
+	}
 	graph := &Msg{V: map[int][]any{
 		1: {sf.display},
 		2: {rule},
-		3: {varDef},
+		3: varDefs,
 		5: {name},
 	}}
 	return wrapBlob(encodeMsg(graph, "Graph"))

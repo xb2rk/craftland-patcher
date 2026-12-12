@@ -51,12 +51,12 @@ func TestReplSpaceOfFunc(t *testing.T) {
 func TestCanonVarValueEnumContext(t *testing.T) {
 	enums := map[string]EnumInfo{"MyEnum": {Name: "MyEnum", Rev: map[uint64]string{7: "Idle", 9: "Run"}}}
 	v := msgOf(map[int][]any{varValueFieldIntValue: {uint64(7), uint64(9), uint64(12345)}})
-	got := canonVarValueStr(v, GenMaps{}, enums, nil, nil, "MyEnum", "")
+	got := canonVarValueStr(v, GenMaps{}, enums, nil, nil, "MyEnum", "", nil)
 	if got != "IntValue=Idle,Run,#12345" {
 		t.Errorf("enum canon = %q, want IntValue=Idle,Run,#12345 (unknown falls back to #num)", got)
 	}
 	// Without enum context the same values render numerically.
-	got = canonVarValueStr(v, GenMaps{}, enums, nil, nil, "", "")
+	got = canonVarValueStr(v, GenMaps{}, enums, nil, nil, "", "", nil)
 	if got != "IntValue=7,9,12345" {
 		t.Errorf("no-ctx canon = %q, want IntValue=7,9,12345", got)
 	}
@@ -66,20 +66,20 @@ func TestCanonVarValueField17Spaces(t *testing.T) {
 	props := map[uint64]string{55: "Comp.prop"}
 	events := map[uint64]string{66: "MyEvent"}
 	v := msgOf(map[int][]any{varValueFieldInt64Value: {uint64(55), uint64(77)}})
-	if got := canonVarValueStr(v, GenMaps{}, nil, props, events, "", "prop"); got != "Int64Value=Comp.prop,#77" {
+	if got := canonVarValueStr(v, GenMaps{}, nil, props, events, "", "prop", nil); got != "Int64Value=Comp.prop,#77" {
 		t.Errorf("prop canon = %q, want Int64Value=Comp.prop,#77", got)
 	}
-	if got := canonVarValueStr(v, GenMaps{}, nil, props, events, "", "event"); got != "Int64Value=#55,#77" {
+	if got := canonVarValueStr(v, GenMaps{}, nil, props, events, "", "event", nil); got != "Int64Value=#55,#77" {
 		t.Errorf("event canon = %q, want Int64Value=#55,#77 (55 unknown in event space)", got)
 	}
-	if got := canonVarValueStr(v, GenMaps{}, nil, props, events, "", ""); got != "Int64Value=55,77" {
+	if got := canonVarValueStr(v, GenMaps{}, nil, props, events, "", "", nil); got != "Int64Value=55,77" {
 		t.Errorf("no-space canon = %q, want Int64Value=55,77 (literal passthrough)", got)
 	}
 	ev := msgOf(map[int][]any{varValueFieldInt64Value: {uint64(66)}})
-	if got := canonVarValueStr(ev, GenMaps{}, nil, props, events, "", "event"); got != "Int64Value=MyEvent" {
+	if got := canonVarValueStr(ev, GenMaps{}, nil, props, events, "", "event", nil); got != "Int64Value=MyEvent" {
 		t.Errorf("event canon = %q, want Int64Value=MyEvent", got)
 	}
-	if canonVarValueStr(nil, GenMaps{}, nil, nil, nil, "", "") != "nil" {
+	if canonVarValueStr(nil, GenMaps{}, nil, nil, nil, "", "", nil) != "nil" {
 		t.Error("nil VarValue canon must be \"nil\"")
 	}
 }
@@ -123,6 +123,17 @@ func TestCanonGraphStrCrossGenerationEquality(t *testing.T) {
 	}
 	if !strings.Contains(canonGraphStr(d1, mapsA, nil, nil), "#102052") {
 		t.Error("logic type must render as #<num> fallback")
+	}
+	// With the pair correspondence supplied (iso -> prev), the same
+	// unnamed graph renders equal in prev space — the parallel-iso
+	// oracle's cross-generation comparison (canonGraphStrTr).
+	tr := map[uint64]uint64{102052: 101112}
+	if got := canonGraphStrTr(d1, mapsA, nil, nil, tr); got != canonGraphStr(d2, mapsB, nil, nil) {
+		t.Errorf("translated unnamed canon must equal prev-space canon:\ntranslated: %s\nplain B:    %s", got, canonGraphStr(d2, mapsB, nil, nil))
+	}
+	// A wrong correspondence must still break equality.
+	if got := canonGraphStrTr(d1, mapsA, nil, nil, map[uint64]uint64{102052: 999999}); got == canonGraphStr(d2, mapsB, nil, nil) {
+		t.Error("wrong type translation must not compare equal")
 	}
 }
 
