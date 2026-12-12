@@ -15,6 +15,13 @@
       "contexts": [
         "renderer"
       ]
+    },
+    {
+      "id": "freeze-guard",
+      "file": "modules/freeze-guard.js",
+      "contexts": [
+        "renderer"
+      ]
     }
   ]
 }

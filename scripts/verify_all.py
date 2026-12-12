@@ -112,6 +112,11 @@ def main():
         ["node", "tools/test_compile_dedupe.js"],
         ROOT / "asar-loader",
     )
+    step(
+        "loader freeze-guard harness (node)",
+        ["node", "tools/test_freeze_guard.js"],
+        ROOT / "asar-loader",
+    )
     if args.legacy:
         step(
             "go vet (v1 legacy)",
