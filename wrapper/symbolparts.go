@@ -237,6 +237,57 @@ func symbolFingerprintParts(data []byte) (string, string) {
 	return stableHash, "generation:" + hex.EncodeToString(th[:])
 }
 
+// stripEResValues deletes Items[].Value from every ERes* entry in a
+// parsed symbol tree (in place). Used by symbolCoreOfEgen: a
+// mid-regeneration live symbol whose ERes values are not yet written
+// must still core-match its completed snapshot generation.
+func stripEResValues(v interface{}) {
+	switch t := v.(type) {
+	case map[string]interface{}:
+		if name, ok := t["Name"].(string); ok && isEResName(name) {
+			if items, ok2 := t["Items"].([]interface{}); ok2 {
+				for _, it := range items {
+					if im, ok3 := it.(map[string]interface{}); ok3 {
+						delete(im, "Value")
+					}
+				}
+			}
+		}
+		for _, val := range t {
+			stripEResValues(val)
+		}
+	case []interface{}:
+		for _, e := range t {
+			stripEResValues(e)
+		}
+	}
+}
+
+// symbolCoreOfEgen returns the stable hash computed with ERes item
+// Values stripped — the "core identity" of a generation, insensitive
+// to whether the editor has finished writing ERes values yet. The
+// bool result reports parseability (false on missing/unparseable).
+func symbolCoreOfEgen(egenAbs string) (string, bool) {
+	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
+	if err != nil {
+		return "", false
+	}
+	var root interface{}
+	if json.Unmarshal(data, &root) != nil {
+		return "", false
+	}
+	stripEResValues(root)
+	stripped, err := json.Marshal(root)
+	if err != nil {
+		return "", false
+	}
+	stable, _ := symbolFingerprintParts(stripped)
+	if stable == symbolStableUnparseable {
+		return "", false
+	}
+	return stable, true
+}
+
 // symbolPartsParseable reports whether both parts came from a
 // parseable symbol (neither empty nor an unparseable fallback). The
 // reg gate requires this in addition to equality: two identical

@@ -241,6 +241,53 @@ func TestHitGateSnapshotBadAlwaysBlocks(t *testing.T) {
 	}
 }
 
+// A live symbol that is bad only because the editor has not finished
+// writing ERes values yet (mid-regeneration, parseable, core-identical
+// to the snapshot generation) must not block HIT: serveHit restores
+// the preserved copy over it. This is the first-spawn-after-launch
+// cold-compile case (live record 2026-12-12: hit:symbol-bad at entry,
+// HIT one spawn later once generation finished).
+func TestHitGateLiveBadCuredByRestore(t *testing.T) {
+	f := baseHitFixture(t)
+	// Live symbol: bad (empty ERes value) but otherwise identical
+	// projection to the snapshot's good symbol.
+	writeTestFile(t, filepath.Join(f.egenAbs, editorGenSymbolName),
+		`{"NameSpace":{"Name":"NS"},"FileSpaces":[],"reg":"`+registrationIDPrefix+`AAA111","x":{"Name":"EResThings","Items":[{"Name":"a","Value":""}]}}`+"\n")
+	if !symbolBad(f.egenAbs) {
+		t.Fatal("fixture live symbol must be bad")
+	}
+	in := f.gateInput()
+	in.Bad = true
+	if !in.regTokenRestoreEligible() {
+		t.Fatal("live-bad/core-equal must be restore-eligible")
+	}
+	results := hitGates(in)
+	if !hitDecisionPass(results) {
+		t.Fatalf("live-bad cured by restore must pass all HIT gates: %+v", results)
+	}
+}
+
+// Same bad live symbol, but the core identity genuinely differs
+// (extra FileSpace entry): restore must NOT cure it.
+func TestHitGateLiveBadCoreMismatchBlocks(t *testing.T) {
+	f := baseHitFixture(t)
+	writeTestFile(t, filepath.Join(f.egenAbs, editorGenSymbolName),
+		`{"NameSpace":{"Name":"NS"},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Enums":[{"ID":7,"Name":"EResThings","Items":[{"Name":"a","Value":""}]}]}}],"reg":"`+registrationIDPrefix+`AAA111"}`+"\n")
+	if !symbolBad(f.egenAbs) {
+		t.Fatal("fixture live symbol must be bad")
+	}
+	in := f.gateInput()
+	in.Bad = true
+	if in.regTokenRestoreEligible() {
+		t.Fatal("core-mismatched bad live symbol must not be restore-eligible")
+	}
+	results := hitGates(in)
+	last := results[len(results)-1]
+	if hitDecisionPass(results) || last.Name != "hit.symbol-bad" || last.Pass || last.Reason != "hit:symbol-bad" {
+		t.Fatalf("core-mismatched bad live must block at hit:symbol-bad: %+v", results)
+	}
+}
+
 func TestSymbolBad(t *testing.T) {
 	dir := t.TempDir()
 	if !symbolBad(dir) {

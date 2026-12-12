@@ -136,17 +136,34 @@ func (in *GateInput) regTokenRestoreEligible() bool {
 	if !symbolPartsParseable(liveStable, liveToken) {
 		return false
 	}
-	if liveToken == in.Meta.GenerationToken {
-		return false
-	}
+	// Note: a matching live token used to short-circuit false here
+	// ("no restore needed"). The cure path below also covers the
+	// token-equal-but-live-bad case, so token equality alone no
+	// longer decides; non-bad token-equal still returns false at
+	// the end because the cure branch requires in.Bad.
 	snapStable, snapToken := in.snapSymbolPartsNow()
 	if !symbolPartsParseable(snapStable, snapToken) {
 		return false
 	}
-	if snapToken != in.Meta.GenerationToken || snapStable != liveStable {
+	if snapToken != in.Meta.GenerationToken {
 		return false
 	}
-	return true
+	if liveToken != in.Meta.GenerationToken && snapStable == liveStable {
+		return true
+	}
+	// Cure path: the live symbol is currently bad (mid-regeneration:
+	// parseable JSON with not-yet-written ERes values) but its core
+	// identity — everything except ERes Values — matches the
+	// snapshot generation. Restoring the preserved copy repairs it
+	// before serving (serveHit restores first), so the pair is
+	// consistent. Requires the live file itself to verify bad, not
+	// just the in.Bad flag, so synthetic flag-only states stay blocked.
+	if in.Bad && symbolBad(in.EgenAbs) {
+		liveCore, lok := symbolCoreOfEgen(in.EgenAbs)
+		snapCore, sok := symbolCoreOfEgen(in.SnapEgen)
+		return lok && sok && liveCore == snapCore
+	}
+	return false
 }
 
 // regGateOKNow is the hit.reggate predicate (REA two-part guard,
@@ -179,7 +196,10 @@ func (in *GateInput) regGateOKNow() bool {
 		return false
 	}
 	if in.Meta.RegHash != in.regHash() {
-		return false
+		// Live-bad cure: a mid-regeneration symbol hashes differently
+		// only through not-yet-written ERes values; eligibility has
+		// already established core identity with the snapshot.
+		return in.Bad && in.regTokenRestoreEligible()
 	}
 	if token == in.Meta.GenerationToken {
 		return true
@@ -446,7 +466,12 @@ type gateDef struct {
 var hitGateDefs = []gateDef{
 	{"hit.snapshot", "hit:no-snapshot-for-key", func(in *GateInput) bool { return in.MetaOK }},
 	{"hit.cwd", "hit:cwd", func(in *GateInput) bool { return in.Meta.Cwd == in.Cwd }},
-	{"hit.symbol-bad", "hit:symbol-bad", func(in *GateInput) bool { return !in.Bad }},
+	// Live symbol bad blocks UNLESS the preserved snapshot copy is
+	// restore-eligible (serveHit restores it over the live editorGen
+	// before serving, curing a mid-regeneration bad live symbol).
+	{"hit.symbol-bad", "hit:symbol-bad", func(in *GateInput) bool {
+		return !in.Bad || in.regTokenRestoreEligible()
+	}},
 	{"hit.compiler-hash", "hit:compiler-hash", func(in *GateInput) bool {
 		return compilerHashGateOK(in.Meta, in.CompilerExe)
 	}},
