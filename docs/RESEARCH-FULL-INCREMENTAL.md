@@ -118,13 +118,16 @@ custom types introduced by the edit, and any dangling reference.
 - **Big refactor in one spawn** (rename own field + append new
   function + logic edit): merge **PASS** 14.3s.
 - **Added graph** (new file importing and calling an existing graph):
-  merge falls back `fallback-unmapped` (`rtype 100943`) because the
-  stub iso generation's TypeMap lacks a name for the new graph's
-  return type; output correct via full compile. Added-graph serving
-  limitation, safe direction. A stub-retry via the full isolated
-  compile (for exactly this unmapped-rtype shape) was implemented
-  and retested: the full iso generation allocates the same
-  unnamed custom ID, so the fallback stands — documented, safe.
+  merge falls back `fallback-unmapped` (`rtype 100943`) because iso
+  compilations allocate a custom UID for the new function's string
+  return type instead of builtin 5. Manual subset replication with
+  the live editorGen gives rtype=5, so the allocator divergence is
+  specific to wrapper iso staging (stub slicing / snapshot egen
+  symbol lacking builtin registrations); Temp fcconfig staging and
+  live-egen preference were added and retested — the full-iso
+  retry allocates the same unnamed ID, so the fallback stands.
+  Output correct via full compile; safe direction, documented
+  limitation with zero observed live frequency.
 - **Function-signature retypes**: return-type and parameter-type
   changes (named/builtin on both sides) serve like VarDef retypes
   (pair-gate exemption per space, flat reseeding by name,

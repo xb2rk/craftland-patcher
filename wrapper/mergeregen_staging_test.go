@@ -61,7 +61,11 @@ func TestMergeRegenTokenStagingWithFakeCompiler(t *testing.T) {
 		wantSnapEg bool
 	}
 	scenarios := []scenario{
-		{"token-regen-same-stable", "FakeComp", true, true},
+		// Live egen is good (only its token drifted): compile runs
+		// against the live generation (full builtin registrations),
+		// eligibility comes from the snapshot path — no snapshot-dir
+		// compile needed, so compileEgenSnapshot stays absent.
+		{"token-regen-same-stable", "FakeComp", true, false},
 		{"stable-diverged", "OtherComp", false, false},
 	}
 	for _, sc := range scenarios {
@@ -80,7 +84,7 @@ func TestMergeRegenTokenStagingWithFakeCompiler(t *testing.T) {
 				"contract FakeContract {\n  int x = 1\n}\n")
 			writeTestFile(t, filepath.Join(proj, "fcconfig.json"), "{}\n")
 			egenAbs := filepath.Join(proj, "Temp", "UGCLanguage", "editorGen")
-			writeTestFile(t, filepath.Join(egenAbs, editorGenSymbolName), regenSymbolJSON("111", "AAA111", "FakeComp"))
+			writeTestFile(t, filepath.Join(egenAbs, editorGenSymbolName), regenSymbolJSON("111", "AAA111AAA", "FakeComp"))
 			writeTestFile(t, filepath.Join(egenAbs, "EditorGenLib.fcc"), "// fake egen lib\n")
 			writeTestFile(t, filepath.Join(egenAbs, "stream.fcc"), "egen-stream-v1\n")
 			compiledLive := filepath.Join(proj, "Temp", "UGCLanguage", "compiled")
@@ -119,7 +123,7 @@ func TestMergeRegenTokenStagingWithFakeCompiler(t *testing.T) {
 			// next spawn: volatile ERes ID + suffix change (token
 			// drifts), stable registrations identical (unless the
 			// control scenario renames the component).
-			writeTestFile(t, filepath.Join(egenAbs, editorGenSymbolName), regenSymbolJSON("222", "BBB222", sc.regenComp))
+			writeTestFile(t, filepath.Join(egenAbs, editorGenSymbolName), regenSymbolJSON("222", "BBB222BBB", sc.regenComp))
 			writeTestFile(t, filepath.Join(proj, "Assets", "Scripts", "G1.fcg"),
 				"graph G1 {\n  text = \"g1-v2\"\n}\n")
 			run("merge")
@@ -131,7 +135,7 @@ func TestMergeRegenTokenStagingWithFakeCompiler(t *testing.T) {
 			rec := recordsV2[len(recordsV2)-1]
 			gotPass := rec["verdict"] == verdictPass
 			if gotPass != sc.wantPass {
-				t.Fatalf("%s: verdict=%v wantPass=%v record=%v", sc.name, rec["verdict"], sc.wantPass, rec)
+				t.Fatalf("%s: verdict=%v wantPass=%v record=%v v1=%v", sc.name, rec["verdict"], sc.wantPass, rec, readJSONLines(t, filepath.Join(cacheRoot, shadowLogName)))
 			}
 			recordsV1 := readJSONLines(t, filepath.Join(cacheRoot, shadowLogName))
 			sawSnapEgen := false

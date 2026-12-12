@@ -142,6 +142,24 @@ func prepRoot(cwd, egenAbs string) []rootPrep {
 	return preps
 }
 
+// copyTempFCConfig mirrors the editor-generated
+// Temp/UGCLanguage/fcconfig.json (absolute CorePath) into an iso
+// staging dir. Without it the isolated compiler cannot resolve
+// builtin type registrations from CorePath and allocates custom
+// UIDs instead (observed: string return type -> unnamed rtype
+// 100943, breaking added-graph seeding; 2026-12-13 A/B). No-op
+// when the source project has no Temp fcconfig (tests).
+func copyTempFCConfig(cwd, isoDir string) {
+	src := filepath.Join(cwd, "Temp", "UGCLanguage", fcConfigName)
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return
+	}
+	dst := filepath.Join(isoDir, "Temp", "UGCLanguage", fcConfigName)
+	_ = os.MkdirAll(filepath.Dir(dst), 0o755)
+	_ = os.WriteFile(dst, data, 0o644)
+}
+
 // cleanRoot undoes prepRoot: restores overwritten root files or
 // removes created ones.
 func cleanRoot(preps []rootPrep) {

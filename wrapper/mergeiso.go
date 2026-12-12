@@ -66,8 +66,8 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	// before serving (runCanonical), maintaining the pairing
 	// invariant. Path-set/stable mismatches still block via the
 	// same regInputOK check.
-	compileEgen, snapChosen, eligible := compileEgenForMerge(prevDir, cwd, egenAbs)
-	if snapChosen {
+	compileEgen, _, eligible := compileEgenForMerge(prevDir, cwd, egenAbs)
+	if compileEgen != egenAbs {
 		detail["compileEgenSnapshot"] = true
 	}
 	if !eligible {
@@ -239,6 +239,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	if data, err2 := os.ReadFile(filepath.Join(cwd, fcConfigName)); err2 == nil {
 		_ = os.WriteFile(filepath.Join(isoDir, fcConfigName), data, 0o644)
 	}
+	copyTempFCConfig(cwd, isoDir)
 	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", editorGenDirName)
 	_ = copyTreeDir(compileEgen, isoEgen)
 	created := prepRoot(isoDir, isoEgen)
@@ -457,15 +458,33 @@ func compileEgenForMerge(prevDir, cwd, liveEgenAbs string) (string, bool, bool) 
 	if regInputOK(prevDir, cwd, snapEgenAbs) {
 		liveStable, _ := symbolPartsOfEgen(liveEgenAbs)
 		snapStable, _ := symbolPartsOfEgen(snapEgenAbs)
+		snapEligible := false
 		if liveStable == snapStable && liveStable != symbolStableUnparseable {
-			return snapEgenAbs, true, true
-		}
-		if symbolBad(liveEgenAbs) {
+			snapEligible = true
+		} else if symbolBad(liveEgenAbs) {
 			liveCore, lok := symbolCoreOfEgen(liveEgenAbs)
 			snapCore, sok := symbolCoreOfEgen(snapEgenAbs)
-			if lok && sok && liveCore == snapCore {
-				return snapEgenAbs, true, true
+			snapEligible = lok && sok && liveCore == snapCore
+		}
+		if snapEligible {
+			// Prefer the LIVE generation whenever its symbol is
+			// parseable: the editor-generated symbol carries the
+			// builtin type registrations (string=5 etc.), while
+			// the snapshot's compiler-output symbol does not — iso
+			// compiles against the snapshot copy allocate custom
+			// UIDs for builtin types (measured: rtype 100943 for
+			// string, breaking added-graph seeding; 2026-12-13).
+			// "Bad" in the ERes sense (values not yet written) is
+			// fine: the compiler tolerates and completes it (direct
+			// compiles against such symbols succeed). Only an
+			// unparseable live symbol falls back to the snapshot
+			// copy. Eligibility (second result) is about the
+			// snapshot path being valid, independent of choice.
+			liveStableNow, liveTokenNow := symbolPartsOfEgen(liveEgenAbs)
+			if symbolPartsParseable(liveStableNow, liveTokenNow) {
+				return liveEgenAbs, true, true
 			}
+			return snapEgenAbs, true, true
 		}
 	}
 	return liveEgenAbs, false, regInputOK(prevDir, cwd, liveEgenAbs)
@@ -639,6 +658,21 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 						return "", nil, nil, verdictFallbackPairNameMismatch, detail
 					}
 					continue
+				}
+				// Sigtype IDs live in their own generation-allocated
+				// numbering (measured: same signature shape is 95 in
+				// one generation, 1011/1069 in another; never in
+				// TypeByID). Identity is therefore the wrong test:
+				// both-sides-unnamed pairs pass on positional pairing
+				// evidence, mirroring the rtype unnamed allowance —
+				// shape changes are still caught by the defparam and
+				// rtype gates plus classified retypes above.
+				if sp == "sigtype" {
+					_, okI := mapsI.TypeByID[iv]
+					_, okP := mapsP.TypeByID[fv]
+					if !okI && !okP {
+						continue
+					}
 				}
 				switch {
 				case iv < 100000 || fv < 100000:

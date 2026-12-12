@@ -87,6 +87,7 @@ func stageAndCompileFullShard(cwd string, vals map[string]string, hasFlags map[s
 	if data, err2 := os.ReadFile(filepath.Join(cwd, fcConfigName)); err2 == nil {
 		_ = os.WriteFile(filepath.Join(isoDir, fcConfigName), data, 0o644)
 	}
+	copyTempFCConfig(cwd, isoDir)
 	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", editorGenDirName)
 	_ = copyTreeDir(egenAbs, isoEgen)
 	created := prepRoot(isoDir, isoEgen)

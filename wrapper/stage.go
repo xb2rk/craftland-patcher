@@ -389,6 +389,7 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 	if data, err := os.ReadFile(filepath.Join(cwd, fcConfigName)); err == nil {
 		_ = os.WriteFile(filepath.Join(stubDir, fcConfigName), data, 0o644)
 	}
+	copyTempFCConfig(cwd, stubDir)
 	stubEgen := filepath.Join(stubDir, "Temp", "UGCLanguage", editorGenDirName)
 	_ = copyTreeDir(egenAbs, stubEgen)
 	created := prepRoot(stubDir, stubEgen)
