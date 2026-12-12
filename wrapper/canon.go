@@ -245,7 +245,7 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 // old-name -> new-name (identity+type prefix comparison in
 // canonPrevMembersPreserved then applies uniformly).
 func canonAdjustForDelta(prevCanon string, d interfaceDelta) string {
-	if len(d.deletedKeys) == 0 && len(d.renames) == 0 {
+	if len(d.deletedKeys) == 0 && len(d.renames) == 0 && len(d.retypes) == 0 {
 		return prevCanon
 	}
 	deleted := map[string]bool{}
@@ -255,6 +255,10 @@ func canonAdjustForDelta(prevCanon string, d interfaceDelta) string {
 	renameNew := map[string]string{}
 	for _, r := range d.renames {
 		renameNew[normMemberID(r.RawID)+"|"+r.OldName] = normMemberID(r.RawID) + "|" + r.NewName
+	}
+	retypeNew := map[string]string{}
+	for _, rt := range d.retypes {
+		retypeNew[rt.Key] = rt.NewTypeRendered
 	}
 	var out []string
 	for _, l := range strings.Split(prevCanon, "\n") {
@@ -267,6 +271,18 @@ func canonAdjustForDelta(prevCanon string, d interfaceDelta) string {
 				}
 				if nk, ok := renameNew[key]; ok {
 					l = l[:2] + nk + rest[eq:]
+					rest = l[2:]
+					eq = strings.Index(rest, "=")
+				}
+				if strings.HasPrefix(l, "V ") {
+					if nt, ok := retypeNew[key]; ok {
+						if eq >= 0 {
+							after := rest[eq+1:]
+							if eq2 := strings.Index(after, "="); eq2 >= 0 {
+								l = l[:2] + key + "=" + nt + after[eq2:]
+							}
+						}
+					}
 				}
 			}
 		}

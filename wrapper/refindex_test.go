@@ -47,7 +47,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 		[]*Msg{deltaVar("Assets/G.fcg:4:2", "A"), deltaVar("Assets/G.fcg:5:2", "Beta")},
 		[]*Msg{deltaFunc("Assets/G.fcg:7:7", "Foo"), deltaFunc("Assets/G.fcg:9:7", "Bar")},
 	)
-	d := computeInterfaceDelta(prev, iso)
+	d := computeInterfaceDelta(prev, iso, GenMaps{}, GenMaps{})
 	if len(d.appendedKeys) != 1 || !strings.HasSuffix(d.appendedKeys[0], "|Bar") {
 		t.Fatalf("appended = %v, want [..|Bar]", d.appendedKeys)
 	}
@@ -65,7 +65,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 		[]*Msg{deltaVar("Assets/G.fcg:4:2", "A")},
 		[]*Msg{deltaFunc("Assets/G.fcg:7:7", "Foo")},
 	)
-	d2 := computeInterfaceDelta(prev, isoDel)
+	d2 := computeInterfaceDelta(prev, isoDel, GenMaps{}, GenMaps{})
 	if len(d2.deletedKeys) != 1 || !strings.HasSuffix(d2.deletedKeys[0], "|B") {
 		t.Fatalf("deletedKeys = %v", d2.deletedKeys)
 	}
@@ -76,9 +76,68 @@ func TestComputeInterfaceDelta(t *testing.T) {
 		t.Fatalf("delete-only delta polluted: %+v", d2)
 	}
 
-	d3 := computeInterfaceDelta(prev, prev)
+	d3 := computeInterfaceDelta(prev, prev, GenMaps{}, GenMaps{})
 	if d3.hasChanges() {
 		t.Fatalf("identical graphs must have empty delta: %+v", d3)
+	}
+
+	// Retype: same key, named type changes int -> string. The new
+	// type must also exist in prev space (prev ID 9) for the serving
+	// classification to engage; absent there it stays pair-gate
+	// fallback by design.
+	mapsP := GenMaps{TypeByID: map[uint64]string{5: "IntT", 9: "StrT"}}
+	mapsI := GenMaps{TypeByID: map[uint64]string{6: "StrT"}}
+	retyped := deltaVar("Assets/G.fcg:4:2", "A")
+	retyped.V[varDefFieldTypeID] = []any{uint64(6)}
+	isoRt := deltaGraph([]*Msg{retyped}, []*Msg{})
+	prevRt := deltaGraph([]*Msg{deltaVar("Assets/G.fcg:4:2", "A")}, []*Msg{})
+	d4 := computeInterfaceDelta(prevRt, isoRt, mapsI, mapsP)
+	if len(d4.retypes) != 1 || d4.retypes[0].OldTypeName != "IntT" || d4.retypes[0].NewTypeName != "StrT" {
+		t.Fatalf("retypes = %+v, want one IntT->StrT", d4.retypes)
+	}
+	if d4.retypes[0].NewTypePrevID == 0 || d4.retypes[0].NewTypeRendered == "" {
+		t.Fatalf("retype must carry prev-space target: %+v", d4.retypes[0])
+	}
+
+	// Builtin scalar retype: int(3) -> string(5), neither in TypeByID.
+	mkVar := func(tid uint64) *Msg {
+		return msgOf(map[int][]any{
+			varDefFieldID:     {"Assets/G.fcg:4:2"},
+			varDefFieldName:   {"A"},
+			varDefFieldTypeID: {tid},
+		})
+	}
+	prevB := deltaGraph([]*Msg{mkVar(3)}, []*Msg{})
+	isoB := deltaGraph([]*Msg{mkVar(5)}, []*Msg{})
+	d6 := computeInterfaceDelta(prevB, isoB, GenMaps{}, GenMaps{})
+	if len(d6.retypes) != 1 || d6.retypes[0].OldTypeName != "int" || d6.retypes[0].NewTypeName != "string" {
+		t.Fatalf("builtin retypes = %+v, want int->string", d6.retypes)
+	}
+	if d6.retypes[0].NewTypePrevID != 5 || d6.retypes[0].NewTypeRendered != "#5" {
+		t.Fatalf("builtin retype prev target = %+v, want prevID 5 rendered #5", d6.retypes[0])
+	}
+	if len(d4.appendedKeys) != 0 || len(d4.deletedKeys) != 0 {
+		t.Fatalf("pure retype must not appear as append/delete: %+v", d4)
+	}
+
+	// Drifted rename: B renamed to Beta AND moved down (raw ID
+	// changed), unique same-type candidate -> drifted rename pair.
+	isoDrift := deltaGraph(
+		[]*Msg{deltaVar("Assets/G.fcg:4:2", "A"), deltaVar("Assets/G.fcg:9:2", "Beta")},
+		[]*Msg{deltaFunc("Assets/G.fcg:7:7", "Foo")},
+	)
+	d5 := computeInterfaceDelta(prev, isoDrift, mapsP, mapsP)
+	foundDrift := false
+	for _, r := range d5.renames {
+		if r.Drifted && r.OldName == "B" && r.NewName == "Beta" && r.RawID == "Assets/G.fcg:5:2" {
+			foundDrift = true
+		}
+	}
+	if !foundDrift || len(d5.deletedKeys) != 0 || len(d5.appendedKeys) != 0 {
+		t.Fatalf("drifted rename not classified: %+v", d5)
+	}
+	if len(d5.driftedPrevRawIDs) != 1 || d5.driftedPrevRawIDs[0] != "Assets/G.fcg:5:2" {
+		t.Fatalf("driftedPrevRawIDs = %v", d5.driftedPrevRawIDs)
 	}
 }
 
@@ -139,5 +198,12 @@ func TestCanonAdjustForDelta(t *testing.T) {
 	}
 	if !strings.Contains(adjusted, "F Assets/G.fcg|Foo=") {
 		t.Fatalf("untouched func line must survive:\n%s", adjusted)
+	}
+
+	// Retype: prev type segment rewritten to the new rendered type.
+	rt := interfaceDelta{retypes: []interfaceRetype{{Key: "Assets/G.fcg|A", NewTypeRendered: "#5"}}}
+	adjusted2 := canonAdjustForDelta("V Assets/G.fcg|A=#3=IntValue=1\n", rt)
+	if !strings.Contains(adjusted2, "V Assets/G.fcg|A=#5=") {
+		t.Fatalf("retyped type segment must be rewritten:\n%s", adjusted2)
 	}
 }

@@ -505,15 +505,14 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		gi := decodeMsg(unwrapBlob(readFileBytes(pg)), "Graph")
 		ga := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
 		isAppend := false
-		var delta interfaceDelta
-		if !interfaceSetsEqual(gi, ga) {
+		delta := computeInterfaceDelta(ga, gi, mapsI, mapsP)
+		if !interfaceSetsEqual(gi, ga) || len(delta.retypes) > 0 {
 			// Classification is always recorded in shadow detail.
 			// Append-only growth serves under M2 (docs/M2-DESIGN.md);
-			// deletions/renames serve only under full-incremental
-			// (docs/RESEARCH-FULL-INCREMENTAL.md) and additionally
-			// pass the reference gate after this loop. Anything
-			// else stays fail-closed.
-			delta = computeInterfaceDelta(ga, gi)
+			// deletions/renames/retypes serve only under full-
+			// incremental (docs/RESEARCH-FULL-INCREMENTAL.md) and
+			// additionally pass the reference gate after this loop.
+			// Anything else stays fail-closed.
 			appendOnly := len(delta.appendedKeys) > 0 && !delta.hasDeleteOrRename()
 			if appendOnly {
 				detail["interfaceAppendOnly"] = true
@@ -605,11 +604,30 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	// rtype rule to all type spaces: both sides >= 100000 with matching
 	// resolved names (or both unnamed, positional pairing as evidence)
 	// is accepted; a name asymmetry or a small-registry change is not.
+	// Retype pairs (vartype only): same member, type changed to a
+	// different NAMED type. Exempt from the stable-registry identity
+	// rule; flat seeding below remaps the iso type ID to the prev
+	// ID of the NEW type name instead of the positional prev ID.
+	retypePairs := map[[2]uint64]bool{}
+	for _, ch := range changed {
+		for _, rt := range ch.delta.retypes {
+			retypePairs[[2]uint64{rt.IsoTypeID, rt.PrevTypeID}] = true
+		}
+	}
 	for _, sp := range []string{"sigtype", "vartype", "defparam"} {
 		for iv, fvs := range globalPairs[sp] {
 			for fv := range fvs {
 				ni, okI := mapsI.TypeByID[iv]
 				np, okP := mapsP.TypeByID[fv]
+				if sp == "vartype" && retypePairs[[2]uint64{iv, fv}] {
+					_, namedI := typeNameOf(mapsI, iv)
+					_, namedP := typeNameOf(mapsP, fv)
+					if !(namedI && namedP) {
+						detail["pairMismatch"] = fmt.Sprintf("vartype retype iso %d -> prev %d (unnamed side)", iv, fv)
+						return "", nil, nil, verdictFallbackPairNameMismatch, detail
+					}
+					continue
+				}
 				switch {
 				case iv < 100000 || fv < 100000:
 					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> prev %d (stable registry)", sp, iv, fv)
@@ -738,6 +756,22 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		for iv, fvs := range m {
 			for fv := range fvs {
 				flat[sp][iv] = fv
+			}
+		}
+	}
+	// Retype flat override: positional pairing recorded
+	// isoNewType -> prevOldType for retyped members; serving must
+	// instead map the iso type ID to the PREV-space ID of the new
+	// type name. Absent name in prev space -> fallback.
+	if len(retypePairs) > 0 {
+		m := flat["vartype"]
+		if m == nil {
+			m = map[uint64]uint64{}
+			flat["vartype"] = m
+		}
+		for _, ch := range changed {
+			for _, rt := range ch.delta.retypes {
+				m[rt.IsoTypeID] = rt.NewTypePrevID
 			}
 		}
 	}

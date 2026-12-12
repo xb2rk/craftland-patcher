@@ -103,11 +103,15 @@ custom types introduced by the edit, and any dangling reference.
   recorded (`renameExternalRefs`) for live-trial confirmation.
   Deleting the definition alone still fails the full compile at the
   dangling call site, as expected.
-- **Retype (int -> string field)** — deliberate fallback, evidenced:
-  `fallback-pair-unstable` (`vartype iso 5 -> prev 3 (stable
-  registry)`); serving would require name-based type reseeding for
-  the retyped member, which crosses the stable-registry invariant.
-  Documented fallback, correct output via full compile.
+- **Retype (int -> string field)** — initially documented fallback
+  (`fallback-pair-unstable`, `vartype iso 5 -> prev 3`); **now
+  served** for VarDef members: builtin scalar IDs (bool=2, int=3,
+  float=4, string=5 — measured from real blobs) resolve names that
+  `TypeByID` lacks, the pair gate exempts classified retype pairs,
+  and the flat map reseeds the iso type ID to the prev-space ID of
+  the new type name. Real-compiler A/B: retype string->int merge
+  **PASS** 14.2s. Function-signature retypes (sigtype/rtype/
+  defparam) remain pair-gated fallbacks.
 - **Big refactor in one spawn** (rename own field + append new
   function + logic edit): merge **PASS** 14.3s.
 - **Added graph** (new file importing and calling an existing graph):
@@ -120,8 +124,12 @@ custom types introduced by the edit, and any dangling reference.
   prefabs/assets are read live by the editor/runtime, so serving
   the script snapshot remains correct.
 - **Rename combined with line drift above the member**: raw
-  position ID changes break rename pairing (delta classifies as
-  delete+append) -> reference gate blocks -> fallback. Safe.
+  position ID changes; classified by unique-candidate matching
+  (one deleted + one appended with the same named type in the same
+  graph/field) and reference-gated on the PREV raw ID like a
+  deletion. Real-compiler A/B (rename + insert pad field above):
+  merge **PASS** 13.9s. Ambiguous candidates stay delete+append
+  and hit the reference gate, fail-closed.
 
 ## Live frequency check (2026-12-13, 41 shadow records)
 
@@ -144,6 +152,7 @@ records accumulate in live logs.
    `renameExternalRefs`.
 2. Frequency data for delete/rename fallbacks (same instrumentation
    pattern as M2).
-3. Retype serving and added-graph seeding by name in the stub iso
-   TypeMap — both documented fallbacks above; revisit only with
-   blob-level evidence and observed frequency (see check above).
+3. Added-graph seeding by name in the stub iso TypeMap — documented
+   fallback above; revisit only with blob-level evidence and
+   observed frequency (see check above). Function-signature retypes
+   likewise remain pair-gated fallbacks.

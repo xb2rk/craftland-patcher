@@ -91,7 +91,11 @@ func buildMemberReferenceIndex(compiledDir string, g2p map[string]string) map[st
 // therefore runtime resolution) is untouched. The count is recorded
 // in shadow detail so live-trial data can confirm or refute this.
 func danglingDeltaRefs(index map[string]map[string]bool, d interfaceDelta, changedRelSet map[string]bool) (string, bool, int) {
-	for _, rawID := range d.deletedRawIDs {
+	blockedIDs := append(append([]string{}, d.deletedRawIDs...), d.driftedPrevRawIDs...)
+	for _, rt := range d.retypes {
+		blockedIDs = append(blockedIDs, rt.RawID)
+	}
+	for _, rawID := range blockedIDs {
 		for referrer := range index[rawID] {
 			if !changedRelSet[referrer] {
 				return rawID + " <- " + referrer, true, 0

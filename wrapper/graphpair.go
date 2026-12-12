@@ -426,11 +426,67 @@ func memberSet(m *Msg, f int) map[string]bool {
 }
 
 // interfaceRename is one member whose raw position ID survived but
-// whose name changed (rename edit kind).
+// whose name changed (rename edit kind). Drifted renames changed
+// line position too (raw ID differs); RawID then holds the PREV
+// raw ID (the one referrer blobs embed), Drifted marks the case.
 type interfaceRename struct {
 	RawID   string
 	OldName string
 	NewName string
+	Drifted bool
+}
+
+// interfaceRetype is one member (same normalized key) whose named
+// type changed between generations (VarDef.TypeID retype kind).
+type interfaceRetype struct {
+	Key             string
+	RawID           string
+	OldTypeName     string
+	NewTypeName     string
+	IsoTypeID       uint64
+	PrevTypeID      uint64
+	NewTypePrevID   uint64 // prev-space ID of the NEW type (flat override target)
+	NewTypeRendered string // how canon renders that ID in prev space (name or "#id")
+}
+
+// builtinScalarTypeNames maps the compiler's stable builtin scalar
+// type IDs (measured from real blobs, 2026-12-13) to names. These
+// IDs never enter TypeByID (canon renders them "#3"/"#5"/…), so name
+// resolution for retype classification/gates must consult this table.
+// Generic/custom types (List/Map instantiations, LocString) allocate
+// generation-local IDs and are deliberately absent: unnamed there
+// means fallback, which is the safe direction.
+var builtinScalarTypeNames = map[uint64]string{
+	2: "bool",
+	3: "int",
+	4: "float",
+	5: "string",
+}
+
+// typeNameOf resolves a type ID to its name in one generation:
+// TypeByID first, then the builtin scalar table.
+func typeNameOf(maps GenMaps, id uint64) (string, bool) {
+	if n, ok := maps.TypeByID[id]; ok {
+		return n, true
+	}
+	n, ok := builtinScalarTypeNames[id]
+	return n, ok
+}
+
+// prevTypeIDForName finds the prev-space ID whose resolved name is
+// name (TypeByID reverse, else builtin reverse). Zero when absent.
+func prevTypeIDForName(maps GenMaps, name string) uint64 {
+	for pid, nm := range maps.TypeByID {
+		if nm == name {
+			return pid
+		}
+	}
+	for pid, nm := range builtinScalarTypeNames {
+		if nm == name {
+			return pid
+		}
+	}
+	return 0
 }
 
 // interfaceDelta classifies the interface change between generations
@@ -443,19 +499,23 @@ type interfaceDelta struct {
 	appendedKeys  []string // normalized keys only in iso
 	deletedKeys   []string // normalized keys only in prev
 	deletedRawIDs []string // raw position IDs of deleted members
-	renamedRawIDs []string // raw position IDs of renamed members
+	renamedRawIDs []string // raw position IDs of renamed members (non-drifted)
 	renames       []interfaceRename
+	retypes       []interfaceRetype
+	// driftedPrevRawIDs are the PREV raw IDs of drifted renames
+	// (raw ID changed with the rename); reference-gated like deletes.
+	driftedPrevRawIDs []string
 }
 
 func (d interfaceDelta) hasDeleteOrRename() bool {
-	return len(d.deletedKeys) > 0 || len(d.renames) > 0
+	return len(d.deletedKeys) > 0 || len(d.renames) > 0 || len(d.retypes) > 0
 }
 
 func (d interfaceDelta) hasChanges() bool {
 	return len(d.appendedKeys) > 0 || d.hasDeleteOrRename()
 }
 
-func computeInterfaceDelta(prev, iso *Msg) interfaceDelta {
+func computeInterfaceDelta(prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta {
 	d := interfaceDelta{}
 	for _, f := range []int{graphFieldVariables, graphFieldFunctions} {
 		prevByKey := map[string]*Msg{}
@@ -486,6 +546,45 @@ func computeInterfaceDelta(prev, iso *Msg) interfaceDelta {
 				renamedRaw[raw] = true
 			}
 		}
+		// Retype pass (variables only): same normalized key, both
+		// type IDs named in their generations, names differ.
+		if f == graphFieldVariables {
+			for key, pm := range prevByKey {
+				im, ok := isoByKey[key]
+				if !ok {
+					continue
+				}
+				ptid, pok := msgVar(pm, varDefFieldTypeID)
+				itid, iok := msgVar(im, varDefFieldTypeID)
+				if !pok || !iok || ptid == itid {
+					continue
+				}
+				pn, pnOK := typeNameOf(mapsP, ptid)
+				in, inOK := typeNameOf(mapsI, itid)
+				if pnOK && inOK && pn != in {
+					newPrevID := prevTypeIDForName(mapsP, in)
+					if newPrevID == 0 {
+						continue // new type not expressible in prev space: pair gate falls back
+					}
+					rendered := in
+					if _, named := mapsP.TypeByID[newPrevID]; !named {
+						rendered = u64s(newPrevID)
+						rendered = "#" + rendered
+					}
+					d.retypes = append(d.retypes, interfaceRetype{
+						Key:             key,
+						RawID:           msgStr(pm, 1),
+						OldTypeName:     pn,
+						NewTypeName:     in,
+						IsoTypeID:       itid,
+						PrevTypeID:      ptid,
+						NewTypePrevID:   newPrevID,
+						NewTypeRendered: rendered,
+					})
+				}
+			}
+		}
+		var deletedHere, appendedHere []string
 		for key, pm := range prevByKey {
 			if _, ok := isoByKey[key]; ok {
 				continue
@@ -494,6 +593,7 @@ func computeInterfaceDelta(prev, iso *Msg) interfaceDelta {
 			if renamedRaw[raw] {
 				continue
 			}
+			deletedHere = append(deletedHere, key)
 			d.deletedKeys = append(d.deletedKeys, key)
 			d.deletedRawIDs = append(d.deletedRawIDs, raw)
 		}
@@ -504,14 +604,83 @@ func computeInterfaceDelta(prev, iso *Msg) interfaceDelta {
 			if renamedRaw[msgStr(im, 1)] {
 				continue
 			}
+			appendedHere = append(appendedHere, key)
 			d.appendedKeys = append(d.appendedKeys, key)
+		}
+		// Drifted-rename pass (variables only): a deleted and an
+		// appended member with the same named type, unique on both
+		// sides within this graph, pair as a rename whose raw ID
+		// drifted with line shifts. Ambiguity stays delete+append
+		// (reference gate then decides, fail-closed).
+		if f == graphFieldVariables && len(deletedHere) > 0 && len(appendedHere) > 0 {
+			typeNameOf := func(m *Msg, byID map[uint64]string) string {
+				tid, ok := msgVar(m, varDefFieldTypeID)
+				if !ok {
+					return ""
+				}
+				return byID[tid]
+			}
+			delByType := map[string][]string{}
+			for _, k := range deletedHere {
+				delByType[typeNameOf(prevByKey[k], mapsP.TypeByID)] = append(delByType[typeNameOf(prevByKey[k], mapsP.TypeByID)], k)
+			}
+			appByType := map[string][]string{}
+			for _, k := range appendedHere {
+				tn := typeNameOf(isoByKey[k], mapsI.TypeByID)
+				appByType[tn] = append(appByType[tn], k)
+			}
+			pairedDel := map[string]bool{}
+			pairedApp := map[string]bool{}
+			for tn, dels := range delByType {
+				apps := appByType[tn]
+				if tn == "" || len(dels) != 1 || len(apps) != 1 {
+					continue
+				}
+				dk, ak := dels[0], apps[0]
+				pm := prevByKey[dk]
+				d.renames = append(d.renames, interfaceRename{
+					RawID:   msgStr(pm, 1),
+					OldName: msgStr(pm, 2),
+					NewName: msgStr(isoByKey[ak], 2),
+					Drifted: true,
+				})
+				d.driftedPrevRawIDs = append(d.driftedPrevRawIDs, msgStr(pm, 1))
+				pairedDel[dk] = true
+				pairedApp[ak] = true
+			}
+			if len(pairedDel) > 0 {
+				filter := func(in []string, paired map[string]bool) []string {
+					out := in[:0]
+					for _, k := range in {
+						if !paired[k] {
+							out = append(out, k)
+						}
+					}
+					return out
+				}
+				d.deletedKeys = filter(d.deletedKeys, pairedDel)
+				d.appendedKeys = filter(d.appendedKeys, pairedApp)
+				pairedRaw := map[string]bool{}
+				for _, raw := range d.driftedPrevRawIDs {
+					pairedRaw[raw] = true
+				}
+				keptRaw := d.deletedRawIDs[:0]
+				for _, raw := range d.deletedRawIDs {
+					if !pairedRaw[raw] {
+						keptRaw = append(keptRaw, raw)
+					}
+				}
+				d.deletedRawIDs = keptRaw
+			}
 		}
 	}
 	sort.Strings(d.appendedKeys)
 	sort.Strings(d.deletedKeys)
 	sort.Strings(d.deletedRawIDs)
 	sort.Strings(d.renamedRawIDs)
+	sort.Strings(d.driftedPrevRawIDs)
 	sort.Slice(d.renames, func(i, j int) bool { return d.renames[i].RawID < d.renames[j].RawID })
+	sort.Slice(d.retypes, func(i, j int) bool { return d.retypes[i].Key < d.retypes[j].Key })
 	return d
 }
 
