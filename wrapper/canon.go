@@ -257,8 +257,13 @@ func canonAdjustForDelta(prevCanon string, d interfaceDelta) string {
 		renameNew[normMemberID(r.RawID)+"|"+r.OldName] = normMemberID(r.RawID) + "|" + r.NewName
 	}
 	retypeNew := map[string]string{}
+	funcRetypes := map[string][]interfaceRetype{}
 	for _, rt := range d.retypes {
-		retypeNew[rt.Key] = rt.NewTypeRendered
+		if rt.Kind == "vartype" {
+			retypeNew[rt.Key] = rt.NewTypeRendered
+		} else {
+			funcRetypes[rt.Key] = append(funcRetypes[rt.Key], rt)
+		}
 	}
 	var out []string
 	for _, l := range strings.Split(prevCanon, "\n") {
@@ -284,11 +289,75 @@ func canonAdjustForDelta(prevCanon string, d interfaceDelta) string {
 						}
 					}
 				}
+				if strings.HasPrefix(l, "F ") {
+					if rts, ok := funcRetypes[key]; ok {
+						l = rewriteFuncLineTypes(l, rts)
+					}
+				}
 			}
 		}
 		out = append(out, l)
 	}
 	return strings.Join(out, "\n")
+}
+
+// rewriteFuncLineTypes rewrites the type segments (T/R/D) of one F
+// canonical line for the given function retypes. Segments are located
+// positionally (FuncStr shape F(id|name|T..|R..|U..|D[..]|P[..]|S[..]));
+// type renderings contain no '|' so marker search is unambiguous.
+func rewriteFuncLineTypes(l string, rts []interfaceRetype) string {
+	eq := strings.Index(l, "=")
+	if eq < 0 {
+		return l
+	}
+	head, body := l[:eq+1], l[eq+1:]
+	setSeg := func(marker, val string, from int) int {
+		i := strings.Index(body[from:], marker)
+		if i < 0 {
+			return from
+		}
+		start := from + i + len(marker)
+		j := strings.Index(body[start:], "|")
+		if j < 0 {
+			return from
+		}
+		body = body[:start] + val + body[start+j:]
+		return start + len(val)
+	}
+	searchFrom := 0
+	for _, rt := range rts {
+		switch rt.Kind {
+		case "sigtype":
+			searchFrom = setSeg("|T", rt.NewTypeRendered, searchFrom)
+		case "rtype":
+			searchFrom = setSeg("|R", rt.NewTypeRendered, searchFrom)
+		case "defparam":
+			dStart := strings.Index(body, "|D[")
+			if dStart < 0 {
+				continue
+			}
+			contentStart := dStart + 3
+			dEndRel := strings.Index(body[contentStart:], "]")
+			if dEndRel < 0 {
+				continue
+			}
+			entries := strings.Split(body[contentStart:contentStart+dEndRel], ",")
+			if rt.ParamIndex < 0 || rt.ParamIndex >= len(entries) {
+				continue
+			}
+			parts := strings.Split(entries[rt.ParamIndex], "|")
+			idx := 1
+			if rt.OutParam {
+				idx = 2
+			}
+			if idx < len(parts) {
+				parts[idx] = rt.NewTypeRendered
+				entries[rt.ParamIndex] = strings.Join(parts, "|")
+				body = body[:contentStart] + strings.Join(entries, ",") + body[contentStart+dEndRel:]
+			}
+		}
+	}
+	return head + body
 }
 
 // canonPrevMembersPreserved reports whether every pre-existing member

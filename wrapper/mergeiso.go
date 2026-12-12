@@ -162,6 +162,18 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 			if strings.HasPrefix(v, "fallback-manifest-") || strings.HasPrefix(v, "fallback-transform-") {
 				semantic = true
 			}
+			// Added-graph stub seeding gap: the stub generation
+			// allocates custom IDs for builtin return types that
+			// its sliced TypeMap cannot name, so added-graph
+			// seeding leaves them unmapped. That is a stub artifact,
+			// not a semantic change — retry via the full isolated
+			// compile below, whose generation resolves the names.
+			if v == verdictFallbackUnmapped {
+				if s, _ := detail["stubUnmappedSample"].(string); strings.HasPrefix(s, "rtype ") {
+					semantic = false
+					detail["stubRetryFullIsoForRtype"] = true
+				}
+			}
 			if semantic {
 				detail["stubSkipFullIso"] = true
 				return "", nil, nil, v, detail
@@ -608,10 +620,10 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	// different NAMED type. Exempt from the stable-registry identity
 	// rule; flat seeding below remaps the iso type ID to the prev
 	// ID of the NEW type name instead of the positional prev ID.
-	retypePairs := map[[2]uint64]bool{}
+	retypePairs := map[string]bool{}
 	for _, ch := range changed {
 		for _, rt := range ch.delta.retypes {
-			retypePairs[[2]uint64{rt.IsoTypeID, rt.PrevTypeID}] = true
+			retypePairs[rt.Kind+"/"+u64s(rt.IsoTypeID)+"/"+u64s(rt.PrevTypeID)] = true
 		}
 	}
 	for _, sp := range []string{"sigtype", "vartype", "defparam"} {
@@ -619,11 +631,11 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			for fv := range fvs {
 				ni, okI := mapsI.TypeByID[iv]
 				np, okP := mapsP.TypeByID[fv]
-				if sp == "vartype" && retypePairs[[2]uint64{iv, fv}] {
+				if retypePairs[sp+"/"+u64s(iv)+"/"+u64s(fv)] {
 					_, namedI := typeNameOf(mapsI, iv)
 					_, namedP := typeNameOf(mapsP, fv)
 					if !(namedI && namedP) {
-						detail["pairMismatch"] = fmt.Sprintf("vartype retype iso %d -> prev %d (unnamed side)", iv, fv)
+						detail["pairMismatch"] = fmt.Sprintf("%s retype iso %d -> prev %d (unnamed side)", sp, iv, fv)
 						return "", nil, nil, verdictFallbackPairNameMismatch, detail
 					}
 					continue
@@ -647,6 +659,13 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	}
 	for iv, fvs := range globalPairs["rtype"] {
 		for fv := range fvs {
+			if retypePairs["rtype/"+u64s(iv)+"/"+u64s(fv)] {
+				if _, namedI := typeNameOf(mapsI, iv); namedI {
+					if _, namedP := typeNameOf(mapsP, fv); namedP {
+						continue
+					}
+				}
+			}
 			ni, okI := mapsI.TypeByID[iv]
 			np, okP := mapsP.TypeByID[fv]
 			if iv < 100000 || fv < 100000 {
@@ -764,13 +783,13 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	// instead map the iso type ID to the PREV-space ID of the new
 	// type name. Absent name in prev space -> fallback.
 	if len(retypePairs) > 0 {
-		m := flat["vartype"]
-		if m == nil {
-			m = map[uint64]uint64{}
-			flat["vartype"] = m
-		}
 		for _, ch := range changed {
 			for _, rt := range ch.delta.retypes {
+				m := flat[rt.Kind]
+				if m == nil {
+					m = map[uint64]uint64{}
+					flat[rt.Kind] = m
+				}
 				m[rt.IsoTypeID] = rt.NewTypePrevID
 			}
 		}

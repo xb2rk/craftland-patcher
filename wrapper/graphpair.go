@@ -437,10 +437,16 @@ type interfaceRename struct {
 }
 
 // interfaceRetype is one member (same normalized key) whose named
-// type changed between generations (VarDef.TypeID retype kind).
+// type changed between generations. Kind is the pair space the type
+// ID lives in: "vartype" (VarDef.TypeID), "sigtype"
+// (FuncCaller.Type), "rtype" (FuncCaller.ReturnType) or "defparam"
+// (DefParamInfos Type/OutType at ParamIndex; OutParam distinguishes).
 type interfaceRetype struct {
 	Key             string
 	RawID           string
+	Kind            string
+	ParamIndex      int
+	OutParam        bool
 	OldTypeName     string
 	NewTypeName     string
 	IsoTypeID       uint64
@@ -449,19 +455,12 @@ type interfaceRetype struct {
 	NewTypeRendered string // how canon renders that ID in prev space (name or "#id")
 }
 
-// builtinScalarTypeNames maps the compiler's stable builtin scalar
-// type IDs (measured from real blobs, 2026-12-13) to names. These
-// IDs never enter TypeByID (canon renders them "#3"/"#5"/…), so name
-// resolution for retype classification/gates must consult this table.
-// Generic/custom types (List/Map instantiations, LocString) allocate
-// generation-local IDs and are deliberately absent: unnamed there
-// means fallback, which is the safe direction.
-var builtinScalarTypeNames = map[uint64]string{
-	2: "bool",
-	3: "int",
-	4: "float",
-	5: "string",
-}
+// builtinScalarTypeNames is generated into builtin_types.go by
+// scripts/gen_builtin_types.py from the editor's BuiltinSymbol.json
+// (Components section, ID<100000). Cross-checked empirically:
+// VarDef.TypeID values measured from real compiled blobs match the
+// generated names for bool/int/float/string/Vector3/Number/int64/
+// LocString/Quaternion/Vector2/entity (2026-12-13).
 
 // typeNameOf resolves a type ID to its name in one generation:
 // TypeByID first, then the builtin scalar table.
@@ -568,12 +567,13 @@ func computeInterfaceDelta(prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta 
 					}
 					rendered := in
 					if _, named := mapsP.TypeByID[newPrevID]; !named {
-						rendered = u64s(newPrevID)
-						rendered = "#" + rendered
+						rendered = "#" + u64s(newPrevID)
 					}
 					d.retypes = append(d.retypes, interfaceRetype{
 						Key:             key,
 						RawID:           msgStr(pm, 1),
+						Kind:            "vartype",
+						ParamIndex:      -1,
 						OldTypeName:     pn,
 						NewTypeName:     in,
 						IsoTypeID:       itid,
@@ -581,6 +581,74 @@ func computeInterfaceDelta(prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta 
 						NewTypePrevID:   newPrevID,
 						NewTypeRendered: rendered,
 					})
+				}
+			}
+		}
+		// Func-signature retype pass: same key, named type changes in
+		// sigtype / rtype / defparam positions.
+		if f == graphFieldFunctions {
+			mkRetype := func(key, raw, kind string, paramIdx int, outParam bool, ptid, itid uint64) {
+				pn, pnOK := typeNameOf(mapsP, ptid)
+				in, inOK := typeNameOf(mapsI, itid)
+				if !pnOK || !inOK || pn == in {
+					return
+				}
+				newPrevID := prevTypeIDForName(mapsP, in)
+				if newPrevID == 0 {
+					return
+				}
+				rendered := in
+				if _, named := mapsP.TypeByID[newPrevID]; !named {
+					rendered = "#" + u64s(newPrevID)
+				}
+				d.retypes = append(d.retypes, interfaceRetype{
+					Key:             key,
+					RawID:           raw,
+					Kind:            kind,
+					ParamIndex:      paramIdx,
+					OutParam:        outParam,
+					OldTypeName:     pn,
+					NewTypeName:     in,
+					IsoTypeID:       itid,
+					PrevTypeID:      ptid,
+					NewTypePrevID:   newPrevID,
+					NewTypeRendered: rendered,
+				})
+			}
+			for key, pm := range prevByKey {
+				im, ok := isoByKey[key]
+				if !ok {
+					continue
+				}
+				raw := msgStr(pm, 1)
+				if ptid, pok := msgVar(pm, funcCallerFieldType); pok {
+					if itid, iok := msgVar(im, funcCallerFieldType); iok && ptid != itid {
+						mkRetype(key, raw, "sigtype", -1, false, ptid, itid)
+					}
+				}
+				if ptid, pok := msgVar(pm, funcCallerFieldReturnType); pok {
+					if itid, iok := msgVar(im, funcCallerFieldReturnType); iok && ptid != itid {
+						mkRetype(key, raw, "rtype", -1, false, ptid, itid)
+					}
+				}
+				pdefs := msgList(pm, funcCallerFieldDefParamInfos)
+				idefs := msgList(im, funcCallerFieldDefParamInfos)
+				for i := range pdefs {
+					if i >= len(idefs) {
+						break
+					}
+					for _, of := range []struct {
+						field int
+						out   bool
+					}{{funcDefParamFieldType, false}, {funcDefParamFieldOutType, true}} {
+						ptid, pok := msgVar(pdefs[i], of.field)
+						if !pok {
+							continue
+						}
+						if itid, iok := msgVar(idefs[i], of.field); iok && ptid != itid {
+							mkRetype(key, raw, "defparam", i, of.out, ptid, itid)
+						}
+					}
 				}
 			}
 		}

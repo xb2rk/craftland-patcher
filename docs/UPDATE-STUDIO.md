@@ -96,3 +96,11 @@ Mốc rollback hiện tại cho máy này: `app.asar.stock-d3105967` (`d3105967b
 ## Addendum 2026-12-11 (spec moi sau final4)
 
 Stack live hien tai la final12 + wrapper 1.0.8. Cac spec moi can luu y khi neo lech: startup-cache (createScheme), atlas-skip (editorview O/B, GD N + dc(), 1370 buildAtlasEntity), audio-skip (EGD audio importer), cache-uptodate-fix (ED CheckCacheUpToDate). Delta chi tiet, inventory spec, harness va gioi han con lai xem docs/history/ADDENDUM-2026-12-11.md muc 2 va muc 4. Nguyen tac: neo lech thi dung lai dinh vi bang marker dac trung, khong doan mo; moi chot skip phai giu dieu kien dung nhu ADDENDUM neu.
+
+## Addendum 2026-12-13 (builtin type table)
+
+Sau moi lan Studio cap nhat: chay `python scripts/gen_builtin_types.py`
+de tai sinh `wrapper/builtin_types.go` tu `BuiltinSymbol.json` cua ban
+cai moi (editor va extension chinh thuc dung chung mot file). Kiem tra
+`--check` phai xanh truoc khi build wrapper; bang nay la nguon ten type
+tich hop cho phan loai retype (xem docs/RESEARCH-FULL-INCREMENTAL.md).

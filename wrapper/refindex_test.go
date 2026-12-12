@@ -141,6 +141,36 @@ func TestComputeInterfaceDelta(t *testing.T) {
 	}
 }
 
+func TestFuncRetypeClassificationAndCanon(t *testing.T) {
+	mkFunc := func(typ, ret uint64, defType, defOut uint64) *Msg {
+		return msgOf(map[int][]any{
+			funcCallerFieldID:            {"Assets/G.fcg:7:7"},
+			funcCallerFieldName:          {"Foo"},
+			funcCallerFieldType:          {typ},
+			funcCallerFieldReturnType:    {ret},
+			funcCallerFieldDefParamInfos: {msgOf(map[int][]any{1: {uint64(0)}, 2: {defType}, 3: {defOut}})},
+		})
+	}
+	prev := deltaGraph(nil, []*Msg{mkFunc(3, 5, 3, 5)})
+	iso := deltaGraph(nil, []*Msg{mkFunc(5, 3, 5, 3)})
+	d := computeInterfaceDelta(prev, iso, GenMaps{}, GenMaps{})
+	kinds := map[string]bool{}
+	for _, rt := range d.retypes {
+		kinds[rt.Kind+"/"+rt.NewTypeName] = true
+	}
+	for _, want := range []string{"sigtype/string", "rtype/int", "defparam/string", "defparam/int"} {
+		if !kinds[want] {
+			t.Fatalf("missing func retype %q in %+v", want, d.retypes)
+		}
+	}
+	// Canon: F-line type segments rewritten to new rendered types.
+	prevCanon := "F Assets/G.fcg|Foo=F(Assets/G.fcg:7:7|Foo|T#3|R#5|U-|D[0|#3|#5]|P[]|S[])\n"
+	adjusted := canonAdjustForDelta(prevCanon, d)
+	if !strings.Contains(adjusted, "|T#5|") || !strings.Contains(adjusted, "|R#3|") || !strings.Contains(adjusted, "D[0|#5|#3]") {
+		t.Fatalf("func retype canon rewrite wrong:\n%s", adjusted)
+	}
+}
+
 func TestCollectMemberRefsAndDanglingGate(t *testing.T) {
 	const targetID = "Assets/G1.fcg:4:2"
 	caller := msgOf(map[int][]any{
@@ -201,7 +231,7 @@ func TestCanonAdjustForDelta(t *testing.T) {
 	}
 
 	// Retype: prev type segment rewritten to the new rendered type.
-	rt := interfaceDelta{retypes: []interfaceRetype{{Key: "Assets/G.fcg|A", NewTypeRendered: "#5"}}}
+	rt := interfaceDelta{retypes: []interfaceRetype{{Key: "Assets/G.fcg|A", Kind: "vartype", NewTypeRendered: "#5"}}}
 	adjusted2 := canonAdjustForDelta("V Assets/G.fcg|A=#3=IntValue=1\n", rt)
 	if !strings.Contains(adjusted2, "V Assets/G.fcg|A=#5=") {
 		t.Fatalf("retyped type segment must be rewritten:\n%s", adjusted2)
