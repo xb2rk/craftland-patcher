@@ -488,6 +488,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		prevG      *Msg
 		isoPath    string
 		appendOnly bool
+		delta      interfaceDelta
 	}
 	var changed []changedInfo
 	for _, rel := range modified {
@@ -504,20 +505,26 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		gi := decodeMsg(unwrapBlob(readFileBytes(pg)), "Graph")
 		ga := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
 		isAppend := false
+		var delta interfaceDelta
 		if !interfaceSetsEqual(gi, ga) {
-			// Classification (see interfaceAppendOnly): append-only
-			// interface growth is always recorded in shadow detail.
-			// Serving it (M2, docs/M2-DESIGN.md) requires the env
-			// flag; anything else stays fail-closed.
-			appendOnly, added := interfaceAppendOnly(ga, gi)
+			// Classification is always recorded in shadow detail.
+			// Append-only growth serves under M2 (docs/M2-DESIGN.md);
+			// deletions/renames serve only under full-incremental
+			// (docs/RESEARCH-FULL-INCREMENTAL.md) and additionally
+			// pass the reference gate after this loop. Anything
+			// else stays fail-closed.
+			delta = computeInterfaceDelta(ga, gi)
+			appendOnly := len(delta.appendedKeys) > 0 && !delta.hasDeleteOrRename()
 			if appendOnly {
 				detail["interfaceAppendOnly"] = true
-				detail["interfaceAddedMembers"] = added
+				detail["interfaceAddedMembers"] = len(delta.appendedKeys)
 			}
-			if !appendOnly || !m2AppendEnabled() {
+			serving := (appendOnly && appendServingEnabled()) ||
+				(fullIncrementalEnabled() && delta.hasChanges())
+			if !serving {
 				return "", nil, nil, verdictFallbackInterfaceChanged, detail
 			}
-			isAppend = true
+			isAppend = appendOnly
 		}
 		if hasUnknownFields(gi) {
 			return "", nil, nil, verdictFallbackUnknownField, detail
@@ -552,7 +559,33 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 				globalPrevVals[sp][v] = true
 			}
 		}
-		changed = append(changed, changedInfo{rel: rel, isoG: gi, prevG: ga, isoPath: pg, appendOnly: isAppend})
+		changed = append(changed, changedInfo{rel: rel, isoG: gi, prevG: ga, isoPath: pg, appendOnly: isAppend, delta: delta})
+	}
+	// Full-incremental reference gate: deleted/renamed members must
+	// not be referenced by any graph outside the changed set (those
+	// graphs serve prev blobs byte-identical; a dangling reference
+	// would pair a stale referrer with output that no longer defines
+	// the member — the compiler would reject this in a full compile,
+	// but the isolated compile of the changed graph cannot see it).
+	if fullIncrementalEnabled() {
+		changedRelSet := map[string]bool{}
+		needRefGate := false
+		for _, ch := range changed {
+			changedRelSet[ch.rel] = true
+			if ch.delta.hasDeleteOrRename() {
+				needRefGate = true
+			}
+		}
+		if needRefGate {
+			refIndex := buildMemberReferenceIndex(prevCompiled, g2p)
+			for _, ch := range changed {
+				if who, bad := danglingDeltaRefs(refIndex, ch.delta, changedRelSet); bad {
+					detail["danglingRef"] = truncateStr(who, 300)
+					return "", nil, nil, verdictFallbackInterfaceChanged, detail
+				}
+			}
+			detail["fullIncrementalRefsChecked"] = true
+		}
 	}
 	// Per-space pair gates. The double-compile experiment proved the small
 	// registries (VarDef.TypeID, DefParam types, Func.Type, and the small
@@ -772,7 +805,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			return false
 		}
 		for _, ch := range changed {
-			if !ch.appendOnly {
+			if !ch.appendOnly && len(ch.delta.appendedKeys) == 0 {
 				continue
 			}
 			appendGraphs++
@@ -836,11 +869,17 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			detail["unmappedSample"] = truncateStr(strings.Join(unmapped[:minInt(5, len(unmapped))], ";"), 300)
 			return fail(verdictFallbackUnmapped)
 		}
-		if ch.appendOnly {
-			// Every pre-existing member's identity+type must survive
-			// the transform in prev space (M2 oracle); values may
-			// legitimately differ (that is the edit being served).
+		if ch.appendOnly || ch.delta.hasChanges() {
+			// Every surviving pre-existing member's identity+type
+			// must survive the transform in prev space (M2/full-
+			// incremental oracle); values may legitimately differ
+			// (that is the edit being served). Deleted members'
+			// lines are dropped from the expectation and renamed
+			// members' keys rewritten to their new names first.
 			prevCanon := canonGraphStr(ch.prevG, mapsP, prevPropNames, prevEventByID)
+			if ch.delta.hasDeleteOrRename() {
+				prevCanon = canonAdjustForDelta(prevCanon, ch.delta)
+			}
 			newCanon := canonGraphStr(out, mapsP, prevPropNames, prevEventByID)
 			if !canonPrevMembersPreserved(prevCanon, newCanon) {
 				return fail(verdictFallbackCanonMismatch)

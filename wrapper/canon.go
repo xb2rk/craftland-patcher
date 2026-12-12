@@ -239,6 +239,42 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 		strings.Join(defStrs, ","), strings.Join(params, ";"), strings.Join(subs, ";"))
 }
 
+// canonAdjustForDelta rewrites a prev-generation canonical form for
+// comparison against an edited graph's canonical form: V/F lines of
+// deleted members are dropped, renamed members' keys are rewritten
+// old-name -> new-name (identity+type prefix comparison in
+// canonPrevMembersPreserved then applies uniformly).
+func canonAdjustForDelta(prevCanon string, d interfaceDelta) string {
+	if len(d.deletedKeys) == 0 && len(d.renames) == 0 {
+		return prevCanon
+	}
+	deleted := map[string]bool{}
+	for _, k := range d.deletedKeys {
+		deleted[k] = true
+	}
+	renameNew := map[string]string{}
+	for _, r := range d.renames {
+		renameNew[normMemberID(r.RawID)+"|"+r.OldName] = normMemberID(r.RawID) + "|" + r.NewName
+	}
+	var out []string
+	for _, l := range strings.Split(prevCanon, "\n") {
+		if strings.HasPrefix(l, "V ") || strings.HasPrefix(l, "F ") {
+			rest := l[2:]
+			if eq := strings.Index(rest, "="); eq >= 0 {
+				key := rest[:eq]
+				if deleted[key] {
+					continue
+				}
+				if nk, ok := renameNew[key]; ok {
+					l = l[:2] + nk + rest[eq:]
+				}
+			}
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}
+
 // canonPrevMembersPreserved reports whether every pre-existing member
 // of prevCanon survives in newCanon. Used by M2 append serving: after
 // transforming an append-only graph into prev space, each old

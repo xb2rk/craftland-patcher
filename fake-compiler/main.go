@@ -52,6 +52,7 @@ type fakeConfig struct {
 	logicTypes    int   // FAKE_LOGIC_TYPES: unnamed logic types (IDs >= 100000) emitted per graph, generation-local allocation
 	shuffle       bool  // FAKE_SHUFFLE: shuffle VarDef order per graph (map-iteration nondeterminism stand-in)
 	appendNamed   int   // FAKE_APPEND_NAMED: extra VarDefs with the stable named TypeID 5 (appended-member stand-in for M2 tests)
+	renameAppend  bool  // FAKE_RENAME_APPEND: appended VarDefs carry renamed%d names (rename-edit stand-in; IDs unchanged)
 }
 
 // envVal reads FAKE_<name>, falling back to FCC_FAKE_<name> (design-doc prefix).
@@ -163,6 +164,10 @@ func loadConfig() fakeConfig {
 	}
 	if n, ok := envInt("APPEND_NAMED"); ok && n > 0 {
 		cfg.appendNamed = int(n)
+	}
+	switch strings.ToLower(strings.TrimSpace(envVal("RENAME_APPEND"))) {
+	case "1", "true", "yes", "on":
+		cfg.renameAppend = true
 	}
 	switch strings.ToLower(strings.TrimSpace(envVal("SHUFFLE"))) {
 	case "1", "true", "yes", "on":
@@ -461,7 +466,7 @@ func run() int {
 		}
 	}
 	for _, sf := range sources {
-		if err := writeFile(filepath.Join(outAbs, blobToken(sf.display)), graphBlobEx(sf, regID, cfg.logicTypes, genOffset, shuffleRNG, cfg.appendNamed)); err != nil {
+		if err := writeFile(filepath.Join(outAbs, blobToken(sf.display)), graphBlobEx(sf, regID, cfg.logicTypes, genOffset, shuffleRNG, cfg.appendNamed, cfg.renameAppend)); err != nil {
 			return failWrite(err)
 		}
 	}

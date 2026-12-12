@@ -43,6 +43,11 @@ const (
 	// of falling back to a full compile. Default OFF; the frequency
 	// gate in the design doc decides if/when this becomes default.
 	envM2Append = "FCC_V2_M2_APPEND"
+	// envFullIncremental enables delete/rename interface serving
+	// (docs/RESEARCH-FULL-INCREMENTAL.md): append-only growth (M2)
+	// plus member deletions and renames, gated by a reverse
+	// reference index over prev blobs. Default OFF.
+	envFullIncremental = "FCC_V2_FULL_INCREMENTAL"
 )
 
 // maxParallelIsoWorkers bounds concurrent shard compiler processes.
@@ -60,6 +65,16 @@ func parallelIsoEnabled() bool {
 // m2AppendEnabled reports whether append-interface serving (M2) is on.
 func m2AppendEnabled() bool {
 	return os.Getenv(envM2Append) == "1"
+}
+
+// fullIncrementalEnabled reports whether delete/rename interface
+// serving is on. It implies M2 append serving.
+func fullIncrementalEnabled() bool {
+	return os.Getenv(envFullIncremental) == "1"
+}
+
+func appendServingEnabled() bool {
+	return m2AppendEnabled() || fullIncrementalEnabled()
 }
 
 // parallelIsoWorkers returns the shard worker bound: min(maxParallelIsoWorkers, NumCPU).

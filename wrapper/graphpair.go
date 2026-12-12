@@ -8,6 +8,7 @@
 package main
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -231,6 +232,66 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 			walkFunc(fi2[k], y, "Func")
 		}
 	}
+	// Rename pass (full-incremental): members unmatched by normalized
+	// key whose raw position ID exists exactly once on both sides
+	// pair by raw ID (a rename changes the name half of the key only;
+	// REA/probes prove raw position IDs survive renames).
+	{
+		pairRenamed := func(field int, walkVars bool) {
+			prevByRaw := map[string]*Msg{}
+			prevRawCount := map[string]int{}
+			for _, e := range msgList(prevG, field) {
+				r := msgStr(e, 1)
+				prevByRaw[r] = e
+				prevRawCount[r]++
+			}
+			isoRawCount := map[string]int{}
+			for _, e := range msgList(isoG, field) {
+				isoRawCount[msgStr(e, 1)]++
+			}
+			for _, x := range msgList(isoG, field) {
+				key := normMemberID(msgStr(x, 1)) + "|" + msgStr(x, 2)
+				matchedMap := va2
+				if !walkVars {
+					matchedMap = fa2
+				}
+				if _, matched := matchedMap[key]; matched {
+					continue
+				}
+				raw := msgStr(x, 1)
+				y, ok := prevByRaw[raw]
+				if !ok || prevRawCount[raw] != 1 || isoRawCount[raw] != 1 {
+					continue
+				}
+				prevKey := normMemberID(raw) + "|" + msgStr(y, 2)
+				matchedPrevMap := vi2
+				if !walkVars {
+					matchedPrevMap = fi2
+				}
+				if _, matchedPrev := matchedPrevMap[prevKey]; matchedPrev {
+					continue
+				}
+				if walkVars {
+					if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
+						if b, ok2 := msgVar(y, varDefFieldTypeID); ok2 {
+							addPair("vartype", a, b, "Var.TypeID")
+						}
+					}
+					en := ""
+					if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
+						en = mapsI.TypeByID[a]
+					}
+					if a, b := msgFirst(x, varDefFieldValue), msgFirst(y, varDefFieldValue); a != nil && b != nil {
+						walkVV(a, b, "Var.Value", en)
+					}
+				} else {
+					walkFunc(x, y, "Func")
+				}
+			}
+		}
+		pairRenamed(graphFieldVariables, true)
+		pairRenamed(graphFieldFunctions, false)
+	}
 	type rulePair struct{ iso, prev *Msg }
 	var rpairs []rulePair
 	{
@@ -362,6 +423,96 @@ func memberSet(m *Msg, f int) map[string]bool {
 		s[normMemberID(msgStr(e, 1))+"|"+msgStr(e, 2)] = true
 	}
 	return s
+}
+
+// interfaceRename is one member whose raw position ID survived but
+// whose name changed (rename edit kind).
+type interfaceRename struct {
+	RawID   string
+	OldName string
+	NewName string
+}
+
+// interfaceDelta classifies the interface change between generations
+// per Variables/Functions member sets, keyed three ways: normalized
+// key (normID|name, the pairing identity), raw position ID
+// (file:line:col, stable across renames), and raw-ID-only renames.
+// Full-incremental serving (docs/RESEARCH-FULL-INCREMENTAL.md) gates
+// on this classification plus the reverse reference index.
+type interfaceDelta struct {
+	appendedKeys  []string // normalized keys only in iso
+	deletedKeys   []string // normalized keys only in prev
+	deletedRawIDs []string // raw position IDs of deleted members
+	renamedRawIDs []string // raw position IDs of renamed members
+	renames       []interfaceRename
+}
+
+func (d interfaceDelta) hasDeleteOrRename() bool {
+	return len(d.deletedKeys) > 0 || len(d.renames) > 0
+}
+
+func (d interfaceDelta) hasChanges() bool {
+	return len(d.appendedKeys) > 0 || d.hasDeleteOrRename()
+}
+
+func computeInterfaceDelta(prev, iso *Msg) interfaceDelta {
+	d := interfaceDelta{}
+	for _, f := range []int{graphFieldVariables, graphFieldFunctions} {
+		prevByKey := map[string]*Msg{}
+		prevByRaw := map[string]*Msg{}
+		isoByKey := map[string]*Msg{}
+		isoByRaw := map[string]*Msg{}
+		for _, e := range msgList(prev, f) {
+			prevByKey[normMemberID(msgStr(e, 1))+"|"+msgStr(e, 2)] = e
+			prevByRaw[msgStr(e, 1)] = e
+		}
+		for _, e := range msgList(iso, f) {
+			isoByKey[normMemberID(msgStr(e, 1))+"|"+msgStr(e, 2)] = e
+			isoByRaw[msgStr(e, 1)] = e
+		}
+		renamedRaw := map[string]bool{}
+		for raw, pm := range prevByRaw {
+			if raw == "" {
+				continue
+			}
+			im, ok := isoByRaw[raw]
+			if !ok {
+				continue
+			}
+			pn, in := msgStr(pm, 2), msgStr(im, 2)
+			if pn != in {
+				d.renames = append(d.renames, interfaceRename{RawID: raw, OldName: pn, NewName: in})
+				d.renamedRawIDs = append(d.renamedRawIDs, raw)
+				renamedRaw[raw] = true
+			}
+		}
+		for key, pm := range prevByKey {
+			if _, ok := isoByKey[key]; ok {
+				continue
+			}
+			raw := msgStr(pm, 1)
+			if renamedRaw[raw] {
+				continue
+			}
+			d.deletedKeys = append(d.deletedKeys, key)
+			d.deletedRawIDs = append(d.deletedRawIDs, raw)
+		}
+		for key, im := range isoByKey {
+			if _, ok := prevByKey[key]; ok {
+				continue
+			}
+			if renamedRaw[msgStr(im, 1)] {
+				continue
+			}
+			d.appendedKeys = append(d.appendedKeys, key)
+		}
+	}
+	sort.Strings(d.appendedKeys)
+	sort.Strings(d.deletedKeys)
+	sort.Strings(d.deletedRawIDs)
+	sort.Strings(d.renamedRawIDs)
+	sort.Slice(d.renames, func(i, j int) bool { return d.renames[i].RawID < d.renames[j].RawID })
+	return d
 }
 
 // interfaceSetsEqual checks top-level defined symbol ID sets match between generations.

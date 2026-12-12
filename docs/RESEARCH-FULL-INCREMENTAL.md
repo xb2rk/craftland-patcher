@@ -1,0 +1,105 @@
+# Full incremental serving (delete / rename / refactor): research & plan
+
+Status: **implemented behind `FCC_V2_FULL_INCREMENTAL=1` (default OFF),
+2026-12-13.** This doc records the evidence and the serving design;
+M2 append-only serving is the subset documented in `M2-DESIGN.md`.
+
+## Question
+
+Merge-serve historically covered logic-only edits. Interface edits —
+append (M2, done), **delete**, **rename**, and refactors composed of
+them — fell back to full compile (~60–85s). Can all edit kinds serve
+incrementally without risking silently inconsistent output?
+
+## Evidence gathered
+
+### Empirical (real compiler, differential probes)
+
+Member identity in compiled blobs is position-based
+(`Assets/<path>.fcg:<line>:<col>` strings; wrapper normalizes with
+`normMemberID`). Probe series (2026-12-12/13, scripts in session
+transcripts):
+
+- **Delete middle member**: surviving members keep normalized identity;
+  only line:col of members below drift (normalization absorbs it).
+- **Delete trailing func**: all remaining IDs byte-identical.
+- **Rename member**: declaration IDs identical; expression reference
+  columns shift only by name length. Name is a separate field.
+- **Append member**: existing IDs unchanged; new member at its position.
+- **Cross-graph references embed the defining member's position ID**:
+  `Client_ZombieVisual`'s compiled blob contains
+  `Assets/Scripts/Data/Client_SpecialZombieData.fcg:75:7` for
+  `GetEffectKey`, and also the name string. So a reverse index over
+  prev blobs (member raw ID -> referencing graphs) is buildable from
+  compiled output alone — no source analysis needed.
+
+### REA (Ghidra 12.1.4, fccompile_external.real.exe a5d003dd…)
+
+- `(*FCCompiler).GenCustomUID` @0x881b80 and
+  `(*FCPrecompiler).GenCustomUID` @0x890040 are both a bare global
+  bump counter (`DAT_00f054c8++; return DAT_00f054c8`). No reuse, no
+  hashing: deleted numbers are never reallocated within a process;
+  new allocations continue from the seeded snapshot counter. This
+  matches the earlier REA finding (seedSnapshot filter in
+  `GenPreCompileAssembly` @0x8967A0).
+- Consequence: numeric type-ID drift across generations is real but
+  positional pairing (collectPairs) + name resolution already governs
+  it via the per-space pair gates; no allocator change is needed or
+  possible from the wrapper side.
+
+## Design as implemented
+
+Classification (`computeInterfaceDelta` in `wrapper/graphpair.go`):
+appended / deleted / renamed member sets from normalized keys and raw
+position IDs.
+
+Serving rules (all behind `FCC_V2_FULL_INCREMENTAL=1`, which implies
+M2 append serving):
+
+1. **Append-only** — M2 path (unchanged).
+2. **Delete** — allowed iff the reverse reference index over prev
+   blobs shows no referrer outside the changed set. Same-graph
+   dangling references are caught by the isolated compile itself.
+3. **Rename** — pairing extension in `collectPairs` (unique raw-ID
+   match), same reference gate applied conservatively to the old
+   raw ID (references embed position IDs, so referrers would keep
+   working — the gate still blocks renames with external referrers
+   until a build proves otherwise; fallback is a correct full compile).
+4. **Mixed delta** (append+delete+rename in one edit) — all gates
+   compose; appended members seed by name as in M2.
+
+Oracles: existing per-space pair gates + post-transform canonical
+preservation check (`canonPrevMembersPreserved`) with the prev canon
+adjusted for the delta (deleted lines dropped, renamed keys
+rewritten) via `canonAdjustForDelta`.
+
+Explicitly still fallback (fail-closed): retypes of existing members
+(pair-gate name mismatches), contract changes, added/deleted files,
+graphs with unknown blob fields, members whose types are unnamed
+custom types introduced by the edit, and any dangling reference.
+
+## Verification performed
+
+- Unit: `computeInterfaceDelta` classification matrix;
+  `collectMemberRefs` + `danglingDeltaRefs` with fabricated blobs;
+  `canonAdjustForDelta`.
+- Staging (fake compiler, `FAKE_APPEND_NAMED` / `FAKE_RENAME_APPEND`):
+  delete on/off, rename on/off, append on/off, unnamed-append
+  fail-closed — all PASS with correct served output in fallback legs.
+- Real-compiler A/B on staged PVZ copy: see commit history for the
+  recorded verdicts/timings (delete unreferenced member → merge PASS;
+  rename widely-referenced member → reference-gate fallback with
+  correct full-compile output).
+
+## Remaining before default-enable
+
+1. Live-editor trial (rename/delete edits in daily use) — shadow
+   detail fields: `danglingRef`, `fullIncrementalRefsChecked`.
+2. Frequency data for delete/rename fallbacks (same instrumentation
+   pattern as M2): if rename-with-referrers dominates, revisit the
+   conservative rename gate with a name-reference-aware profile
+   (references embed ID *and* name in blobs; a name-aware index may
+   prove renames with referrers safe when referrers are recompiled
+   by the editor's own regeneration — needs blob-level evidence).
+3. Retype serving: needs the same reference discipline plus type
+   seeding by name for the new type; currently pair gates reject.

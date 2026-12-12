@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,12 +30,12 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 	}
 	fakeDir := filepath.Join(wd, "..", "fake-compiler")
 	fakeExe := filepath.Join(fakeDir, "fccompile_external.real.exe")
-	if _, err := os.Stat(fakeExe); err != nil {
-		build := exec.Command("go", "build", "-o", fakeExe, ".")
-		build.Dir = fakeDir
-		if out, berr := build.CombinedOutput(); berr != nil {
-			t.Skipf("fake compiler missing and build failed: %v\n%s", berr, out)
-		}
+	// Always rebuild: a stale exe would silently ignore newer
+	// FAKE_* knobs (rename-append bit this test in 2026-12-13).
+	fakeBuild := exec.Command("go", "build", "-o", fakeExe, ".")
+	fakeBuild.Dir = fakeDir
+	if out, berr := fakeBuild.CombinedOutput(); berr != nil {
+		t.Skipf("fake compiler build failed: %v\n%s", berr, out)
 	}
 	stageRoot := t.TempDir()
 	wrapperExe := filepath.Join(stageRoot, "fccompile-wrapper.exe")
@@ -53,15 +54,22 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 	}
 
 	type scenario struct {
-		name       string
-		appendMode string // "named" | "unnamed"
-		m2         bool
-		wantPass   bool
+		name         string
+		appendMode   string // "named" | "unnamed" | "delete" | "rename"
+		m2           bool
+		fullIncr     bool
+		wantPass     bool
+		wantContains string
+		wantAbsent   string
 	}
 	scenarios := []scenario{
-		{"named-append-m2-on", "named", true, true},
-		{"named-append-m2-off", "named", false, false},
-		{"unnamed-append-m2-on", "unnamed", true, false},
+		{name: "named-append-m2-on", appendMode: "named", m2: true, wantPass: true, wantContains: "appendvar_0"},
+		{name: "named-append-m2-off", appendMode: "named", wantPass: false, wantContains: "appendvar_0"},
+		{name: "unnamed-append-m2-on", appendMode: "unnamed", m2: true, wantPass: false, wantContains: "logicvar_0"},
+		{name: "delete-named-full-on", appendMode: "delete", fullIncr: true, wantPass: true, wantContains: "fakevar_regID", wantAbsent: "appendvar_0"},
+		{name: "delete-named-full-off", appendMode: "delete", wantPass: false, wantContains: "fakevar_regID", wantAbsent: "appendvar_0"},
+		{name: "rename-named-full-on", appendMode: "rename", fullIncr: true, wantPass: true, wantContains: "renamed0", wantAbsent: "appended0"},
+		{name: "rename-named-full-off", appendMode: "rename", wantPass: false, wantContains: "renamed0", wantAbsent: "appended0"},
 	}
 
 	for _, sc := range scenarios {
@@ -96,14 +104,17 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 				"FAKE_SESSION_SUFFIX=fake00001",
 				"FAKE_ID_DRIFT=0",
 				"FAKE_LOGIC_TYPES=0",
-				"FAKE_APPEND_NAMED=0",
+				fmt.Sprintf("FAKE_APPEND_NAMED=%d", map[string]int{"delete": 2, "rename": 2}[sc.appendMode]),
 				"FAKE_LOG="+logPath,
 				"FAKE_STATE="+filepath.Join(stage, "fake-state.json"))
-			// M2 must start from a clean slate in the OFF scenario even
-			// if the outer environment enables it.
+			// Feature env must start from a clean slate in OFF
+			// scenarios even if the outer environment enables them
+			// (the dev machine sets them at USER level).
 			filtered := baseEnv[:0]
 			for _, e := range baseEnv {
-				if !strings.HasPrefix(e, "FCC_V2_M2_APPEND=") {
+				if !strings.HasPrefix(e, "FCC_V2_M2_APPEND=") &&
+					!strings.HasPrefix(e, "FCC_V2_FULL_INCREMENTAL=") &&
+					!strings.HasPrefix(e, "FCC_V2_PARALLEL_ISO=") {
 					filtered = append(filtered, e)
 				}
 			}
@@ -114,9 +125,20 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 				mergeEnv = append(mergeEnv, "FAKE_APPEND_NAMED=2")
 			case "unnamed":
 				mergeEnv = append(mergeEnv, "FAKE_LOGIC_TYPES=2")
+			case "rename":
+				mergeEnv = append(mergeEnv, "FAKE_APPEND_NAMED=2", "FAKE_RENAME_APPEND=1")
+			case "delete":
+				// Baseline had the members (FAKE_APPEND_NAMED=2 above);
+				// the merge invocation drops them (baseEnv value was
+				// already overridden for baseline only via separate
+				// env below).
+				mergeEnv = append(mergeEnv, "FAKE_APPEND_NAMED=0")
 			}
 			if sc.m2 {
 				mergeEnv = append(mergeEnv, "FCC_V2_M2_APPEND=1")
+			}
+			if sc.fullIncr {
+				mergeEnv = append(mergeEnv, "FCC_V2_FULL_INCREMENTAL=1")
 			}
 			args := []string{"-i", "Assets", "-o", "Temp/UGCLanguage/compiled",
 				"-e", "Temp/UGCLanguage/editorGen",
@@ -175,7 +197,7 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 					sawAppendClass = true
 				}
 			}
-			if !sawAppendClass {
+			if (sc.appendMode == "named" || sc.appendMode == "unnamed") && !sawAppendClass {
 				t.Fatalf("%s: expected interfaceAppendOnly classification in shadow detail: %v", sc.name, recordsV1)
 			}
 			gotPass := rec["verdict"] == verdictPass
@@ -185,33 +207,29 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 			if sc.wantPass {
 				// Merge detail (incl. m2AppendGraphs) lands in the v1
 				// shadow log via the observer merge fields.
-				sawM2 := false
-				for _, r := range recordsV1 {
-					if r["m2AppendGraphs"] == float64(1) {
-						sawM2 = true
+				if sc.m2 {
+					sawM2 := false
+					for _, r := range recordsV1 {
+						if r["m2AppendGraphs"] == float64(1) {
+							sawM2 = true
+						}
 					}
-				}
-				if !sawM2 {
-					t.Fatalf("%s: expected m2AppendGraphs=1 in shadow detail: %v", sc.name, recordsV1)
-				}
-				canon := canonOf("Assets/Scripts/G1.fcg")
-				if !strings.Contains(canon, "appendvar_0") {
-					t.Fatalf("%s: appended member missing from served canon:\n%s", sc.name, canon)
+					if !sawM2 {
+						t.Fatalf("%s: expected m2AppendGraphs=1 in shadow detail: %v", sc.name, recordsV1)
+					}
 				}
 				if !bytes.Equal(blobBytes("Assets/Scripts/Keep.fcg"), keepBaseline) {
 					t.Fatalf("%s: untouched Keep blob changed", sc.name)
 				}
-			} else {
-				// Fallback must still serve correct output: appended
-				// members present via the full compile.
-				canon := canonOf("Assets/Scripts/G1.fcg")
-				wantMember := "appendvar_0"
-				if sc.appendMode == "unnamed" {
-					wantMember = "logicvar_0"
-				}
-				if !strings.Contains(canon, wantMember) {
-					t.Fatalf("%s: fallback output missing %s:\n%s", sc.name, wantMember, canon)
-				}
+			}
+			// Served output (merge or fallback full compile) must
+			// always reflect the edit correctly.
+			canon := canonOf("Assets/Scripts/G1.fcg")
+			if sc.wantContains != "" && !strings.Contains(canon, sc.wantContains) {
+				t.Fatalf("%s: served canon missing %q:\n%s", sc.name, sc.wantContains, canon)
+			}
+			if sc.wantAbsent != "" && strings.Contains(canon, sc.wantAbsent) {
+				t.Fatalf("%s: served canon still contains %q:\n%s", sc.name, sc.wantAbsent, canon)
 			}
 		})
 	}
