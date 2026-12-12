@@ -173,10 +173,10 @@ func freshGenOffset() uint64 {
 }
 
 func graphBlob(sf sourceFile, regID string) []byte {
-	return graphBlobEx(sf, regID, 0, 0, nil)
+	return graphBlobEx(sf, regID, 0, 0, nil, 0)
 }
 
-func graphBlobEx(sf sourceFile, regID string, logicTypes int, genOffset uint64, rng *mrand.Rand) []byte {
+func graphBlobEx(sf sourceFile, regID string, logicTypes int, genOffset uint64, rng *mrand.Rand, appendNamed int) []byte {
 	sum := sha256.Sum256(sf.content)
 	hashInt := uint64(binary.BigEndian.Uint32(sum[:4]))
 	name := graphName(sf)
@@ -212,6 +212,15 @@ func graphBlobEx(sf sourceFile, regID string, logicTypes int, genOffset uint64, 
 			1: {fmt.Sprintf("logicvar_%d", i)},
 			2: {fmt.Sprintf("logic%d", i)},
 			3: {logicID},
+		}})
+	}
+	// Appended members with a stable named type (TypeID 5): the M2
+	// staging stand-in for "new variable of an existing named type".
+	for i := 0; i < appendNamed; i++ {
+		varDefs = append(varDefs, &Msg{V: map[int][]any{
+			1: {fmt.Sprintf("appendvar_%d", i)},
+			2: {fmt.Sprintf("appended%d", i)},
+			3: {uint64(5)},
 		}})
 	}
 	if rng != nil && len(varDefs) > 1 {

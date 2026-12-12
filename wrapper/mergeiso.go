@@ -428,9 +428,11 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	globalPairs := map[string]map[uint64]map[uint64]bool{}
 	globalPrevVals := map[string]map[uint64]bool{}
 	type changedInfo struct {
-		rel     string
-		isoG    *Msg
-		isoPath string
+		rel        string
+		isoG       *Msg
+		prevG      *Msg
+		isoPath    string
+		appendOnly bool
 	}
 	var changed []changedInfo
 	for _, rel := range modified {
@@ -446,15 +448,21 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		}
 		gi := decodeMsg(unwrapBlob(readFileBytes(pg)), "Graph")
 		ga := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+		isAppend := false
 		if !interfaceSetsEqual(gi, ga) {
-			// Classification only (see interfaceAppendOnly): append-only
-			// interface growth is measured in shadow detail for the
-			// future M2 serving path; the verdict stays fail-closed.
-			if appendOnly, added := interfaceAppendOnly(ga, gi); appendOnly {
+			// Classification (see interfaceAppendOnly): append-only
+			// interface growth is always recorded in shadow detail.
+			// Serving it (M2, docs/M2-DESIGN.md) requires the env
+			// flag; anything else stays fail-closed.
+			appendOnly, added := interfaceAppendOnly(ga, gi)
+			if appendOnly {
 				detail["interfaceAppendOnly"] = true
 				detail["interfaceAddedMembers"] = added
 			}
-			return "", nil, nil, verdictFallbackInterfaceChanged, detail
+			if !appendOnly || !m2AppendEnabled() {
+				return "", nil, nil, verdictFallbackInterfaceChanged, detail
+			}
+			isAppend = true
 		}
 		if hasUnknownFields(gi) {
 			return "", nil, nil, verdictFallbackUnknownField, detail
@@ -489,7 +497,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 				globalPrevVals[sp][v] = true
 			}
 		}
-		changed = append(changed, changedInfo{rel: rel, isoG: gi, isoPath: pg})
+		changed = append(changed, changedInfo{rel: rel, isoG: gi, prevG: ga, isoPath: pg, appendOnly: isAppend})
 	}
 	// Per-space pair gates. The double-compile experiment proved the small
 	// registries (VarDef.TypeID, DefParam types, Func.Type, and the small
@@ -639,6 +647,126 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			}
 		}
 	}
+	// M2 append serving: seed IDs used only by appended members.
+	// Pre-existing members are covered by the pair-derived flat maps
+	// above; appended members have no prev counterpart, so their
+	// type/prop/event IDs seed by resolved name (stable small IDs
+	// identity). Anything left unseeded surfaces as unmapped in
+	// transformGraph and falls back fail-closed.
+	appendGraphs := 0
+	{
+		var prevTypeByName, prevEventByName, prevPropByName map[string]uint64
+		var prevTypeAmbiguous, prevEventAmbiguous, prevPropAmbiguous bool
+		buildByName := func() {
+			prevTypeByName = map[string]uint64{}
+			for pid, nm := range mapsP.TypeByID {
+				if existing, dup := prevTypeByName[nm]; dup && existing != pid {
+					prevTypeAmbiguous = true
+				}
+				prevTypeByName[nm] = pid
+			}
+			prevEventByName = map[string]uint64{}
+			for pid, nm := range prevEventByID {
+				if existing, dup := prevEventByName[nm]; dup && existing != pid {
+					prevEventAmbiguous = true
+				}
+				prevEventByName[nm] = pid
+			}
+			prevPropByName = map[string]uint64{}
+			for pid, nm := range prevPropNames {
+				if existing, dup := prevPropByName[nm]; dup && existing != pid {
+					prevPropAmbiguous = true
+				}
+				prevPropByName[nm] = pid
+			}
+		}
+		seedNamed := func(sp string, diff map[uint64]bool, isoByID map[uint64]string, prevByName map[string]uint64, ambiguous bool) bool {
+			m := flat[sp]
+			if m == nil {
+				m = map[uint64]uint64{}
+				flat[sp] = m
+			}
+			for id := range diff {
+				var fv uint64
+				var seeded bool
+				switch {
+				case id < 100000 || int64(id) < 0:
+					fv, seeded = id, true
+				default:
+					nm, ok := isoByID[id]
+					if !ok {
+						if globalPrevVals[sp][id] {
+							return true
+						}
+						continue
+					}
+					if ambiguous {
+						return true
+					}
+					if pid, ok2 := prevByName[nm]; ok2 {
+						fv, seeded = pid, true
+					}
+				}
+				if seeded {
+					if existing, exists := m[id]; exists && existing != fv {
+						return true
+					}
+					m[id] = fv
+				}
+			}
+			return false
+		}
+		for _, ch := range changed {
+			if !ch.appendOnly {
+				continue
+			}
+			appendGraphs++
+			if prevTypeByName == nil {
+				buildByName()
+			}
+			setsI := map[string]map[uint64]bool{}
+			collectGraphSpaceIDs(ch.isoG, setsI, isoPropNames, isoEventByID)
+			setsP := map[string]map[uint64]bool{}
+			collectGraphSpaceIDs(ch.prevG, setsP, isoPropNames, isoEventByID)
+			diffOf := func(sp string) map[uint64]bool {
+				out := map[uint64]bool{}
+				for id := range setsI[sp] {
+					if !setsP[sp][id] {
+						out[id] = true
+					}
+				}
+				return out
+			}
+			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
+				seeds, bad := addedTypeSeeds(diffOf(sp), mapsI.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
+				if bad {
+					detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
+					return "", nil, nil, verdictFallbackConflicts, detail
+				}
+				m := flat[sp]
+				if m == nil {
+					m = map[uint64]uint64{}
+					flat[sp] = m
+				}
+				for iv, fv := range seeds {
+					if existing, exists := m[iv]; exists && existing != fv {
+						detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
+						return "", nil, nil, verdictFallbackConflicts, detail
+					}
+					m[iv] = fv
+				}
+			}
+			if seedNamed("rtype", diffOf("rtype"), mapsI.TypeByID, prevTypeByName, prevTypeAmbiguous) ||
+				seedNamed("event", diffOf("event"), isoEventByID, prevEventByName, prevEventAmbiguous) ||
+				seedNamed("prop", diffOf("prop"), isoPropNames, prevPropByName, prevPropAmbiguous) {
+				detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict (%s)", ch.rel)
+				return "", nil, nil, verdictFallbackConflicts, detail
+			}
+		}
+		if appendGraphs > 0 {
+			detail["m2AppendGraphs"] = appendGraphs
+		}
+	}
 	// Merged output starts from the previous snapshot byte-identical.
 	if err := copyTreeDir(prevCompiled, mergedDir); err != nil {
 		return "", nil, nil, verdictFallbackMergeCopy, detail
@@ -652,6 +780,16 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		if len(unmapped) > 0 {
 			detail["unmappedSample"] = truncateStr(strings.Join(unmapped[:minInt(5, len(unmapped))], ";"), 300)
 			return fail(verdictFallbackUnmapped)
+		}
+		if ch.appendOnly {
+			// Every pre-existing member's identity+type must survive
+			// the transform in prev space (M2 oracle); values may
+			// legitimately differ (that is the edit being served).
+			prevCanon := canonGraphStr(ch.prevG, mapsP, prevPropNames, prevEventByID)
+			newCanon := canonGraphStr(out, mapsP, prevPropNames, prevEventByID)
+			if !canonPrevMembersPreserved(prevCanon, newCanon) {
+				return fail(verdictFallbackCanonMismatch)
+			}
 		}
 		pp := findBlobKind(prevCompiled, ch.rel, false)
 		if pp == "" {

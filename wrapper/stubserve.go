@@ -107,6 +107,13 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 		if pm, ok := detail2["pairMismatch"]; ok {
 			detail["stubPairMismatch"] = pm
 		}
+		// M2 classification must survive the stub failure path too —
+		// it is the frequency signal for the design-doc decision gate.
+		for _, k := range []string{"interfaceAppendOnly", "interfaceAddedMembers", "m2AppendGraphs"} {
+			if v, ok := detail2[k]; ok {
+				detail[k] = v
+			}
+		}
 		return "", nil, nil, "", false
 	}
 	for k, v := range detail2 {

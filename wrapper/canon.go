@@ -239,6 +239,49 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 		strings.Join(defStrs, ","), strings.Join(params, ";"), strings.Join(subs, ";"))
 }
 
+// canonPrevMembersPreserved reports whether every pre-existing member
+// of prevCanon survives in newCanon. Used by M2 append serving: after
+// transforming an append-only graph into prev space, each old
+// member's identity (key) and type must be intact — member VALUES may
+// legitimately change (that is the edit being served), so V lines
+// compare on the key+type prefix and F lines on the key alone. Rule
+// lines are covered by the pair gates and skipped here.
+func canonPrevMembersPreserved(prevCanon, newCanon string) bool {
+	present := map[string]bool{}
+	for _, l := range strings.Split(newCanon, "\n") {
+		present[l] = true
+	}
+	hasPrefixLine := func(prefix string) bool {
+		for l := range present {
+			if l == prefix || strings.HasPrefix(l, prefix+"=") {
+				return true
+			}
+		}
+		return false
+	}
+	for _, l := range strings.Split(prevCanon, "\n") {
+		switch {
+		case l == "":
+			continue
+		case strings.HasPrefix(l, "G|"):
+			if !present[l] {
+				return false
+			}
+		case strings.HasPrefix(l, "V "):
+			parts := strings.SplitN(l, "=", 3)
+			if len(parts) < 2 || !hasPrefixLine(parts[0]+"="+parts[1]) {
+				return false
+			}
+		case strings.HasPrefix(l, "F "):
+			parts := strings.SplitN(l, "=", 2)
+			if len(parts) < 2 || !hasPrefixLine(parts[0]) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // canonGraphStr renders a whole graph canonically (sorted lines) for equality checks.
 func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string) string {
 	return canonGraphStrTr(g, maps, propNames, eventNames, nil)

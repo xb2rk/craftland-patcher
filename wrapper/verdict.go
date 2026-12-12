@@ -44,6 +44,7 @@ const (
 	verdictFallbackEnumIndex                = "fallback-enum-index"
 	verdictFallbackBlobMissing              = "fallback-blob-missing"
 	verdictFallbackInterfaceChanged         = "fallback-interface-changed"
+	verdictFallbackCanonMismatch            = "fallback-canon-mismatch"
 	verdictFallbackUnknownField             = "fallback-unknown-field"
 	verdictFallbackConflicts                = "fallback-conflicts"
 	verdictFallbackPairUnstable             = "fallback-pair-unstable"

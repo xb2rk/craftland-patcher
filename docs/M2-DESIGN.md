@@ -1,13 +1,25 @@
 # M2 — Append-interface serving: design doc
 
-Status: **designed, not implemented.** The merge gate today falls back to a
-full compile whenever a graph's interface set differs from the snapshot
-(`interfaceSetsEqual` in `wrapper/graphpair.go`). This doc specifies the
-append-only serving path (M2) so implementation can start from an approved
-design once frequency data justifies it. Instrumentation already records
-the signal: `interfaceAppendOnly` / `interfaceAddedMembers` shadow-detail
-fields are emitted on every interface-change fallback
-(`wrapper/mergeiso.go`, classification in `interfaceAppendOnly`).
+Status: **implemented behind `FCC_V2_M2_APPEND=1` (default OFF),
+2026-12-12.** Frequency measurement at implementation time: live shadow
+logs held 0 `interfaceAppendOnly` occurrences (24 records in the local
+serve cache), below this doc's default-enable threshold — so the path
+ships env-gated and default-enable still requires the frequency gate
+below plus a live trial. A/B on a staged PVZ copy with the genuine
+compiler: append named member + M2 on → merge **PASS** wall 15,4s;
+same edit + M2 off → fallback full compile wall 65,8s (classification
+recorded in both legs). Staging coverage:
+`wrapper/mergeappend_staging_test.go` (named append on/off, unnamed
+append fail-closed) against the honest fake (`FAKE_APPEND_NAMED`,
+`FAKE_LOGIC_TYPES`, `FAKE_SHUFFLE`).
+
+The merge gate falls back to a full compile whenever a graph's
+interface set differs from the snapshot (`interfaceSetsEqual` in
+`wrapper/graphpair.go`), except append-only growth under the flag.
+Instrumentation records the signal either way:
+`interfaceAppendOnly` / `interfaceAddedMembers` shadow-detail fields
+are emitted on every interface-change fallback (`wrapper/mergeiso.go`,
+classification in `interfaceAppendOnly`).
 
 ## Problem
 

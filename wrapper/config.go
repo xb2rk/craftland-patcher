@@ -38,6 +38,11 @@ const (
 	// a shard (canon-mismatch), so the differing field can be diffed
 	// offline. Default OFF; never affects the verdict.
 	envParallelIsoDebug = "FCC_V2_PARALLEL_ISO_DEBUG"
+	// envM2Append enables append-interface serving (docs/M2-DESIGN.md):
+	// graphs whose interface grew append-only may merge-serve instead
+	// of falling back to a full compile. Default OFF; the frequency
+	// gate in the design doc decides if/when this becomes default.
+	envM2Append = "FCC_V2_M2_APPEND"
 )
 
 // maxParallelIsoWorkers bounds concurrent shard compiler processes.
@@ -50,6 +55,11 @@ const maxParallelIsoWorkers = 4
 // parallelIsoEnabled reports whether FCC_V2_PARALLEL_ISO=1 was requested.
 func parallelIsoEnabled() bool {
 	return os.Getenv(envParallelIso) == "1"
+}
+
+// m2AppendEnabled reports whether append-interface serving (M2) is on.
+func m2AppendEnabled() bool {
+	return os.Getenv(envM2Append) == "1"
 }
 
 // parallelIsoWorkers returns the shard worker bound: min(maxParallelIsoWorkers, NumCPU).
