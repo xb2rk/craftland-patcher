@@ -273,6 +273,12 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	prevPropNames := propNameIndex(prevCompiled)
 	prevEventByID := eventIndexByID(prevCompiled)
 	prevStringCollection, scErr := os.ReadFile(filepath.Join(prevCompiled, stringCollectionName))
+	if scErr != nil && !os.IsNotExist(scErr) {
+		// An unreadable (not absent) prev StringCollection must fail
+		// closed: treating it as "no prev SC" would silently skip
+		// the set-level SC oracle below.
+		return fail("sc-prev-read")
+	}
 	hasPrevSC := scErr == nil
 	var prevSCEntries []scEntry
 	prevSCFake := false

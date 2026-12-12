@@ -366,6 +366,44 @@ func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, 
 	}
 }
 
+// addedTypeSeeds computes iso->prev seeds for custom type IDs used by
+// a newly added graph (no prev counterpart to pair against):
+//   - stable-registry IDs (< 100000, or negative sentinels) seed identity;
+//   - named custom IDs (>= 100000) seed by resolved name — identity
+//     seeding would silently alias a different prev type when the
+//     numbering drifted between generations;
+//   - unnamed custom IDs seed nothing: if the number is already
+//     claimed in prev space that is a hard conflict, otherwise the
+//     transform reports the ID unmapped and the caller falls back
+//     (fail-closed rather than allocating a guessed prev number).
+//
+// The second result reports a hard conflict.
+func addedTypeSeeds(ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
+	seeds := map[uint64]uint64{}
+	for id := range ids {
+		switch {
+		case id < 100000 || int64(id) < 0:
+			seeds[id] = id
+		default:
+			if nm, ok := isoTypeByID[id]; ok {
+				if prevTypeAmbiguous {
+					return nil, true
+				}
+				if pid, ok2 := prevTypeByName[nm]; ok2 {
+					seeds[id] = pid
+				}
+				// Named but absent in prev: leave unseeded so the
+				// transform reports it unmapped (fallback), rather
+				// than keeping an iso number that may mean a
+				// different type in prev space.
+			} else if prevSpaceVals[id] {
+				return nil, true
+			}
+		}
+	}
+	return seeds, false
+}
+
 // mergeFromIso is the core prev-space merge: paired walks, gates, ID remapping and manifest rewrite; any doubt returns a fallback verdict.
 func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any) {
 	prevCompiled := filepath.Join(prevDir, compiledDirName)
@@ -438,6 +476,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 					globalPairs[sp][iv][fv] = true
 				}
 				if len(globalPairs[sp][iv]) > 1 {
+					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> multiple prev values", sp, iv)
 					return "", nil, nil, verdictFallbackConflicts, detail
 				}
 			}
@@ -673,8 +712,12 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			collectGraphSpaceIDs(gi, sets, isoPropNames, isoEventByID)
 			conflict := false
 			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
-				for id := range sets[sp] {
-					if !addFlatSeed(sp, id, id) {
+				seeds, bad := addedTypeSeeds(sets[sp], mapsI.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
+				if bad {
+					conflict = true
+				}
+				for iv, fv := range seeds {
+					if !addFlatSeed(sp, iv, fv) {
 						conflict = true
 					}
 				}
