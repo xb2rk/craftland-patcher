@@ -1,0 +1,8 @@
+[tool.ruff]
+# Python tooling is formatted with `ruff format` (see docs/TESTING.md).
+# The archived v1/legacy trees are frozen history and never reformatted.
+line-length = 88
+target-version = "py311"
+extend-exclude = [
+    "archive",
+]

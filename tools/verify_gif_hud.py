@@ -7,14 +7,17 @@ wrapper shadow verdicts in the same window. Exit 0 iff HUD failures == 0.
 Usage:
   python tools/verify_gif_hud.py --since 18:40:00 [--project PVZ|DigAPet]
 """
+
 import argparse, hashlib, json, pathlib, sys
 from collections import Counter
+
 
 def log_ts(line):
     # FE log lines start with "[YYYY-MM-DD HH:MM:SS.mmm]"
     if len(line) > 20 and line[0] == "[" and line[1:5].isdigit():
         return line[1:20]
     return ""
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -39,15 +42,31 @@ def main():
                     hud_first = ts + " " + line[:160]
             if "merged_image.pvr" in line and "load cache" in line:
                 pvr_loads += 1
-    proj = pathlib.Path(r"D:\Craftland Projects\PlantsVsZombiesFCC-ui-sync-qa") if a.project == "PVZ" else pathlib.Path(r"D:\Craftland Projects\DigAPet")
-    pvr = proj / "Cache" / "Atlas" / "a-an28uud65d5-mwly49ni-ns9japuir5" / "WebGL" / "merged_image.pvr"
+    proj = (
+        pathlib.Path(r"D:\Craftland Projects\PlantsVsZombiesFCC-ui-sync-qa")
+        if a.project == "PVZ"
+        else pathlib.Path(r"D:\Craftland Projects\DigAPet")
+    )
+    pvr = (
+        proj
+        / "Cache"
+        / "Atlas"
+        / "a-an28uud65d5-mwly49ni-ns9japuir5"
+        / "WebGL"
+        / "merged_image.pvr"
+    )
     print("window since:", since_full, "project:", a.project)
     print("HUD failures in window:", hud)
     if hud_first:
         print(" first:", hud_first)
     print("PVR load-cache fetches in window:", pvr_loads)
     if pvr.exists():
-        print("PVR file: exists", pvr.stat().st_size, "bytes sha16:", hashlib.sha256(pvr.read_bytes()).hexdigest()[:16])
+        print(
+            "PVR file: exists",
+            pvr.stat().st_size,
+            "bytes sha16:",
+            hashlib.sha256(pvr.read_bytes()).hexdigest()[:16],
+        )
     else:
         print("PVR file: MISSING (editor will regenerate on GIF material creation)")
     cache = pathlib.Path.home() / "AppData" / "Local" / "craftland-fccompile-cache"
@@ -67,8 +86,11 @@ def main():
                 verdicts[str(r.get("verdict"))] += 1
     print("wrapper verdicts in window:", dict(verdicts))
     ok = hud == 0
-    print("RESULT:", "PASS (zero HUD failures)" if ok else "FAIL (HUD failures present)")
+    print(
+        "RESULT:", "PASS (zero HUD failures)" if ok else "FAIL (HUD failures present)"
+    )
     return 0 if ok else 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

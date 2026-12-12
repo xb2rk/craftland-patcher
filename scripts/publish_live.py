@@ -14,6 +14,7 @@ Usage: python scripts/publish_live.py [--what wrapper|asar|loader|all] [--execut
 Every artifact is SHA256-checked against releases/v<VERSION>.json before
 anything is copied. Nothing is written without --execute.
 """
+
 import argparse
 import hashlib
 import json
@@ -30,7 +31,11 @@ def studio_dir():
     env = os.environ.get("CRAFTLAND_STUDIO_DIR")
     if env:
         return pathlib.Path(env)
-    return pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio"
+    return (
+        pathlib.Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs"
+        / "Craftland Studio"
+    )
 
 
 def sha256(p):
@@ -39,25 +44,37 @@ def sha256(p):
 
 def running(image):
     """Report whether a process image is currently running (Windows tasklist)."""
-    r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}", "/NH"],
-                       capture_output=True, text=True, errors="replace")
+    r = subprocess.run(
+        ["tasklist", "/FI", f"IMAGENAME eq {image}", "/NH"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
     return image in (r.stdout or "")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--what", choices=["wrapper", "asar", "loader", "all"], default="all")
-    ap.add_argument("--execute", action="store_true", help="actually copy (default: dry-run)")
+    ap.add_argument(
+        "--what", choices=["wrapper", "asar", "loader", "all"], default="all"
+    )
+    ap.add_argument(
+        "--execute", action="store_true", help="actually copy (default: dry-run)"
+    )
     args = ap.parse_args()
 
     ver = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     man_path = ROOT / "releases" / f"v{ver}.json"
     if not man_path.exists():
-        raise SystemExit(f"release manifest not found: {man_path} (run scripts/build_all.py first)")
+        raise SystemExit(
+            f"release manifest not found: {man_path} (run scripts/build_all.py first)"
+        )
     man = json.loads(man_path.read_text(encoding="utf-8"))
     arts = man.get("artifacts", {})
     studio = studio_dir()
-    release_dir = studio / "resources" / "LocalData" / "Utilities" / "UGCLanguage" / "release"
+    release_dir = (
+        studio / "resources" / "LocalData" / "Utilities" / "UGCLanguage" / "release"
+    )
     print(f"publish v{ver} what={args.what} execute={args.execute} studio={studio}")
 
     def checked(key, src):
@@ -73,7 +90,9 @@ def main():
     # Pinned SHA-256 of the genuine compiler (releases/v1.0.22.json
     # stock.fccompile_real). Used only to recognise a pristine stock
     # install that has no .real.exe sibling yet.
-    REAL_COMPILER_SHA256 = "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
+    REAL_COMPILER_SHA256 = (
+        "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
+    )
     if args.what in ("wrapper", "all"):
         target = release_dir / "fccompile_external.exe"
         real_sibling = release_dir / "fccompile_external.real.exe"
@@ -83,7 +102,9 @@ def main():
         if running("fccompile_external.exe"):
             raise SystemExit("fccompile is running now; aborting wrapper publish")
         if not target.exists():
-            raise SystemExit(f"live compiler not found at {target}; refusing to guess the layout")
+            raise SystemExit(
+                f"live compiler not found at {target}; refusing to guess the layout"
+            )
         old = sha256(target)[:8]
         if not real_sibling.exists():
             # Fresh stock install: the live exe IS the real compiler. The
@@ -93,15 +114,22 @@ def main():
             if sha256(target) != REAL_COMPILER_SHA256:
                 raise SystemExit(
                     "no fccompile_external.real.exe sibling and the live exe is not "
-                    "the pinned genuine compiler; refusing to guess which file is real")
-            print(f" wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe")
+                    "the pinned genuine compiler; refusing to guess which file is real"
+                )
+            print(
+                f" wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe"
+            )
             if args.execute:
                 shutil.copy2(str(target), str(real_sibling))
                 assert sha256(real_sibling) == REAL_COMPILER_SHA256
                 print(" genuine compiler parked:", sha256(real_sibling))
-        print(f" wrapper (mode={mode}): {old} -> {want[:12]} (live parked as fccompile_external_{old}.exe)")
+        print(
+            f" wrapper (mode={mode}): {old} -> {want[:12]} (live parked as fccompile_external_{old}.exe)"
+        )
         if args.execute:
-            shutil.copy2(str(target), str(release_dir / f"fccompile_external_{old}.exe"))
+            shutil.copy2(
+                str(target), str(release_dir / f"fccompile_external_{old}.exe")
+            )
             shutil.copy2(str(src), str(target))
             assert sha256(target) == want
             print(" wrapper installed:", sha256(target))
@@ -111,33 +139,57 @@ def main():
         # bootstrap + static specs in one asar). '--what loader'/'all'
         # additionally syncs the external _patchmods behavior modules;
         # '--what asar' installs the same combined file without syncing.
-        key, src = "app_asar_candidate", ROOT / "asar-patches" / "out-spec2" / "app.candidate.asar"
+        key, src = (
+            "app_asar_candidate",
+            ROOT / "asar-patches" / "out-spec2" / "app.candidate.asar",
+        )
         label = "asar (loader+specs)" if args.what != "asar" else "asar (combined)"
         want = checked(key, src)
         target = studio / "resources" / "app.asar"
         if running("Craftland Studio.exe"):
-            raise SystemExit("Studio is running; close it completely before publishing app.asar")
+            raise SystemExit(
+                "Studio is running; close it completely before publishing app.asar"
+            )
         old = sha256(target)[:8] if target.exists() else "none"
         print(f" {label}: {old} -> {want[:12]} (live backed up as app.asar.pre-{old})")
         if args.execute:
             if target.exists():
-                shutil.copy2(str(target), str(studio / "resources" / f"app.asar.pre-{old}"))
+                shutil.copy2(
+                    str(target), str(studio / "resources" / f"app.asar.pre-{old}")
+                )
             shutil.copy2(str(src), str(target))
             assert sha256(target) == want
             print(f" {label} installed:", sha256(target))
         if args.what in ("loader", "all"):
             dest = studio / "resources" / "LocalData" / "Utilities" / "_patchmods"
-            print(f" _patchmods -> {dest} (sync_patchmods.py --allow-live {'--apply' if args.execute else '(dry-run)'})")
+            print(
+                f" _patchmods -> {dest} (sync_patchmods.py --allow-live {'--apply' if args.execute else '(dry-run)'})"
+            )
             if args.execute:
-                r = subprocess.run([sys.executable, "tools/sync_patchmods.py",
-                                    "--dest", str(dest), "--allow-live", "--apply"],
-                                   cwd=str(ROOT / "asar-loader"))
+                r = subprocess.run(
+                    [
+                        sys.executable,
+                        "tools/sync_patchmods.py",
+                        "--dest",
+                        str(dest),
+                        "--allow-live",
+                        "--apply",
+                    ],
+                    cwd=str(ROOT / "asar-loader"),
+                )
                 if r.returncode != 0:
                     raise SystemExit(f"sync_patchmods failed ({r.returncode})")
             else:
-                subprocess.run([sys.executable, "tools/sync_patchmods.py",
-                                "--dest", str(dest), "--allow-live"],
-                               cwd=str(ROOT / "asar-loader"))
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "tools/sync_patchmods.py",
+                        "--dest",
+                        str(dest),
+                        "--allow-live",
+                    ],
+                    cwd=str(ROOT / "asar-loader"),
+                )
 
     if not args.execute:
         print("dry-run only; add --execute to install")

@@ -13,10 +13,20 @@ count mismatches are reported as slack, not hidden.
 Usage:
   python tools/parity_report.py [--since 18:30:00] [--cache-root DIR]
 """
+
 import argparse, json, pathlib, sys
 
-FULL = {"baseline-stored", "gate-blocked", "full-stored", "full-nostore",
-        "lock-timeout-fallback", "hash-incomplete", "store-failed"}
+FULL = {
+    "baseline-stored",
+    "gate-blocked",
+    "full-stored",
+    "full-nostore",
+    "lock-timeout-fallback",
+    "hash-incomplete",
+    "store-failed",
+}
+
+
 def fam_v1(verdict):
     if verdict == "HIT":
         return "hit"
@@ -30,6 +40,7 @@ def fam_v1(verdict):
         return "full"
     return "unknown:" + str(verdict)
 
+
 def fam_v2(would):
     if would == "HIT":
         return "hit"
@@ -38,6 +49,7 @@ def fam_v2(would):
     if would and (would.startswith("fallback-") or would in FULL):
         return "full"
     return "unknown:" + str(would)
+
 
 def load(path):
     out = []
@@ -53,6 +65,7 @@ def load(path):
             pass
     return out
 
+
 def ts_of(rec):
     ts = str(rec.get("ts", ""))
     # v1: "HH:MM:SS"; v2: RFC3339 with date prefix - extract time part.
@@ -60,17 +73,35 @@ def ts_of(rec):
         return ts.split("T", 1)[1][:8]
     return ts[:8]
 
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--since", default="00:00:00", help="HH:MM:SS lower bound (same day)")
+    ap.add_argument(
+        "--since", default="00:00:00", help="HH:MM:SS lower bound (same day)"
+    )
     ap.add_argument("--cache-root", default=None)
     a = ap.parse_args()
-    root = pathlib.Path(a.cache_root) if a.cache_root else pathlib.Path.home() / "AppData" / "Local" / "craftland-fccompile-cache"
-    v1 = [r for r in load(root / "shadow-log.jsonl") if ts_of(r) >= a.since and r.get("wrapper") != "2.0.0-shadow"]
-    v2 = [r for r in load(root / "shadow-v2.jsonl") if ts_of(r) >= a.since and r.get("mode") == "shadow"]
+    root = (
+        pathlib.Path(a.cache_root)
+        if a.cache_root
+        else pathlib.Path.home() / "AppData" / "Local" / "craftland-fccompile-cache"
+    )
+    v1 = [
+        r
+        for r in load(root / "shadow-log.jsonl")
+        if ts_of(r) >= a.since and r.get("wrapper") != "2.0.0-shadow"
+    ]
+    v2 = [
+        r
+        for r in load(root / "shadow-v2.jsonl")
+        if ts_of(r) >= a.since and r.get("mode") == "shadow"
+    ]
+
     def key12(r):
         return str(r.get("key12") or str(r.get("key", ""))[:12])
+
     from collections import defaultdict
+
     g1, g2 = defaultdict(list), defaultdict(list)
     for r in v1:
         g1[key12(r)].append(r)
@@ -86,23 +117,36 @@ def main():
             divergences.append((k, "COUNT", f"v1={len(a1)} v2={len(a2)}"))
         for i in range(n):
             paired += 1
-            f1, f2 = fam_v1(a1[i].get("verdict")), fam_v2(a2[i].get("wouldVerdict") or a2[i].get("verdict"))
+            f1, f2 = (
+                fam_v1(a1[i].get("verdict")),
+                fam_v2(a2[i].get("wouldVerdict") or a2[i].get("verdict")),
+            )
             if f1 == "pass":
                 equiv += 1
                 continue
             if f1 == f2:
                 agree += 1
             else:
-                divergences.append((ts_of(a1[i]) + " " + k, a1[i].get("verdict"), a2[i].get("wouldVerdict"), ",".join(a2[i].get("reasons") or [])))
+                divergences.append(
+                    (
+                        ts_of(a1[i]) + " " + k,
+                        a1[i].get("verdict"),
+                        a2[i].get("wouldVerdict"),
+                        ",".join(a2[i].get("reasons") or []),
+                    )
+                )
     denom = paired - equiv
     pct = (100.0 * agree / denom) if denom else 0.0
-    print(f"window since={a.since} v1={len(v1)} v2shadow={len(v2)} paired={paired} equivPASS={equiv}")
+    print(
+        f"window since={a.since} v1={len(v1)} v2shadow={len(v2)} paired={paired} equivPASS={equiv}"
+    )
     print(f"agreement: {agree}/{denom} = {pct:.1f}%")
     for d in divergences[:40]:
         print(" DIVERGE:", d)
     if len(divergences) > 40:
-        print(f" ... and {len(divergences)-40} more")
+        print(f" ... and {len(divergences) - 40} more")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

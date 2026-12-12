@@ -22,6 +22,7 @@ Usage:
 Output default: out/app.loader-proto.asar. NEVER point --out at the live
 install app.asar; this prototype must not touch it.
 """
+
 import argparse
 import hashlib
 import json
@@ -39,7 +40,14 @@ ORIG_TOOLS = ROOT.parent / "asar-patches" / "tools"
 if not ORIG_TOOLS.is_dir():
     sys.exit("ERROR: original asar-patches/tools not found at " + str(ORIG_TOOLS))
 sys.path.insert(0, str(ORIG_TOOLS))
-from lib.asar_io import apply_text_replacements, build_asar, extract_blobs, leaf_order, parse_asar  # noqa: E402
+from lib.asar_io import (
+    apply_text_replacements,
+    build_asar,
+    extract_blobs,
+    leaf_order,
+    parse_asar,
+)  # noqa: E402
+
 
 def _default_stock():
     """Locate the stock app.asar without hardcoding a user profile.
@@ -53,7 +61,9 @@ def _default_stock():
     if env:
         return pathlib.Path(env)
     studio = os.environ.get("CRAFTLAND_STUDIO_DIR") or str(
-        pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio"
+        pathlib.Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs"
+        / "Craftland Studio"
     )
     res = pathlib.Path(studio) / "resources"
     for name in ("app.asar.stock-d3105967", "app.asar"):
@@ -71,20 +81,47 @@ def fail(msg):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Build v2 loader prototype candidate asar (loader spec only)")
-    ap.add_argument("--base", default=str(DEFAULT_STOCK), help="stock app.asar (default: app.asar.stock-d3105967)")
-    ap.add_argument("--spec", default=str(ROOT / "specs" / "loader.spec.json"), help="loader spec JSON to apply (only id=loader accepted)")
-    ap.add_argument("--out", default=str(ROOT / "out" / "app.loader-proto.asar"), help="candidate asar output path")
-    ap.add_argument("--extracted-dir", default=str(ROOT / "out" / "extracted"), help="where patched leaves are extracted (confined to prototype out/)")
-    ap.add_argument("--no-extract", action="store_true", help="do not extract patched leaves")
+    ap = argparse.ArgumentParser(
+        description="Build v2 loader prototype candidate asar (loader spec only)"
+    )
+    ap.add_argument(
+        "--base",
+        default=str(DEFAULT_STOCK),
+        help="stock app.asar (default: app.asar.stock-d3105967)",
+    )
+    ap.add_argument(
+        "--spec",
+        default=str(ROOT / "specs" / "loader.spec.json"),
+        help="loader spec JSON to apply (only id=loader accepted)",
+    )
+    ap.add_argument(
+        "--out",
+        default=str(ROOT / "out" / "app.loader-proto.asar"),
+        help="candidate asar output path",
+    )
+    ap.add_argument(
+        "--extracted-dir",
+        default=str(ROOT / "out" / "extracted"),
+        help="where patched leaves are extracted (confined to prototype out/)",
+    )
+    ap.add_argument(
+        "--no-extract", action="store_true", help="do not extract patched leaves"
+    )
     args = ap.parse_args()
 
     spec_path = pathlib.Path(args.spec)
     if not spec_path.exists():
-        fail("spec not found: " + str(spec_path) + " (run tools/generate_loader_spec.py first)")
+        fail(
+            "spec not found: "
+            + str(spec_path)
+            + " (run tools/generate_loader_spec.py first)"
+        )
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     if spec.get("id") != "loader":
-        fail("prototype builder refuses non-loader spec id: %r (got %s)" % (spec.get("id"), spec_path))
+        fail(
+            "prototype builder refuses non-loader spec id: %r (got %s)"
+            % (spec.get("id"), spec_path)
+        )
     files = spec.get("files")
     if not isinstance(files, list) or not files:
         fail("spec 'files' must be a non-empty list")
@@ -94,7 +131,9 @@ def main():
         fail("--base not found: " + str(base))
     out_path = pathlib.Path(args.out)
     # Prototype guardrail: never write into the Craftland Studio install dir.
-    install_resolved = pathlib.Path(r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio").resolve()
+    install_resolved = pathlib.Path(
+        r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio"
+    ).resolve()
     try:
         out_resolved = out_path.resolve()
     except Exception:
@@ -102,7 +141,9 @@ def main():
     if str(out_resolved).lower().startswith(str(install_resolved).lower()):
         fail("refusing to write candidate into the live install dir: " + str(out_path))
     if not str(out_resolved).lower().startswith(str(ROOT.resolve()).lower()):
-        fail("refusing --out outside prototype root " + str(ROOT) + ": " + str(out_path))
+        fail(
+            "refusing --out outside prototype root " + str(ROOT) + ": " + str(out_path)
+        )
 
     raw = base.read_bytes()
     try:
@@ -115,7 +156,9 @@ def main():
     print("stock leaves:", len(leaves))
 
     unchanged = build_asar(hdr, order, blobs, {})
-    print("unchanged repack == stock:", unchanged == raw, len(unchanged), "vs", len(raw))
+    print(
+        "unchanged repack == stock:", unchanged == raw, len(unchanged), "vs", len(raw)
+    )
     if unchanged != raw:
         fail("repacker does not reproduce stock byte-for-byte; aborting")
 
@@ -126,14 +169,19 @@ def main():
         if not path or path not in blobs:
             fail("[loader] path not in stock asar: %r" % path)
         if "replacements" not in entry:
-            fail("[loader] %s: prototype builder supports text replacements only" % path)
+            fail(
+                "[loader] %s: prototype builder supports text replacements only" % path
+            )
         src = repls[path] if path in repls else blobs[path]
         orig_len = len(src.decode("utf-8"))
         try:
             new_data = apply_text_replacements(src, entry["replacements"])
         except ValueError as e:
             fail("[loader] %s: %s" % (path, e))
-        print("[loader] patched %s: %d -> %d chars" % (path, orig_len, len(new_data.decode("utf-8"))))
+        print(
+            "[loader] patched %s: %d -> %d chars"
+            % (path, orig_len, len(new_data.decode("utf-8")))
+        )
         repls[path] = new_data
         if path not in patched_paths:
             patched_paths.append(path)
@@ -175,7 +223,9 @@ def main():
             outp = extracted / p
             outp.parent.mkdir(parents=True, exist_ok=True)
             outp.write_bytes(repls[p])
-        print("extracted patched leaves to:", extracted, "(%d files)" % len(patched_paths))
+        print(
+            "extracted patched leaves to:", extracted, "(%d files)" % len(patched_paths)
+        )
     print("PATCH BUILD OK (prototype candidate only; live app.asar untouched)")
 
 

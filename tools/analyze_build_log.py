@@ -16,6 +16,7 @@ The literal strings "build game", "start clients" and "Debug data saved" seen
 in the editor UI do NOT appear in file logs; RuntimeDataUrl and the first
 "/packages/" load are used as their proxies (see docs/REA-2026-12-12.md).
 """
+
 import argparse
 import json
 import pathlib
@@ -79,19 +80,32 @@ def analyze_file(path):
         if BUILD_RE.search(line):
             build_marks.append(ts)
     for s in spawns:
-        s["dur_s"] = round((s["exit"] - s["start"]).total_seconds(), 1) if s["exit"] else None
+        s["dur_s"] = (
+            round((s["exit"] - s["start"]).total_seconds(), 1) if s["exit"] else None
+        )
     segments = []
     for i, s in enumerate(spawns):
-        seg = {"spawn": i + 1, "start": str(s["start"]), "dur_s": s["dur_s"], "code": s["code"]}
+        seg = {
+            "spawn": i + 1,
+            "start": str(s["start"]),
+            "dur_s": s["dur_s"],
+            "code": s["code"],
+        }
         if i > 0 and spawns[i - 1]["exit"]:
-            seg["gap_from_prev_exit_s"] = round((s["start"] - spawns[i - 1]["exit"]).total_seconds(), 1)
+            seg["gap_from_prev_exit_s"] = round(
+                (s["start"] - spawns[i - 1]["exit"]).total_seconds(), 1
+            )
         if s["exit"]:
             nxt_runtime = next((r for r in runtime_marks if r >= s["exit"]), None)
             if nxt_runtime:
-                seg["exit_to_runtime_s"] = round((nxt_runtime - s["exit"]).total_seconds(), 1)
+                seg["exit_to_runtime_s"] = round(
+                    (nxt_runtime - s["exit"]).total_seconds(), 1
+                )
                 nxt_pkg = next((p for p in packages_marks if p >= nxt_runtime), None)
                 if nxt_pkg:
-                    seg["runtime_to_packages_s"] = round((nxt_pkg - nxt_runtime).total_seconds(), 1)
+                    seg["runtime_to_packages_s"] = round(
+                        (nxt_pkg - nxt_runtime).total_seconds(), 1
+                    )
         segments.append(seg)
     return {
         "file": str(path),
@@ -105,8 +119,12 @@ def analyze_file(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("logs", nargs="*", help="FE log files (default: newest 3 in %APPDATA%/FE/logs)")
-    ap.add_argument("--json", default=None, help="also write machine-readable JSON to this path")
+    ap.add_argument(
+        "logs", nargs="*", help="FE log files (default: newest 3 in %APPDATA%/FE/logs)"
+    )
+    ap.add_argument(
+        "--json", default=None, help="also write machine-readable JSON to this path"
+    )
     args = ap.parse_args()
 
     paths = [pathlib.Path(p) for p in args.logs]
@@ -115,8 +133,11 @@ def main():
         if not logdir.is_dir():
             # %APPDATA% on this host profile
             import os
+
             logdir = pathlib.Path(os.environ.get("APPDATA", "")) / "FE" / "logs"
-        paths = sorted(logdir.glob("*.log"), key=lambda p: p.stat().st_mtime, reverse=True)[:3]
+        paths = sorted(
+            logdir.glob("*.log"), key=lambda p: p.stat().st_mtime, reverse=True
+        )[:3]
     results = []
     for p in paths:
         if not p.exists():
@@ -124,17 +145,31 @@ def main():
             continue
         r = analyze_file(p)
         results.append(r)
-        print(f"== {p.name} ({r['lines']} lines, {r['spawns']} spawns,"
-              f" build-game-lines={r['build_game_lines_in_file_log']})")
+        print(
+            f"== {p.name} ({r['lines']} lines, {r['spawns']} spawns,"
+            f" build-game-lines={r['build_game_lines_in_file_log']})"
+        )
         for seg in r["segments"]:
-            bits = [f"spawn#{seg['spawn']} @{seg['start'][11:19]} dur={seg['dur_s']}s code={seg['code']}"]
-            for k in ("gap_from_prev_exit_s", "exit_to_runtime_s", "runtime_to_packages_s"):
+            bits = [
+                f"spawn#{seg['spawn']} @{seg['start'][11:19]} dur={seg['dur_s']}s code={seg['code']}"
+            ]
+            for k in (
+                "gap_from_prev_exit_s",
+                "exit_to_runtime_s",
+                "runtime_to_packages_s",
+            ):
                 if k in seg:
                     bits.append(f"{k}={seg[k]}s")
             print("   " + "  ".join(bits))
-        print("   signatures:", ", ".join(f"{k}={v}" for k, v in sorted(r["signatures"].items())) or "(none)")
+        print(
+            "   signatures:",
+            ", ".join(f"{k}={v}" for k, v in sorted(r["signatures"].items()))
+            or "(none)",
+        )
     if args.json:
-        pathlib.Path(args.json).write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+        pathlib.Path(args.json).write_text(
+            json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         print(f"wrote {args.json}")
     return 0
 

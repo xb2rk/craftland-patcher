@@ -14,6 +14,7 @@ Each replacement prepends the loader snippet and keeps the original anchor
 verbatim. Gameview/index R1 anchors are intentionally NOT in this prototype
 spec (see README.md migration checklist / blockers).
 """
+
 import json
 import pathlib
 import sys
@@ -46,17 +47,28 @@ def main():
         snippet = snippet_path.read_text(encoding="utf-8").strip()
         if not snippet:
             sys.exit("ERROR: empty snippet: " + str(snippet_path))
-        files.append({
-            "path": a["path"],
-            "replacements": [
-                {
-                    "find": a["find"],
-                    "replace": snippet + ";" + a["find"],
-                    "count": 1,
-                }
-            ],
-        })
-        print(a["label"] + ": " + a["path"] + " <- " + a["snippet"] + " (" + str(len(snippet)) + " chars)")
+        files.append(
+            {
+                "path": a["path"],
+                "replacements": [
+                    {
+                        "find": a["find"],
+                        "replace": snippet + ";" + a["find"],
+                        "count": 1,
+                    }
+                ],
+            }
+        )
+        print(
+            a["label"]
+            + ": "
+            + a["path"]
+            + " <- "
+            + a["snippet"]
+            + " ("
+            + str(len(snippet))
+            + " chars)"
+        )
     spec = {
         "id": "loader",
         "title": "v2 asar-loader bootstrap (M1 background head + R1 editorview head, fail-safe)",
@@ -65,7 +77,9 @@ def main():
     }
     out = ROOT / "specs" / "loader.spec.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.write_text(
+        json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print("wrote " + str(out) + " (" + str(out.stat().st_size) + " bytes)")
 
 

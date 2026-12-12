@@ -30,6 +30,7 @@ Usage:
   # Live install only after a separate parent-session decision:
   python tools/sync_patchmods.py --dest "<live>/LocalData/Utilities/_patchmods" --allow-live --apply
 """
+
 import argparse
 import hashlib
 import json
@@ -44,7 +45,11 @@ ROOT = HERE.parent
 
 LIVE_INSTALL = pathlib.Path(
     os.environ.get("CRAFTLAND_STUDIO_DIR")
-    or str(pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio")
+    or str(
+        pathlib.Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs"
+        / "Craftland Studio"
+    )
 ).resolve()
 
 STAGING_HINT = "staging/_patchmods (under asar-loader/)"
@@ -72,17 +77,29 @@ def is_inside(path, parent):
 def main():
     ap = argparse.ArgumentParser(
         description="Sync manifest.json + modules/*.js into a _patchmods destination "
-                    "(dry-run by default; --dest required; testing dest: " + STAGING_HINT + ")",
+        "(dry-run by default; --dest required; testing dest: " + STAGING_HINT + ")",
     )
-    ap.add_argument("--dest", required=True,
-                    help="destination _patchmods dir (required; test with: " + STAGING_HINT + ")")
-    ap.add_argument("--source", default=str(ROOT),
-                    help="repo layout root holding manifest.json + modules/ (default: asar-loader/)")
-    ap.add_argument("--apply", action="store_true",
-                    help="actually write files (without this flag: dry-run plan only, nothing written)")
-    ap.add_argument("--allow-live", action="store_true",
-                    help="permit a destination inside the live Craftland Studio install "
-                         "(still dry-run unless --apply is also given)")
+    ap.add_argument(
+        "--dest",
+        required=True,
+        help="destination _patchmods dir (required; test with: " + STAGING_HINT + ")",
+    )
+    ap.add_argument(
+        "--source",
+        default=str(ROOT),
+        help="repo layout root holding manifest.json + modules/ (default: asar-loader/)",
+    )
+    ap.add_argument(
+        "--apply",
+        action="store_true",
+        help="actually write files (without this flag: dry-run plan only, nothing written)",
+    )
+    ap.add_argument(
+        "--allow-live",
+        action="store_true",
+        help="permit a destination inside the live Craftland Studio install "
+        "(still dry-run unless --apply is also given)",
+    )
     args = ap.parse_args()
 
     source_root = pathlib.Path(args.source).resolve()
@@ -90,10 +107,14 @@ def main():
 
     # --- live-install guard -------------------------------------------------
     if is_inside(dest_root, LIVE_INSTALL) and not args.allow_live:
-        fail("refusing destination inside the live Craftland Studio install: "
-             + str(dest_root)
-             + " (pass --allow-live only for an explicit parent-approved live sync; "
-               "the prototype default is a staging/throwaway dest such as " + STAGING_HINT + ")")
+        fail(
+            "refusing destination inside the live Craftland Studio install: "
+            + str(dest_root)
+            + " (pass --allow-live only for an explicit parent-approved live sync; "
+            "the prototype default is a staging/throwaway dest such as "
+            + STAGING_HINT
+            + ")"
+        )
 
     # --- source validation --------------------------------------------------
     manifest_src = source_root / "manifest.json"
@@ -118,12 +139,19 @@ def main():
     for f in listed:
         name = pathlib.PurePosixPath(f.replace("\\", "/")).name
         if ("modules/" + name) != f.replace("\\", "/") or name not in js_files:
-            fail("manifest module file %r has no matching modules/%s in source" % (f, name))
-    listed_names = sorted({pathlib.PurePosixPath(f.replace("\\", "/")).name for f in listed})
+            fail(
+                "manifest module file %r has no matching modules/%s in source"
+                % (f, name)
+            )
+    listed_names = sorted(
+        {pathlib.PurePosixPath(f.replace("\\", "/")).name for f in listed}
+    )
     orphans = [n for n in js_files if n not in listed_names]
     if orphans:
-        print("NOTE: modules/*.js not listed in manifest (will still sync, loader will ignore them): %s"
-              % ", ".join(orphans))
+        print(
+            "NOTE: modules/*.js not listed in manifest (will still sync, loader will ignore them): %s"
+            % ", ".join(orphans)
+        )
 
     managed_rel = ["manifest.json"] + ["modules/" + n for n in js_files]
 
@@ -148,15 +176,38 @@ def main():
         plan.append((rel, src, dst, data, sha, action))
 
     print("sync_patchmods plan")
-    print("  source:      %s (manifest version=%r stockPackage=%r modules=%s)"
-          % (source_root, manifest.get("version"), manifest.get("stockPackage"),
-             ", ".join(listed_names) or "(none)"))
+    print(
+        "  source:      %s (manifest version=%r stockPackage=%r modules=%s)"
+        % (
+            source_root,
+            manifest.get("version"),
+            manifest.get("stockPackage"),
+            ", ".join(listed_names) or "(none)",
+        )
+    )
     print("  destination: %s" % dest_root)
-    print("  live install dir: %s%s" % (LIVE_INSTALL,
-          "  <-- destination IS inside live install (--allow-live given)" if is_inside(dest_root, LIVE_INSTALL) else ""))
-    print("  mode: %s" % ("APPLY (will write)" if args.apply else "DRY-RUN (no writes; pass --apply to write)"))
+    print(
+        "  live install dir: %s%s"
+        % (
+            LIVE_INSTALL,
+            "  <-- destination IS inside live install (--allow-live given)"
+            if is_inside(dest_root, LIVE_INSTALL)
+            else "",
+        )
+    )
+    print(
+        "  mode: %s"
+        % (
+            "APPLY (will write)"
+            if args.apply
+            else "DRY-RUN (no writes; pass --apply to write)"
+        )
+    )
     for rel, src, dst, data, sha, action in plan:
-        print("  %-28s -> %-28s %8d bytes sha256=%s %s" % (rel, rel, len(data), sha[:16] + "...", action.upper()))
+        print(
+            "  %-28s -> %-28s %8d bytes sha256=%s %s"
+            % (rel, rel, len(data), sha[:16] + "...", action.upper())
+        )
 
     # Unknown destination files: preserved, never deleted. Managed-pattern
     # files in dest that are no longer in the source are also preserved
@@ -204,8 +255,10 @@ def main():
         for f in failures:
             print("  - " + f)
         sys.exit(1)
-    print("SYNC OK: %d file(s) in %s hash-verified against %s (nothing deleted)"
-          % (len(plan), dest_root, source_root))
+    print(
+        "SYNC OK: %d file(s) in %s hash-verified against %s (nothing deleted)"
+        % (len(plan), dest_root, source_root)
+    )
 
 
 if __name__ == "__main__":

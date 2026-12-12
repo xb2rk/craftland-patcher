@@ -1,10 +1,15 @@
 """Generate the COW equivalence test from the patched common~E chunk."""
 
 import pathlib, sys
+
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent
 NL = chr(10)
-chunk = (HERE.parent/"out-spec2"/"extracted"/"js"/"common~E.09b29c2c.js").read_text(encoding="utf-8")
+chunk = (
+    HERE.parent / "out-spec2" / "extracted" / "js" / "common~E.09b29c2c.js"
+).read_text(encoding="utf-8")
+
+
 def extract_fn(text, start_marker):
     """Extract a braced block starting at a marker (string-aware brace matching)."""
     s = text.find(start_marker)
@@ -17,28 +22,38 @@ def extract_fn(text, start_marker):
         ch = text[j]
         if instr:
             if ch == chr(92):
-                j += 2; continue
+                j += 2
+                continue
             if ch == instr:
                 instr = None
-            j += 1; continue
+            j += 1
+            continue
         if ch in ("'", chr(34), chr(96)):
-            instr = ch; j += 1; continue
+            instr = ch
+            j += 1
+            continue
         if ch == "{":
             depth += 1
         elif ch == "}":
             depth -= 1
             if depth == 0:
-                return text[s:j+1]
+                return text[s : j + 1]
         j += 1
     raise Exception("no end for " + start_marker)
+
+
 st = extract_fn(chunk, "function St(")
 mt = extract_fn(chunk, "function Mt(")
 at = extract_fn(chunk, "function At(")
 dt = extract_fn(chunk, "class Dt{")
-print("St len", len(st)); print(st[:300])
-print("Mt len", len(mt)); print(mt[:300])
-print("At len", len(at)); print(at[:400])
-print("Dt len", len(dt)); print(dt[:500])
+print("St len", len(st))
+print(st[:300])
+print("Mt len", len(mt))
+print(mt[:300])
+print("At len", len(at))
+print(at[:400])
+print("Dt len", len(dt))
+print(dt[:500])
 assert "__chunkArr" in dt
 assert "i.i.EntityDataChunk.decode" in dt
 head = """const i = { i: { EntityDataChunk: { decode: d => structuredClone(d), encode: o => ({ finish: () => o }) } } };
@@ -65,6 +80,6 @@ for (const [name, se0] of cases) {
 console.log(fail === 0 ? 'COW TEST PASS' : 'COW TEST FAIL x' + fail);
 process.exit(fail === 0 ? 0 : 1);"""
 test = NL.join([head, st, mt, at, dt, tail]) + NL
-outp = HERE.parent/"out-spec2"/"cow-test.mjs"
+outp = HERE.parent / "out-spec2" / "cow-test.mjs"
 outp.write_text(test, encoding="utf-8")
 print("wrote", outp)

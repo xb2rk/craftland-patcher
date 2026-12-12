@@ -29,6 +29,7 @@ Exit codes: 0 = log read ok and (no --project or suffix VERDICT is MATCH)
             2 = usage / IO error (log or project not found)
 Read-only: this script never writes to the project or the log folder.
 """
+
 import argparse
 import gzip
 import os
@@ -56,7 +57,9 @@ PATTERNS = [
     "Map not initialized",
 ]
 # Patterns whose first example line is shown (the first two are volumetric counters).
-EXAMPLE_PATTERNS = [p for p in PATTERNS if p not in ("Send UpdateResourceByData", "load cache")]
+EXAMPLE_PATTERNS = [
+    p for p in PATTERNS if p not in ("Send UpdateResourceByData", "load cache")
+]
 RISK_PATTERNS = ["Failed to read cache", "no prefab registered", "Map not initialized"]
 
 
@@ -127,7 +130,9 @@ def suffixes_from_compiled(project):
         if found:
             files_with_marker += 1
             counter.update(s.decode("ascii", "ignore") for s in found)
-    note = f"{folder} files_scanned(<6MB)={scanned} files_with_marker={files_with_marker}"
+    note = (
+        f"{folder} files_scanned(<6MB)={scanned} files_with_marker={files_with_marker}"
+    )
     if scanned == 0:
         note += " (empty: compile in progress or not compiled yet -> INCONCLUSIVE, re-check later)"
     return counter, scanned, files_with_marker, note
@@ -160,7 +165,7 @@ def protobuf_field2_payload(data):
             if pos + length > len(data):
                 raise ValueError("field 2 length exceeds file size")
             if field_no == 2:
-                return data[pos:pos + length]
+                return data[pos : pos + length]
             pos += length
         elif wire == 1:
             pos += 8
@@ -178,11 +183,15 @@ def suffixes_from_fe_file(path):
     if payload is None:
         raise ValueError("no protobuf field 2 found")
     if not payload.startswith(b"\x1f\x8b"):
-        raise ValueError(f"field 2 payload is not gzip (first bytes {payload[:4].hex()})")
+        raise ValueError(
+            f"field 2 payload is not gzip (first bytes {payload[:4].hex()})"
+        )
     raw = gzip.decompress(payload)
     counter = Counter(s.decode("ascii", "ignore") for s in SUFFIX_RE.findall(raw))
-    detail = (f"size={path.stat().st_size} mtime={local_iso(path.stat().st_mtime)} "
-              f"field2_gzip_bytes={len(payload)} gunzipped_bytes={len(raw)} marker_occurrences={sum(counter.values())}")
+    detail = (
+        f"size={path.stat().st_size} mtime={local_iso(path.stat().st_mtime)} "
+        f"field2_gzip_bytes={len(payload)} gunzipped_bytes={len(raw)} marker_occurrences={sum(counter.values())}"
+    )
     return counter, detail
 
 
@@ -198,7 +207,9 @@ def check_suffixes(project):
     """Print the suffix section; return (verdict, exit_code)."""
     print(f"SUFFIX CHECK project={project}")
     symbol_suffix, symbol_note = suffix_from_symbol(project)
-    print(f"  [1] EditorGenSymbol.json : suffix={symbol_suffix or '-'}  ({symbol_note})")
+    print(
+        f"  [1] EditorGenSymbol.json : suffix={symbol_suffix or '-'}  ({symbol_note})"
+    )
 
     comp_counter, _scanned, _with, comp_note = suffixes_from_compiled(project)
     comp_str = ", ".join(f"{s}x{n}" for s, n in sorted(comp_counter.items())) or "-"
@@ -209,7 +220,12 @@ def check_suffixes(project):
     for path in candidates:
         try:
             fe_results[path] = suffixes_from_fe_file(path)
-        except (OSError, ValueError, EOFError, zlib.error) as exc:  # gzip/zlib failures on a half-written file
+        except (
+            OSError,
+            ValueError,
+            EOFError,
+            zlib.error,
+        ) as exc:  # gzip/zlib failures on a half-written file
             fe_results[path] = f"ERROR: {exc}"
     primary = None
     debug_path = project / "Temp" / "Debug" / "FEUserLevelData.bytes"
@@ -221,13 +237,22 @@ def check_suffixes(project):
             primary = max(usable, key=lambda p: p.stat().st_mtime)
     if primary is not None:
         counter, detail = fe_results[primary]
-        fe_str = ", ".join(f"{s}x{n}" for s, n in sorted(counter.items())) or "- (marker not found)"
-        print(f"  [3] FEUserLevelData primary: suffixes={{{fe_str}}}  ({primary}; {detail})")
+        fe_str = (
+            ", ".join(f"{s}x{n}" for s, n in sorted(counter.items()))
+            or "- (marker not found)"
+        )
+        print(
+            f"  [3] FEUserLevelData primary: suffixes={{{fe_str}}}  ({primary}; {detail})"
+        )
     else:
-        print("  [3] FEUserLevelData primary: -  (no readable FEUserLevelData.bytes under Temp\\<Variant>\\)")
+        print(
+            "  [3] FEUserLevelData primary: -  (no readable FEUserLevelData.bytes under Temp\\<Variant>\\)"
+        )
 
     if len(candidates) > 1:
-        print("      FE variants (info only; packaging snapshots may legitimately be stale):")
+        print(
+            "      FE variants (info only; packaging snapshots may legitimately be stale):"
+        )
         for path in candidates:
             result = fe_results[path]
             if isinstance(result, tuple):
@@ -241,31 +266,50 @@ def check_suffixes(project):
     sources = {
         "EditorGenSymbol.json": {symbol_suffix} if symbol_suffix else set(),
         "compiled": set(comp_counter),
-        "FEUserLevelData(Debug/primary)": set(fe_results[primary][0]) if primary is not None else set(),
+        "FEUserLevelData(Debug/primary)": set(fe_results[primary][0])
+        if primary is not None
+        else set(),
     }
     missing = [name for name, vals in sources.items() if not vals]
     if missing:
         verdict = "INCONCLUSIVE"
-        print(f"  VERDICT: {verdict} (missing source(s): {', '.join(missing)}; "
-              "do not Run on this evidence - wait for compile to finish / close the editor and re-check)")
+        print(
+            f"  VERDICT: {verdict} (missing source(s): {', '.join(missing)}; "
+            "do not Run on this evidence - wait for compile to finish / close the editor and re-check)"
+        )
         return verdict, 1
     distinct = set().union(*sources.values())
     if len(distinct) == 1 and all(len(vals) == 1 for vals in sources.values()):
         verdict = "MATCH"
-        print(f"  VERDICT: {verdict} (all three sources agree on suffix '{distinct.pop()}')")
+        print(
+            f"  VERDICT: {verdict} (all three sources agree on suffix '{distinct.pop()}')"
+        )
         return verdict, 0
     verdict = "MISMATCH"
-    detail = "; ".join(f"{name}={{{', '.join(sorted(vals))}}}" for name, vals in sources.items())
-    print(f"  VERDICT: {verdict} ({detail}) - DO NOT Run; regenerate compile+export in one generation, then re-check")
+    detail = "; ".join(
+        f"{name}={{{', '.join(sorted(vals))}}}" for name, vals in sources.items()
+    )
+    print(
+        f"  VERDICT: {verdict} ({detail}) - DO NOT Run; regenerate compile+export in one generation, then re-check"
+    )
     return verdict, 1
 
 
 def main(argv=None):
     """Analyse the newest FE log (or --log) and print marker counts plus the suffix verdict."""
     ap = argparse.ArgumentParser(
-        description="Count FE log patterns and check the EDITOR_GEN_RESOURCE_REGISTERATION_ID suffix (read-only).")
-    ap.add_argument("--log", metavar="PATH", help="FE log file to analyse (default: latest *.log in %%APPDATA%%\\FE\\logs)")
-    ap.add_argument("--project", metavar="PATH", help="Project root for the suffix check (Temp\\UGCLanguage\\..., Temp\\Debug\\...)")
+        description="Count FE log patterns and check the EDITOR_GEN_RESOURCE_REGISTERATION_ID suffix (read-only)."
+    )
+    ap.add_argument(
+        "--log",
+        metavar="PATH",
+        help="FE log file to analyse (default: latest *.log in %%APPDATA%%\\FE\\logs)",
+    )
+    ap.add_argument(
+        "--project",
+        metavar="PATH",
+        help="Project root for the suffix check (Temp\\UGCLanguage\\..., Temp\\Debug\\...)",
+    )
     args = ap.parse_args(argv)
 
     project = None
@@ -278,7 +322,10 @@ def main(argv=None):
 
     log_path = Path(args.log).expanduser() if args.log else latest_fe_log()
     if log_path is None or not log_path.is_file():
-        print(f"ERROR: FE log not found: {log_path or '(no *.log under %APPDATA%\\FE\\logs)'}", file=sys.stderr)
+        print(
+            f"ERROR: FE log not found: {log_path or '(no *.log under %APPDATA%\\FE\\logs)'}",
+            file=sys.stderr,
+        )
         return 2
     try:
         raw = log_path.read_bytes()
@@ -300,11 +347,19 @@ def main(argv=None):
     if "fail" in tier3_example.lower():
         risk.append(f"[tier3] failure example (see above)")
     if risk:
-        print("RISK FLAGS present: " + ", ".join(risk) + "  (check example timestamps are inside the Run window before judging the round)")
+        print(
+            "RISK FLAGS present: "
+            + ", ".join(risk)
+            + "  (check example timestamps are inside the Run window before judging the round)"
+        )
     else:
-        print("RISK FLAGS: none (Failed to read cache / no prefab registered / Map not initialized all 0, no [tier3] failure example)")
+        print(
+            "RISK FLAGS: none (Failed to read cache / no prefab registered / Map not initialized all 0, no [tier3] failure example)"
+        )
     if counts["[tier3]"] > 0 and not ("fail" in tier3_example.lower()):
-        print("NOTE: [tier3] lines present - inspect the example above; failures are a FAIL for the tier3 round.")
+        print(
+            "NOTE: [tier3] lines present - inspect the example above; failures are a FAIL for the tier3 round."
+        )
 
     if project is None:
         print("SUFFIX CHECK: SKIPPED (pass --project <path> to enable)")

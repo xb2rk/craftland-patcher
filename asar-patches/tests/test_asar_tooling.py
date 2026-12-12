@@ -7,6 +7,7 @@ tools/validate_specs.py (spec validation, incl. duplicate ids).
 Run:  python tests/test_asar_tooling.py -v
   or: python -m unittest discover -s tests -p "test_*.py" -v
 """
+
 import hashlib
 import json
 import os
@@ -23,7 +24,16 @@ TOOLS_DIR = REPO / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from lib.asar_io import BLOCK, apply_text_replacements, build_asar, extract_blobs, integrity, leaf_order, parse_asar, verify_unchanged
+from lib.asar_io import (
+    BLOCK,
+    apply_text_replacements,
+    build_asar,
+    extract_blobs,
+    integrity,
+    leaf_order,
+    parse_asar,
+    verify_unchanged,
+)
 import validate_specs
 
 
@@ -37,11 +47,13 @@ def make_fake_asar():
     a = b"alpha ANCHOR omega\n" + b"padding-line\n" * 200
     b = b"function x(){return 'ANCHOR';}\n" * 80
     c = bytes(range(256)) * 12
-    header = {"files": {
-        "a.txt": {"size": len(a), "offset": "0"},
-        "js": {"files": {"b.js": {"size": len(b), "offset": str(len(a))}}},
-        "c.bin": {"size": len(c), "offset": str(len(a) + len(b))},
-    }}
+    header = {
+        "files": {
+            "a.txt": {"size": len(a), "offset": "0"},
+            "js": {"files": {"b.js": {"size": len(b), "offset": str(len(a))}}},
+            "c.bin": {"size": len(c), "offset": str(len(a) + len(b))},
+        }
+    }
     js = json.dumps(header, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     aligned = _align4(len(js))
     pickle = struct.pack("<IIII", 4, 8 + aligned, aligned + 4, len(js))
@@ -76,7 +88,13 @@ class AsarIoTests(unittest.TestCase):
         """A replacement with the correct anchor applies exactly once."""
         new_a = apply_text_replacements(
             self.blobs["a.txt"],
-            [{"find": "alpha ANCHOR omega", "replace": "alpha PATCHED omega", "count": 1}],
+            [
+                {
+                    "find": "alpha ANCHOR omega",
+                    "replace": "alpha PATCHED omega",
+                    "count": 1,
+                }
+            ],
         )
         self.assertIn(b"alpha PATCHED omega", new_a)
         self.assertNotIn(b"alpha ANCHOR omega", new_a)
@@ -91,11 +109,23 @@ class AsarIoTests(unittest.TestCase):
         """A replacement whose anchor count differs is rejected."""
         cases = [
             # ANCHOR occurs 80x in b.js, spec says 1
-            (self.blobs["js/b.js"], [{"find": "ANCHOR", "replace": "X", "count": 1}], "expected 1 occurrence(s), got 80"),
+            (
+                self.blobs["js/b.js"],
+                [{"find": "ANCHOR", "replace": "X", "count": 1}],
+                "expected 1 occurrence(s), got 80",
+            ),
             # find absent although count says 1
-            (self.blobs["a.txt"], [{"find": "no-such-anchor", "replace": "X", "count": 1}], "expected 1 occurrence(s), got 0"),
+            (
+                self.blobs["a.txt"],
+                [{"find": "no-such-anchor", "replace": "X", "count": 1}],
+                "expected 1 occurrence(s), got 0",
+            ),
             # empty find
-            (self.blobs["a.txt"], [{"find": "", "replace": "X", "count": 1}], "empty 'find'"),
+            (
+                self.blobs["a.txt"],
+                [{"find": "", "replace": "X", "count": 1}],
+                "empty 'find'",
+            ),
         ]
         for data, repls, needle in cases:
             with self.subTest(needle=needle):
@@ -107,7 +137,13 @@ class AsarIoTests(unittest.TestCase):
         """Integrity blocks are written for replaced files only."""
         new_a = apply_text_replacements(
             self.blobs["a.txt"],
-            [{"find": "alpha ANCHOR omega", "replace": "alpha PATCHED omega", "count": 1}],
+            [
+                {
+                    "find": "alpha ANCHOR omega",
+                    "replace": "alpha PATCHED omega",
+                    "count": 1,
+                }
+            ],
         )
         out = build_asar(self.header, self.order, self.parsed_blobs, {"a.txt": new_a})
         _h2, leaves2 = parse_asar(out)
@@ -136,7 +172,12 @@ def _valid_spec(sid="demo-spec"):
         "id": sid,
         "title": "Demo spec",
         "risk": "low",
-        "files": [{"path": "a.txt", "replacements": [{"find": "foo", "replace": "bar", "count": 1}]}],
+        "files": [
+            {
+                "path": "a.txt",
+                "replacements": [{"find": "foo", "replace": "bar", "count": 1}],
+            }
+        ],
     }
 
 
@@ -167,8 +208,14 @@ class ValidateSpecsTests(unittest.TestCase):
         """Identical find strings in different files remain valid."""
         spec = _valid_spec()
         spec["files"] = [
-            {"path": "a.txt", "replacements": [{"find": "foo", "replace": "bar", "count": 1}]},
-            {"path": "b.txt", "replacements": [{"find": "foo", "replace": "bar", "count": 1}]},
+            {
+                "path": "a.txt",
+                "replacements": [{"find": "foo", "replace": "bar", "count": 1}],
+            },
+            {
+                "path": "b.txt",
+                "replacements": [{"find": "foo", "replace": "bar", "count": 1}],
+            },
         ]
         with tempfile.TemporaryDirectory() as tmp:
             _write_spec(tmp, "demo.spec.json", spec)
@@ -177,10 +224,52 @@ class ValidateSpecsTests(unittest.TestCase):
     def test_empty_find_duplicate_find_and_bad_count_rejected(self):
         """Empty find, duplicate find in one file, and count<1 are rejected."""
         bad_specs = {
-            "empty find": {"id": "s1", "title": "t", "risk": "low", "files": [{"path": "a.txt", "replacements": [{"find": "", "replace": "x", "count": 1}]}]},
-            "duplicate find": {"id": "s2", "title": "t", "risk": "low", "files": [{"path": "a.txt", "replacements": [{"find": "foo", "replace": "x", "count": 1}, {"find": "foo", "replace": "y", "count": 1}]}]},
-            "count zero": {"id": "s3", "title": "t", "risk": "low", "files": [{"path": "a.txt", "replacements": [{"find": "foo", "replace": "x", "count": 0}]}]},
-            "missing title": {"id": "s4", "risk": "low", "files": [{"path": "a.txt", "replacements": [{"find": "foo", "replace": "x", "count": 1}]}]},
+            "empty find": {
+                "id": "s1",
+                "title": "t",
+                "risk": "low",
+                "files": [
+                    {
+                        "path": "a.txt",
+                        "replacements": [{"find": "", "replace": "x", "count": 1}],
+                    }
+                ],
+            },
+            "duplicate find": {
+                "id": "s2",
+                "title": "t",
+                "risk": "low",
+                "files": [
+                    {
+                        "path": "a.txt",
+                        "replacements": [
+                            {"find": "foo", "replace": "x", "count": 1},
+                            {"find": "foo", "replace": "y", "count": 1},
+                        ],
+                    }
+                ],
+            },
+            "count zero": {
+                "id": "s3",
+                "title": "t",
+                "risk": "low",
+                "files": [
+                    {
+                        "path": "a.txt",
+                        "replacements": [{"find": "foo", "replace": "x", "count": 0}],
+                    }
+                ],
+            },
+            "missing title": {
+                "id": "s4",
+                "risk": "low",
+                "files": [
+                    {
+                        "path": "a.txt",
+                        "replacements": [{"find": "foo", "replace": "x", "count": 1}],
+                    }
+                ],
+            },
         }
         for name, spec in bad_specs.items():
             with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
@@ -194,11 +283,23 @@ class ValidateSpecsTests(unittest.TestCase):
         script = str(TOOLS_DIR / "validate_specs.py")
         with tempfile.TemporaryDirectory() as tmp:
             _write_spec(tmp, "ok.spec.json", _valid_spec("ok-id"))
-            good = subprocess.run([sys.executable, script, "--specs-dir", tmp], capture_output=True, text=True, encoding="utf-8", env=env)
+            good = subprocess.run(
+                [sys.executable, script, "--specs-dir", tmp],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+            )
             self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
             self.assertIn("OK", good.stdout)
             _write_spec(tmp, "dup.spec.json", _valid_spec("ok-id"))
-            bad = subprocess.run([sys.executable, script, "--specs-dir", tmp], capture_output=True, text=True, encoding="utf-8", env=env)
+            bad = subprocess.run(
+                [sys.executable, script, "--specs-dir", tmp],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+            )
             self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
             self.assertIn("duplicate", bad.stdout)
 

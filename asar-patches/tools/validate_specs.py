@@ -15,6 +15,7 @@ Exits 0 when all specs are valid, 1 with the list of errors otherwise.
 Importable check: validate_specs_dir(specs_dir) -> list of error strings
 (empty list means valid).
 """
+
 import argparse
 import json
 import pathlib
@@ -78,16 +79,22 @@ def validate_specs_dir(specs_dir):
             has_repl = "replacements" in entry
             has_file = "replace_file" in entry
             if has_repl == has_file:
-                errors.append(f"{label}: {fpath}: give exactly one of 'replacements' / 'replace_file'")
+                errors.append(
+                    f"{label}: {fpath}: give exactly one of 'replacements' / 'replace_file'"
+                )
                 continue
             if has_file:
                 rf = entry["replace_file"]
                 if not isinstance(rf, dict) or not _non_empty_str(rf.get("source")):
-                    errors.append(f"{label}: {fpath}: 'replace_file' must be an object with a 'source'")
+                    errors.append(
+                        f"{label}: {fpath}: 'replace_file' must be an object with a 'source'"
+                    )
                 continue
             repls = entry["replacements"]
             if not isinstance(repls, list) or not repls:
-                errors.append(f"{label}: {fpath}: 'replacements' must be a non-empty list")
+                errors.append(
+                    f"{label}: {fpath}: 'replacements' must be a non-empty list"
+                )
                 continue
             seen_finds = finds_by_path.setdefault(fpath, {})
             for idx, r in enumerate(repls):
@@ -99,7 +106,9 @@ def validate_specs_dir(specs_dir):
                 if not isinstance(find, str) or find == "":
                     errors.append(f"{where}: missing or empty 'find'")
                 elif find in seen_finds:
-                    errors.append(f"{label}: {fpath}: duplicate 'find' at replacements[{idx}] (first at replacements[{seen_finds[find]}]): {find[:90]!r}")
+                    errors.append(
+                        f"{label}: {fpath}: duplicate 'find' at replacements[{idx}] (first at replacements[{seen_finds[find]}]): {find[:90]!r}"
+                    )
                 else:
                     seen_finds[find] = idx
                 if "replace" not in r or not isinstance(r.get("replace"), str):
@@ -109,14 +118,20 @@ def validate_specs_dir(specs_dir):
                 else:
                     c = r["count"]
                     if isinstance(c, bool) or not isinstance(c, int) or c < 1:
-                        errors.append(f"{where}: 'count' must be an integer >= 1, got {c!r}")
+                        errors.append(
+                            f"{where}: 'count' must be an integer >= 1, got {c!r}"
+                        )
     return errors
 
 
 def main():
     """CLI entry: validate specs and report errors."""
     ap = argparse.ArgumentParser(description="Validate active specs/*.json patch specs")
-    ap.add_argument("--specs-dir", default=str(REPO / "specs"), help="directory holding *.spec.json files (default: specs/)")
+    ap.add_argument(
+        "--specs-dir",
+        default=str(REPO / "specs"),
+        help="directory holding *.spec.json files (default: specs/)",
+    )
     args = ap.parse_args()
     errors = validate_specs_dir(args.specs_dir)
     if errors:

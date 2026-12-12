@@ -17,6 +17,7 @@ resources/app.asar.stock-d3105967 in the Craftland Studio install.
 Usage: python tools/verify_anchors.py [--stock <asar>] [--spec <json>]
 Exit 0 = all required anchors OK; exit 1 = a required anchor failed.
 """
+
 import argparse
 import hashlib
 import json
@@ -39,7 +40,9 @@ def _default_stock():
     if env:
         return pathlib.Path(env)
     studio = os.environ.get("CRAFTLAND_STUDIO_DIR") or str(
-        pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio"
+        pathlib.Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs"
+        / "Craftland Studio"
     )
     res = pathlib.Path(studio) / "resources"
     for name in ("app.asar.stock-d3105967", "app.asar"):
@@ -60,7 +63,10 @@ INFO_CATALOG = [
     ("R1-game (unused in proto)", "(()=>{var e={363:(e,t,i)=>{"),
     ("R1-index (unused in proto)", "(()=>{var e={196:(e,t,a)=>{"),
     ("R-tail-editor", "//# sourceMappingURL=editorview.fb057455.js.map"),
-    ("warn-off original find", 'console.warn("Send UpdateResourceByData to Unity",e.name,e.uuid,e.type,e.data?.substring(0,64))'),
+    (
+        "warn-off original find",
+        'console.warn("Send UpdateResourceByData to Unity",e.name,e.uuid,e.type,e.data?.substring(0,64))',
+    ),
 ]
 
 
@@ -71,7 +77,7 @@ def parse_leaves(data):
     _a, _b, _c, flen = struct.unpack_from("<IIII", data, 0)
     if 16 + flen > len(data):
         raise ValueError("truncated asar header")
-    header = json.loads(data[16:16 + flen].decode("utf-8"))
+    header = json.loads(data[16 : 16 + flen].decode("utf-8"))
     leaves = {}
 
     def walk(node, prefix):
@@ -90,31 +96,49 @@ def leaf_bytes(data, leaves):
     _a, _b, _c, flen = struct.unpack_from("<IIII", data, 0)
     base = 16 + ((flen + 3) // 4) * 4
     return {
-        p: data[base + int(v["offset"]): base + int(v["offset"]) + int(v["size"])]
+        p: data[base + int(v["offset"]) : base + int(v["offset"]) + int(v["size"])]
         for p, v in leaves.items()
     }
 
 
 def main():
     here = pathlib.Path(__file__).resolve().parent
-    ap = argparse.ArgumentParser(description="Verify loader.spec.json anchors against stock asar")
-    ap.add_argument("--stock", default=str(DEFAULT_STOCK), help="stock app.asar to extract from")
-    ap.add_argument("--spec", default=str(here.parent / "specs" / "loader.spec.json"), help="loader spec JSON")
+    ap = argparse.ArgumentParser(
+        description="Verify loader.spec.json anchors against stock asar"
+    )
+    ap.add_argument(
+        "--stock", default=str(DEFAULT_STOCK), help="stock app.asar to extract from"
+    )
+    ap.add_argument(
+        "--spec",
+        default=str(here.parent / "specs" / "loader.spec.json"),
+        help="loader spec JSON",
+    )
     args = ap.parse_args()
     stock = pathlib.Path(args.stock)
     spec_path = pathlib.Path(args.spec)
     if not stock.exists():
         sys.exit("ERROR: stock asar not found: " + str(stock))
     if not spec_path.exists():
-        sys.exit("ERROR: spec not found: " + str(spec_path) + " (run tools/generate_loader_spec.py first)")
+        sys.exit(
+            "ERROR: spec not found: "
+            + str(spec_path)
+            + " (run tools/generate_loader_spec.py first)"
+        )
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     data = stock.read_bytes()
     leaves = parse_leaves(data)
     blobs = leaf_bytes(data, leaves)
     js_leaves = [p for p in leaves if p.endswith(".js") and "node_modules/" not in p]
     print("stock: " + str(stock))
-    print("stock size: %d bytes  sha256: %s" % (len(data), hashlib.sha256(data).hexdigest()))
-    print("leaves: %d total, %d window .js (excl. node_modules)" % (len(leaves), len(js_leaves)))
+    print(
+        "stock size: %d bytes  sha256: %s"
+        % (len(data), hashlib.sha256(data).hexdigest())
+    )
+    print(
+        "leaves: %d total, %d window .js (excl. node_modules)"
+        % (len(leaves), len(js_leaves))
+    )
     print("spec: %s (id=%s)" % (spec_path, spec.get("id")))
     print("")
 
@@ -129,26 +153,35 @@ def main():
             find_b = repl["find"].encode("utf-8")
             expected = int(repl.get("count", 1))
             target_count = blobs[path].count(find_b)
-            hits = [(p, blobs[p].count(find_b)) for p in js_leaves if blobs[p].count(find_b)]
+            hits = [
+                (p, blobs[p].count(find_b)) for p in js_leaves if blobs[p].count(find_b)
+            ]
             global_count = sum(c for _p, c in hits)
-            ok = (target_count == expected and global_count == expected)
+            ok = target_count == expected and global_count == expected
             status = "OK  " if ok else "FAIL"
             if not ok:
                 failures += 1
-            print("%s %s  target_count=%d expected=%d global_js_count=%d hits=%s" % (
-                status, path, target_count, expected, global_count, hits))
+            print(
+                "%s %s  target_count=%d expected=%d global_js_count=%d hits=%s"
+                % (status, path, target_count, expected, global_count, hits)
+            )
             print("     find: %r" % repl["find"][:110])
     print("")
     print("INFO catalog (design-doc anchors not in prototype spec; non-fatal):")
     for label, anchor in INFO_CATALOG:
         ab = anchor.encode("utf-8")
         hits = [(p, blobs[p].count(ab)) for p in js_leaves if blobs[p].count(ab)]
-        print("  INFO %-28s global_js_count=%d hits=%s" % (label, sum(c for _p, c in hits), hits))
+        print(
+            "  INFO %-28s global_js_count=%d hits=%s"
+            % (label, sum(c for _p, c in hits), hits)
+        )
     print("")
     if failures:
         print("ANCHOR VERIFY FAILED: %d required anchor(s) failed" % failures)
         sys.exit(1)
-    print("ANCHOR VERIFY OK: every loader find occurs exactly once in its target chunk and globally in window JS")
+    print(
+        "ANCHOR VERIFY OK: every loader find occurs exactly once in its target chunk and globally in window JS"
+    )
 
 
 if __name__ == "__main__":

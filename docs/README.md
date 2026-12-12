@@ -15,6 +15,7 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 | [UPDATE-COMPILER.md](UPDATE-COMPILER.md) | Playbook khi compiler thật đổi bản (schema, cổng ngữ nghĩa) |
 | [V2-LIVE-TRIAL.md](V2-LIVE-TRIAL.md) | Cổng live-trial bắt buộc trước khi tag `v2.0.0` (parity soak + loader trial) |
 | [REA-2026-12-12.md](REA-2026-12-12.md) | Kết quả REA compiler (ID allocation, hệ quả cho M2) + phân tích thời gian build từ FE log |
+| [TESTING.md](TESTING.md) | Bản đồ kiểm thử toàn repo, cách chạy không cần editor, quy ước định dạng code |
 | [decisions/](decisions/) | ADR-001…005: prev-space, stub-serve mặc định, registration gate, từ chối cache-server, spec-driven asar patches |
 
 ## Theo module

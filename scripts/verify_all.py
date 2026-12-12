@@ -12,11 +12,13 @@ Usage: python scripts/verify_all.py [--skip-asar] [--legacy]
 (archive/v1-wrapper/); v1 is frozen at tag v1.0.22 and is not part of
 the default gate.
 """
+
 import argparse
 import hashlib
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -46,7 +48,9 @@ def manifest_asar_artifact(man):
     arts = man.get("artifacts", {})
     if "app_asar_candidate" in arts:
         return "app_asar_candidate", arts["app_asar_candidate"].get("sha256")
-    keys = sorted(k for k in arts if k.startswith("app_asar_") and k != "app_asar_loader")
+    keys = sorted(
+        k for k in arts if k.startswith("app_asar_") and k != "app_asar_loader"
+    )
     if not keys:
         return None, None
     key = keys[-1]
@@ -58,7 +62,10 @@ def stock_asar():
     if env and pathlib.Path(env).exists():
         return pathlib.Path(env)
     studio = os.environ.get("CRAFTLAND_STUDIO_DIR") or str(
-        pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio")
+        pathlib.Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs"
+        / "Craftland Studio"
+    )
     res = pathlib.Path(studio) / "resources"
     for name in ("app.asar.stock-d3105967", "app.asar"):
         if (res / name).exists():
@@ -68,39 +75,94 @@ def stock_asar():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--skip-asar", action="store_true",
-                    help="skip stock-dependent asar builds (loader node tests still run)")
-    ap.add_argument("--legacy", action="store_true",
-                    help="also test the archived v1 wrapper")
+    ap.add_argument(
+        "--skip-asar",
+        action="store_true",
+        help="skip stock-dependent asar builds (loader node tests still run)",
+    )
+    ap.add_argument(
+        "--legacy", action="store_true", help="also test the archived v1 wrapper"
+    )
     args = ap.parse_args()
 
     wdir = ROOT / "wrapper"
     step("go vet (wrapper)", ["go", "vet", "./..."], wdir)
     step("go test (wrapper)", ["go", "test", "./..."], wdir)
-    step("fake-compiler scenarios", [sys.executable, "fake-compiler/run_scenarios.py"], ROOT)
-    step("validate specs", [sys.executable, "tools/validate_specs.py"], ROOT / "asar-patches")
-    step("loader tests (node)", ["node", "tools/test_loader_proto.js"], ROOT / "asar-loader")
-    step("loader dedupe harness (node)", ["node", "tools/test_compile_dedupe.js"], ROOT / "asar-loader")
+    step(
+        "fake-compiler scenarios",
+        [sys.executable, "fake-compiler/run_scenarios.py"],
+        ROOT,
+    )
+    step(
+        "validate specs",
+        [sys.executable, "tools/validate_specs.py"],
+        ROOT / "asar-patches",
+    )
+    if shutil.which("ruff"):
+        step("python format (ruff)", ["ruff", "format", "--check", "."], ROOT)
+    else:
+        print("SKIP python format (ruff not installed; pip install ruff)")
+    step(
+        "loader tests (node)",
+        ["node", "tools/test_loader_proto.js"],
+        ROOT / "asar-loader",
+    )
+    step(
+        "loader dedupe harness (node)",
+        ["node", "tools/test_compile_dedupe.js"],
+        ROOT / "asar-loader",
+    )
     if args.legacy:
-        step("go vet (v1 legacy)", ["go", "vet", "./..."], ROOT / "archive" / "v1-wrapper")
-        step("go test (v1 legacy)", ["go", "test", "./..."], ROOT / "archive" / "v1-wrapper")
+        step(
+            "go vet (v1 legacy)",
+            ["go", "vet", "./..."],
+            ROOT / "archive" / "v1-wrapper",
+        )
+        step(
+            "go test (v1 legacy)",
+            ["go", "test", "./..."],
+            ROOT / "archive" / "v1-wrapper",
+        )
 
     if not args.skip_asar:
         stock = stock_asar()
         if stock is None:
             SKIPPED.append("asar builds (no stock app.asar found)")
-            print("SKIP asar builds: no stock app.asar found "
-                  "(set CRAFTLAND_STOCK_ASAR or CRAFTLAND_STUDIO_DIR)")
+            print(
+                "SKIP asar builds: no stock app.asar found "
+                "(set CRAFTLAND_STOCK_ASAR or CRAFTLAND_STUDIO_DIR)"
+            )
         else:
             ldir = ROOT / "asar-loader"
-            if step("build loader candidate",
-                    [sys.executable, "tools/build_loader_proto.py", "--base", stock,
-                     "--out", "out/app.loader-dedupe.asar"], ldir):
-                step("verify loader candidate",
-                     [sys.executable, "tools/verify_candidate.py", "--stock", stock,
-                      "--candidate", "out/app.loader-dedupe.asar"], ldir)
-            step("loader anchors", [sys.executable, "tools/verify_anchors.py",
-                                    "--stock", stock], ldir)
+            if step(
+                "build loader candidate",
+                [
+                    sys.executable,
+                    "tools/build_loader_proto.py",
+                    "--base",
+                    stock,
+                    "--out",
+                    "out/app.loader-dedupe.asar",
+                ],
+                ldir,
+            ):
+                step(
+                    "verify loader candidate",
+                    [
+                        sys.executable,
+                        "tools/verify_candidate.py",
+                        "--stock",
+                        stock,
+                        "--candidate",
+                        "out/app.loader-dedupe.asar",
+                    ],
+                    ldir,
+                )
+            step(
+                "loader anchors",
+                [sys.executable, "tools/verify_anchors.py", "--stock", stock],
+                ldir,
+            )
 
             ver = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
             man_path = ROOT / "releases" / f"v{ver}.json"
@@ -108,7 +170,8 @@ def main():
             akey = None
             if man_path.exists():
                 akey, expected = manifest_asar_artifact(
-                    json.loads(man_path.read_text(encoding="utf-8")))
+                    json.loads(man_path.read_text(encoding="utf-8"))
+                )
             adir = ROOT / "asar-patches"
             # Build the same COMBINED candidate build_all.py ships
             # (static specs + loader spec) so the manifest hash compare
@@ -117,19 +180,33 @@ def main():
             import build_all as _ba  # noqa: E402
 
             staging = _ba.stage_combined_specs()
-            ok = step("build asar (verify)", [sys.executable, "tools/build_asar.py",
-                                              "--base", stock,
-                                              "--specs-dir", staging,
-                                              "--exclude", "cache-server-v2",
-                                              "--out", "out-spec2/app.verify.asar"], adir)
+            ok = step(
+                "build asar (verify)",
+                [
+                    sys.executable,
+                    "tools/build_asar.py",
+                    "--base",
+                    stock,
+                    "--specs-dir",
+                    staging,
+                    "--exclude",
+                    "cache-server-v2",
+                    "--out",
+                    "out-spec2/app.verify.asar",
+                ],
+                adir,
+            )
             if ok and expected:
                 got = hashlib.sha256(
-                    (adir / "out-spec2" / "app.verify.asar").read_bytes()).hexdigest()
+                    (adir / "out-spec2" / "app.verify.asar").read_bytes()
+                ).hexdigest()
                 if got == expected:
                     print(f"PASS asar hash matches release manifest ({akey})")
                 else:
-                    print(f"DRIFT asar hash {got} != manifest {expected} ({akey})"
-                          " - specs evolved since release; informational, not a failure")
+                    print(
+                        f"DRIFT asar hash {got} != manifest {expected} ({akey})"
+                        " - specs evolved since release; informational, not a failure"
+                    )
             gen = adir / "tests" / "gen_cow_test.py"
             if gen.exists():
                 step("gen cow test", [sys.executable, gen], adir)

@@ -17,6 +17,7 @@ Plus small helpers used by tools/build_asar.py and the tests:
   data_base(data), leaf_order(leaves), extract_blobs(data, leaves),
   apply_text_replacements(data, replacements), verify_unchanged(data, ...).
 """
+
 import copy
 import hashlib
 import json
@@ -39,8 +40,16 @@ BLOCK = 4194304
 
 def integrity(data):
     """Build the ASAR integrity block (SHA-256 over 4MiB blocks) for a payload."""
-    return {"algorithm": "SHA256", "hash": hashlib.sha256(data).hexdigest(), "blockSize": BLOCK,
-            "blocks": [hashlib.sha256(data[i:i+BLOCK]).hexdigest() for i in range(0, len(data), BLOCK)] or [hashlib.sha256(b"").hexdigest()]}
+    return {
+        "algorithm": "SHA256",
+        "hash": hashlib.sha256(data).hexdigest(),
+        "blockSize": BLOCK,
+        "blocks": [
+            hashlib.sha256(data[i : i + BLOCK]).hexdigest()
+            for i in range(0, len(data), BLOCK)
+        ]
+        or [hashlib.sha256(b"").hexdigest()],
+    }
 
 
 def _align4(n):
@@ -79,8 +88,10 @@ def parse_asar(data):
         raise ValueError(f"asar too small: {len(data)} byte(s), need at least 16")
     _fa, _fb, _fc, flen = struct.unpack_from("<IIII", data, 0)
     if 16 + flen > len(data):
-        raise ValueError(f"truncated asar header: header JSON ends at {16 + flen}, file is {len(data)} bytes")
-    header = json.loads(data[16:16+flen].decode("utf-8"))
+        raise ValueError(
+            f"truncated asar header: header JSON ends at {16 + flen}, file is {len(data)} bytes"
+        )
+    header = json.loads(data[16 : 16 + flen].decode("utf-8"))
     if not isinstance(header, dict):
         raise ValueError("asar header must be a JSON object")
     leaves = {}
@@ -89,7 +100,9 @@ def parse_asar(data):
         raise ValueError("unexpected leaf w/o offset/size")
     order = sorted(leaves.items(), key=lambda pv: int(pv[1]["offset"]))
     for i in range(len(order) - 1):
-        if int(order[i][1]["offset"]) + int(order[i][1]["size"]) != int(order[i+1][1]["offset"]):
+        if int(order[i][1]["offset"]) + int(order[i][1]["size"]) != int(
+            order[i + 1][1]["offset"]
+        ):
             raise ValueError("non-contiguous layout at " + order[i][0])
     return header, leaves
 
@@ -105,7 +118,7 @@ def extract_blobs(data, leaves):
     blobs = {}
     for p, v in leaves.items():
         s = base0 + int(v["offset"])
-        blobs[p] = data[s:s+int(v["size"])]
+        blobs[p] = data[s : s + int(v["size"])]
     return blobs
 
 
@@ -154,7 +167,9 @@ def apply_text_replacements(data, replacements):
             raise ValueError("empty 'find'")
         c = txt.count(find)
         if c != expected:
-            raise ValueError(f"expected {expected} occurrence(s), got {c} for: {find[:90]!r}")
+            raise ValueError(
+                f"expected {expected} occurrence(s), got {c} for: {find[:90]!r}"
+            )
         txt = txt.replace(find, replace, expected)
     return txt.encode("utf-8")
 

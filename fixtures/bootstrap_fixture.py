@@ -82,7 +82,9 @@ def build_plan(template, target):
                     stats["bytes"] += size
                     summary["files"] += 1
                     summary["bytes"] += size
-                    lines.append(f"COPY  {entry_rel} -> {target / entry_rel} ({size} bytes)")
+                    lines.append(
+                        f"COPY  {entry_rel} -> {target / entry_rel} ({size} bytes)"
+                    )
             for sub_dir, sub_rel in dirs_here:
                 lines.append(f"MKDIR {target / sub_rel}")
                 summary["dirs_created"] += 1
@@ -166,15 +168,25 @@ def main(argv=None):
         pass
     parser = argparse.ArgumentParser(
         description="Bootstrap a project fixture (Assets/ + Libraries/ + fcconfig.json) "
-                    "from a template project, with empty Temp/UGCLanguage structure."
+        "from a template project, with empty Temp/UGCLanguage structure."
     )
-    parser.add_argument("--template", required=True, help="Source project directory (read-only)")
-    parser.add_argument("--target", required=True, help="Target fixture directory to create/populate")
+    parser.add_argument(
+        "--template", required=True, help="Source project directory (read-only)"
+    )
+    parser.add_argument(
+        "--target", required=True, help="Target fixture directory to create/populate"
+    )
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true",
-                      help="Only print the plan, write nothing (this is the default)")
-    mode.add_argument("--execute", action="store_true",
-                      help="Actually copy files and create directories")
+    mode.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Only print the plan, write nothing (this is the default)",
+    )
+    mode.add_argument(
+        "--execute",
+        action="store_true",
+        help="Actually copy files and create directories",
+    )
     args = parser.parse_args(argv)
 
     template = Path(args.template)
@@ -191,9 +203,15 @@ def main(argv=None):
         target_resolved = target.resolve()
     except OSError:
         template_resolved, target_resolved = template, target
-    if target_resolved == template_resolved or template_resolved in target_resolved.parents \
-            or target_resolved in template_resolved.parents:
-        print("ERROR: --target must not be the template, inside it, or contain it", file=sys.stderr)
+    if (
+        target_resolved == template_resolved
+        or template_resolved in target_resolved.parents
+        or target_resolved in template_resolved.parents
+    ):
+        print(
+            "ERROR: --target must not be the template, inside it, or contain it",
+            file=sys.stderr,
+        )
         return 2
 
     lines, summary = build_plan(template, target)
@@ -203,15 +221,21 @@ def main(argv=None):
         return f"{n / 1048576:.2f} MiB"
 
     print("=== bootstrap_fixture plan ===")
-    print(f"mode     : {'EXECUTE' if execute else 'DRY-RUN (default, nothing will be written)'}")
+    print(
+        f"mode     : {'EXECUTE' if execute else 'DRY-RUN (default, nothing will be written)'}"
+    )
     print(f"template : {template}")
     print(f"target   : {target}")
     print("excluded names (any depth): " + ", ".join(sorted(EXCLUDED_NAMES)))
     print("--- per-source totals ---")
     for name, stats in summary["per_source"].items():
-        print(f"{name}: {stats['files']} files, {stats['bytes']} bytes ({mb(stats['bytes'])})")
-    print(f"TOTAL: {summary['files']} files, {summary['bytes']} bytes ({mb(summary['bytes'])}), "
-          f"{summary['dirs_created']} directories to create")
+        print(
+            f"{name}: {stats['files']} files, {stats['bytes']} bytes ({mb(stats['bytes'])})"
+        )
+    print(
+        f"TOTAL: {summary['files']} files, {summary['bytes']} bytes ({mb(summary['bytes'])}), "
+        f"{summary['dirs_created']} directories to create"
+    )
     if summary["skipped_dirs"]:
         print(f"skipped/pruned dirs ({len(summary['skipped_dirs'])}):")
         for skipped in summary["skipped_dirs"]:
@@ -229,7 +253,9 @@ def main(argv=None):
     copied = execute_plan(template, target, lines, summary)
     for rel in EMPTY_DIRS:
         print(f"MKDIR {target / rel} (empty)")
-    print(f"EXECUTE done: copied {copied} files, {summary['bytes']} bytes into {target}")
+    print(
+        f"EXECUTE done: copied {copied} files, {summary['bytes']} bytes into {target}"
+    )
     return 0
 
 

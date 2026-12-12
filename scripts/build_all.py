@@ -14,6 +14,7 @@ Studio location: $CRAFTLAND_STUDIO_DIR or %LOCALAPPDATA%\\Programs\\Craftland St
 Stock asar: $CRAFTLAND_STOCK_ASAR, else app.asar.stock-d3105967, else live app.asar
 (which must still hash to the pinned stock SHA to be accepted as base)
 """
+
 import argparse
 import hashlib
 import json
@@ -32,7 +33,11 @@ def studio_dir():
     env = os.environ.get("CRAFTLAND_STUDIO_DIR")
     if env:
         return pathlib.Path(env)
-    return pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Craftland Studio"
+    return (
+        pathlib.Path(os.environ.get("LOCALAPPDATA", ""))
+        / "Programs"
+        / "Craftland Studio"
+    )
 
 
 def sha256(p):
@@ -58,8 +63,10 @@ def find_stock_asar():
     for cand in cands:
         if cand.exists() and sha256(cand).startswith(STOCK_SHA_PREFIX):
             return cand
-    raise SystemExit("stock app.asar (sha d3105967...) not found; "
-                     "set CRAFTLAND_STOCK_ASAR or CRAFTLAND_STUDIO_DIR; see docs/UPDATE-STUDIO.md")
+    raise SystemExit(
+        "stock app.asar (sha d3105967...) not found; "
+        "set CRAFTLAND_STOCK_ASAR or CRAFTLAND_STUDIO_DIR; see docs/UPDATE-STUDIO.md"
+    )
 
 
 def stage_combined_specs():
@@ -79,36 +86,62 @@ def stage_combined_specs():
         shutil.copy2(spec, staging / spec.name)
     loader_spec = ROOT / "asar-loader" / "specs" / "loader.spec.json"
     if not loader_spec.exists():
-        raise SystemExit(f"loader spec not found: {loader_spec} (run generate_loader_spec.py)")
+        raise SystemExit(
+            f"loader spec not found: {loader_spec} (run generate_loader_spec.py)"
+        )
     shutil.copy2(loader_spec, staging / "loader.spec.json")
     return str(staging)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--skip-asar", action="store_true", help="skip both asar candidates")
+    ap.add_argument(
+        "--skip-asar", action="store_true", help="skip both asar candidates"
+    )
     ap.add_argument("--skip-wrapper", action="store_true")
-    ap.add_argument("--mode", choices=["off", "shadow", "serve"], default="shadow",
-                    help="wrapper mode baked into the binary via "
-                         "-X main.defaultWrapperMode (default: shadow -- editor spawns "
-                         "never carry FCC_WRAPPER_V2, so an unbaked binary would stay "
-                         "permanently off; use serve only after the parity soak passes)")
+    ap.add_argument(
+        "--mode",
+        choices=["off", "shadow", "serve"],
+        default="shadow",
+        help="wrapper mode baked into the binary via "
+        "-X main.defaultWrapperMode (default: shadow -- editor spawns "
+        "never carry FCC_WRAPPER_V2, so an unbaked binary would stay "
+        "permanently off; use serve only after the parity soak passes)",
+    )
     args = ap.parse_args()
 
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    manifest = {"version": version, "built_at": datetime.now(timezone.utc).isoformat(),
-                "artifacts": {}, "stock": {}, "rollback": {}}
+    manifest = {
+        "version": version,
+        "built_at": datetime.now(timezone.utc).isoformat(),
+        "artifacts": {},
+        "stock": {},
+        "rollback": {},
+    }
     if not args.skip_wrapper:
         wdir = ROOT / "wrapper"
         ldflags = f"-s -w -X main.wrapperVersion={version}"
         if args.mode != "off":
             ldflags += f" -X main.defaultWrapperMode={args.mode}"
-        run(["go", "build", "-trimpath", "-ldflags", ldflags,
-             "-o", "fccompile_wrapper.exe", "."], wdir)
+        run(
+            [
+                "go",
+                "build",
+                "-trimpath",
+                "-ldflags",
+                ldflags,
+                "-o",
+                "fccompile_wrapper.exe",
+                ".",
+            ],
+            wdir,
+        )
         exe = wdir / "fccompile_wrapper.exe"
         manifest["artifacts"]["fccompile_wrapper"] = {
-            "file": "wrapper/fccompile_wrapper.exe", "sha256": sha256(exe),
-            "mode": args.mode}
+            "file": "wrapper/fccompile_wrapper.exe",
+            "sha256": sha256(exe),
+            "mode": args.mode,
+        }
         print("wrapper mode (baked):", args.mode)
         print("wrapper:", manifest["artifacts"]["fccompile_wrapper"]["sha256"])
     if not args.skip_asar:
@@ -123,34 +156,78 @@ def main():
         # in _patchmods. The pure loader-only candidate below is kept as
         # a trial/comparison artifact (app_asar_loader).
         staging = stage_combined_specs()
-        run([sys.executable, "tools/build_asar.py", "--base", stock,
-             "--specs-dir", staging,
-             "--exclude", "cache-server-v2", "--out", out], adir)
+        run(
+            [
+                sys.executable,
+                "tools/build_asar.py",
+                "--base",
+                stock,
+                "--specs-dir",
+                staging,
+                "--exclude",
+                "cache-server-v2",
+                "--out",
+                out,
+            ],
+            adir,
+        )
         manifest["artifacts"]["app_asar_candidate"] = {
-            "file": "asar-patches/out-spec2/app.candidate.asar", "sha256": sha256(out)}
-        print("asar candidate (loader+specs):",
-              manifest["artifacts"]["app_asar_candidate"]["sha256"])
+            "file": "asar-patches/out-spec2/app.candidate.asar",
+            "sha256": sha256(out),
+        }
+        print(
+            "asar candidate (loader+specs):",
+            manifest["artifacts"]["app_asar_candidate"]["sha256"],
+        )
         ldir = ROOT / "asar-loader"
         lout = ldir / "out" / "app.loader-dedupe.asar"
-        run([sys.executable, "tools/build_loader_proto.py", "--base", stock,
-             "--out", lout], ldir)
+        run(
+            [
+                sys.executable,
+                "tools/build_loader_proto.py",
+                "--base",
+                stock,
+                "--out",
+                lout,
+            ],
+            ldir,
+        )
         manifest["artifacts"]["app_asar_loader"] = {
-            "file": "asar-loader/out/app.loader-dedupe.asar", "sha256": sha256(lout)}
-        print("asar candidate (loader):", manifest["artifacts"]["app_asar_loader"]["sha256"])
-    release_dir = studio_dir() / "resources" / "LocalData" / "Utilities" / "UGCLanguage" / "release"
+            "file": "asar-loader/out/app.loader-dedupe.asar",
+            "sha256": sha256(lout),
+        }
+        print(
+            "asar candidate (loader):",
+            manifest["artifacts"]["app_asar_loader"]["sha256"],
+        )
+    release_dir = (
+        studio_dir()
+        / "resources"
+        / "LocalData"
+        / "Utilities"
+        / "UGCLanguage"
+        / "release"
+    )
     real = release_dir / "fccompile_external.real.exe"
     if real.exists():
-        manifest["stock"]["fccompile_real"] = {"file": real.name, "sha256": sha256(real)}
+        manifest["stock"]["fccompile_real"] = {
+            "file": real.name,
+            "sha256": sha256(real),
+        }
     else:
         live = release_dir / "fccompile_external.exe"
         if live.exists():
             # Vanilla install: the live exe is still the genuine compiler
             # (publish_live.py parks it as .real.exe on first install).
             manifest["stock"]["fccompile_real_live"] = {
-                "file": live.name, "sha256": sha256(live)}
+                "file": live.name,
+                "sha256": sha256(live),
+            }
     manifest["rollback"] = {
         "wrapper_park": "park live fccompile_external.exe before publish (see publish_live.py)",
-        "asar_stock_backup": stock.name if not args.skip_asar else "app.asar.stock-d3105967",
+        "asar_stock_backup": stock.name
+        if not args.skip_asar
+        else "app.asar.stock-d3105967",
         "loader_patchmods": "delete LocalData/Utilities/_patchmods to disable the loader",
     }
     rel_dir = ROOT / "releases"

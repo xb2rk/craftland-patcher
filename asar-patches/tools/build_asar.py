@@ -93,6 +93,7 @@ Usage:
 Exit codes: 0 ok, 1 build/validation failure, 2 (--strict-dupes only)
 unpatched semantic-duplicate candidates found.
 """
+
 import argparse
 import hashlib
 import os
@@ -181,7 +182,9 @@ def load_specs(specs_dir):
             has_repl = "replacements" in entry
             has_file = "replace_file" in entry
             if has_repl == has_file:
-                fail(f"{path}: {entry.get('path')}: give exactly one of 'replacements' / 'replace_file'")
+                fail(
+                    f"{path}: {entry.get('path')}: give exactly one of 'replacements' / 'replace_file'"
+                )
             if has_repl and not entry["replacements"]:
                 fail(f"{path}: {entry.get('path')}: empty 'replacements'")
         spec["_file"] = str(path)
@@ -189,7 +192,6 @@ def load_specs(specs_dir):
     if not specs:
         fail(f"no *.json specs found in {specs_dir}")
     return specs
-
 
 
 # ADR-004 rejected cache-server variants.  `cache-server-v2` additionally
@@ -211,6 +213,7 @@ DEFAULT_DUP_MAX_CHUNKS = 6
 # ---------------------------------------------------------------------------
 # Semantic-duplicate scan
 # ---------------------------------------------------------------------------
+
 
 def extract_string_literals(find, min_len=DEFAULT_MIN_LIT_LEN):
     """Quoted literals of length >= min_len inside a JS fragment.
@@ -237,7 +240,7 @@ def extract_string_literals(find, min_len=DEFAULT_MIN_LIT_LEN):
             while j < n:
                 ch = find[j]
                 if ch == "\\" and j + 1 < n:
-                    buf.append(find[j:j + 2])
+                    buf.append(find[j : j + 2])
                     j += 2
                     continue
                 if ch == q:
@@ -266,7 +269,7 @@ def _context_snippet(text, needle, before=60, after=60, limit=180):
     off = text.find(needle)
     if off < 0:
         return f"offset=-1 (needle {needle[:40]!r} not found)"
-    s = text[max(0, off - before): off + len(needle) + after]
+    s = text[max(0, off - before) : off + len(needle) + after]
     s = re.sub(r"\s+", " ", s).strip()
     if len(s) > limit:
         s = s[:limit] + "..."
@@ -292,14 +295,16 @@ def scan_duplicates(selected, window_texts, min_len, max_chunks):
                 replace_file_records.append({"spec_id": sid, "path": path})
                 continue
             for idx, r in enumerate(entry["replacements"]):
-                records.append({
-                    "spec_id": sid,
-                    "path": path,
-                    "index": idx,
-                    "find": r["find"],
-                    "expected_count": int(r.get("count", 1)),
-                    "raw_literals": extract_string_literals(r["find"], min_len),
-                })
+                records.append(
+                    {
+                        "spec_id": sid,
+                        "path": path,
+                        "index": idx,
+                        "find": r["find"],
+                        "expected_count": int(r.get("count", 1)),
+                        "raw_literals": extract_string_literals(r["find"], min_len),
+                    }
+                )
 
     # literal -> set of window chunks containing it (stock texts).
     lit_chunks = {}
@@ -309,16 +314,18 @@ def scan_duplicates(selected, window_texts, min_len, max_chunks):
                 lit_chunks[lit] = {p for p, t in window_texts.items() if lit in t}
     for rec in records:
         rec["distinctive_literals"] = [
-            lit for lit in rec["raw_literals"]
+            lit
+            for lit in rec["raw_literals"]
             if 0 < len(lit_chunks.get(lit, ())) <= max_chunks
         ]
         rec["generic_literals"] = [
-            lit for lit in rec["raw_literals"]
+            lit
+            for lit in rec["raw_literals"]
             if len(lit_chunks.get(lit, ())) > max_chunks
         ]
 
     # Coverage maps over distinctive literals and exact find strings.
-    lit_targets = {}    # lit -> {(path, spec_id, index)}
+    lit_targets = {}  # lit -> {(path, spec_id, index)}
     exact_targets = {}  # find -> {(path, spec_id, index)}
     for rec in records:
         key = (rec["path"], rec["spec_id"], rec["index"])
@@ -357,13 +364,15 @@ def scan_duplicates(selected, window_texts, min_len, max_chunks):
                     if key[0] == chunk and key != self_key:
                         covered_by.add(f"{key[1]}#{key[2]} (exact)")
             needle = matched[0] if matched else rec["find"][:60]
-            candidates.append({
-                "chunk": chunk,
-                "matched_literals": matched,
-                "exact": exact,
-                "covered_by": sorted(covered_by),
-                "evidence": _context_snippet(text, needle),
-            })
+            candidates.append(
+                {
+                    "chunk": chunk,
+                    "matched_literals": matched,
+                    "exact": exact,
+                    "covered_by": sorted(covered_by),
+                    "evidence": _context_snippet(text, needle),
+                }
+            )
 
         uncovered = [c for c in candidates if not c["covered_by"]]
         if uncovered:
@@ -381,51 +390,76 @@ def scan_duplicates(selected, window_texts, min_len, max_chunks):
             else:
                 reason = "distinctive literals only in target chunk"
         target_text = window_texts.get(target, "")
-        results.append({
-            **rec,
-            "disposition": disposition,
-            "reason": reason,
-            "candidates": candidates,
-            "target_literal_counts": {lit: target_text.count(lit)
-                                      for lit in rec["raw_literals"]},
-        })
+        results.append(
+            {
+                **rec,
+                "disposition": disposition,
+                "reason": reason,
+                "candidates": candidates,
+                "target_literal_counts": {
+                    lit: target_text.count(lit) for lit in rec["raw_literals"]
+                },
+            }
+        )
     return results, replace_file_records
 
 
-def print_duplicate_report(results, replace_file_records, n_window, min_len, max_chunks):
+def print_duplicate_report(
+    results, replace_file_records, n_window, min_len, max_chunks
+):
     """Print the duplicate scan report; return the # of unpatched records."""
     counts = {"unique": 0, "patched-target": 0, "duplicate-found-unpatched": 0}
     for r in results:
         counts[r["disposition"]] = counts.get(r["disposition"], 0) + 1
     unpatched = [r for r in results if r["disposition"] == "duplicate-found-unpatched"]
 
-    print(f"duplicate scan: {len(results)} replacement(s) over {n_window} window JS leaves "
-          f"(min-lit-len={min_len}, distinctive=literal in <={max_chunks} chunks)")
-    print("  dispositions: unique = literals/exact anchor only in target chunk; "
-          "patched-target = also in other chunk(s) but every one is patched by a "
-          "sharing replacement; duplicate-found-unpatched = WARN, uncovered candidate(s)")
-    print(f"  summary: unique={counts.get('unique', 0)} "
-          f"patched-target={counts.get('patched-target', 0)} "
-          f"duplicate-found-unpatched={counts.get('duplicate-found-unpatched', 0)} "
-          f"replace_file-skipped={len(replace_file_records)}")
+    print(
+        f"duplicate scan: {len(results)} replacement(s) over {n_window} window JS leaves "
+        f"(min-lit-len={min_len}, distinctive=literal in <={max_chunks} chunks)"
+    )
+    print(
+        "  dispositions: unique = literals/exact anchor only in target chunk; "
+        "patched-target = also in other chunk(s) but every one is patched by a "
+        "sharing replacement; duplicate-found-unpatched = WARN, uncovered candidate(s)"
+    )
+    print(
+        f"  summary: unique={counts.get('unique', 0)} "
+        f"patched-target={counts.get('patched-target', 0)} "
+        f"duplicate-found-unpatched={counts.get('duplicate-found-unpatched', 0)} "
+        f"replace_file-skipped={len(replace_file_records)}"
+    )
 
     for r in unpatched:
-        print(f"WARN DUPLICATE-FOUND-UNPATCHED [{r['spec_id']}] {r['path']}#{r['index']} "
-              f"count={r['expected_count']} distinctive_literals={r['distinctive_literals']!r}")
+        print(
+            f"WARN DUPLICATE-FOUND-UNPATCHED [{r['spec_id']}] {r['path']}#{r['index']} "
+            f"count={r['expected_count']} distinctive_literals={r['distinctive_literals']!r}"
+        )
         print(f"    find[:110]={r['find'][:110]!r}")
         for c in r["candidates"]:
-            tag = "covered_by=" + ",".join(c["covered_by"]) if c["covered_by"] else "UNPATCHED"
-            print(f"    candidate {c['chunk']} matched={c['matched_literals']!r} "
-                  f"exact={c['exact']} {tag}")
+            tag = (
+                "covered_by=" + ",".join(c["covered_by"])
+                if c["covered_by"]
+                else "UNPATCHED"
+            )
+            print(
+                f"    candidate {c['chunk']} matched={c['matched_literals']!r} "
+                f"exact={c['exact']} {tag}"
+            )
             print(f"      {c['evidence']}")
 
     print("per-replacement dispositions:")
     for r in results:
-        cand = ", ".join(
-            f"{c['chunk']}[{'covered:' + ','.join(c['covered_by']) if c['covered_by'] else 'UNPATCHED'}]"
-            for c in r["candidates"]) or "-"
-        print(f"  [{r['spec_id']}] {r['path']}#{r['index']} {r['disposition']} "
-              f"({r['reason']}) lits={r['raw_literals']!r} other_chunks={cand}")
+        cand = (
+            ", ".join(
+                f"{c['chunk']}[{'covered:' + ','.join(c['covered_by']) if c['covered_by'] else 'UNPATCHED'}]"
+                for c in r["candidates"]
+            )
+            or "-"
+        )
+        print(
+            f"  [{r['spec_id']}] {r['path']}#{r['index']} {r['disposition']} "
+            f"({r['reason']}) lits={r['raw_literals']!r} other_chunks={cand}"
+        )
     for rf in replace_file_records:
         print(f"  [{rf['spec_id']}] {rf['path']} skip:replace_file (no find scan)")
     return len(unpatched)
@@ -434,6 +468,7 @@ def print_duplicate_report(results, replace_file_records, n_window, min_len, max
 # ---------------------------------------------------------------------------
 # Patch application (mirrors build_asar.py:main; see module docstring)
 # ---------------------------------------------------------------------------
+
 
 def apply_specs(selected, blobs):
     """Apply selected specs cumulatively in memory (v1 semantics).
@@ -451,7 +486,9 @@ def apply_specs(selected, blobs):
         for entry in spec["files"]:
             path = entry["path"]
             n_entries += len(entry.get("replacements", []))
-            expected += sum(int(r.get("count", 1)) for r in entry.get("replacements", []))
+            expected += sum(
+                int(r.get("count", 1)) for r in entry.get("replacements", [])
+            )
             if path not in blobs:
                 fail(f"[{sid}] path not in stock asar: {path}")
             if "replace_file" in entry:
@@ -467,10 +504,14 @@ def apply_specs(selected, blobs):
                 if not pin:
                     fail(f"[{sid}] {path}: replace_file.sha256 pin missing")
                 if got.lower() != pin.lower():
-                    fail(f"[{sid}] {path}: sha256 mismatch for {source}\n"
-                         f"  expected {pin.lower()}\n  got      {got}")
-                print(f"[{sid}] replace_file {path} <- {rf['source']} "
-                      f"({len(data)} bytes, sha256 {got[:16]}... OK)")
+                    fail(
+                        f"[{sid}] {path}: sha256 mismatch for {source}\n"
+                        f"  expected {pin.lower()}\n  got      {got}"
+                    )
+                print(
+                    f"[{sid}] replace_file {path} <- {rf['source']} "
+                    f"({len(data)} bytes, sha256 {got[:16]}... OK)"
+                )
                 repls[path] = data
             else:
                 src = repls[path] if path in repls else blobs[path]
@@ -479,8 +520,10 @@ def apply_specs(selected, blobs):
                     new_data = apply_text_replacements(src, entry["replacements"])
                 except ValueError as e:
                     fail(f"[{sid}] {path}: {e}")
-                print(f"[{sid}] patched {path}: {orig_len} -> "
-                      f"{len(new_data.decode('utf-8'))} chars")
+                print(
+                    f"[{sid}] patched {path}: {orig_len} -> "
+                    f"{len(new_data.decode('utf-8'))} chars"
+                )
                 repls[path] = new_data
             if path not in patched_paths:
                 patched_paths.append(path)
@@ -496,15 +539,18 @@ def node_check(leaves_by_path, label):
         return
     node = shutil.which("node")
     if node is None:
-        fail("node not found on PATH; cannot syntax-check patched leaves "
-             "(pass --no-syntax-check to skip deliberately)")
+        fail(
+            "node not found on PATH; cannot syntax-check patched leaves "
+            "(pass --no-syntax-check to skip deliberately)"
+        )
     failures = []
     with tempfile.TemporaryDirectory(prefix="asarv2-nodecheck-") as td:
         for i, p in enumerate(js_paths):
             fpath = pathlib.Path(td) / f"leaf{i}.js"
             fpath.write_bytes(leaves_by_path[p])
-            proc = subprocess.run([node, "--check", str(fpath)],
-                                  capture_output=True, text=True)
+            proc = subprocess.run(
+                [node, "--check", str(fpath)], capture_output=True, text=True
+            )
             if proc.returncode != 0:
                 failures.append((p, (proc.stderr or proc.stdout).strip()[:600]))
     if failures:
@@ -514,8 +560,9 @@ def node_check(leaves_by_path, label):
     print(f"node --check ({label}): {len(js_paths)} patched JS leaf/leaves OK")
 
 
-def atomic_write_and_verify(out_path, out_bytes, repls, blobs, stock_leaf_count,
-                            syntax_check=True):
+def atomic_write_and_verify(
+    out_path, out_bytes, repls, blobs, stock_leaf_count, syntax_check=True
+):
     """Write to a same-dir temp file, verify from disk, then os.replace.
 
     Verification: leaf count equals stock, every leaf equals stock or
@@ -524,9 +571,9 @@ def atomic_write_and_verify(out_path, out_bytes, repls, blobs, stock_leaf_count,
     destination untouched.
     """
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=str(out_path.parent),
-                                    prefix=f".{out_path.name}.tmp-",
-                                    suffix=".partial")
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(out_path.parent), prefix=f".{out_path.name}.tmp-", suffix=".partial"
+    )
     tmp_path = pathlib.Path(tmp_name)
     try:
         with os.fdopen(fd, "wb") as f:
@@ -541,7 +588,9 @@ def atomic_write_and_verify(out_path, out_bytes, repls, blobs, stock_leaf_count,
         except ValueError as e:
             fail(f"temp output does not reparse: {e}")
         if len(leaves2) != stock_leaf_count:
-            fail(f"verify failed: leaf count {len(leaves2)} != stock {stock_leaf_count}")
+            fail(
+                f"verify failed: leaf count {len(leaves2)} != stock {stock_leaf_count}"
+            )
         mismatches = []
         for p in leaves2:
             want = repls[p] if p in repls else blobs[p]
@@ -571,12 +620,18 @@ def atomic_write_and_verify(out_path, out_bytes, repls, blobs, stock_leaf_count,
 
 def extract_patched(out_path, patched_paths, repls, extracted_dir_arg):
     """Extract patched leaves like v1 (after the atomic replace)."""
-    extracted = (pathlib.Path(extracted_dir_arg) if extracted_dir_arg
-                 else out_path.parent / "extracted")
+    extracted = (
+        pathlib.Path(extracted_dir_arg)
+        if extracted_dir_arg
+        else out_path.parent / "extracted"
+    )
     ex_resolved = extracted.resolve()
     out_resolved = out_path.resolve()
-    if ex_resolved == REPO.resolve() or ex_resolved == out_resolved \
-            or out_resolved.is_relative_to(ex_resolved):
+    if (
+        ex_resolved == REPO.resolve()
+        or ex_resolved == out_resolved
+        or out_resolved.is_relative_to(ex_resolved)
+    ):
         fail(f"refusing to use unsafe --extracted-dir: {extracted}")
     if ex_resolved.exists():
         shutil.rmtree(ex_resolved)
@@ -591,31 +646,86 @@ def extract_patched(out_path, patched_paths, repls, extracted_dir_arg):
 # CLI
 # ---------------------------------------------------------------------------
 
+
 def main():
     """CLI entry: duplicate scan -> in-memory apply -> atomic write/verify."""
     ap = argparse.ArgumentParser(
         description="Build patched app.asar from specs/*.json (v2: semantic-"
-                    "duplicate scan, atomic output, deny-list guard)")
-    ap.add_argument("--base", help="stock app.asar (default: app.asar.stock-d3105967, else installed app.asar)")
-    ap.add_argument("--out", help="output asar path (default: out-spec2/app.spec.asar under asar-patches/)")
-    ap.add_argument("--specs-dir", default=str(REPO / "specs"), help="directory holding *.spec.json files")
-    ap.add_argument("--exclude", action="append", default=[], metavar="ID", help="exclude spec id (repeatable)")
-    ap.add_argument("--only", action="append", default=[], metavar="ID", help="apply only this spec id (repeatable)")
-    ap.add_argument("--extracted-dir", help="where patched files are extracted (default: <out>.parent/extracted; managed dir, cleared first)")
-    ap.add_argument("--no-extract", action="store_true", help="do not extract patched files")
-    ap.add_argument("--list", action="store_true", help="list specs (with deny-list markers) and exit")
-    ap.add_argument("--dry-run", action="store_true",
-                    help="duplicate scan + in-memory apply + counts; writes no output asar")
-    ap.add_argument("--strict-dupes", action="store_true",
-                    help="fail (exit 2) if any duplicate-found-unpatched candidate exists")
-    ap.add_argument("--allow-rejected", action="store_true",
-                    help="override the deny-list (ADR-004 rejected specs); NOT recommended")
-    ap.add_argument("--no-syntax-check", action="store_true",
-                    help="skip node --check on patched leaves")
-    ap.add_argument("--min-lit-len", type=int, default=DEFAULT_MIN_LIT_LEN, metavar="N",
-                    help=f"minimum quoted-literal length for the duplicate scan (default {DEFAULT_MIN_LIT_LEN})")
-    ap.add_argument("--dup-max-chunks", type=int, default=DEFAULT_DUP_MAX_CHUNKS, metavar="N",
-                    help=f"literal is distinctive when present in at most N window chunks (default {DEFAULT_DUP_MAX_CHUNKS})")
+        "duplicate scan, atomic output, deny-list guard)"
+    )
+    ap.add_argument(
+        "--base",
+        help="stock app.asar (default: app.asar.stock-d3105967, else installed app.asar)",
+    )
+    ap.add_argument(
+        "--out",
+        help="output asar path (default: out-spec2/app.spec.asar under asar-patches/)",
+    )
+    ap.add_argument(
+        "--specs-dir",
+        default=str(REPO / "specs"),
+        help="directory holding *.spec.json files",
+    )
+    ap.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="exclude spec id (repeatable)",
+    )
+    ap.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="apply only this spec id (repeatable)",
+    )
+    ap.add_argument(
+        "--extracted-dir",
+        help="where patched files are extracted (default: <out>.parent/extracted; managed dir, cleared first)",
+    )
+    ap.add_argument(
+        "--no-extract", action="store_true", help="do not extract patched files"
+    )
+    ap.add_argument(
+        "--list",
+        action="store_true",
+        help="list specs (with deny-list markers) and exit",
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="duplicate scan + in-memory apply + counts; writes no output asar",
+    )
+    ap.add_argument(
+        "--strict-dupes",
+        action="store_true",
+        help="fail (exit 2) if any duplicate-found-unpatched candidate exists",
+    )
+    ap.add_argument(
+        "--allow-rejected",
+        action="store_true",
+        help="override the deny-list (ADR-004 rejected specs); NOT recommended",
+    )
+    ap.add_argument(
+        "--no-syntax-check",
+        action="store_true",
+        help="skip node --check on patched leaves",
+    )
+    ap.add_argument(
+        "--min-lit-len",
+        type=int,
+        default=DEFAULT_MIN_LIT_LEN,
+        metavar="N",
+        help=f"minimum quoted-literal length for the duplicate scan (default {DEFAULT_MIN_LIT_LEN})",
+    )
+    ap.add_argument(
+        "--dup-max-chunks",
+        type=int,
+        default=DEFAULT_DUP_MAX_CHUNKS,
+        metavar="N",
+        help=f"literal is distinctive when present in at most N window chunks (default {DEFAULT_DUP_MAX_CHUNKS})",
+    )
     args = ap.parse_args()
 
     if args.min_lit_len < 1:
@@ -632,7 +742,9 @@ def main():
             paths = ", ".join(f["path"] for f in s["files"])
             n_repl = sum(len(f.get("replacements", [])) for f in s["files"])
             mark = " DENY-LISTED" if s["id"] in DENY_LIST else ""
-            print(f"{s['id']}\trisk={s.get('risk','?')}\treplacements={n_repl}\t{paths}\t{mark}\t{s.get('title','')}")
+            print(
+                f"{s['id']}\trisk={s.get('risk', '?')}\treplacements={n_repl}\t{paths}\t{mark}\t{s.get('title', '')}"
+            )
         return 0
 
     for sid in args.exclude + args.only:
@@ -645,8 +757,10 @@ def main():
         selected = [s for s in selected if s["id"] not in args.exclude]
     skipped = [sid for sid in all_ids if sid not in [s["id"] for s in selected]]
 
-    print(f"active spec set: {len(selected)} spec(s) selected"
-          + (" [DRY-RUN]" if args.dry_run else ""))
+    print(
+        f"active spec set: {len(selected)} spec(s) selected"
+        + (" [DRY-RUN]" if args.dry_run else "")
+    )
     for s in selected:
         mark = " DENY-LISTED" if s["id"] in DENY_LIST else ""
         print(f"  ACTIVE {s['id']}{mark}")
@@ -655,13 +769,17 @@ def main():
 
     denied = [s["id"] for s in selected if s["id"] in DENY_LIST]
     if denied and not args.allow_rejected:
-        fail(f"refusing to build: deny-listed spec(s) would be applied: {', '.join(denied)} "
-             f"(ADR-004 rejected cache-server variants). Exclude them, e.g. "
-             f"--exclude cache-server-v2 (production final12 set), or pass "
-             f"--allow-rejected to override deliberately.")
+        fail(
+            f"refusing to build: deny-listed spec(s) would be applied: {', '.join(denied)} "
+            f"(ADR-004 rejected cache-server variants). Exclude them, e.g. "
+            f"--exclude cache-server-v2 (production final12 set), or pass "
+            f"--allow-rejected to override deliberately."
+        )
     if denied:
-        print(f"WARNING: --allow-rejected: applying deny-listed spec(s) "
-              f"{', '.join(denied)} despite ADR-004 rejection")
+        print(
+            f"WARNING: --allow-rejected: applying deny-listed spec(s) "
+            f"{', '.join(denied)} despite ADR-004 rejection"
+        )
 
     if args.base:
         base = pathlib.Path(args.base)
@@ -671,11 +789,17 @@ def main():
         base = next((c for c in BASE_CANDIDATES if c.exists()), None)
         if base is None:
             fail("no stock app.asar found; pass --base <stock app.asar>")
-    out_path = pathlib.Path(args.out) if args.out else REPO / "out-spec2" / "app.spec.asar"
+    out_path = (
+        pathlib.Path(args.out) if args.out else REPO / "out-spec2" / "app.spec.asar"
+    )
     if out_path.resolve() == base.resolve():
         fail(f"--out must differ from --base (refusing to overwrite stock: {base})")
     print("base asar:", base)
-    print("output asar:", out_path, "(dry-run: nothing will be written)" if args.dry_run else "")
+    print(
+        "output asar:",
+        out_path,
+        "(dry-run: nothing will be written)" if args.dry_run else "",
+    )
 
     raw = base.read_bytes()
     try:
@@ -687,22 +811,33 @@ def main():
     print("stock leaves:", len(leaves), "data_base:", data_base(raw))
 
     unchanged = build_asar(hdr, order, blobs, {})
-    print("unchanged repack == stock:", unchanged == raw, len(unchanged), "vs", len(raw))
+    print(
+        "unchanged repack == stock:", unchanged == raw, len(unchanged), "vs", len(raw)
+    )
     if unchanged != raw:
         fail("repacker does not reproduce stock byte-for-byte; aborting")
 
     # 1) Semantic-duplicate scan on STOCK texts, before any replacement.
-    window_texts = {p: b.decode("utf-8", "replace")
-                    for p, b in blobs.items() if is_window_js(p)}
+    window_texts = {
+        p: b.decode("utf-8", "replace") for p, b in blobs.items() if is_window_js(p)
+    }
     results, replace_file_records = scan_duplicates(
-        selected, window_texts, args.min_lit_len, args.dup_max_chunks)
+        selected, window_texts, args.min_lit_len, args.dup_max_chunks
+    )
     n_unpatched = print_duplicate_report(
-        results, replace_file_records, len(window_texts),
-        args.min_lit_len, args.dup_max_chunks)
+        results,
+        replace_file_records,
+        len(window_texts),
+        args.min_lit_len,
+        args.dup_max_chunks,
+    )
     if args.strict_dupes and n_unpatched:
-        print(f"ERROR: --strict-dupes: {n_unpatched} replacement(s) have "
-              f"duplicate-found-unpatched candidates (see report above); "
-              f"refusing to build", file=sys.stderr)
+        print(
+            f"ERROR: --strict-dupes: {n_unpatched} replacement(s) have "
+            f"duplicate-found-unpatched candidates (see report above); "
+            f"refusing to build",
+            file=sys.stderr,
+        )
         return 2
 
     # 2) Apply in memory (cumulative, v1 semantics) -- also in dry-run, so
@@ -710,8 +845,10 @@ def main():
     repls, patched_paths, per_spec = apply_specs(selected, blobs)
     print("per-spec replacement counts:")
     for sid, n_files, n_entries, expected in per_spec:
-        print(f"  {sid}: files={n_files} replacement_entries={n_entries} "
-              f"expected_occurrences={expected}")
+        print(
+            f"  {sid}: files={n_files} replacement_entries={n_entries} "
+            f"expected_occurrences={expected}"
+        )
     print(f"patched leaves ({len(patched_paths)}):")
     for p in patched_paths:
         print(f"  {p}")
@@ -719,16 +856,19 @@ def main():
     if args.dry_run:
         if not args.no_syntax_check:
             node_check(repls, "dry-run (in-memory)")
-        print(f"DRY-RUN OK: no output written (--out {out_path} untouched; "
-              f"exists={out_path.exists()})")
+        print(
+            f"DRY-RUN OK: no output written (--out {out_path} untouched; "
+            f"exists={out_path.exists()})"
+        )
         return 0
 
     # 3) Build bytes and atomically install via temp file + verify.
     out = build_asar(hdr, order, blobs, repls)
     print("out sha256:", hashlib.sha256(out).hexdigest())
     print("stock sha256:", hashlib.sha256(raw).hexdigest())
-    atomic_write_and_verify(out_path, out, repls, blobs, len(leaves),
-                            syntax_check=not args.no_syntax_check)
+    atomic_write_and_verify(
+        out_path, out, repls, blobs, len(leaves), syntax_check=not args.no_syntax_check
+    )
     print("wrote", out_path, "size", len(out), "delta", len(out) - len(raw))
 
     if not args.no_extract:
