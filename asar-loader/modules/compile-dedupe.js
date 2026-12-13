@@ -203,13 +203,18 @@ module.exports = function (api) {
       var reg = container.OnRegistered;
       if (reg && typeof reg.Listen === "function") {
         diArmed = true;
+        if (api.log) api.log("compile-dedupe", "DI armed (OnRegistered), waiting for ugclanguage registration");
         reg.Listen(function (tok) {
           try {
             if (tok !== undefined && tok !== null && tok !== token) {
               try { if (String(tok) !== String(token)) return; } catch (_) { return; }
             }
-            installFromInstance(container.Get(token));
-          } catch (_) {}
+            if (api.log) api.log("compile-dedupe", "DI OnRegistered fired for ugclanguage token");
+            if (!installFromInstance(container.Get(token)) && !installed) {
+              if (api.log) api.log("compile-dedupe", "DI install attempt failed; will retry");
+              startInstallRetry();
+            }
+          } catch (_) { try { startInstallRetry(); } catch (_) {} }
         });
         return true;
       }
@@ -226,26 +231,43 @@ module.exports = function (api) {
       }, whenTimeoutMs);
     } catch (_) {}
   }
+  // Bounded install retry: webpack chunk merging is asynchronous, so a
+  // one-shot install attempt at module load can lose the race (DI/token
+  // factories not merged yet, registration not fired) and previously
+  // gave up silently with no log. Retry DI + exports scan every 500ms
+  // for up to 60s; each attempt is cheap (safeRequire only touches
+  // already-merged factories). Stops as soon as installed.
+  var retryTimer = null;
+  function startInstallRetry() {
+    if (installed || retryTimer) return;
+    var tries = 0;
+    try {
+      retryTimer = setInterval(function () {
+        tries++;
+        try {
+          if (installed) { clearInterval(retryTimer); retryTimer = null; return; }
+          tryDI();
+          if (!installed) {
+            try { installFromExports(safeRequire(hostModuleId)); } catch (_) {}
+          }
+          if (installed) { clearInterval(retryTimer); retryTimer = null; return; }
+          if (tries >= 120) {
+            clearInterval(retryTimer); retryTimer = null;
+            if (api.log) api.log("compile-dedupe", "install retry exhausted (60s), staying unpatched");
+          }
+        } catch (_) {}
+      }, 500);
+      if (retryTimer && typeof retryTimer.unref === "function") retryTimer.unref();
+    } catch (_) {}
+  }
   var done = false;
   try { done = tryDI(); } catch (_) {}
-  if (!done) {
-    var diPending = false;
-    try { diPending = !!(api.wr && api.wr.m && !api.wr.m[diModuleId]); } catch (_) {}
-    if (diPending) {
-      // DI factory not merged yet: wait for it instead of requiring 26194
-      // (executing the entry module early, out of order) as a fallback.
-      if (typeof api.whenModule === "function") {
-        try {
-          api.whenModule(diModuleId, function () {
-            if (!tryDI()) scheduleExports();
-          }, whenTimeoutMs);
-        } catch (_) {}
-      }
-    } else {
-      try {
-        if (typeof api.requireModule === "function") done = installFromExports(safeRequire(hostModuleId));
-      } catch (_) {}
-      if (!done) scheduleExports();
+  if (!installed) {
+    if (api.log) api.log("compile-dedupe", "initial install attempt did not patch host (done=" + done + "); retrying");
+    try { installFromExports(safeRequire(hostModuleId)); } catch (_) {}
+    if (!installed) {
+      scheduleExports();
+      startInstallRetry();
     }
   }
 };
