@@ -101,11 +101,19 @@ module.exports = function (api) {
       var regenP = null;
       if (origGen) {
         proto.GenerateEditorLib = function () {
+          var t0 = Date.now();
           var p = origGen.apply(this, arguments);
           if (p && typeof p.then === "function") {
             regenP = p;
             var clear = function () { if (regenP === p) regenP = null; };
             p.then(clear, clear);
+            // Timing probe (measurement only): quantifies the JS-side
+            // editorGen regeneration cost (14-section header/symbol
+            // generation in editorLibGenerator) per compile/UI save.
+            p.then(
+              function () { try { console.log("[patchmod] compile-dedupe: GenerateEditorLib took " + (Date.now() - t0) + "ms ok"); } catch (_) {} },
+              function () { try { console.log("[patchmod] compile-dedupe: GenerateEditorLib took " + (Date.now() - t0) + "ms FAILED"); } catch (_) {} }
+            );
           }
           return p;
         };
@@ -121,10 +129,27 @@ module.exports = function (api) {
           if (lastGood && lastGood.key === key) return lastGood.result;
         }
         var raw = origCall.apply(self, args);
+        // Heartbeat: a cold compile leaves the editor silent for
+        // 60s+ (no log lines exist for the wait phase). Emit a
+        // console heartbeat every heartbeatMs (default 10s, 0=off)
+        // so progress is visible in the editor console/FE log.
+        var heartbeatMs = typeof opts.heartbeatMs === "number" && opts.heartbeatMs > 0 ? opts.heartbeatMs : 10000;
+        var hbTimer = null;
+        var hbStart = Date.now();
+        if (heartbeatMs > 0 && typeof setInterval === "function") {
+          hbTimer = setInterval(function () {
+            try { console.log("[patchmod] compile-dedupe: compiling... " + Math.round((Date.now() - hbStart) / 1000) + "s"); } catch (_) {}
+          }, heartbeatMs);
+          if (hbTimer && typeof hbTimer.unref === "function") hbTimer.unref();
+        }
         var tracked = (async function () {
-          var res = await raw;
-          if (isSuccessResult(res, successValues) && key !== null) lastGood = { key: key, result: res };
-          return res;
+          try {
+            var res = await raw;
+            if (isSuccessResult(res, successValues) && key !== null) lastGood = { key: key, result: res };
+            return res;
+          } finally {
+            if (hbTimer) clearInterval(hbTimer);
+          }
         })();
         if (key !== null) inflight = { key: key, promise: tracked };
         try { return await tracked; }
