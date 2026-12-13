@@ -78,15 +78,29 @@ module.exports = function (api) {
   // evidence survives DevTools attach timing (console lines emitted
   // before DevTools opens are lost). Fail-safe, measurement only.
   var dlogPath = null;
+  var dlogFileLines = 0;
   function dlog(msg) {
-    try { if (api.log) dlog(msg); } catch (_) {}
+    try { if (api.log) api.log("compile-dedupe", msg); } catch (_) {}
     try {
+      if (dlogFileLines >= 1000) return; // hard cap: diagnostics must stay bounded
       var fs2 = api.fs || require("fs");
       var path2 = api.path || require("path");
       var os2 = require("os");
       if (!dlogPath) dlogPath = path2.join(os2.tmpdir(), "fc-compile-dedupe.log");
       fs2.appendFileSync(dlogPath, new Date().toISOString() + " " + msg + "\n");
+      dlogFileLines++;
     } catch (_) {}
+  }
+  // One-shot latches: install-path events can repeat (retries, repeated
+  // OnRegistered firings, multiple windows); log each event kind once.
+  var armLogged = false, firedLogged = false, installLogged = false, initLogged = false;
+  var lastTimingMsg = "", lastTimingLogAt = 0;
+  function logTiming(ms, failed) {
+    var msg = "GenerateEditorLib took " + ms + "ms" + (failed ? " FAILED" : " ok");
+    var nowMs = Date.now();
+    if (msg === lastTimingMsg && nowMs - lastTimingLogAt < 5000) return;
+    lastTimingMsg = msg; lastTimingLogAt = nowMs;
+    dlog(msg);
   }
   var installed = false;
   var diArmed = false;
@@ -125,8 +139,8 @@ module.exports = function (api) {
             // editorGen regeneration cost (14-section header/symbol
             // generation in editorLibGenerator) per compile/UI save.
             p.then(
-              function () { dlog("GenerateEditorLib took " + (Date.now() - t0) + "ms ok"); },
-              function () { dlog("GenerateEditorLib took " + (Date.now() - t0) + "ms FAILED"); }
+              function () { logTiming(Date.now() - t0); },
+              function () { logTiming(Date.now() - t0, true); }
             );
           }
           return p;
@@ -172,7 +186,7 @@ module.exports = function (api) {
       proto.CallCompiler.__patchmodDedupe = true;
       installed = true;
       if (typeof api.mark === "function") api.mark("compile-dedupe");
-      if (api.log) dlog("installed via=" + via + " hostModule=" + hostModuleId);
+      if (!installLogged) { installLogged = true; dlog("installed via=" + via + " hostModule=" + hostModuleId); }
       return true;
     } catch (_) { return false; }
   }
@@ -217,13 +231,13 @@ module.exports = function (api) {
       var reg = container.OnRegistered;
       if (reg && typeof reg.Listen === "function") {
         diArmed = true;
-        if (api.log) dlog("DI armed (OnRegistered), waiting for ugclanguage registration");
+        if (!armLogged) { armLogged = true; dlog("DI armed (OnRegistered), waiting for ugclanguage registration"); }
         reg.Listen(function (tok) {
           try {
             if (tok !== undefined && tok !== null && tok !== token) {
               try { if (String(tok) !== String(token)) return; } catch (_) { return; }
             }
-            if (api.log) dlog("DI OnRegistered fired for ugclanguage token");
+            if (!firedLogged) { firedLogged = true; dlog("DI OnRegistered fired for ugclanguage token"); }
             if (!installFromInstance(container.Get(token)) && !installed) {
               if (api.log) dlog("DI install attempt failed; will retry");
               startInstallRetry();
@@ -277,7 +291,7 @@ module.exports = function (api) {
   var done = false;
   try { done = tryDI(); } catch (_) {}
   if (!installed) {
-    if (api.log) dlog("initial install attempt did not patch host (done=" + done + "); retrying");
+    if (!initLogged) { initLogged = true; dlog("initial install attempt did not patch host (done=" + done + "); retrying"); }
     try { installFromExports(safeRequire(hostModuleId)); } catch (_) {}
     if (!installed) {
       scheduleExports();
