@@ -74,6 +74,20 @@ module.exports = function (api) {
   var tokenName = typeof opts.tokenName === "string" ? opts.tokenName : "reserved.mod.ugclanguage";
   var whenTimeoutMs = typeof opts.whenTimeoutMs === "number" ? opts.whenTimeoutMs : 8000;
   var successValues = Array.isArray(opts.successValues) ? opts.successValues : null;
+  // Diagnostic log: mirrors api.log to a temp file so install/timing
+  // evidence survives DevTools attach timing (console lines emitted
+  // before DevTools opens are lost). Fail-safe, measurement only.
+  var dlogPath = null;
+  function dlog(msg) {
+    try { if (api.log) dlog(msg); } catch (_) {}
+    try {
+      var fs2 = api.fs || require("fs");
+      var path2 = api.path || require("path");
+      var os2 = require("os");
+      if (!dlogPath) dlogPath = path2.join(os2.tmpdir(), "fc-compile-dedupe.log");
+      fs2.appendFileSync(dlogPath, new Date().toISOString() + " " + msg + "\n");
+    } catch (_) {}
+  }
   var installed = false;
   var diArmed = false;
   // Webpack require() creates a cache entry before looking the factory up
@@ -111,8 +125,8 @@ module.exports = function (api) {
             // editorGen regeneration cost (14-section header/symbol
             // generation in editorLibGenerator) per compile/UI save.
             p.then(
-              function () { try { console.log("[patchmod] compile-dedupe: GenerateEditorLib took " + (Date.now() - t0) + "ms ok"); } catch (_) {} },
-              function () { try { console.log("[patchmod] compile-dedupe: GenerateEditorLib took " + (Date.now() - t0) + "ms FAILED"); } catch (_) {} }
+              function () { dlog("GenerateEditorLib took " + (Date.now() - t0) + "ms ok"); },
+              function () { dlog("GenerateEditorLib took " + (Date.now() - t0) + "ms FAILED"); }
             );
           }
           return p;
@@ -158,7 +172,7 @@ module.exports = function (api) {
       proto.CallCompiler.__patchmodDedupe = true;
       installed = true;
       if (typeof api.mark === "function") api.mark("compile-dedupe");
-      if (api.log) api.log("compile-dedupe", "installed via=" + via + " hostModule=" + hostModuleId);
+      if (api.log) dlog("installed via=" + via + " hostModule=" + hostModuleId);
       return true;
     } catch (_) { return false; }
   }
@@ -203,15 +217,15 @@ module.exports = function (api) {
       var reg = container.OnRegistered;
       if (reg && typeof reg.Listen === "function") {
         diArmed = true;
-        if (api.log) api.log("compile-dedupe", "DI armed (OnRegistered), waiting for ugclanguage registration");
+        if (api.log) dlog("DI armed (OnRegistered), waiting for ugclanguage registration");
         reg.Listen(function (tok) {
           try {
             if (tok !== undefined && tok !== null && tok !== token) {
               try { if (String(tok) !== String(token)) return; } catch (_) { return; }
             }
-            if (api.log) api.log("compile-dedupe", "DI OnRegistered fired for ugclanguage token");
+            if (api.log) dlog("DI OnRegistered fired for ugclanguage token");
             if (!installFromInstance(container.Get(token)) && !installed) {
-              if (api.log) api.log("compile-dedupe", "DI install attempt failed; will retry");
+              if (api.log) dlog("DI install attempt failed; will retry");
               startInstallRetry();
             }
           } catch (_) { try { startInstallRetry(); } catch (_) {} }
@@ -253,7 +267,7 @@ module.exports = function (api) {
           if (installed) { clearInterval(retryTimer); retryTimer = null; return; }
           if (tries >= 120) {
             clearInterval(retryTimer); retryTimer = null;
-            if (api.log) api.log("compile-dedupe", "install retry exhausted (60s), staying unpatched");
+            if (api.log) dlog("install retry exhausted (60s), staying unpatched");
           }
         } catch (_) {}
       }, 500);
@@ -263,7 +277,7 @@ module.exports = function (api) {
   var done = false;
   try { done = tryDI(); } catch (_) {}
   if (!installed) {
-    if (api.log) api.log("compile-dedupe", "initial install attempt did not patch host (done=" + done + "); retrying");
+    if (api.log) dlog("initial install attempt did not patch host (done=" + done + "); retrying");
     try { installFromExports(safeRequire(hostModuleId)); } catch (_) {}
     if (!installed) {
       scheduleExports();
