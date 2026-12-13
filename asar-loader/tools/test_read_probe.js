@@ -11,8 +11,13 @@ function check(name, cond) { console.log(name + "=" + cond); if (!cond) failures
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "read-probe-test-"));
 process.env.TEMP = tmp;
 process.env.TMP = tmp;
-const modulesDir = path.join(tmp, "modules");
-fs.mkdirSync(modulesDir, { recursive: true });
+// Mirror production loader semantics: api.modulesDir is the _patchmods
+// ROOT; module files (and the deployed sentinel) live in its modules/
+// subdir. (Regression: fixture previously set modulesDir=<root>/modules,
+// which masked the sentinel-path mismatch that kept the probe dormant
+// on the live install.)
+const modulesDir = tmp;
+fs.mkdirSync(path.join(tmp, "modules"), { recursive: true });
 const dataFile = path.join(tmp, "Assets", "Scripts", "G1.fcg");
 fs.mkdirSync(path.dirname(dataFile), { recursive: true });
 fs.writeFileSync(dataFile, "graph G1 {}\n");
@@ -36,8 +41,9 @@ const origRead = fs.readFileSync;
 mod(makeApi("renderer", modulesDir));
 check("P0 dormant without sentinel", fs.readFileSync === origRead);
 
-// P1: active with sentinel; counting works and flush writes JSONL.
-fs.writeFileSync(path.join(modulesDir, "read-probe.enabled"), "");
+// P1: active with sentinel in modules/ subdir (live layout); counting
+// works and flush writes JSONL.
+fs.writeFileSync(path.join(modulesDir, "modules", "read-probe.enabled"), "");
 mod(makeApi("renderer", modulesDir));
 const wrapped = fs.readFileSync;
 check("P1 installed with sentinel", wrapped !== origRead && !!wrapped.__patchmodReadProbe);

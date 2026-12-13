@@ -6,9 +6,11 @@
 // it is unknown whether the editor re-reads a few files in a loop or
 // reads thousands of distinct files once. This probe answers that:
 //
-//   - ACTIVE only when a sentinel file `read-probe.enabled` exists in
-//     the _patchmods modules dir (same dir as this file). Otherwise
-//     it installs nothing and returns immediately.
+//   - ACTIVE only when a sentinel file `read-probe.enabled` exists
+//     either in the _patchmods root or its modules/ subdir (the
+//     production loader sets api.modulesDir to the _patchmods root,
+//     while this file lives in modules/; accept both). Otherwise it
+//     installs nothing and returns immediately.
 //   - When active: counts fs.readFileSync / fs.existsSync calls by
 //     directory prefix and total bytes read, and every 10s appends
 //     one JSON line to <os.tmpdir()>/fc-read-probe.jsonl. It NEVER
@@ -29,7 +31,11 @@ module.exports = function (api) {
   // Dormant unless explicitly enabled by the operator.
   try {
     const dir = (api.modulesDir || "") + "";
-    if (!dir || !fs.existsSync(path.join(dir, "read-probe.enabled"))) return;
+    if (!dir) return;
+    const enabled =
+      fs.existsSync(path.join(dir, "read-probe.enabled")) ||
+      fs.existsSync(path.join(dir, "modules", "read-probe.enabled"));
+    if (!enabled) return;
   } catch (e) {
     return;
   }
