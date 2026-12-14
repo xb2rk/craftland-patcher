@@ -51,6 +51,8 @@ func run(args []string) int {
 		return runInstall(args[1:])
 	case "accept":
 		return runAccept(args[1:])
+	case "verify":
+		return runVerify(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -84,7 +86,8 @@ commands:
   publish                 publish artifacts to the live install (dry-run default)
   install                 build serve + pin check + profiles + publish (--execute)
   accept logs             FE log pattern counts + registration suffix check
-  accept packages         snapshot/compare Cache packages+Atlas inventory`)
+  accept packages         snapshot/compare Cache packages+Atlas inventory
+  verify                    full verification battery (--skip-asar, --legacy)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the
