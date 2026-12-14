@@ -8,7 +8,7 @@
       "replacements": [
         {
           "find": "(()=>{var e={106:(e,t,a)=>{",
-          "replace": "globalThis.__fcTrialTime=function(phase,start,ok){try{const end=Date.now(),line=JSON.stringify({phase,start,end,ms:end-start,ok});try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc-trial-build.jsonl'),line+'\\n')}catch{console.info('[fc-trial]',line)}}catch{}};\n(()=>{var e={106:(e,t,a)=>{",
+          "replace": "globalThis.__fcTrialTime=function(phase,start,ok,types){try{const end=Date.now(),line=JSON.stringify({phase,start,end,ms:end-start,ok,types});try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc-trial-build.jsonl'),line+'\\n')}catch{console.info('[fc-trial]',line)}}catch{}};\n(()=>{var e={106:(e,t,a)=>{",
           "count": 1
         },
         {

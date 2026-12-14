@@ -16,11 +16,15 @@ the default gate.
 import argparse
 import hashlib
 import json
-import os
 import pathlib
 import shutil
 import subprocess
 import sys
+
+if __package__:
+    from . import build_all
+else:
+    import build_all
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FAILED = []
@@ -55,22 +59,6 @@ def manifest_asar_artifact(man):
         return None, None
     key = keys[-1]
     return key, arts[key].get("sha256")
-
-
-def stock_asar():
-    env = os.environ.get("CRAFTLAND_STOCK_ASAR")
-    if env and pathlib.Path(env).exists():
-        return pathlib.Path(env)
-    studio = os.environ.get("CRAFTLAND_STUDIO_DIR") or str(
-        pathlib.Path(os.environ.get("LOCALAPPDATA", ""))
-        / "Programs"
-        / "Craftland Studio"
-    )
-    res = pathlib.Path(studio) / "resources"
-    for name in ("app.asar.stock-d3105967", "app.asar"):
-        if (res / name).exists():
-            return res / name
-    return None
 
 
 def main():
@@ -135,7 +123,7 @@ def main():
         )
 
     if not args.skip_asar:
-        stock = stock_asar()
+        stock = build_all.find_stock_asar(allow_missing=True)
         if stock is None:
             SKIPPED.append("asar builds (no stock app.asar found)")
             print(
@@ -186,10 +174,7 @@ def main():
             # Build the same COMBINED candidate build_all.py ships
             # (static specs + loader spec) so the manifest hash compare
             # below is against app_asar_candidate.
-            sys.path.insert(0, str(ROOT / "scripts"))
-            import build_all as _ba  # noqa: E402
-
-            staging = _ba.stage_combined_specs()
+            staging = build_all.stage_combined_specs()
             ok = step(
                 "build asar (verify)",
                 [

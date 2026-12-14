@@ -11,7 +11,7 @@ Artifacts:
                                                 in _patchmods)
 
 Studio location: $CRAFTLAND_STUDIO_DIR or %LOCALAPPDATA%\\Programs\\Craftland Studio.
-Stock asar: $CRAFTLAND_STOCK_ASAR, else app.asar.stock-d3105967, else live app.asar
+Stock asar: $CRAFTLAND_STOCK_ASAR, stock backup, publish_live backup, live app.asar
 (which must still hash to the pinned stock SHA to be accepted as base)
 """
 
@@ -52,20 +52,34 @@ def run(args, cwd):
     return r
 
 
-def find_stock_asar():
+def find_stock_asar(*, allow_missing=False):
     """Locate the stock app.asar (backup preferred) by its pinned SHA-256 prefix."""
     env = os.environ.get("CRAFTLAND_STOCK_ASAR")
     cands = []
     if env:
         cands.append(pathlib.Path(env))
     res = studio_dir() / "resources"
-    cands += [res / "app.asar.stock-d3105967", res / "app.asar"]
+    tag = STOCK_SHA_PREFIX[:8]
+    cands += [
+        res / f"app.asar.stock-{tag}",
+        res / f"app.asar.pre-{tag}",
+        res / "app.asar",
+    ]
+    rejected = []
     for cand in cands:
-        if cand.exists() and sha256(cand).startswith(STOCK_SHA_PREFIX):
-            return cand
+        if not cand.is_file():
+            continue
+        digest = sha256(cand)
+        if digest.startswith(STOCK_SHA_PREFIX):
+            return cand.resolve()
+        rejected.append(f"{cand} ({digest[:16]})")
+    if allow_missing and not rejected and not env:
+        return None
     raise SystemExit(
-        "stock app.asar (sha d3105967...) not found; "
-        "set CRAFTLAND_STOCK_ASAR or CRAFTLAND_STUDIO_DIR; see docs/UPDATE-STUDIO.md"
+        f"Expected original app.asar SHA-256 {STOCK_SHA_PREFIX}...; "
+        f"found {', '.join(rejected) or 'no files'}. "
+        "Set CRAFTLAND_STOCK_ASAR to the original file, not a patched ASAR. "
+        "For a different Studio version see docs/UPDATE-STUDIO.md"
     )
 
 

@@ -1,0 +1,67 @@
+{
+  "id": "trial-export",
+  "title": "Trace automatic compile triggers, limit resource progress and skip empty scene work",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "async Compile(e=!1,t=!0){",
+          "replace": "async __fcAuto(reason){const start=Date.now(),log=globalThis.__fcTrialTime;let mode;try{mode=process.env.FCC_SKIP_AUTO_COMPILE}catch{}if(mode===reason||mode==='both'){log?.('skip.'+reason,start,true);return}log?.('auto.'+reason,start,true);return this.Compile(!1,!0)}async Compile(e=!1,t=!0){",
+          "count": 1
+        },
+        {
+          "find": "this.onEvtModuleReady.Fire(),await this.Compile(!1,!0)",
+          "replace": "this.onEvtModuleReady.Fire(),await this.__fcAuto('open')",
+          "count": 1
+        },
+        {
+          "find": "e!==rF.w.programic&&this.Compile(!1,!0)",
+          "replace": "e!==rF.w.programic&&this.__fcAuto('save')",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~EGD.b50e4727.js",
+      "replacements": [
+        {
+          "find": "async visitResources(e,t){let i=this.m_ResourceCollector.NewlyResources;",
+          "replace": "async visitResources(e,t){let i=this.m_ResourceCollector.NewlyResources,fcNext=0,fcLast,fcStats=new Map,fcStart,fcType;",
+          "count": 1
+        },
+        {
+          "find": "i=a.path,this.reportProgress(i);let r=a;",
+          "replace": "i=a.path;fcStart=Date.now();fcType=a.fileType;if(fcStart>=fcNext){this.reportProgress(i);fcNext=fcStart+50;fcLast=null}else fcLast=i;let r=a;",
+          "count": 1
+        },
+        {
+          "find": "this.m_visitedCount++}this.m_ResourceCollector.FinishLastCollect()",
+          "replace": "if(a instanceof s.o){const stat=fcStats.get(fcType)||[0,0];stat[0]++;stat[1]+=Date.now()-fcStart;fcStats.set(fcType,stat)}this.m_visitedCount++}if(fcLast)this.reportProgress(fcLast);this.m_ResourceCollector.FinishLastCollect();globalThis.__fcTrialTime?.('visit.types',Date.now(),true,Array.from(fcStats))",
+          "count": 1
+        },
+        {
+          "find": "e.children&&await this._exportEntityChildren(e,t,i,n)",
+          "replace": "e.children&&e.children.length!==0&&await this._exportEntityChildren(e,t,i,n)",
+          "count": 1
+        },
+        {
+          "find": "await this.exportSceneEntity(o,t,i,n).catch((e=>{throw e}));await this.startOfflineCombines(r,e,t).catch((e=>{throw e}))",
+          "replace": "await this.exportSceneEntity(o,t,i,n);if(r.length)await this.startOfflineCombines(r,e,t)",
+          "count": 1
+        },
+        {
+          "find": "this.exportedScenes.add(e),(0,M.DZ)(e,this.recursiveUpdateVariant),this.m_CurrentScene=e;",
+          "replace": "this.exportedScenes.add(e);const fcVariant=Date.now();(0,M.DZ)(e,this.recursiveUpdateVariant);globalThis.__fcTrialTime?.('scene.variant',fcVariant,true);this.m_CurrentScene=e;",
+          "count": 1
+        },
+        {
+          "find": "a.PrepareExport(),await this._exportEntityChildren(e,i,!0,s);",
+          "replace": "a.PrepareExport();const fcTree=Date.now();await this._exportEntityChildren(e,i,!0,s);globalThis.__fcTrialTime?.('scene.tree',fcTree,true);",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
