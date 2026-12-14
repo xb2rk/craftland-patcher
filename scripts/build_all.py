@@ -101,7 +101,7 @@ def stage_combined_specs():
     loader_spec = ROOT / "asar-loader" / "specs" / "loader.spec.json"
     if not loader_spec.exists():
         raise SystemExit(
-            f"loader spec not found: {loader_spec} (run generate_loader_spec.py)"
+            f"loader spec not found: {loader_spec} (run go run ./cmd/crafttool loader gen-spec)"
         )
     shutil.copy2(loader_spec, staging / "loader.spec.json")
     return str(staging)

@@ -145,6 +145,11 @@ def main():
         ROOT,
     )
     step(
+        "generated loader spec (crafttool loader gen-spec --check)",
+        ["go", "run", "./cmd/crafttool", "loader", "gen-spec", "--check"],
+        ROOT,
+    )
+    step(
         "loader tests (node)",
         ["node", "tools/test_loader_proto.js"],
         ROOT / "asar-loader",

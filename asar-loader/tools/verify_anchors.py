@@ -123,7 +123,7 @@ def main():
         sys.exit(
             "ERROR: spec not found: "
             + str(spec_path)
-            + " (run tools/generate_loader_spec.py first)"
+            + " (run go run ./cmd/crafttool loader gen-spec first)"
         )
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     data = stock.read_bytes()

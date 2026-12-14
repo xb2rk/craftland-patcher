@@ -38,7 +38,7 @@ asar-loader/
   snippets/main-loader.js        M1 snippet source (readable; spec is generated from it)
   snippets/renderer-loader.js    R1 snippet source (readable; spec is generated from it)
   specs/loader.spec.json         loader spec (same JSON format as asar-patches/specs/*.spec.json)
-  tools/generate_loader_spec.py  snippets/*.js + anchors -> specs/loader.spec.json
+  gen-spec (Go)           crafttool loader gen-spec: snippets/*.js + anchors -> specs/loader.spec.json
   tools/verify_anchors.py        counts every loader find in CURRENT stock (target + global)
   tools/build_loader_proto.py    adapted builder; writes out/app.loader-dedupe.asar
   tools/verify_candidate.py      unified candidate verifier (leaf diff + snippets verbatim + DISABLE/manifest strings + external-only markers + anchor-only proof + node --check)
@@ -234,14 +234,14 @@ exact-count enforcement, unchanged-repack==stock self-test. Deviations from
 ADR-rejected cache-server-v2 cannot leak in); writes a temp file in `out/`,
 reparse-verifies it, then `os.replace`s (the original writes before
 verifying); refuses any `--out` inside the live install dir or outside this
-prototype root. Spec generation is separate (`generate_loader_spec.py` reads
+prototype root. Spec generation is separate (`crafttool loader gen-spec` reads
 the readable snippet sources) so the injected code stays reviewable JS.
 
 ## 4. Reproduce + verification evidence (this prototype run)
 
 ```
 cd D:\Craftland Projects\_patch-sources\v2\asar-loader
-python tools/generate_loader_spec.py
+go run ./cmd/crafttool loader gen-spec
 python tools/verify_anchors.py
 python tools/build_loader_proto.py
 python tools/verify_candidate.py
@@ -406,7 +406,7 @@ Risks carried into any live trial:
 - B1 (parity blocker for warn-off): prototype R1 exists only for editorview.
   Add R1-game (`js/gameview.ca581945.js`, anchor counted 1) — and R1-index
   (`js/index.6f5d739f.js`, counted 1) if index coverage is wanted — to
-  `generate_loader_spec.py` ANCHORS, regenerate, re-run all section 4 checks.
+  `crafttool loader gen-spec` anchors, regenerate, re-run all section 4 checks.
   Until then, do not claim warn-off parity in gameview.
 - B2 (live spikes S1/S2 before any live trial): stock-only probe build
   (candidate + synced pass-through logging module, in a throwaway install
