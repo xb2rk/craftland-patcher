@@ -22,12 +22,12 @@ proc.env.FCC_GAME_PROFILE="1";
 assert.equal(api.url("/EditorApp.wasm"),"/EditorApp.wasm");
 assert.equal(api.url("/GameApp.wasm"),"/GameApp.wasm");
 (async()=>{
- const asm={fc_active:{value:0},fc_n_createHud:{value:0},fc_ms_createHud:{value:0},fc_self_createHud:{value:0}};
+ const asm={fc_peak_createHud:{value:14},fc_first_createHud:{value:7},fc_last_createHud:{value:21},fc_active:{value:0},fc_n_createHud:{value:0},fc_ms_createHud:{value:0},fc_self_createHud:{value:0}};
  const p=Promise.resolve({Module:{asm}});
  assert.equal(api.attach(p,"/GameApp.wasm"),p);await p;assert.equal(asm.fc_active.value,0);
- assert.equal(api.attach(p,"/GameApp.fc-u73.wasm"),p);await p;
+ assert.equal(api.attach(p,"/GameApp.fc-u11.wasm"),p);await p;
  assert.equal(asm.fc_active.value,1);asm.fc_n_createHud.value++;asm.fc_ms_createHud.value+=14;asm.fc_self_createHud.value+=6;
  frames.shift()();win.pagehide();
  assert.equal(asm.fc_active.value,0);
- assert.deepEqual(JSON.parse(lines[0]).metrics.createHud,[1,14,6]);
+ assert.deepEqual(JSON.parse(lines[0]).metrics.createHud,[1,14,6,14,7,21]);
 })().catch(e=>{console.error(e);process.exitCode=1})

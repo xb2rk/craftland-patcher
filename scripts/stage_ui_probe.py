@@ -94,7 +94,31 @@ def instrument(text, name, lean=False):
     return text
 
 
-def stage(project, out, lean):
+def boards(text, gap):
+    if not 0 <= gap <= 2000:
+        raise ValueError("board gap outside 0..2000 ms")
+    create = "    CreateCustomUI(out var boardUI, nil, EResUI.LeaderboardIngameUI)"
+    text = once(
+        text,
+        create,
+        "    var probeBoard int64 = GetServerTimestampMs()\n"
+        + create
+        + '\n    LogInfo("[U11] server board " + boardIndex + " " + probeBoard + " " + GetServerTimestampMs())',
+    )
+    if not gap:
+        return text
+    call = "      wait CreateBoard(boardIndex)"
+    return once(
+        text,
+        call,
+        "      var pending bool = !_BoardsCreated[boardIndex]\n"
+        + call
+        + "\n      if pending && _BoardsCreated[boardIndex] && boardIndex + 1 < _BOARD_COUNT {\n"
+        + f"        wait WaitForMillisecond({gap})\n      }}",
+    )
+
+
+def stage(project, out, lean, gap=None):
     project = project.resolve()
     out = out.resolve()
     if out.is_relative_to(project) or out.exists():
@@ -112,6 +136,13 @@ def stage(project, out, lean):
         )
         for name in names
     }
+    if gap is not None:
+        changes["Server_UIWorldLeaderboard"] = boards(
+            (project / ui / "Server_UIWorldLeaderboard.fcg").read_text(
+                encoding="utf-8"
+            ),
+            gap,
+        )
     out.mkdir(parents=True)
     for folder in (
         "Assets",
@@ -138,5 +169,6 @@ if __name__ == "__main__":
     args.add_argument("project", type=Path)
     args.add_argument("out", type=Path)
     args.add_argument("--lean", action="store_true")
+    args.add_argument("--board-gap-ms", type=int)
     cfg = args.parse_args()
-    stage(cfg.project, cfg.out, cfg.lean)
+    stage(cfg.project, cfg.out, cfg.lean, cfg.board_gap_ms)

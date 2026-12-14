@@ -12,6 +12,7 @@ from zipfile import ZipFile
 
 MARKERS = (
     b"GameApp.fc-u73.wasm",
+    b"GameApp.fc-u11.wasm",
     b"[U73]",
     b"GameApp.fc-u7.wasm",
     b"EditorApp.fc-u5.wasm",

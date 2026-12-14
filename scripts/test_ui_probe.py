@@ -6,11 +6,40 @@ from pathlib import Path
 
 from j7_frames import gaps, present
 from report_game_ui import markers
-from stage_ui_probe import instrument
+from stage_ui_probe import instrument, boards
+from report_u11 import match
 from audit_release import audit
 
 
 class UIProbeTests(unittest.TestCase):
+    def test_board_gap(self):
+        source = "      wait CreateBoard(boardIndex)\n    CreateCustomUI(out var boardUI, nil, EResUI.LeaderboardIngameUI)"
+        self.assertNotIn("WaitForMillisecond", boards(source, 0))
+        self.assertIn("WaitForMillisecond(250)", boards(source, 250))
+        with self.assertRaises(ValueError):
+            boards(source, -1)
+        with self.assertRaises(ValueError):
+            boards(source + source, 250)
+
+    def test_signature(self):
+        board = (65, 13, 17, 23, 1, 0, 0, 11)
+        hint = (2, 0, 2, 0, 0, 0, 0, 0)
+        row = {
+            "schema": 73,
+            "metrics": {
+                "bindWidget": [197],
+                "emptyData": [39],
+                "imageData": [53],
+                "labelData": [69],
+                "layoutData": [3],
+            },
+        }
+        self.assertTrue(match(row, board, hint))
+        row["schema"] = 111
+        self.assertFalse(match(row, board, hint))
+        row["metrics"]["profileBind"] = [33]
+        self.assertTrue(match(row, board, hint))
+
     def test_android_latency(self):
         _, rows = present(
             "16666666\n1 40000000 2\n1 20000000 2\n1 40000000 2\n0 0 0\n1 9223372036854775807 2"
