@@ -119,23 +119,25 @@ func appendJSONLine(path string, rec any) error {
 // decision does not determine an exit code (shadow mode delegates
 // execution elsewhere; pre-gate terminal verdicts likewise).
 type ShadowV2Record struct {
-	TS           string       `json:"ts"`
-	Key          string       `json:"key,omitempty"`
-	Key12        string       `json:"key12,omitempty"`
-	Wrapper      string       `json:"wrapper"`
-	WrapperV2    string       `json:"wrapperV2,omitempty"`
-	Mode         string       `json:"mode"` // "shadow" | "serve"
-	Verdict      string       `json:"verdict"`
-	WouldVerdict string       `json:"wouldVerdict,omitempty"`
-	Path         string       `json:"path,omitempty"` // "hit" | "full" | "pre-gate"
-	Exit         int          `json:"exit"`
-	HashMs       int64        `json:"hashMs"`
-	LockMs       int64        `json:"lockMs"`
-	GateMs       int64        `json:"gateMs"`
-	ServeMs      int64        `json:"serveMs"`
-	Reasons      []string     `json:"reasons,omitempty"`
-	Gates        []GateResult `json:"gates,omitempty"`
-	Args         string       `json:"args,omitempty"` // delegate-direct only: joined args, truncated to 240 bytes (v1)
+	CompilerCalls int32        `json:"compilerCalls"`
+	BuildKind     string       `json:"buildKind,omitempty"`
+	TS            string       `json:"ts"`
+	Key           string       `json:"key,omitempty"`
+	Key12         string       `json:"key12,omitempty"`
+	Wrapper       string       `json:"wrapper"`
+	WrapperV2     string       `json:"wrapperV2,omitempty"`
+	Mode          string       `json:"mode"` // "shadow" | "serve"
+	Verdict       string       `json:"verdict"`
+	WouldVerdict  string       `json:"wouldVerdict,omitempty"`
+	Path          string       `json:"path,omitempty"` // "hit" | "full" | "pre-gate"
+	Exit          int          `json:"exit"`
+	HashMs        int64        `json:"hashMs"`
+	LockMs        int64        `json:"lockMs"`
+	GateMs        int64        `json:"gateMs"`
+	ServeMs       int64        `json:"serveMs"`
+	Reasons       []string     `json:"reasons,omitempty"`
+	Gates         []GateResult `json:"gates,omitempty"`
+	Args          string       `json:"args,omitempty"` // delegate-direct only: joined args, truncated to 240 bytes (v1)
 	// RegTokenRestored is true only on an actual serve-mode HIT whose
 	// preserved editorGen was restored over the live one because of a
 	// generation-token mismatch (omitted otherwise; shadow mode never
@@ -171,5 +173,7 @@ func appendShadowV2(cacheRoot string, rec ShadowV2Record) error {
 // bookkeeping must never break or delay the delegate path beyond the
 // write itself.
 func logShadowV2(cacheRoot string, rec ShadowV2Record) {
+	rec.CompilerCalls = launches.Load()
+	rec.BuildKind = os.Getenv("FCC_BUILD_KIND")
 	_ = appendShadowV2(cacheRoot, rec)
 }

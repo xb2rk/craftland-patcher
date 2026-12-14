@@ -18,7 +18,7 @@
       "replacements": [
         {
           "find": "h={cwd:this.projectModule.CurrentProjectFolder},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",
-          "replace": "h={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1'}}:{})},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",
+          "replace": "h={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:fcMode}}:{})},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",
           "count": 1
         }
       ]

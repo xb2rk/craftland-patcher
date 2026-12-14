@@ -106,7 +106,7 @@ func stageAndCompileFullShard(cwd string, vals map[string]string, hasFlags map[s
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
 	t0 := time.Now()
-	runErr := cmd.Run()
+	runErr := runCompiler(cmd)
 	sec := time.Since(t0).Seconds()
 	compiled := filepath.Join(isoDir, compiledDirName)
 	if runErr != nil {

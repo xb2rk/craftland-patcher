@@ -1,0 +1,42 @@
+{
+  "id": "zz-release-route",
+  "title": "zz-release-route",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/common~E.09b29c2c.js",
+      "replacements": [
+        {
+          "find": "(()=>ye.Export(e))",
+          "replace": "(()=>ye.Export(e,O?\"publish\":f||!P?\"build\":\"preview\"))",
+          "count": 1
+        },
+        {
+          "find": "async Export(e){const t=s.V.Get(o.j_),n=await t.Compile(e);",
+          "replace": "async Export(e,fcMode=\"build\"){const t=s.V.Get(o.j_),n=await t.Compile(e,!0,fcMode);",
+          "count": 1
+        },
+        {
+          "find": "try{await n.Compile()}catch(s){}c.B.OnProgress(t,\"ExportPackage\"",
+          "replace": "try{await n.Compile(!1,!0,\"build\")}catch(s){}c.B.OnProgress(t,\"ExportPackage\"",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "a=await this.CompileInternal(e)",
+          "replace": "a=await this.CompileInternal(e,arguments[2])",
+          "count": 1
+        },
+        {
+          "find": "async CompileInternal(e=!1){this.refreshFcProjFile()",
+          "replace": "async CompileInternal(e=!1,fcMode='editor'){this.refreshFcProjFile()",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

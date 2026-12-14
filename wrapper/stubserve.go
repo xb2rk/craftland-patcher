@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -89,7 +88,9 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 	}
 	if pb, err3 := os.ReadFile(filepath.Join(prevDir, compiledDirName, stringCollectionName)); err3 == nil {
 		ib, err4 := os.ReadFile(filepath.Join(stubCompiled, stringCollectionName))
-		if err4 != nil || !bytes.Equal(ib, pb) {
+		mode := sameCollection(pb, ib)
+		detail["stubCollection"] = mode
+		if err4 != nil || mode == "different" {
 			detail["stubServeErr"] = "stringcollection mismatch"
 			return "", nil, nil, "", false
 		}

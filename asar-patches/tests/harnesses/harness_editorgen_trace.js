@@ -24,8 +24,9 @@ for (const fresh of [true, false]) {
 // The marker belongs to this spawn only. Renderer environments without
 // Node's process object must retain the original cwd-only options.
 const spawn = spec.files[1].replacements[0];
-const options = new Function("process", "return "+spawn.replace.slice(2,spawn.replace.indexOf(",g=await")));
+const options = new Function("process","fcMode", "return "+spawn.replace.slice(2,spawn.replace.indexOf(",g=await")));
 const project = {projectModule:{CurrentProjectFolder:"fixture"}};
 const env = Object.freeze({PATH:"example", FCC_STUB_SLIM:"0"});
-assert.deepEqual(options.call(project,{env}),{cwd:"fixture",env:{...env,FCC_EDITORGEN_READY:"1"}});
+for(const mode of ["publish","build","preview","editor"])
+  assert.deepEqual(options.call(project,{env},mode),{cwd:"fixture",env:{...env,FCC_EDITORGEN_READY:"1",FCC_BUILD_KIND:mode}});
 assert.deepEqual(options.call(project,undefined),{cwd:"fixture"});

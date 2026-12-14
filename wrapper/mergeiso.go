@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -147,6 +148,10 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	}
 	closure := closureBFS(prevManifest, seeds)
 	detail["closureGraphs"] = len(closure)
+	if rel := changedLiteralFile(cwd, prevCompiled, modified); rel != "" {
+		detail["literalChanged"] = rel
+		return "", nil, nil, verdictFallbackStringCollection, detail
+	}
 	cacheRoot := filepath.Dir(prevDir)
 	// A normalized-only contract edit has no graph to transform. Avoid
 	// introducing a second compiler generation or rewriting ScriptDepend.
@@ -167,6 +172,12 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		detail["contractReuse"] = true
 		return dir, out, stderr, verdictPass, detail
 	}
+	k := bucket(len(closure), len(added) > 0)
+	if os.Getenv("FCC_ADAPTIVE") != "0" && history(cacheRoot, cwd).avoid(k, time.Now().Unix()) {
+		detail["skipReason"] = "adaptive-" + k
+		return "", nil, nil, "fallback-adaptive", detail
+	}
+	detail["costBucket"] = k
 	if parallelIsoEnabled() {
 		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, detail); okP {
 			return mergedDirP, outP, errP, verdictP, detail
@@ -205,6 +216,11 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 			}
 		}
 		if se, _ := detail["stubServeErr"].(string); se != "" {
+			if skipLargeRetry(len(closure), se) {
+				detail["stubSkipFullIso"] = true
+				detail["skipReason"] = "large-closure-stringcollection"
+				return "", nil, nil, verdictFallbackStringCollection, detail
+			}
 			skip := strings.Contains(se, "does not exist")
 			if !skip {
 				for _, rel := range append(append([]string{}, modified...), added...) {
@@ -277,12 +293,21 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		isoArgs = append(isoArgs, "-d")
 	}
 	t0 := time.Now()
-	cmd := exec.Command(realExe, isoArgs...)
+	ctx := context.Background()
+	if stubServeEnabled() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, isoRetryLimit)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, realExe, isoArgs...)
 	cmd.Dir = isoDir
 	var isoOut, isoErr bytes.Buffer
 	cmd.Stdout = &isoOut
 	cmd.Stderr = &isoErr
-	runErr := cmd.Run()
+	runErr := runCompiler(cmd)
+	if runErr != nil && ctx.Err() == context.DeadlineExceeded {
+		detail["isoRetryTimeoutMs"] = isoRetryLimit.Milliseconds()
+	}
 	isoSec := time.Since(t0).Seconds()
 	cleanRoot(created)
 	detail["isoSec"] = round1(isoSec)
@@ -300,7 +325,9 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	}
 	if pb, err3 := os.ReadFile(filepath.Join(prevCompiled, stringCollectionName)); err3 == nil {
 		ib, err4 := os.ReadFile(filepath.Join(isoCompiled, stringCollectionName))
-		if err4 != nil || !bytes.Equal(ib, pb) {
+		mode := sameCollection(pb, ib)
+		detail["isoCollection"] = mode
+		if err4 != nil || mode == "different" {
 			return "", nil, nil, verdictFallbackStringCollection, detail
 		}
 	}

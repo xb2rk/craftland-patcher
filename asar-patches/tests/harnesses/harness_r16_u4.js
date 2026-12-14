@@ -85,7 +85,11 @@ function checkTrace(){
 }
 for(const file of [...auto.files,...wasm.files]){
   const code=read(file);
-  for(const p of file.replacements)assert(code.includes(p.replace),p.find);
+  for(const p of file.replacements){
+    const runtime=require("../../specs/zz-runtime-hud.spec.json");
+    const final=runtime.files[0].replacements.reduce((s,r)=>s.replace(r.find,r.replace),p.replace);
+    assert(code.includes(final),p.find);
+  }
 }
 checkCounters();checkTrace();
 checkAuto().catch(err=>{console.error(err);process.exitCode=1});

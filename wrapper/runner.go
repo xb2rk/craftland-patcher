@@ -57,7 +57,7 @@ func (r execRunner) Direct(realExe string, args []string, cwd string) int {
 	cmd.Stdin = r.stdin()
 	cmd.Stdout = r.stdout()
 	cmd.Stderr = r.stderr()
-	if err := cmd.Run(); err != nil {
+	if err := runCompiler(cmd); err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
 			return ee.ExitCode()
 		}
@@ -76,7 +76,7 @@ func (r execRunner) Capture(realExe string, args []string, cwd string) (int, []b
 	cmd.Stdout = io.MultiWriter(r.stdout(), &outBuf)
 	cmd.Stderr = io.MultiWriter(r.stderr(), &errBuf)
 	code := 0
-	if err := cmd.Run(); err != nil {
+	if err := runCompiler(cmd); err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
 			code = ee.ExitCode()
 		} else {

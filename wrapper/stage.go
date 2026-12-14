@@ -464,7 +464,7 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
 	t0 := time.Now()
-	runErr := cmd.Run()
+	runErr := runCompiler(cmd)
 	sec := time.Since(t0).Seconds()
 	stubCompiled := filepath.Join(stubDir, compiledDirName)
 	if runErr != nil {

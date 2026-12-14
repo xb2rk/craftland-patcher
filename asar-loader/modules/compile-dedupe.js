@@ -150,6 +150,11 @@ module.exports = function (api) {
         var self = this;
         var args = arguments;
         if (regenP) { try { await regenP; } catch (_) {} }
+        var kind = args[2] && args[2].env && args[2].env.FCC_BUILD_KIND;
+        if (kind === "publish" || kind === "build" || (Array.isArray(args[1]) && args[1].includes("-c"))) {
+          lastGood = null;
+          return origCall.apply(self, args);
+        }
         var key = null;
         try { key = typeof opts.keyFn === "function" ? opts.keyFn(self, api) : defaultKey(self, api); } catch (_) { key = null; }
         if (key !== null) {

@@ -9,6 +9,12 @@ const assert = require("node:assert/strict");
 const hash = b => crypto.createHash("sha256").update(b).digest("hex");
 const sourceHash = "998fd2adcef5d173b35b16b38680bfb27b9ae9263ad43f6c101e56008eef8197";
 const targets = {
+  13473:"cachedTransform",59772:"localPosition",59779:"localEuler",59791:"localScale",
+  57425:"baseInit",57426:"userData",12656:"jsonObject",28210:"groupInit",
+  25421:"uiEntity",25498:"widgetEntity",25447:"imageEntity",25566:"labelEntity",
+  25302:"buttonEntity",25620:"layoutEntity",25656:"panelEntity",25736:"scrollEntity",
+  25370:"listEntity",25773:"textureEntity",21783:"rectInit",21873:"widgetInit",
+  22129:"labelInit",22251:"panelInit",22595:"spriteInit",
   57091:"load", 43659:"jsonRead", 24774:"scene", 27208:"initUI",
   27209:"initWidget", 24811:"callback", 24783:"unload", 24784:"clearEntities",
   12650:"jsonWrite",57421:"entityInit",24798:"depth",24778:"selector",
@@ -51,7 +57,10 @@ function timedBody(id,args,clock,ms,count,enabled){
     [0x23],u(count),[0x41,1,0x6a,0x24],u(count),[0x0b]);
 }
 function profile(input){
-  assert.equal(hash(input),sourceHash,"Unsupported EditorApp build");
+  return instrument(input,sourceHash,targets);
+}
+function instrument(input,pinned,targets){
+  assert.equal(hash(input),pinned,"Unsupported WASM build");
   const original=new WebAssembly.Module(input);
   const imports=WebAssembly.Module.imports(original);
   assert(imports.every(x=>x.kind==="function"));
@@ -101,9 +110,9 @@ if(require.main===module){
   const studio=process.env.CRAFTLAND_STUDIO_DIR||path.join(process.env.LOCALAPPDATA,"Programs/Craftland Studio");
   const input=path.join(studio,"resources/LocalData/EditorApp/Build/EditorApp.wasm");
   const out=profile(fs.readFileSync(input));
-  const dst=path.resolve(__dirname,"../out-spec2/EditorApp.fc-profile.wasm");
+  const dst=path.resolve(__dirname,"../out-spec2/EditorApp.fc-u5.wasm");
   fs.mkdirSync(path.dirname(dst),{recursive:true});
   fs.writeFileSync(dst,out);
   console.log(dst,hash(out));
 }
-module.exports={timedBody,targets,profile,cat,u,sized};
+module.exports={timedBody,targets,profile,instrument,cat,u,sized};

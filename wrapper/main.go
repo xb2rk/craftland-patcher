@@ -50,6 +50,13 @@ func run() int {
 	if inv.Delegate {
 		return delegateForMode(inv, mode, defaultRunner())
 	}
+	// Keep experimental snapshots out of Stable after a rollback.
+	if strings.Contains(wrapperVersion, "-trial.") {
+		inv.CacheRoot = filepath.Join(inv.CacheRoot, "trial-rg")
+		if os.Getenv("FCC_BUILD_KIND") == "" {
+			return defaultRunner().Direct(inv.RealExe, inv.Args, inv.Cwd)
+		}
+	}
 	return runCanonical(inv, mode, defaultRunner(), os.Stdout, os.Stderr)
 }
 
@@ -93,6 +100,17 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		stderr = os.Stderr
 	}
 
+	// Release and explicit builds use the original compiler with the
+	// original stdio and arguments. No cache reads, merges or writes.
+	if bypassCache(os.Getenv("FCC_BUILD_KIND"), inv.HasFlags) {
+		lk, _, ok := acquireCacheLock(filepath.Join(inv.CacheRoot, lockDirName, lockNameForCwd(inv.Cwd)))
+		if ok {
+			defer lk.Release()
+		}
+		code := r.Direct(inv.RealExe, inv.Args, inv.Cwd)
+		logShadowV2(inv.CacheRoot, ShadowV2Record{Mode: mode, Path: "direct", Verdict: "release-direct", Exit: code, ServeMs: time.Since(start).Milliseconds()})
+		return code
+	}
 	// Fingerprint phase (hashMs): indexed parallel hashing, with
 	// v1's incomplete-hash retry before giving up.
 	hashStart := time.Now()
@@ -222,7 +240,9 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	if mReason, mOK := mergeEligibility(inv, in, prevDir, hasPrev, bad); mOK {
 		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: true})
 		prevHashes := loadHashes(prevDir)
+		mergeStart := time.Now()
 		mergedDir, isoOut, isoErr, mVerdict, detail := tryMergeServe(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
+		costKey, _ := detail["costBucket"].(string)
 		mergeFields := func() map[string]any {
 			f := make(map[string]any, len(detail)+1)
 			for k, v := range detail {
@@ -277,6 +297,9 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 					GenerationToken: generationTokenOfEgen(inv.EgenAbs),
 				}
 				// Publish from the isolated candidate, never from a mutable editor directory.
+				if costKey != "" {
+					recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
+				}
 				if err := storeWithRetry(in.CacheDir, meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
 					detail["storeError"] = err.Error()
 					gateReasons = append(gateReasons, "store-failed: "+err.Error())
@@ -295,6 +318,9 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			}
 		} else if mVerdict != "" {
 			obs.Emit(mVerdict, mergeFields())
+		}
+		if costKey != "" {
+			recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, true)
 		}
 	} else {
 		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: false, Reason: mReason})
@@ -321,6 +347,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	}
 	var verdict string
 	if code == 0 && !bad {
+		recordCost(inv.CacheRoot, inv.Cwd, "", t0, false)
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 			Time: time.Now().Format(time.RFC3339), Exit: code,
