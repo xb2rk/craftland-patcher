@@ -18,11 +18,11 @@ Dùng inspect_hud_wasm.js với bản gốc có SHA256 trong profile_game_wasm.j
 Studio cần ASAR cùng GameApp.fc-u11.wasm đã kiểm hash và FCC_GAME_PROFILE=1. Giữ WASM gốc. Schema 111 trong %TEMP%/fc-game-ui.jsonl ghi số lần, tổng ms, self ms, peak ms, lần vào đầu và thoát cuối theo đồng hồ WASM. Báo cáo chuẩn hóa hai mốc theo lần vào sớm nhất trong mẫu. Cửa sổ chọn lọc 3 frame trước và 4 sau sự kiện UI, kèm frame chậm. Có chi phí khi bật đo.
 
 ```powershell
-python scripts/stage_ui_probe.py $project "$env:TEMP/u11-control" --board-gap-ms 0
-python scripts/stage_ui_probe.py $project "$env:TEMP/u11-spread" --board-gap-ms 250
-python scripts/report_u11.py "$env:TEMP/fc-game-ui.jsonl" "$project/Assets"
+python lab/stage_ui_probe.py $project "$env:TEMP/u11-control" --board-gap-ms 0
+python lab/stage_ui_probe.py $project "$env:TEMP/u11-spread" --board-gap-ms 250
+python lab/report_u11.py "$env:TEMP/fc-game-ui.jsonl" "$project/Assets"
 ```
 
 Chỉ dùng bản sao cho test nội bộ. Cùng danh tính project gốc, tuyệt đối không Publish. Mốc [U11] là giờ server quanh CreateCustomUI. So sánh cùng điều kiện join, không bật WarmHeavyUIs. Chờ sau bảng mới tạo thành công khi còn slot, thêm tối đa hai lượt chờ 250 ms theo lịch. Nếu client join muộn vẫn có thể nhận cả ba cùng lúc. Kiểm tra đủ ba bảng, giá trị, avatar, thời điểm hiển thị và trường hợp join muộn.
 
-Trên J7 dùng scripts/j7_frames.py với layer thực tế qua ADB. So sánh ít nhất ba lần khởi động mỗi cấu hình, khoảng khựng lớn nhất, số khoảng trên 50/100 ms, thời gian đủ ba bảng và lần mở đầu/mở lại từng UI. SurfaceFlinger chỉ phản ánh nhịp trình bày. Không đồng nhất timestamp thiết bị với Studio. Nếu số bind giảm theo đợt nhưng frame vẫn dài, đối chiếu sync, spriteCallback, VM, layout và GC trước khi thay đổi tiếp.
+Trên J7 dùng lab/j7_frames.py với layer thực tế qua ADB. So sánh ít nhất ba lần khởi động mỗi cấu hình, khoảng khựng lớn nhất, số khoảng trên 50/100 ms, thời gian đủ ba bảng và lần mở đầu/mở lại từng UI. SurfaceFlinger chỉ phản ánh nhịp trình bày. Không đồng nhất timestamp thiết bị với Studio. Nếu số bind giảm theo đợt nhưng frame vẫn dài, đối chiếu sync, spriteCallback, VM, layout và GC trước khi thay đổi tiếp.

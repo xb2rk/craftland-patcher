@@ -127,7 +127,7 @@ func runVerify(args []string) int {
 		r.skipped = append(r.skipped, "python format/lint (ruff not installed)")
 	}
 	if py, err := pythonExe(); err == nil {
-		r.execStep("python unittests (ui probe)", root, py, "scripts/test_ui_probe.py")
+		r.execStep("python unittests (ui probe)", root, py, "lab/test_ui_probe.py")
 	} else {
 		r.step("python unittests (ui probe)", func() error { return fmt.Errorf("python not found on PATH: %w", err) })
 	}
