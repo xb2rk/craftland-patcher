@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -19,6 +20,21 @@ import (
 type Runner interface {
 	Direct(realExe string, args []string, cwd string) int
 	Capture(realExe string, args []string, cwd string) (int, []byte, []byte)
+}
+
+// launches counts production compiler process starts (parallel
+// workers and stream retries included, failed starts excluded). The
+// shadow-v2 record reports it as compilerCalls. Production invokes
+// one wrapper process per request, so this resets per spawn.
+var launches atomic.Int32
+
+// runCompiler runs cmd and counts successful process starts.
+func runCompiler(cmd *exec.Cmd) error {
+	err := cmd.Run()
+	if cmd.Process != nil {
+		launches.Add(1)
+	}
+	return err
 }
 
 // execRunner is the production Runner. Nil fields default to the

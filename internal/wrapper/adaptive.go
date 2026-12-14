@@ -1,36 +1,16 @@
+// adaptive: per-project EWMA cost history for merge attempts. Advice
+// may only skip merge work in favour of a full compile; it is never a
+// source of candidate bytes or a reason to accept a merge. Compiler
+// launch counting and the cache-bypass predicate live in runner.go
+// and entry.go respectively (their only consumers' neighbourhoods).
 package wrapper
 
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"sync/atomic"
 	"time"
 )
-
-// Production invokes one wrapper process per request. Include parallel
-// workers and stream retries in the count, excluding failed starts.
-var launches atomic.Int32
-
-func runCompiler(cmd *exec.Cmd) error {
-	err := cmd.Run()
-	if cmd.Process != nil {
-		launches.Add(1)
-	}
-	return err
-}
-
-func bypassCache(kind string, flags map[string]bool) bool {
-	if flags["-c"] {
-		return true
-	}
-	switch kind {
-	case "preview", "editor", "":
-		return false
-	}
-	return true
-}
 
 // Per-project bounded EWMA. Advice may only skip work in favor of full.
 // Never a source of candidate bytes or a reason to accept a merge.
@@ -44,6 +24,8 @@ type adaptiveHistory struct {
 	Buckets map[string]sample
 }
 
+// bucket classifies a merge attempt by changed-graph count (and a
+// whether new graphs were added) for the adaptive history key.
 func bucket(n int, added bool) string {
 	k := "small"
 	if n >= 128 {
@@ -56,9 +38,15 @@ func bucket(n int, added bool) string {
 	}
 	return k
 }
+
+// historyPath is the per-project adaptive history JSON path.
 func historyPath(root, cwd string) string {
 	return filepath.Join(root, "adaptive-"+lockNameForCwd(cwd)+".json")
 }
+
+// history loads the bounded adaptive history for a project; any
+// doubt (missing, oversized, corrupt, too many buckets) yields a
+// fresh empty history.
 func history(root, cwd string) adaptiveHistory {
 	var h adaptiveHistory
 	data, err := os.ReadFile(historyPath(root, cwd))
@@ -67,16 +55,25 @@ func history(root, cwd string) adaptiveHistory {
 	}
 	return h
 }
+
+// avg is the EWMA update (3:1 old:new) for timing samples.
 func avg(old, ms int64) int64 {
 	if old <= 0 {
 		return ms
 	}
 	return (3*old + ms) / 4
 }
+
+// avoid reports whether bucket k is currently inside its
+// learned avoid window (advice only: skip to a full compile).
 func (h adaptiveHistory) avoid(k string, now int64) bool {
 	s := h.Buckets[k]
 	return s.Until > now && s.Until <= now+600
 }
+
+// observe folds one attempt outcome into the history and arms the
+// avoid window when failures dominate or the bucket costs more
+// than a full compile.
 func (h *adaptiveHistory) observe(k string, ms int64, failed bool, now int64) {
 	if k == "" {
 		h.FullMS = avg(h.FullMS, ms)
@@ -99,6 +96,8 @@ func (h *adaptiveHistory) observe(k string, ms int64, failed bool, now int64) {
 	}
 	h.Buckets[k] = s
 }
+
+// recordCost persists one attempt outcome unless FCC_ADAPTIVE=0.
 func recordCost(root, cwd, k string, start time.Time, failed bool) {
 	if os.Getenv("FCC_ADAPTIVE") == "0" {
 		return

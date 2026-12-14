@@ -85,6 +85,20 @@ func delegateForMode(inv Invocation, mode string, r Runner) int {
 	return r.Direct(inv.RealExe, inv.Args, inv.Cwd)
 }
 
+// bypassCache reports whether this spawn must bypass the cache
+// entirely: explicit release builds (-c) always do, and so does any
+// FCC_BUILD_KIND other than preview/editor/empty.
+func bypassCache(kind string, flags map[string]bool) bool {
+	if flags["-c"] {
+		return true
+	}
+	switch kind {
+	case "preview", "editor", "":
+		return false
+	}
+	return true
+}
+
 // runCanonical is the canonical-invocation orchestrator shared by
 // shadow and serve modes (and by tests with a fake Runner).
 // stdout/stderr receive replayed snapshot streams on a HIT serve.
