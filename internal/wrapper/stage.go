@@ -61,182 +61,12 @@ func makeStubGen(text string, enumTypes map[string]bool) string {
 		if clean[i] == '}' {
 			break
 		}
-		memberLine := lineOf(i)
-		memberPrefix := ""
-		for i < bodyEnd && clean[i] == '[' {
-			j := strings.Index(clean[i:bodyEnd], "]")
-			if j < 0 || i+j > bodyEnd {
-				break
-			}
-			memberPrefix += clean[i:i+j+1] + " "
-			i = i + j + 1
-			for i < bodyEnd && isSpaceByte(clean[i]) {
-				i++
-			}
-		}
-		rest := clean[i:bodyEnd]
-		isFunc := false
-		p := 0
-		if strings.HasPrefix(rest[p:], "async") {
-			q := p + 5
-			if q < len(rest) && isSpaceByte(rest[q]) {
-				for q < len(rest) && isSpaceByte(rest[q]) {
-					q++
-				}
-				if strings.HasPrefix(rest[q:], "func") {
-					isFunc = true
-				}
-			}
-		}
-		if !isFunc {
-			for _, kw := range []string{"func", "event"} {
-				if strings.HasPrefix(rest[p:], kw) {
-					after := p + len(kw)
-					if after < len(rest) && isSpaceByte(rest[after]) {
-						// require at least one space then a name then (
-						r := after
-						for r < len(rest) && isSpaceByte(rest[r]) {
-							r++
-						}
-						ns := r
-						for r < len(rest) && isWordByte(rest[r]) {
-							r++
-						}
-						if r > ns {
-							for r < len(rest) && isSpaceByte(rest[r]) {
-								r++
-							}
-							if r < len(rest) && rest[r] == '(' {
-								isFunc = true
-							}
-						}
-					}
-					break
-				}
-			}
-		}
-		if isFunc {
-			j := i
-			pdepth := 0
-			sigEnd := -1
-			for j < bodyEnd {
-				c := clean[j]
-				if c == '"' {
-					j = skipStringAt(clean, j)
-					continue
-				}
-				if c == '(' {
-					pdepth++
-				} else if c == ')' {
-					pdepth--
-				} else if c == '{' && pdepth == 0 {
-					sigEnd = j
-					break
-				}
-				j++
-			}
-			if sigEnd < 0 {
-				break
-			}
-			sig := collapseWS(clean[i:sigEnd])
-			bend := matchBraceAt(clean, sigEnd)
-			isEvent := strings.HasPrefix(sig, "event")
-			body := "{}"
-			if !isEvent {
-				rt := returnTypeOf(sig)
-				var stmts []string
-				for _, op := range parseOutParams(sig) {
-					e := safeWitness(clean[sigEnd:bend+1], op[0])
-					if e == "" {
-						e = defaultExpr(op[1])
-						if e == "nil" && enumTypes[op[1]] {
-							e = "0 as " + op[1]
-						}
-					}
-					if e != "" {
-						stmts = append(stmts, op[0]+" = "+e)
-					}
-				}
-				if rt != "" {
-					returnExpr := defaultExpr(rt)
-					if returnExpr == "nil" && enumTypes[rt] {
-						returnExpr = "0 as " + rt
-					}
-					stmts = append(stmts, "return "+returnExpr)
-				}
-				if len(stmts) > 0 {
-					var sb strings.Builder
-					sb.WriteString("{ ")
-					for _, s := range stmts {
-						sb.WriteString(s + "; ")
-					}
-					sb.WriteString("}")
-					body = sb.String()
-				}
-			}
-			members = append(members, memberPrefix+sig+" "+body)
-			memberLines = append(memberLines, memberLine)
-			i = bend + 1
-			continue
-		}
-		j := i
-		bdepth, pdepth, kdepth := 0, 0, 0
-		end := -1
-		for j < bodyEnd {
-			c := clean[j]
-			if c == '"' {
-				j = skipStringAt(clean, j)
-				continue
-			}
-			if c == '{' {
-				bdepth++
-			} else if c == '}' {
-				if bdepth == 0 {
-					end = j
-					break
-				}
-				bdepth--
-			} else if c == '(' {
-				pdepth++
-			} else if c == ')' {
-				pdepth--
-			} else if c == '[' {
-				kdepth++
-			} else if c == ']' {
-				kdepth--
-			} else if c == 10 && bdepth == 0 && pdepth == 0 && kdepth == 0 {
-				end = j
-				break
-			}
-			j++
-		}
-		if end < 0 {
-			end = bodyEnd
-		}
-		decl := strings.TrimSpace(clean[i:end])
-		if decl != "" {
-			eq := strings.Index(decl, "=")
-			lhs := decl
-			if eq >= 0 {
-				lhs = strings.TrimSpace(decl[:eq])
-			}
-			collapsedLHS := collapseWS(lhs)
-			if eq >= 0 && !strings.Contains(collapsedLHS, " ") {
-				d := decl
-				if strings.Contains(d, nlStr) {
-					d = collapseWS(d)
-				}
-				members = append(members, memberPrefix+d)
-			} else {
-				members = append(members, memberPrefix+collapsedLHS)
-			}
+		member, memberLine, next, have := parseStubMember(clean, i, bodyEnd, lineOf, enumTypes)
+		if have {
+			members = append(members, member)
 			memberLines = append(memberLines, memberLine)
 		}
-		if end < bodyEnd {
-			i = end + 1
-		} else {
-			i = bodyEnd
-		}
+		i = next
 	}
 	return assembleStub(imports, importLines, attr, gname, isStatic, members, memberLines)
 }
@@ -500,4 +330,187 @@ func assembleStub(imports []string, importLines []int, attr, gname string, isSta
 	}
 	place("}", 0)
 	return strings.Join(lines, nlStr) + nlStr
+}
+
+// parseStubMember parses one graph member (function signature with a
+// synthesized body, or a variable declaration) starting at i.
+// It returns the stub member text, its original line, and the index
+// to continue scanning from. next == bodyEnd stops the caller loop.
+func parseStubMember(clean string, i, bodyEnd int, lineOf func(int) int, enumTypes map[string]bool) (string, int, int, bool) {
+	memberLine := lineOf(i)
+	member := ""
+	have := false
+	memberPrefix := ""
+	for i < bodyEnd && clean[i] == '[' {
+		j := strings.Index(clean[i:bodyEnd], "]")
+		if j < 0 || i+j > bodyEnd {
+			break
+		}
+		memberPrefix += clean[i:i+j+1] + " "
+		i = i + j + 1
+		for i < bodyEnd && isSpaceByte(clean[i]) {
+			i++
+		}
+	}
+	rest := clean[i:bodyEnd]
+	isFunc := false
+	p := 0
+	if strings.HasPrefix(rest[p:], "async") {
+		q := p + 5
+		if q < len(rest) && isSpaceByte(rest[q]) {
+			for q < len(rest) && isSpaceByte(rest[q]) {
+				q++
+			}
+			if strings.HasPrefix(rest[q:], "func") {
+				isFunc = true
+			}
+		}
+	}
+	if !isFunc {
+		for _, kw := range []string{"func", "event"} {
+			if strings.HasPrefix(rest[p:], kw) {
+				after := p + len(kw)
+				if after < len(rest) && isSpaceByte(rest[after]) {
+					// require at least one space then a name then (
+					r := after
+					for r < len(rest) && isSpaceByte(rest[r]) {
+						r++
+					}
+					ns := r
+					for r < len(rest) && isWordByte(rest[r]) {
+						r++
+					}
+					if r > ns {
+						for r < len(rest) && isSpaceByte(rest[r]) {
+							r++
+						}
+						if r < len(rest) && rest[r] == '(' {
+							isFunc = true
+						}
+					}
+				}
+				break
+			}
+		}
+	}
+	if isFunc {
+		j := i
+		pdepth := 0
+		sigEnd := -1
+		for j < bodyEnd {
+			c := clean[j]
+			if c == '"' {
+				j = skipStringAt(clean, j)
+				continue
+			}
+			if c == '(' {
+				pdepth++
+			} else if c == ')' {
+				pdepth--
+			} else if c == '{' && pdepth == 0 {
+				sigEnd = j
+				break
+			}
+			j++
+		}
+		if sigEnd < 0 {
+			return "", memberLine, bodyEnd, false
+		}
+		sig := collapseWS(clean[i:sigEnd])
+		bend := matchBraceAt(clean, sigEnd)
+		isEvent := strings.HasPrefix(sig, "event")
+		body := "{}"
+		if !isEvent {
+			rt := returnTypeOf(sig)
+			var stmts []string
+			for _, op := range parseOutParams(sig) {
+				e := safeWitness(clean[sigEnd:bend+1], op[0])
+				if e == "" {
+					e = defaultExpr(op[1])
+					if e == "nil" && enumTypes[op[1]] {
+						e = "0 as " + op[1]
+					}
+				}
+				if e != "" {
+					stmts = append(stmts, op[0]+" = "+e)
+				}
+			}
+			if rt != "" {
+				returnExpr := defaultExpr(rt)
+				if returnExpr == "nil" && enumTypes[rt] {
+					returnExpr = "0 as " + rt
+				}
+				stmts = append(stmts, "return "+returnExpr)
+			}
+			if len(stmts) > 0 {
+				var sb strings.Builder
+				sb.WriteString("{ ")
+				for _, s := range stmts {
+					sb.WriteString(s + "; ")
+				}
+				sb.WriteString("}")
+				body = sb.String()
+			}
+		}
+		member = memberPrefix + sig + " " + body
+		return member, memberLine, bend + 1, true
+	}
+	j := i
+	bdepth, pdepth, kdepth := 0, 0, 0
+	end := -1
+	for j < bodyEnd {
+		c := clean[j]
+		if c == '"' {
+			j = skipStringAt(clean, j)
+			continue
+		}
+		if c == '{' {
+			bdepth++
+		} else if c == '}' {
+			if bdepth == 0 {
+				end = j
+				break
+			}
+			bdepth--
+		} else if c == '(' {
+			pdepth++
+		} else if c == ')' {
+			pdepth--
+		} else if c == '[' {
+			kdepth++
+		} else if c == ']' {
+			kdepth--
+		} else if c == 10 && bdepth == 0 && pdepth == 0 && kdepth == 0 {
+			end = j
+			break
+		}
+		j++
+	}
+	if end < 0 {
+		end = bodyEnd
+	}
+	decl := strings.TrimSpace(clean[i:end])
+	if decl != "" {
+		eq := strings.Index(decl, "=")
+		lhs := decl
+		if eq >= 0 {
+			lhs = strings.TrimSpace(decl[:eq])
+		}
+		collapsedLHS := collapseWS(lhs)
+		if eq >= 0 && !strings.Contains(collapsedLHS, " ") {
+			d := decl
+			if strings.Contains(d, nlStr) {
+				d = collapseWS(d)
+			}
+			member = memberPrefix + d
+		} else {
+			member = memberPrefix + collapsedLHS
+		}
+		have = true
+	}
+	nextI := bodyEnd
+	if end < bodyEnd {
+		nextI = end + 1
+	}
+	return member, memberLine, nextI, have
 }
