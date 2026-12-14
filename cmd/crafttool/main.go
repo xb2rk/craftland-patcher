@@ -57,6 +57,8 @@ func run(args []string) int {
 		return runFixture(args[1:])
 	case "spawn":
 		return runSpawn(args[1:])
+	case "analyze":
+		return runAnalyze(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -93,7 +95,10 @@ commands:
   accept packages         snapshot/compare Cache packages+Atlas inventory
   verify                    full verification battery (--skip-asar, --legacy)
   fixture                   bootstrap a clean project fixture (--execute)
-  spawn                     headless staged fccompile spawn (A/B measurements)`)
+  spawn                     headless staged fccompile spawn (A/B measurements)
+  analyze parity            shadow v1/v2 parity report (--since, --cache-root)
+  analyze build-log         FE log spawn timings + signatures (--json)
+  analyze gif-hud           GIF/HUD outcome verification (--since, --project)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the

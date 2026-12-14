@@ -31,8 +31,8 @@ go run ./cmd/crafttool spawn --project <project-dir> --mode serve --parallel --r
 ## 2. Phân tích FE log (editor thật, không cần đo lại)
 
 ```powershell
-python tools/analyze_build_log.py                       # 3 log mới nhất
-python tools/analyze_build_log.py C:\path\to\2026_12_12.log
+go run ./cmd/crafttool analyze build-log                       # 3 log mới nhất
+go run ./cmd/crafttool analyze build-log C:\path\to\2026_12_12.log
 ```
 
 Cho theo từng spawn: thời lượng fccompile, khoảng exit→RuntimeDataUrl

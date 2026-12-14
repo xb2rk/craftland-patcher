@@ -20,7 +20,7 @@ Every spawn now dual-logs: decision in shadow-v2.jsonl, execution in
 shadow-log.jsonl (written by the v1 executor). Target: >=100 paired spawns.
 
 When done, analysis (agent runs):
-  python tools/parity_report.py --since <soak-start HH:MM:SS>
+  go run ./cmd/crafttool analyze parity --since <soak-start HH:MM:SS>
 Pass criteria: agreement >=98% of non-equiv pairs; every divergence
 explained by a documented class (PASS equiv, delegate, hash-incomplete
 retry differences, fpindex cold-warm differences). Any unexplained

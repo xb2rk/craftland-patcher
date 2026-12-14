@@ -43,7 +43,7 @@ go run ./cmd/crafttool spawn --project <project-dir> --mode serve
 go run ./cmd/crafttool spawn --project <project-dir> --mode serve --parallel --reuse-stage
 
 # Phân tích thời gian từ FE log có sẵn:
-python tools/analyze_build_log.py
+go run ./cmd/crafttool analyze build-log
 ```
 
 Lần đầu headless (chưa có editorGen ổn định) có thể tốn thêm ~20s
