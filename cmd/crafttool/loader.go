@@ -31,9 +31,90 @@ func runLoader(args []string) int {
 		return loaderGenSpec(args[1:])
 	case "sync":
 		return loaderSync(args[1:])
+	case "build":
+		return loaderBuild(args[1:])
+	case "verify":
+		return loaderVerify(args[1:])
+	case "anchors":
+		return loaderAnchors(args[1:])
 	default:
 		return fail("unknown loader subcommand %q", args[0])
 	}
+}
+
+func loaderBuild(args []string) int {
+	root, err := findRepoRoot()
+	if err != nil {
+		return fail("%v", err)
+	}
+	loaderDir := filepath.Join(root, "asar-loader")
+	fs := flag.NewFlagSet("loader build", flag.ContinueOnError)
+	base := fs.String("base", loader.DefaultStock(), "stock app.asar")
+	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON (only id=loader accepted)")
+	outPath := fs.String("out", filepath.Join(loaderDir, "out", "app.loader-dedupe.asar"), "candidate asar output path")
+	extractedDir := fs.String("extracted-dir", "", "where patched leaves are extracted (default: <loader-dir>/out/extracted)")
+	noExtract := fs.Bool("no-extract", false, "do not extract patched leaves")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := loader.BuildCandidate(loader.BuildOptions{
+		LoaderDir:    loaderDir,
+		BasePath:     *base,
+		SpecPath:     *specPath,
+		OutPath:      *outPath,
+		ExtractedDir: *extractedDir,
+		NoExtract:    *noExtract,
+		StudioDir:    release.StudioDir(),
+		Out:          os.Stdout,
+	}); err != nil {
+		return fail("%v", err)
+	}
+	return 0
+}
+
+func loaderVerify(args []string) int {
+	root, err := findRepoRoot()
+	if err != nil {
+		return fail("%v", err)
+	}
+	loaderDir := filepath.Join(root, "asar-loader")
+	fs := flag.NewFlagSet("loader verify", flag.ContinueOnError)
+	stock := fs.String("stock", loader.DefaultStock(), "stock app.asar")
+	candidate := fs.String("candidate", filepath.Join(loaderDir, "out", "app.loader-dedupe.asar"), "loader candidate asar")
+	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON")
+	reportPath := fs.String("report", filepath.Join(loaderDir, "out", "verify-report.json"), "JSON report path")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := loader.VerifyCandidate(loader.VerifyOptions{
+		LoaderDir:     loaderDir,
+		StockPath:     *stock,
+		CandidatePath: *candidate,
+		SpecPath:      *specPath,
+		ReportPath:    *reportPath,
+		Out:           os.Stdout,
+	}); err != nil {
+		return fail("%v", err)
+	}
+	return 0
+}
+
+func loaderAnchors(args []string) int {
+	root, err := findRepoRoot()
+	if err != nil {
+		return fail("%v", err)
+	}
+	loaderDir := filepath.Join(root, "asar-loader")
+	fs := flag.NewFlagSet("loader anchors", flag.ContinueOnError)
+	stock := fs.String("stock", loader.DefaultStock(), "stock app.asar to extract from")
+	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := loader.VerifyAnchors(loader.AnchorsOptions{StockPath: *stock, SpecPath: *specPath, Out: os.Stdout}); err != nil {
+		return fail("%v", err)
+	}
+	return 0
 }
 
 func loaderSync(args []string) int {

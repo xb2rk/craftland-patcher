@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"craftland/internal/asar"
+	"craftland/internal/loader"
 	"craftland/internal/release"
 	"craftland/internal/specs"
 )
@@ -172,16 +173,18 @@ func runBuild(args []string) int {
 		doc.Artifacts.Candidate = &manifestArtifact{File: "asar-patches/out-spec2/app.candidate.asar", SHA256: combinedSHA}
 		fmt.Println("asar candidate (loader+specs):", combinedSHA)
 
-		// Loader-only candidate: still built by the Python prototype
-		// builder until the loader build port lands; invoked exactly
-		// as build_all.py did.
+		// Loader-only candidate via the Go loader builder (ported
+		// from build_loader_proto.py; output is byte-identical).
 		loaderDir := filepath.Join(root, "asar-loader")
 		loaderOut := filepath.Join(loaderDir, "out", "app.loader-dedupe.asar")
-		python := os.Getenv("PYTHON")
-		if python == "" {
-			python = "python"
-		}
-		if err := runCmdPrint(loaderDir, python, "tools/build_loader_proto.py", "--base", stock, "--out", loaderOut); err != nil {
+		if err := loader.BuildCandidate(loader.BuildOptions{
+			LoaderDir: loaderDir,
+			BasePath:  stock,
+			SpecPath:  filepath.Join(loaderDir, "specs", "loader.spec.json"),
+			OutPath:   loaderOut,
+			StudioDir: release.StudioDir(),
+			Out:       os.Stdout,
+		}); err != nil {
 			return fail("%v", err)
 		}
 		loaderSHA, err := release.SHA256File(loaderOut)
