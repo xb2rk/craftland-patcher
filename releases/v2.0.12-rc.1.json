@@ -1,6 +1,6 @@
 {
   "version": "2.0.12-rc.1",
-  "built_at": "2026-12-14T16:09:37.255433+00:00",
+  "built_at": "2026-12-14T16:29:23.447776Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "wrapper/fccompile_wrapper.exe",
@@ -27,7 +27,7 @@
     }
   },
   "rollback": {
-    "wrapper_park": "park live fccompile_external.exe before publish (see publish_live.py)",
+    "wrapper_park": "park live fccompile_external.exe before publish (see crafttool publish)",
     "asar_stock_backup": "app.asar.stock-d3105967",
     "loader_patchmods": "delete LocalData/Utilities/_patchmods to disable the loader"
   }

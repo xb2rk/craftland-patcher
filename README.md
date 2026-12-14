@@ -42,25 +42,25 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 
 Các script tự dò Studio qua $CRAFTLAND_STUDIO_DIR (mặc định %LOCALAPPDATA%\Programs\Craftland Studio) và stock asar qua $CRAFTLAND_STOCK_ASAR — không hardcode máy cá nhân.
 
-    python scripts/verify_all.py              # toàn cổng: Go + fake scenarios + loader tests + asar builds
-    python scripts/verify_all.py --skip-asar  # không cần stock app.asar
-    python scripts/verify_all.py --legacy     # thêm test v1 đóng băng
-    python scripts/build_all.py --mode serve  # build wrapper serve + 2 ứng viên asar, ghi releases/<version>.json
+    go run ./cmd/crafttool verify              # toàn cổng: Go + fake scenarios + loader tests + asar builds
+    go run ./cmd/crafttool verify --skip-asar  # không cần stock app.asar
+    go run ./cmd/crafttool verify --legacy     # thêm test v1 đóng băng
+    go run ./cmd/crafttool build --mode serve  # build wrapper serve + 2 ứng viên asar, ghi releases/<version>.json
 
-Lưu ý: build_all mặc định dựng wrapper ở mode shadow. Muốn cài production phải dùng --mode serve (installer chính bên dưới tự làm việc này).
+Lưu ý: crafttool build mặc định dựng wrapper ở mode shadow. Muốn cài production phải dùng --mode serve (installer chính bên dưới tự làm việc này).
 
 ## Cài đặt / rollback (chỉ qua script, dry-run mặc định)
 
 Đường cài chính thức là installer tổng hợp — nó build ở mode serve, đối chiếu hash với manifest đã pin trong releases/, kiểm tra phiên bản Studio, rồi mới publish:
 
-    python -X utf8 scripts/install_stable.py          # chỉ build + kiểm tra, không ghi live
-    python -X utf8 scripts/install_stable.py --execute
+    go run ./cmd/crafttool install          # chỉ build + kiểm tra, không ghi live
+    go run ./cmd/crafttool install --execute
 
-Cài từng phần bằng publish_live.py khi cần:
+Cài từng phần bằng crafttool publish khi cần:
 
-    python scripts/publish_live.py                    # xem kế hoạch (không ghi gì)
-    python scripts/publish_live.py --execute          # wrapper + loader pair
-    python scripts/publish_live.py --what asar --execute   # chỉ ứng viên specs
+    go run ./cmd/crafttool publish                    # xem kế hoạch (không ghi gì)
+    go run ./cmd/crafttool publish --execute          # wrapper + loader pair
+    go run ./cmd/crafttool publish --what asar --execute   # chỉ ứng viên specs
 
 Script kiểm tra SHA với manifest trước khi chép, park bản live cũ (fccompile_external_<sha8>.exe / app.asar.pre-<sha8>), và từ chối chạy khi editor/compiler đang mở. Rollback: chép lại bản đã park, hoặc với loader chỉ cần tạo file _patchmods/DISABLE (hoặc xoá thư mục _patchmods) là editor về hành vi stock ngay. Chi tiết cổng live-trial bắt buộc trước khi cài production: docs/V2-LIVE-TRIAL.md.
 

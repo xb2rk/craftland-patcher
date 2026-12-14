@@ -210,7 +210,7 @@ func runBuild(args []string) int {
 		}
 		doc.Stock.FCCompileRealLive = &manifestArtifact{File: filepath.Base(live), SHA256: sha}
 	}
-	doc.Rollback.WrapperPark = "park live fccompile_external.exe before publish (see publish_live.py)"
+	doc.Rollback.WrapperPark = "park live fccompile_external.exe before publish (see crafttool publish)"
 	doc.Rollback.AsarStockBackup = stockName
 	doc.Rollback.LoaderPatchmods = "delete LocalData/Utilities/_patchmods to disable the loader"
 

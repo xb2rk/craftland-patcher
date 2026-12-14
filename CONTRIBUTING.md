@@ -2,7 +2,7 @@
 
 Repo nguồn canonical cho wrapper + asar patches của Craftland Studio.
 Mọi sửa đổi làm tại repo này; bản cài live trên máy chỉ thay đổi qua
-`scripts/publish_live.py` sau khi qua cổng kiểm chứng.
+`go run ./cmd/crafttool publish` sau khi qua cổng kiểm chứng.
 
 ## Layout
 
@@ -22,10 +22,10 @@ Các script tự dò thư mục Studio qua `$CRAFTLAND_STUDIO_DIR`
 `$CRAFTLAND_STOCK_ASAR` — không hardcode đường dẫn máy cá nhân.
 
 ```powershell
-python scripts/verify_all.py            # toàn bộ cổng (cần stock app.asar)
-python scripts/verify_all.py --skip-asar  # không cần stock (Go + node tests)
-python scripts/verify_all.py --legacy     # thêm test v1 đóng băng
-python scripts/build_all.py               # build 3 artifact + releases/<version>.json
+go run ./cmd/crafttool verify            # toàn bộ cổng (cần stock app.asar)
+go run ./cmd/crafttool verify --skip-asar  # không cần stock (Go + node tests)
+go run ./cmd/crafttool verify --legacy     # thêm test v1 đóng băng
+go run ./cmd/crafttool build               # build 3 artifact + releases/<version>.json
 ```
 
 Từng phần: `cd wrapper && go vet ./... && go test ./...`;

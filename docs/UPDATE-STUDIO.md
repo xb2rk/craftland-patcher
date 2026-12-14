@@ -15,7 +15,7 @@
 
 ## Bước 1 — Chạy builder theo spec để khoanh vùng neo lệch
 
-Toolchain chính thức là [specs/](../asar-patches/specs/) + [tools/build_asar.py](../asar-patches/tools/build_asar.py) (định dạng spec và các đảm bảo của builder xem [asar-patches/README.md](../asar-patches/README.md)); builder cũ `build_combined_asar.py` giữ lại làm tham chiếu đối chiếu hash. Chạy từng spec độc lập trên base mới trước, để biết neo nào lệch:
+Toolchain chính thức là [specs/](../asar-patches/specs/) + [crafttool asar build](../crafttool asar build) (định dạng spec và các đảm bảo của builder xem [asar-patches/README.md](../asar-patches/README.md)); builder cũ `build_combined_asar.py` giữ lại làm tham chiếu đối chiếu hash. Chạy từng spec độc lập trên base mới trước, để biết neo nào lệch:
 
 ```powershell
 cd "D:\Craftland Projects\_patch-sources\asar-patches"
@@ -47,7 +47,7 @@ Thứ tự các lớp kiểm tra (mỗi lớp xanh mới đi tiếp):
 Get-ChildItem -Recurse out-spec\extracted -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -eq 0) { "OK $($_.FullName)" } }
 ```
 
-3. **COW test** khi động tới scene (`scene-cow-p1`): trích nguyên văn `St`/`Mt`/`At`/`Dt.split` từ chunk đã vá và kiểm chứng tương đương stock trên 5 case biên (mixed/noGraphData/noRemovals/noChunksNoLogic/allRemoved — `clientEqual=true` cả 5). Script hiện tại `asar-patches/tests/gen_cow_test.py` đọc `out/extracted/js/common~E.09b29c2c.js` do builder cũ sinh và ghi `out/cow-test.mjs`, chạy bằng `node out\\cow-test.mjs`. Cần lưu ý script này gắn với đầu ra của builder cũ; khi chỉ dùng `tools/build_asar.py` (trích ra `out-spec/extracted/`) phải đối chiếu lại đường đọc của script trước khi tin kết quả.
+3. **COW test** khi động tới scene (`scene-cow-p1`): trích nguyên văn `St`/`Mt`/`At`/`Dt.split` từ chunk đã vá và kiểm chứng tương đương stock trên 5 case biên (mixed/noGraphData/noRemovals/noChunksNoLogic/allRemoved — `clientEqual=true` cả 5). Script hiện tại `asar-patches/tests/gen_cow_test.py` đọc `out/extracted/js/common~E.09b29c2c.js` do builder cũ sinh và ghi `out/cow-test.mjs`, chạy bằng `node out\\cow-test.mjs`. Cần lưu ý script này gắn với đầu ra của builder cũ; khi chỉ dùng `crafttool asar build` (trích ra `out-spec/extracted/`) phải đối chiếu lại đường đọc của script trước khi tin kết quả.
 4. **Đối chiếu hash** với builder cũ khi đã port builder cũ sang cùng base mới (hoặc ghi hash kỳ vọng mới vào [spec-builder mục 5](../asar-patches/reports/spec-builder.md)). Hai assert phụ của builder cũ không có trong format spec — assert marker `.fp.json` của tier3 (thay bằng sha256 pin của `replace_file`) và assert anchor `GetPackageInfo()` đứng trước P2b (thay bằng `count == 1`) — khi port phải tự kiểm tra lại hai điểm này nếu còn liên quan.
 
 Sha256 pin trong `replace_file` lấy bằng hash thật, tuyệt đối không chép tay hay bịa:

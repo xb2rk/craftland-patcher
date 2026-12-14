@@ -29,4 +29,4 @@ jobs:
       # asar builds are skipped; everything else (Go suites, fake-compiler
       # scenarios, spec validation, loader unit tests) runs for real.
       - name: Run verification battery (skip stock-dependent asar builds)
-        run: python scripts/verify_all.py --skip-asar
+        run: go run ./cmd/crafttool verify --skip-asar

@@ -10,7 +10,7 @@ disjoint changed-graph sets is ported behind an opt-in env flag
 (below); the content-addressed blob store is **not ported yet** (see
 "Intentionally not implemented"). v1 is frozen at
 `archive/v1-wrapper/` (tag `v1.0.22` on GitHub) and is only used for
-rollback; this module is the one `scripts/build_all.py` builds and
+rollback; this module is the one `go run ./cmd/crafttool build` builds and
 stamps with `-X main.wrapperVersion=<VERSION>`.
 
 ## Modes (`FCC_WRAPPER_V2`)

@@ -5,8 +5,8 @@
 > cả 3 trial dưới đây đạt trên editor thật. Đây là phần việc cần người dùng
 > (đóng/mở editor, dùng editor bình thường để soak) — agent không tự thay
 > được. Trial 2 dùng artifact hiện tại: `asar-loader/out/app.loader-dedupe.asar`
-> (SHA `6a00bb76…`, rebuild bằng `scripts/build_all.py`) cài bằng
-> `scripts/publish_live.py --what loader --execute`.
+> (SHA `6a00bb76…`, rebuild bằng `go run ./cmd/crafttool build`) cài bằng
+> `go run ./cmd/crafttool publish --what loader --execute`.
 
 Loaded with: wrapper soak binary live since 2026-12-11 evening (v2 shadow ->
 v1.0.21 executor), asar final13 live, PVRs restored byte-identical
@@ -37,7 +37,7 @@ Prerequisites ready in repo: candidate asar-loader/out/app.loader-dedupe.asar
 
 Steps (agent executes, user just closes/opens editor when told):
 1. Editor fully closed. Backup live app.asar hash; swap candidate2 in.
-2. Sync modules: python asar-loader/tools/sync_patchmods.py --dest <Studio>/resources/LocalData/Utilities/_patchmods --allow-live --apply
+2. Sync modules: go run ./cmd/crafttool loader sync --dest <Studio>/resources/LocalData/Utilities/_patchmods --allow-live --apply
 3. Reopen editor. Probe (from FE log + shadow logs):
    - loader log lines present, modules loaded (warn-off + compile-dedupe), no [patchmod] failures.
    - Save a UI text edit: expect ONE fccompile spawn total for save+Run
