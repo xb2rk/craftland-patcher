@@ -367,3 +367,9 @@ Các spec dưới đây là thí nghiệm đo đạc/hiệu năng ngày 14/12, n
 
 - Tiêu đề: Optional hash-pinned EditorApp timing counters for LoadUI
 - Rủi ro: medium | File: trials/ui-zz-wasm.spec.json | Tổng replacement: 3
+### zz-runtime-hud
+
+- Tiêu đề: U11 GameView runtime profiler: đổi GameApp.wasm sang bản profile .fc-u11.wasm khi FCC_GAME_PROFILE=1, thu fc_n_* counters ghi fc-game-ui.jsonl
+- Rủi ro: medium | File: trials/zz-runtime-hud.spec.json | Tổng replacement: 3
+- Phụ thuộc: replacement 2 neo vào globalThis.__fcU4.url do spec trials/ui-zz-wasm tạo — phải áp ui-zz-wasm trước trong biến thể trial (thứ tự tên file zz-* cuối cùng là chủ đích).
+
