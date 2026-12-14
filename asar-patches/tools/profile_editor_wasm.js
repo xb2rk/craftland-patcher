@@ -42,24 +42,30 @@ function extended(section,extra){
   const r=reader(section),n=r.num();
   return cat(u(n+extra.length),r.take(r.remaining()),...extra);
 }
-function timedBody(id,args,clock,ms,count,enabled){
+function timedBody(id,args,clock,ms,count,enabled,total,self){
   // Place the original result below the measurement operands on the stack.
   const start=u(args);
   const elapsed=cat([0x10],u(clock),[0x20],start,[0xa1]); // now - start
   const invoke=cat(
     ...Array.from({length:args},(_,j)=>cat([0x20],u(j))),
     [0x10],u(id));
-  return cat([1,1,0x7c],
+  // Subtract the sum of all timed descendants' self time exactly once.
+  // Untimed child work stays attributed to the nearest timed ancestor.
+  const track=total!==undefined,base=u(args+1),duration=u(args+2);
+  return cat([1,track?3:1,0x7c],
     // No clock or counter updates outside UI preview dispatch.
     [0x23],u(enabled),[0x45,0x04,0x40],invoke,[0x0f,0x0b],
+    track?cat([0x23],u(total),[0x21],base):[],
     [0x10],u(clock),[0x21],start,invoke,
-    [0x23],u(ms),elapsed,[0xa0,0x24],u(ms),
+    [0x23],u(ms),elapsed,track?cat([0x22],duration):[],[0xa0,0x24],u(ms),
+    track?cat([0x23],u(self),[0x20],duration,[0x23],u(total),[0x20],base,[0xa1,0xa1,0xa0,0x24],u(self),
+              [0x20],base,[0x20],duration,[0xa0,0x24],u(total)):[],
     [0x23],u(count),[0x41,1,0x6a,0x24],u(count),[0x0b]);
 }
 function profile(input){
   return instrument(input,sourceHash,targets);
 }
-function instrument(input,pinned,targets){
+function instrument(input,pinned,targets,exclusive=false){
   assert.equal(hash(input),pinned,"Unsupported WASM build");
   const original=new WebAssembly.Module(input);
   const imports=WebAssembly.Module.imports(original);
@@ -85,12 +91,15 @@ function instrument(input,pinned,targets){
     return id;
   }
   const enabled=metric("fc_active",[0x7f,1,0x41,0,0x0b]);
+  const double=name=>metric(name,[0x7c,1,0x44,0,0,0,0,0,0,0,0,0x0b]);
+  const total=exclusive?double("fc_total"):undefined;
   for(let i=0;i<n;i++){
     const type=functions.num(),body=code.block(),name=targets[i+base];
     if(!name){bodies.push(sized(body));continue}
     const ms=metric("fc_ms_"+name,[0x7c,1,0x44,0,0,0,0,0,0,0,0,0x0b]);
     const count=metric("fc_n_"+name,[0x7f,1,0x41,0,0x0b]);
-    bodies.push(sized(timedBody(base+n+added.length,params[type],clock,ms,count,enabled)));
+    const self=exclusive?double("fc_self_"+name):undefined;
+    bodies.push(sized(timedBody(base+n+added.length,params[type],clock,ms,count,enabled,total,self)));
     added.push(sized(body));newTypes.push(u(type));
   }
   assert.equal(added.length,Object.keys(targets).length);

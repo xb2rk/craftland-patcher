@@ -11,6 +11,8 @@ from pathlib import Path
 from zipfile import ZipFile
 
 MARKERS = (
+    b"GameApp.fc-u73.wasm",
+    b"[U73]",
     b"GameApp.fc-u7.wasm",
     b"EditorApp.fc-u5.wasm",
     b"fc-game-ui.jsonl",
@@ -114,6 +116,10 @@ def audit_zip(path, packages):
 
 
 def audit(project, archive=None, baseline=None):
+    if (project / "UI-PROBE-DO-NOT-PUBLISH.txt").exists():
+        raise ValueError(
+            "Diagnostic project copy. Use the original project for Release."
+        )
     temp = project / "Temp"
     rows = catalog(temp / "PackageHistory/last_release.prl.csv")
     print("Assets", dict(Counter(r["Type"] for r in rows)))
