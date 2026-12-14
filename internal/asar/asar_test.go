@@ -13,8 +13,7 @@ import (
 // makeFakeAsar hand-builds a small asar (header JSON + 3 files) without
 // going through Build, mirroring the Python test helper: it pins the
 // on-disk format independently of the implementation.
-func makeFakeAsar(t *testing.T) ([]byte, map[string][]byte) {
-	t.Helper()
+func makeFakeAsar() ([]byte, map[string][]byte) {
 	a := []byte("alpha ANCHOR omega\n" + strings.Repeat("padding-line\n", 200))
 	b := []byte(strings.Repeat("function x(){return 'ANCHOR';}\n", 80))
 	c := bytes.Repeat([]byte{0, 1, 2, 3, 4, 5, 6, 7}, 384)
@@ -40,7 +39,7 @@ func makeFakeAsar(t *testing.T) ([]byte, map[string][]byte) {
 }
 
 func TestParseAndUnchangedRepack(t *testing.T) {
-	data, blobs := makeFakeAsar(t)
+	data, blobs := makeFakeAsar()
 	p, err := Parse(data)
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -61,7 +60,7 @@ func TestParseAndUnchangedRepack(t *testing.T) {
 }
 
 func TestBuildWithReplacementIntegrityOnlyOnReplaced(t *testing.T) {
-	data, blobs := makeFakeAsar(t)
+	data, blobs := makeFakeAsar()
 	p, err := Parse(data)
 	if err != nil {
 		t.Fatal(err)
@@ -173,7 +172,7 @@ func TestParseZeroSizeLeafAtSharedOffset(t *testing.T) {
 }
 
 func TestParseRejectsTruncatedAndGapped(t *testing.T) {
-	data, _ := makeFakeAsar(t)
+	data, _ := makeFakeAsar()
 	if _, err := Parse(data[:20]); err == nil {
 		t.Fatal("truncated header must be rejected")
 	}

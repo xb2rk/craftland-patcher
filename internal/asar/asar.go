@@ -174,7 +174,16 @@ func marshalObject(o *Object) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+const maxHeaderDepth = 512
+
 func parseValue(dec *json.Decoder) (any, error) {
+	return parseValueDepth(dec, 0)
+}
+
+func parseValueDepth(dec *json.Decoder, depth int) (any, error) {
+	if depth > maxHeaderDepth {
+		return nil, fmt.Errorf("asar: header nesting deeper than %d", maxHeaderDepth)
+	}
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -193,7 +202,7 @@ func parseValue(dec *json.Decoder) (any, error) {
 				if !ok {
 					return nil, fmt.Errorf("asar: non-string object key")
 				}
-				val, err := parseValue(dec)
+				val, err := parseValueDepth(dec, depth+1)
 				if err != nil {
 					return nil, err
 				}
@@ -206,7 +215,7 @@ func parseValue(dec *json.Decoder) (any, error) {
 		case '[':
 			arr := []any{}
 			for dec.More() {
-				val, err := parseValue(dec)
+				val, err := parseValueDepth(dec, depth+1)
 				if err != nil {
 					return nil, err
 				}
@@ -359,6 +368,20 @@ func Parse(data []byte) (*Parsed, error) {
 	base, err := DataBase(data)
 	if err != nil {
 		return nil, err
+	}
+	// Every leaf must lie inside the file data. (The Python builder
+	// would silently truncate an out-of-range slice; rejecting here
+	// is stricter and surfaces truncated/corrupt inputs at parse
+	// time — found by FuzzParse.)
+	limit := int64(len(data) - base)
+	for _, p := range order {
+		off, size, lerr := LeafOffsetSize(leaves[p])
+		if lerr != nil {
+			return nil, lerr
+		}
+		if off < 0 || size < 0 || off+size > limit {
+			return nil, fmt.Errorf("leaf %s range [%d,%d) exceeds file data (%d bytes)", p, off, off+size, limit)
+		}
 	}
 	return &Parsed{Header: header, Leaves: leaves, Order: order, DataBase: base}, nil
 }
