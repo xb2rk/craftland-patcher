@@ -4,7 +4,6 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-from audit_release import audit
 from j7_frames import gaps, present
 from report_game_ui import markers
 from report_u11 import match
@@ -59,9 +58,9 @@ class UIProbeTests(unittest.TestCase):
                 events = markers(log, None)
             self.assertEqual(events, [(1700000000000, 1700000000019, "Wallet")])
             self.assertIn("14 ms", report.getvalue())
-            (Path(d) / "UI-PROBE-DO-NOT-PUBLISH.txt").touch()
-            with self.assertRaisesRegex(ValueError, "Diagnostic"):
-                audit(Path(d))
+            # The diagnostic-project rejection moved to the Go audit
+            # suite (internal/audit TestAuditRejectsDiagnosticProject)
+            # when audit_release.py was ported to crafttool.
 
     def test_preload(self):
         with self.assertRaisesRegex(ValueError, "WarmHeavy"):

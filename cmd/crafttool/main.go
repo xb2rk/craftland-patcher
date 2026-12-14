@@ -35,6 +35,8 @@ func run(args []string) int {
 		return runGen(args[1:])
 	case "loader":
 		return runLoader(args[1:])
+	case "audit":
+		return runAudit(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -55,7 +57,8 @@ commands:
   asar build              build a patched app.asar candidate
   gen schema-doc          regenerate docs/SCHEMA-REFERENCE.md (--check)
   gen builtin-types       regenerate builtin_types.go (--check)
-  loader gen-spec         regenerate specs/loader.spec.json from snippets (--check)`)
+  loader gen-spec         regenerate specs/loader.spec.json from snippets (--check)
+  audit <project>         read-only release audit (--zip, --baseline)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the

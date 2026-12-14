@@ -4,7 +4,7 @@ Mọi lệnh dưới đây chạy từ thư mục gốc của repo bằng python
 
 | Script                | Mục đích                                                                                                                   |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| audit_release.py      | Kiểm tra một bản phát hành: đối chiếu artifact và manifest trong releases/.                                                |
+| audit (crafttool)     | (Đã chuyển sang Go) `go run ./cmd/crafttool audit <project>` — kiểm tra read-only một bản phát hành, không sửa/upload gì.        |
 | build_all.py          | Dựng wrapper + các ứng viên asar và ghi releases/<version>.json. Mặc định mode shadow; cài production dùng --mode serve.   |
 | gen builtin-types     | (Đã chuyển sang Go) `go run ./cmd/crafttool gen builtin-types` — sinh bảng builtin types cho wrapper; đừng sửa tay file sinh ra. |
 | gen schema-doc        | (Đã chuyển sang Go) `go run ./cmd/crafttool gen schema-doc` — sinh docs/SCHEMA-REFERENCE.md từ định nghĩa wire.                     |

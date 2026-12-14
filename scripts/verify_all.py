@@ -130,11 +130,6 @@ def main():
         ROOT / "asar-patches",
     )
     step(
-        "python unittests (audit release)",
-        [sys.executable, "scripts/test_audit_release.py"],
-        ROOT,
-    )
-    step(
         "python unittests (ui probe)",
         [sys.executable, "scripts/test_ui_probe.py"],
         ROOT,
