@@ -1,33 +1,78 @@
 "use strict";
-const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const rg=require("../../specs/zz-release-route.spec.json"),hud=require("../../specs/zz-runtime-hud.spec.json");
-for(const file of [...rg.files,...hud.files]){
- const src=fs.readFileSync(path.join(__dirname,"../../out-spec2/extracted",file.path),"utf8");
- for(const p of file.replacements)assert(src.includes(p.replace),p.find);
+// Harness assertion.
+// Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
+// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+const assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  path = require("node:path");
+const rg = require("../../specs/zz-release-route.spec.json"),
+  hud = require("../../specs/zz-runtime-hud.spec.json");
+for (const file of [...rg.files, ...hud.files]) {
+  const src = fs.readFileSync(path.join(__dirname, "../../out-spec2/extracted", file.path), "utf8");
+  for (const p of file.replacements) assert(src.includes(p.replace), p.find);
 }
-const expr=rg.files[0].replacements[0].replace;
-for(const [O,f,P,we,want] of [[true,true,false,true,"publish"],[true,false,false,false,"publish"],[false,true,true,true,"build"],[false,false,false,false,"build"],[false,false,true,false,"preview"]]){
- const call=new Function("O","f","P","we","ye","const e=f&&!we;return "+expr+"()")
- assert.deepEqual(call(O,f,P,we,{Export:(...a)=>a}),[f&&!we,want])
+const expr = rg.files[0].replacements[0].replace;
+for (const [O, f, P, we, want] of [
+  [true, true, false, true, "publish"],
+  [true, false, false, false, "publish"],
+  [false, true, true, true, "build"],
+  [false, false, false, false, "build"],
+  [false, false, true, false, "preview"],
+]) {
+  const call = new Function("O", "f", "P", "we", "ye", "const e=f&&!we;return " + expr + "()");
+  assert.deepEqual(call(O, f, P, we, { Export: (...a) => a }), [f && !we, want]);
 }
-const code=hud.files[0].replacements[0].replace.split("window.UnityLoader=")[0];
-const box={},frames=[],lines=[],win={addEventListener:(k,fn)=>win[k]=fn};
-const proc={env:{},pid:123};
-const mock=id=>id==="fs"?{appendFile:(p,s)=>lines.push(s)}:id==="os"?{tmpdir:()=>"tmp"}:require(id);
-new Function("globalThis","process","window","document","requestAnimationFrame","require",code)(
- box,proc,win,{hidden:false},f=>frames.push(f),mock);
-const api=box.__fcGameProfile;
-assert.equal(api.url("/GameApp.wasm"),"/GameApp.wasm");
-proc.env.FCC_GAME_PROFILE="1";
-assert.equal(api.url("/EditorApp.wasm"),"/EditorApp.wasm");
-assert.equal(api.url("/GameApp.wasm"),"/GameApp.wasm");
-(async()=>{
- const asm={fc_peak_createHud:{value:14},fc_first_createHud:{value:7},fc_last_createHud:{value:21},fc_active:{value:0},fc_n_createHud:{value:0},fc_ms_createHud:{value:0},fc_self_createHud:{value:0}};
- const p=Promise.resolve({Module:{asm}});
- assert.equal(api.attach(p,"/GameApp.wasm"),p);await p;assert.equal(asm.fc_active.value,0);
- assert.equal(api.attach(p,"/GameApp.fc-u11.wasm"),p);await p;
- assert.equal(asm.fc_active.value,1);asm.fc_n_createHud.value++;asm.fc_ms_createHud.value+=14;asm.fc_self_createHud.value+=6;
- frames.shift()();win.pagehide();
- assert.equal(asm.fc_active.value,0);
- assert.deepEqual(JSON.parse(lines[0]).metrics.createHud,[1,14,6,14,7,21]);
-})().catch(e=>{console.error(e);process.exitCode=1})
+const code = hud.files[0].replacements[0].replace.split("window.UnityLoader=")[0];
+const box = {},
+  frames = [],
+  lines = [],
+  win = { addEventListener: (k, fn) => (win[k] = fn) };
+const proc = { env: {}, pid: 123 };
+const mock = (id) =>
+  id === "fs"
+    ? { appendFile: (p, s) => lines.push(s) }
+    : id === "os"
+      ? { tmpdir: () => "tmp" }
+      : require(id);
+new Function(
+  "globalThis",
+  "process",
+  "window",
+  "document",
+  "requestAnimationFrame",
+  "require",
+  code,
+)(box, proc, win, { hidden: false }, (f) => frames.push(f), mock);
+const api = box.__fcGameProfile;
+assert.equal(api.url("/GameApp.wasm"), "/GameApp.wasm");
+proc.env.FCC_GAME_PROFILE = "1";
+assert.equal(api.url("/EditorApp.wasm"), "/EditorApp.wasm");
+assert.equal(api.url("/GameApp.wasm"), "/GameApp.wasm");
+(async () => {
+  const asm = {
+    fc_peak_createHud: { value: 14 },
+    fc_first_createHud: { value: 7 },
+    fc_last_createHud: { value: 21 },
+    fc_active: { value: 0 },
+    fc_n_createHud: { value: 0 },
+    fc_ms_createHud: { value: 0 },
+    fc_self_createHud: { value: 0 },
+  };
+  const p = Promise.resolve({ Module: { asm } });
+  assert.equal(api.attach(p, "/GameApp.wasm"), p);
+  await p;
+  assert.equal(asm.fc_active.value, 0);
+  assert.equal(api.attach(p, "/GameApp.fc-u11.wasm"), p);
+  await p;
+  assert.equal(asm.fc_active.value, 1);
+  asm.fc_n_createHud.value++;
+  asm.fc_ms_createHud.value += 14;
+  asm.fc_self_createHud.value += 6;
+  frames.shift()();
+  win.pagehide();
+  assert.equal(asm.fc_active.value, 0);
+  assert.deepEqual(JSON.parse(lines[0]).metrics.createHud, [1, 14, 6, 14, 7, 21]);
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

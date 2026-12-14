@@ -40,13 +40,13 @@ ORIG_TOOLS = ROOT.parent / "asar-patches" / "tools"
 if not ORIG_TOOLS.is_dir():
     sys.exit("ERROR: original asar-patches/tools not found at " + str(ORIG_TOOLS))
 sys.path.insert(0, str(ORIG_TOOLS))
-from lib.asar_io import (
+from lib.asar_io import (  # noqa: E402
     apply_text_replacements,
     build_asar,
     extract_blobs,
     leaf_order,
     parse_asar,
-)  # noqa: E402
+)
 
 
 def _default_stock():

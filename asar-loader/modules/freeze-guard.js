@@ -39,11 +39,18 @@ module.exports = function (api) {
   const stats = { underlying: 0, cacheHits: 0 };
   const wrapped = function (p) {
     try {
-      if (typeof p !== "string") { stats.underlying++; return orig.call(this, p); }
+      if (typeof p !== "string") {
+        stats.underlying++;
+        return orig.call(this, p);
+      }
       // SaveOrDelete probes a missing package before writing it. Ye must
       // see that new file immediately when constructing the client list.
-      if (p.indexOf("_patchmods") !== -1 ||
-          /(?:^|[\\/])(?:assets|cache|temp[\\/](?:build|release|prebuild|debug|packagehistory))(?:[\\/]|$)|\.meta$/i.test(p)) {
+      if (
+        p.indexOf("_patchmods") !== -1 ||
+        /(?:^|[\\/])(?:assets|cache|temp[\\/](?:build|release|prebuild|debug|packagehistory))(?:[\\/]|$)|\.meta$/i.test(
+          p,
+        )
+      ) {
         stats.underlying++;
         return orig.call(this, p);
       }
@@ -77,5 +84,6 @@ module.exports = function (api) {
     return; // frozen fs object or similar: stock behavior
   }
   if (typeof api.mark === "function") api.mark("freeze-guard");
-  if (typeof api.log === "function") api.log("freeze-guard", "existsSync negative-cache installed (75ms TTL)");
+  if (typeof api.log === "function")
+    api.log("freeze-guard", "existsSync negative-cache installed (75ms TTL)");
 };

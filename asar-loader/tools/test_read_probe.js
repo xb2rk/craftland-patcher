@@ -6,7 +6,10 @@ const os = require("os");
 const path = require("path");
 
 const failures = [];
-function check(name, cond) { console.log(name + "=" + cond); if (!cond) failures.push(name); }
+function check(name, cond) {
+  console.log(name + "=" + cond);
+  if (!cond) failures.push(name);
+}
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "read-probe-test-"));
 process.env.TEMP = tmp;
@@ -49,7 +52,10 @@ const wrapped = fs.readFileSync;
 check("P1 installed with sentinel", wrapped !== origRead && !!wrapped.__patchmodReadProbe);
 // Install marker must exist immediately (before any flush).
 const markerFile = path.join(tmp, "fc-read-probe.jsonl");
-check("P1 install marker written", fs.existsSync(markerFile) && fs.readFileSync(markerFile, "utf8").includes('"installed":true'));
+check(
+  "P1 install marker written",
+  fs.existsSync(markerFile) && fs.readFileSync(markerFile, "utf8").includes('"installed":true'),
+);
 const c1 = fs.readFileSync(dataFile, "utf8");
 const c2 = fs.readFileSync(dataFile, "utf8");
 check("P1 passthrough content", c1 === "graph G1 {}\n" && c2 === c1);
@@ -59,7 +65,10 @@ check("P1 flush file exists", fs.existsSync(outFile));
 if (fs.existsSync(outFile)) {
   const rec = JSON.parse(fs.readFileSync(outFile, "utf8").trim().split("\n").pop());
   check("P1 flush counts reads", rec.totalReads >= 2);
-  check("P1 flush has top prefixes", Array.isArray(rec.top) && rec.top.length >= 1 && typeof rec.top[0].calls === "number");
+  check(
+    "P1 flush has top prefixes",
+    Array.isArray(rec.top) && rec.top.length >= 1 && typeof rec.top[0].calls === "number",
+  );
   console.log("P1 detail top=" + JSON.stringify(rec.top[0]));
 }
 
@@ -68,5 +77,7 @@ const before = fs.readFileSync;
 mod(makeApi("main", modulesDir));
 check("P2 main ctx untouched", fs.readFileSync === before);
 
-console.log(failures.length ? ("READ-PROBE FAILURES: " + failures.join(",")) : "HARNESS-READ-PROBE DONE");
+console.log(
+  failures.length ? "READ-PROBE FAILURES: " + failures.join(",") : "HARNESS-READ-PROBE DONE",
+);
 process.exit(failures.length ? 1 : 0);

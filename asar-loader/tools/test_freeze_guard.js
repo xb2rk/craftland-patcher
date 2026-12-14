@@ -7,7 +7,10 @@ const os = require("os");
 const path = require("path");
 
 const failures = [];
-function check(name, cond) { console.log(name + "=" + cond); if (!cond) failures.push(name); }
+function check(name, cond) {
+  console.log(name + "=" + cond);
+  if (!cond) failures.push(name);
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const marked = new Set();
@@ -34,7 +37,8 @@ const stats = wrapped.__patchmodFreezeGuard;
 check("S0 installed", !!stats);
 
 // S1: hot polling loop on a missing path collapses to ~1 underlying call.
-stats.underlying = 0; stats.cacheHits = 0;
+stats.underlying = 0;
+stats.cacheHits = 0;
 const t0 = Date.now();
 let allFalse = true;
 for (let i = 0; i < 20000; i++) {
@@ -43,7 +47,14 @@ for (let i = 0; i < 20000; i++) {
 const elapsed = Date.now() - t0;
 check("S1 polling collapsed underlying<=2", allFalse && stats.underlying <= 2);
 check("S1 polling fast elapsed<2000ms", elapsed < 2000);
-console.log("S1 detail underlying=" + stats.underlying + " cacheHits=" + stats.cacheHits + " elapsedMs=" + elapsed);
+console.log(
+  "S1 detail underlying=" +
+    stats.underlying +
+    " cacheHits=" +
+    stats.cacheHits +
+    " elapsedMs=" +
+    elapsed,
+);
 
 // S2: file created inside the TTL window is detected after expiry.
 fs.writeFileSync(missing, "now");
@@ -53,15 +64,19 @@ sleep(90).then(() => {
 
   // S3: positive results are never cached (deletion seen immediately).
   stats.underlying = 0;
-  wrapped(present); wrapped(present);
+  wrapped(present);
+  wrapped(present);
   check("S3 positives pass through underlying=2", stats.underlying === 2);
   fs.unlinkSync(present);
   check("S3 deletion seen immediately", wrapped(present) === false);
 
   // S4: _patchmods paths are never cached.
   const pm = path.join(tmp, "_patchmods", "missing.json");
-  stats.underlying = 0; stats.cacheHits = 0;
-  wrapped(pm); wrapped(pm); wrapped(pm);
+  stats.underlying = 0;
+  stats.cacheHits = 0;
+  wrapped(pm);
+  wrapped(pm);
+  wrapped(pm);
   check("S4 patchmods passthrough underlying=3", stats.underlying === 3 && stats.cacheHits === 0);
 
   // S5: non-string paths pass through.
@@ -83,13 +98,15 @@ sleep(90).then(() => {
   const art = path.join(tmp, "aSsEtS", "Art");
   fs.mkdirSync(art, { recursive: true });
   const sprite = path.join(art, "icon_effect_diamond.png");
-  for (const dest of [sprite, sprite + ".meta", path.join(tmp,"outside.meta")]) {
+  for (const dest of [sprite, sprite + ".meta", path.join(tmp, "outside.meta")]) {
     check("S8 absent " + path.basename(dest), !wrapped(dest));
     fs.copyFileSync(missing, dest);
     check("S8 visible immediately " + path.basename(dest), wrapped(dest));
     fs.unlinkSync(dest);
   }
 
-  console.log(failures.length ? ("FREEZE-GUARD FAILURES: " + failures.join(",")) : "HARNESS-FREEZE-GUARD DONE");
+  console.log(
+    failures.length ? "FREEZE-GUARD FAILURES: " + failures.join(",") : "HARNESS-FREEZE-GUARD DONE",
+  );
   process.exit(failures.length ? 1 : 0);
 });

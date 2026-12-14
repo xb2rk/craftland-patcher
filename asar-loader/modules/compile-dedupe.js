@@ -26,10 +26,15 @@
 // null counts as success unless options.successValues pins exact values.
 "use strict";
 function findHostClass(exportsObj) {
-  if (!exportsObj || (typeof exportsObj !== "object" && typeof exportsObj !== "function")) return null;
+  if (!exportsObj || (typeof exportsObj !== "object" && typeof exportsObj !== "function"))
+    return null;
   var candidates = [];
-  try { candidates.push(exportsObj.default); } catch (_) {}
-  try { for (var k of Object.keys(exportsObj)) candidates.push(exportsObj[k]); } catch (_) {}
+  try {
+    candidates.push(exportsObj.default);
+  } catch (_) {}
+  try {
+    for (var k of Object.keys(exportsObj)) candidates.push(exportsObj[k]);
+  } catch (_) {}
   for (var c of candidates) {
     if (typeof c !== "function") continue;
     var proto = c.prototype;
@@ -44,7 +49,8 @@ function isSuccessResult(res, successValues) {
 }
 function defaultKey(self, api) {
   try {
-    var fs = api && api.fs; var path = api && api.path;
+    var fs = api && api.fs;
+    var path = api && api.path;
     if (!fs || !path || !self || !self.editorGenPath) return null;
     var entries = fs.readdirSync(self.editorGenPath);
     var parts = [];
@@ -57,7 +63,9 @@ function defaultKey(self, api) {
     }
     parts.sort();
     return parts.join(";");
-  } catch (_) { return null; }
+  } catch (_) {
+    return null;
+  }
 }
 module.exports = function (api) {
   if (!api || api.ctx !== "renderer") return;
@@ -65,12 +73,18 @@ module.exports = function (api) {
   var opts = {};
   try {
     var ms = (api.manifest && api.manifest.modules) || [];
-    for (var m of ms) { if (m && m.id === "compile-dedupe") { opts = m.options || {}; break; } }
+    for (var m of ms) {
+      if (m && m.id === "compile-dedupe") {
+        opts = m.options || {};
+        break;
+      }
+    }
   } catch (_) {}
   var hostModuleId = typeof opts.hostModuleId === "number" ? opts.hostModuleId : 26194;
   var diModuleId = typeof opts.diModuleId === "number" ? opts.diModuleId : 32492;
   var tokenModuleId = typeof opts.tokenModuleId === "number" ? opts.tokenModuleId : 95228;
-  var tokenFactoryModuleId = typeof opts.tokenFactoryModuleId === "number" ? opts.tokenFactoryModuleId : 71727;
+  var tokenFactoryModuleId =
+    typeof opts.tokenFactoryModuleId === "number" ? opts.tokenFactoryModuleId : 71727;
   var tokenName = typeof opts.tokenName === "string" ? opts.tokenName : "reserved.mod.ugclanguage";
   var whenTimeoutMs = typeof opts.whenTimeoutMs === "number" ? opts.whenTimeoutMs : 8000;
   var successValues = Array.isArray(opts.successValues) ? opts.successValues : null;
@@ -80,7 +94,9 @@ module.exports = function (api) {
   var dlogPath = null;
   var dlogFileLines = 0;
   function dlog(msg) {
-    try { if (api.log) api.log("compile-dedupe", msg); } catch (_) {}
+    try {
+      if (api.log) api.log("compile-dedupe", msg);
+    } catch (_) {}
     try {
       if (dlogFileLines >= 1000) return; // hard cap: diagnostics must stay bounded
       var fs2 = api.fs || require("fs");
@@ -93,13 +109,18 @@ module.exports = function (api) {
   }
   // One-shot latches: install-path events can repeat (retries, repeated
   // OnRegistered firings, multiple windows); log each event kind once.
-  var armLogged = false, firedLogged = false, installLogged = false, initLogged = false;
-  var lastTimingMsg = "", lastTimingLogAt = 0;
+  var armLogged = false,
+    firedLogged = false,
+    installLogged = false,
+    initLogged = false;
+  var lastTimingMsg = "",
+    lastTimingLogAt = 0;
   function logTiming(ms, failed) {
     var msg = "GenerateEditorLib took " + ms + "ms" + (failed ? " FAILED" : " ok");
     var nowMs = Date.now();
     if (msg === lastTimingMsg && nowMs - lastTimingLogAt < 5000) return;
-    lastTimingMsg = msg; lastTimingLogAt = nowMs;
+    lastTimingMsg = msg;
+    lastTimingLogAt = nowMs;
     dlog(msg);
   }
   var installed = false;
@@ -121,7 +142,10 @@ module.exports = function (api) {
   function installOnProto(proto, via) {
     try {
       if (!proto || typeof proto.CallCompiler !== "function") return false;
-      if (proto.CallCompiler.__patchmodDedupe) { installed = true; return true; }
+      if (proto.CallCompiler.__patchmodDedupe) {
+        installed = true;
+        return true;
+      }
       var origCall = proto.CallCompiler;
       var origGen = typeof proto.GenerateEditorLib === "function" ? proto.GenerateEditorLib : null;
       var inflight = null;
@@ -133,14 +157,20 @@ module.exports = function (api) {
           var p = origGen.apply(this, arguments);
           if (p && typeof p.then === "function") {
             regenP = p;
-            var clear = function () { if (regenP === p) regenP = null; };
+            var clear = function () {
+              if (regenP === p) regenP = null;
+            };
             p.then(clear, clear);
             // Timing probe (measurement only): quantifies the JS-side
             // editorGen regeneration cost (14-section header/symbol
             // generation in editorLibGenerator) per compile/UI save.
             p.then(
-              function () { logTiming(Date.now() - t0); },
-              function () { logTiming(Date.now() - t0, true); }
+              function () {
+                logTiming(Date.now() - t0);
+              },
+              function () {
+                logTiming(Date.now() - t0, true);
+              },
             );
           }
           return p;
@@ -149,14 +179,26 @@ module.exports = function (api) {
       proto.CallCompiler = async function () {
         var self = this;
         var args = arguments;
-        if (regenP) { try { await regenP; } catch (_) {} }
+        if (regenP) {
+          try {
+            await regenP;
+          } catch (_) {}
+        }
         var kind = args[2] && args[2].env && args[2].env.FCC_BUILD_KIND;
-        if (kind === "publish" || kind === "build" || (Array.isArray(args[1]) && args[1].includes("-c"))) {
+        if (
+          kind === "publish" ||
+          kind === "build" ||
+          (Array.isArray(args[1]) && args[1].includes("-c"))
+        ) {
           lastGood = null;
           return origCall.apply(self, args);
         }
         var key = null;
-        try { key = typeof opts.keyFn === "function" ? opts.keyFn(self, api) : defaultKey(self, api); } catch (_) { key = null; }
+        try {
+          key = typeof opts.keyFn === "function" ? opts.keyFn(self, api) : defaultKey(self, api);
+        } catch (_) {
+          key = null;
+        }
         if (key !== null) {
           if (inflight && inflight.key === key) return inflight.promise;
           if (lastGood && lastGood.key === key) return lastGood.result;
@@ -166,40 +208,58 @@ module.exports = function (api) {
         // 60s+ (no log lines exist for the wait phase). Emit a
         // console heartbeat every heartbeatMs (default 10s, 0=off)
         // so progress is visible in the editor console/FE log.
-        var heartbeatMs = typeof opts.heartbeatMs === "number" && opts.heartbeatMs > 0 ? opts.heartbeatMs : 10000;
+        var heartbeatMs =
+          typeof opts.heartbeatMs === "number" && opts.heartbeatMs > 0 ? opts.heartbeatMs : 10000;
         var hbTimer = null;
         var hbStart = Date.now();
         if (heartbeatMs > 0 && typeof setInterval === "function") {
           hbTimer = setInterval(function () {
-            try { console.log("[patchmod] compile-dedupe: compiling... " + Math.round((Date.now() - hbStart) / 1000) + "s"); } catch (_) {}
+            try {
+              console.log(
+                "[patchmod] compile-dedupe: compiling... " +
+                  Math.round((Date.now() - hbStart) / 1000) +
+                  "s",
+              );
+            } catch (_) {}
           }, heartbeatMs);
           if (hbTimer && typeof hbTimer.unref === "function") hbTimer.unref();
         }
         var tracked = (async function () {
           try {
             var res = await raw;
-            if (isSuccessResult(res, successValues) && key !== null) lastGood = { key: key, result: res };
+            if (isSuccessResult(res, successValues) && key !== null)
+              lastGood = { key: key, result: res };
             return res;
           } finally {
             if (hbTimer) clearInterval(hbTimer);
           }
         })();
         if (key !== null) inflight = { key: key, promise: tracked };
-        try { return await tracked; }
-        finally { if (inflight && inflight.promise === tracked) inflight = null; }
+        try {
+          return await tracked;
+        } finally {
+          if (inflight && inflight.promise === tracked) inflight = null;
+        }
       };
       proto.CallCompiler.__patchmodDedupe = true;
       installed = true;
       if (typeof api.mark === "function") api.mark("compile-dedupe");
-      if (!installLogged) { installLogged = true; dlog("installed via=" + via + " hostModule=" + hostModuleId); }
+      if (!installLogged) {
+        installLogged = true;
+        dlog("installed via=" + via + " hostModule=" + hostModuleId);
+      }
       return true;
-    } catch (_) { return false; }
+    } catch (_) {
+      return false;
+    }
   }
   function installFromInstance(inst) {
     try {
       if (!inst || (typeof inst !== "object" && typeof inst !== "function")) return false;
       return installOnProto(Object.getPrototypeOf(inst), "di-instance");
-    } catch (_) { return false; }
+    } catch (_) {
+      return false;
+    }
   }
   function installFromExports(exp) {
     var HostClass = findHostClass(exp);
@@ -216,7 +276,9 @@ module.exports = function (api) {
     try {
       var diExp = safeRequire(diModuleId);
       container = diExp && diExp.V;
-    } catch (_) { return false; }
+    } catch (_) {
+      return false;
+    }
     if (!container || typeof container.Get !== "function") return false;
     try {
       var tokExp = safeRequire(tokenModuleId);
@@ -236,32 +298,52 @@ module.exports = function (api) {
       var reg = container.OnRegistered;
       if (reg && typeof reg.Listen === "function") {
         diArmed = true;
-        if (!armLogged) { armLogged = true; dlog("DI armed (OnRegistered), waiting for ugclanguage registration"); }
+        if (!armLogged) {
+          armLogged = true;
+          dlog("DI armed (OnRegistered), waiting for ugclanguage registration");
+        }
         reg.Listen(function (tok) {
           try {
             if (tok !== undefined && tok !== null && tok !== token) {
-              try { if (String(tok) !== String(token)) return; } catch (_) { return; }
+              try {
+                if (String(tok) !== String(token)) return;
+              } catch (_) {
+                return;
+              }
             }
-            if (!firedLogged) { firedLogged = true; dlog("DI OnRegistered fired for ugclanguage token"); }
+            if (!firedLogged) {
+              firedLogged = true;
+              dlog("DI OnRegistered fired for ugclanguage token");
+            }
             if (!installFromInstance(container.Get(token)) && !installed) {
               if (api.log) dlog("DI install attempt failed; will retry");
               startInstallRetry();
             }
-          } catch (_) { try { startInstallRetry(); } catch (_) {} }
+          } catch (_) {
+            try {
+              startInstallRetry();
+            } catch (_) {}
+          }
         });
         return true;
       }
-    } catch (_) { diArmed = false; }
+    } catch (_) {
+      diArmed = false;
+    }
     return false;
   }
   function scheduleExports() {
     if (typeof api.whenModule !== "function") return;
     try {
-      api.whenModule(hostModuleId, function (exp) {
-        if (installed || diArmed) return;
-        if (tryDI()) return;
-        installFromExports(exp);
-      }, whenTimeoutMs);
+      api.whenModule(
+        hostModuleId,
+        function (exp) {
+          if (installed || diArmed) return;
+          if (tryDI()) return;
+          installFromExports(exp);
+        },
+        whenTimeoutMs,
+      );
     } catch (_) {}
   }
   // Bounded install retry: webpack chunk merging is asynchronous, so a
@@ -278,14 +360,25 @@ module.exports = function (api) {
       retryTimer = setInterval(function () {
         tries++;
         try {
-          if (installed) { clearInterval(retryTimer); retryTimer = null; return; }
+          if (installed) {
+            clearInterval(retryTimer);
+            retryTimer = null;
+            return;
+          }
           tryDI();
           if (!installed) {
-            try { installFromExports(safeRequire(hostModuleId)); } catch (_) {}
+            try {
+              installFromExports(safeRequire(hostModuleId));
+            } catch (_) {}
           }
-          if (installed) { clearInterval(retryTimer); retryTimer = null; return; }
+          if (installed) {
+            clearInterval(retryTimer);
+            retryTimer = null;
+            return;
+          }
           if (tries >= 120) {
-            clearInterval(retryTimer); retryTimer = null;
+            clearInterval(retryTimer);
+            retryTimer = null;
             if (api.log) dlog("install retry exhausted (60s), staying unpatched");
           }
         } catch (_) {}
@@ -294,10 +387,17 @@ module.exports = function (api) {
     } catch (_) {}
   }
   var done = false;
-  try { done = tryDI(); } catch (_) {}
+  try {
+    done = tryDI();
+  } catch (_) {}
   if (!installed) {
-    if (!initLogged) { initLogged = true; dlog("initial install attempt did not patch host (done=" + done + "); retrying"); }
-    try { installFromExports(safeRequire(hostModuleId)); } catch (_) {}
+    if (!initLogged) {
+      initLogged = true;
+      dlog("initial install attempt did not patch host (done=" + done + "); retrying");
+    }
+    try {
+      installFromExports(safeRequire(hostModuleId));
+    } catch (_) {}
     if (!installed) {
       scheduleExports();
       startInstallRetry();

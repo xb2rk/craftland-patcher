@@ -59,7 +59,10 @@ module.exports = function (api) {
   function bump(p, bytes) {
     const key = prefixOf(p);
     let rec = counts.get(key);
-    if (!rec) { rec = { calls: 0, bytes: 0 }; counts.set(key, rec); }
+    if (!rec) {
+      rec = { calls: 0, bytes: 0 };
+      counts.set(key, rec);
+    }
     rec.calls++;
     rec.bytes += bytes;
   }
@@ -70,16 +73,19 @@ module.exports = function (api) {
         .sort((a, b) => b.calls - a.calls)
         .slice(0, 12);
       const fg = fs.existsSync && fs.existsSync.__patchmodFreezeGuard;
-      const line = JSON.stringify({
-        ts: new Date().toISOString(),
-        totalReads: totalReads,
-        totalExistsCounted: totalExists,
-        freezeGuard: fg ? { underlying: fg.underlying, cacheHits: fg.cacheHits } : null,
-        top: top,
-      }) + "\n";
+      const line =
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          totalReads: totalReads,
+          totalExistsCounted: totalExists,
+          freezeGuard: fg ? { underlying: fg.underlying, cacheHits: fg.cacheHits } : null,
+          top: top,
+        }) + "\n";
       fs.appendFileSync(outPath, line);
       if (typeof api.log === "function") api.log("read-probe", "flushed to " + outPath);
-    } catch (e) { /* probe must never disturb the editor */ }
+    } catch (e) {
+      /* probe must never disturb the editor */
+    }
   }
   if (typeof fs.readFileSync === "function") {
     const origRead = fs.readFileSync;
@@ -91,30 +97,51 @@ module.exports = function (api) {
       } catch (e) {}
       return r;
     };
-    wrappedRead.__patchmodReadProbe = { flush: flush, counts: counts, totalReads: () => totalReads };
+    wrappedRead.__patchmodReadProbe = {
+      flush: flush,
+      counts: counts,
+      totalReads: () => totalReads,
+    };
     wrappedRead.__patchmodOrig = origRead;
-    try { fs.readFileSync = wrappedRead; } catch (e) { return; }
+    try {
+      fs.readFileSync = wrappedRead;
+    } catch (e) {
+      return;
+    }
   }
   if (typeof fs.existsSync === "function") {
     const origExists = fs.existsSync;
     const wrappedExists = function (p) {
       const r = origExists.apply(this, arguments);
-      try { totalExists++; } catch (e) {}
+      try {
+        totalExists++;
+      } catch (e) {}
       return r;
     };
     wrappedExists.__patchmodReadProbe = true;
     // Preserve freeze-guard stats visibility for the flush report.
-    if (origExists.__patchmodFreezeGuard) wrappedExists.__patchmodFreezeGuard = origExists.__patchmodFreezeGuard;
-    try { fs.existsSync = wrappedExists; } catch (e) { return; }
+    if (origExists.__patchmodFreezeGuard)
+      wrappedExists.__patchmodFreezeGuard = origExists.__patchmodFreezeGuard;
+    try {
+      fs.existsSync = wrappedExists;
+    } catch (e) {
+      return;
+    }
   }
   // Immediate install marker: distinguishes "module never loaded"
   // (no file) from "loaded but flush failing" (marker only). Written
   // synchronously at install, before the first interval flush.
   try {
-    fs.appendFileSync(outPath, JSON.stringify({ ts: new Date().toISOString(), installed: true }) + "\n");
-  } catch (e) { /* probe must never disturb the editor */ }
+    fs.appendFileSync(
+      outPath,
+      JSON.stringify({ ts: new Date().toISOString(), installed: true }) + "\n",
+    );
+  } catch (e) {
+    /* probe must never disturb the editor */
+  }
   const timer = setInterval(flush, FLUSH_MS);
   if (timer && typeof timer.unref === "function") timer.unref();
   if (typeof api.mark === "function") api.mark("read-probe");
-  if (typeof api.log === "function") api.log("read-probe", "active (sentinel present), writing " + outPath);
+  if (typeof api.log === "function")
+    api.log("read-probe", "active (sentinel present), writing " + outPath);
 };

@@ -17,12 +17,16 @@ module.exports = function (api) {
   if (typeof api.has === "function" && api.has("warn-off")) return; // idempotent
   const origWarn = (api.origConsole && api.origConsole.warn) || console.warn;
   if (typeof origWarn !== "function") return; // feature-detect: nothing to wrap
-  if (origWarn.__patchmodWarnOff) { if (typeof api.mark === "function") api.mark("warn-off"); return; }
+  if (origWarn.__patchmodWarnOff) {
+    if (typeof api.mark === "function") api.mark("warn-off");
+    return;
+  }
   const wrapped = function (...args) {
     if (args[0] === "Send UpdateResourceByData to Unity") return undefined;
     // FE-rewrapped form (see header): parseLog calls the captured original
     // as ("WARNING:", ...originalArgs).
-    if (args[0] === "WARNING:" && args[1] === "Send UpdateResourceByData to Unity") return undefined;
+    if (args[0] === "WARNING:" && args[1] === "Send UpdateResourceByData to Unity")
+      return undefined;
     return origWarn.apply(this, args);
   };
   wrapped.__patchmodWarnOff = true;

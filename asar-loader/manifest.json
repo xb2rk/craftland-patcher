@@ -5,30 +5,22 @@
     {
       "id": "warn-off",
       "file": "modules/warn-off.js",
-      "contexts": [
-        "renderer"
-      ]
+      "contexts": ["renderer"]
     },
     {
       "id": "compile-dedupe",
       "file": "modules/compile-dedupe.js",
-      "contexts": [
-        "renderer"
-      ]
+      "contexts": ["renderer"]
     },
     {
       "id": "freeze-guard",
       "file": "modules/freeze-guard.js",
-      "contexts": [
-        "renderer"
-      ]
+      "contexts": ["renderer"]
     },
     {
       "id": "read-probe",
       "file": "modules/read-probe.js",
-      "contexts": [
-        "renderer"
-      ]
+      "contexts": ["renderer"]
     }
   ]
 }

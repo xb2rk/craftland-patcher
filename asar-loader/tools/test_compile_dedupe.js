@@ -1,14 +1,29 @@
 "use strict";
 // Behavioral test for compile-dedupe module with stub host class.
 const failures = [];
-function check(name, cond) { console.log(name + "=" + cond); if (!cond) failures.push(name); }
+function check(name, cond) {
+  console.log(name + "=" + cond);
+  if (!cond) failures.push(name);
+}
 class Host {
-  constructor() { this.calls = 0; this.genCalls = 0; this.delayMs = 30; this.failNext = false; }
-  async GenerateEditorLib() { this.genCalls++; await new Promise(r => setTimeout(r, this.genDelayMs || 0)); return "regen-ok"; }
+  constructor() {
+    this.calls = 0;
+    this.genCalls = 0;
+    this.delayMs = 30;
+    this.failNext = false;
+  }
+  async GenerateEditorLib() {
+    this.genCalls++;
+    await new Promise((r) => setTimeout(r, this.genDelayMs || 0));
+    return "regen-ok";
+  }
   async CallCompiler() {
     this.calls++;
-    await new Promise(r => setTimeout(r, this.delayMs));
-    if (this.failNext) { this.failNext = false; return new Error("spawn failed"); }
+    await new Promise((r) => setTimeout(r, this.delayMs));
+    if (this.failNext) {
+      this.failNext = false;
+      return new Error("spawn failed");
+    }
     return "OK";
   }
 }
@@ -19,8 +34,13 @@ const api = {
   has: (id) => marked.has(id),
   mark: (id) => marked.add(id),
   log: () => {},
-  manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => currentKey } }] },
-  requireModule: (id) => { if (id !== 26194) throw new Error("bad id"); return { Host }; },
+  manifest: {
+    modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => currentKey } }],
+  },
+  requireModule: (id) => {
+    if (id !== 26194) throw new Error("bad id");
+    return { Host };
+  },
   whenModule: () => false,
 };
 const mod = require("../modules/compile-dedupe.js");
@@ -30,7 +50,7 @@ const h = new Host();
   // S1 concurrent same-key coalesce
   h.calls = 0;
   const rs = await Promise.all([h.CallCompiler(), h.CallCompiler(), h.CallCompiler()]);
-  check("S1 coalesce calls=1", h.calls === 1 && rs.every(r => r === "OK"));
+  check("S1 coalesce calls=1", h.calls === 1 && rs.every((r) => r === "OK"));
   // S2 sequential same-key memo hit
   const r2 = await h.CallCompiler();
   check("S2 memo calls=1", h.calls === 1 && r2 === "OK");
@@ -39,20 +59,26 @@ const h = new Host();
   await h.CallCompiler();
   check("S3 changed calls=2", h.calls === 2);
   // S4 regen in-flight awaited before spawn
-  h.genDelayMs = 120; h.calls = 0; currentKey = "k3";
+  h.genDelayMs = 120;
+  h.calls = 0;
+  currentKey = "k3";
   const genP = h.GenerateEditorLib();
   const callP = h.CallCompiler();
   check("S4 not-spawned-yet", h.calls === 0);
-  await genP; await callP;
+  await genP;
+  await callP;
   check("S4 spawned-after-regen calls=1", h.calls === 1);
   // S5 failure not memoized
-  h.failNext = true; currentKey = "k4"; h.calls = 0;
+  h.failNext = true;
+  currentKey = "k4";
+  h.calls = 0;
   const rf = await h.CallCompiler();
   const rr = await h.CallCompiler();
   check("S5 failure-retries calls=2", h.calls === 2 && rr === "OK" && rf instanceof Error);
   // S6 no double-wrap on re-install
   mod(api);
-  currentKey = "k5"; h.calls = 0;
+  currentKey = "k5";
+  h.calls = 0;
   await h.CallCompiler();
   check("S6 single-wrap calls=1", h.calls === 1);
   // S7 DI-shaped host, instance pre-registered; 26194 exports {} (real
@@ -65,8 +91,17 @@ const h = new Host();
     const mods = new Map();
     const container = {
       Get: (tok) => mods.get(tok),
-      Register: (tok, inst) => { if (!mods.has(tok)) { mods.set(tok, inst); listeners.slice().forEach(fn => fn(tok)); } },
-      OnRegistered: { Listen: (fn) => { listeners.push(fn); } },
+      Register: (tok, inst) => {
+        if (!mods.has(tok)) {
+          mods.set(tok, inst);
+          listeners.slice().forEach((fn) => fn(tok));
+        }
+      },
+      OnRegistered: {
+        Listen: (fn) => {
+          listeners.push(fn);
+        },
+      },
     };
     const marked2 = new Set();
     const inst = new HostClass();
@@ -75,11 +110,16 @@ const h = new Host();
       has: (id) => marked2.has(id),
       mark: (id) => marked2.add(id),
       log: () => {},
-      manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "di-key" } }] },
+      manifest: {
+        modules: [
+          { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "di-key" } },
+        ],
+      },
       requireModule: (id) => {
         if (id === 32492) return { V: container };
         if (id === 95228) return { j_: token };
-        if (id === 71727) return { f: (name) => (name === "reserved.mod.ugclanguage" ? token : function () {}) };
+        if (id === 71727)
+          return { f: (name) => (name === "reserved.mod.ugclanguage" ? token : function () {}) };
         if (id === 26194) return {};
         throw new Error("bad id " + id);
       },
@@ -88,12 +128,30 @@ const h = new Host();
     if (mode === "pre") container.Register(token, inst);
     return { api: api2, container, token, inst };
   }
-  class HostDI1 { constructor() { this.calls = 0; } async CallCompiler() { this.calls++; await new Promise(r => setTimeout(r, 10)); return "OK"; } }
-  class HostDI2 { constructor() { this.calls = 0; } async CallCompiler() { this.calls++; await new Promise(r => setTimeout(r, 10)); return "OK"; } }
+  class HostDI1 {
+    constructor() {
+      this.calls = 0;
+    }
+    async CallCompiler() {
+      this.calls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return "OK";
+    }
+  }
+  class HostDI2 {
+    constructor() {
+      this.calls = 0;
+    }
+    async CallCompiler() {
+      this.calls++;
+      await new Promise((r) => setTimeout(r, 10));
+      return "OK";
+    }
+  }
   async function diCoalesceCheck(name, h) {
     const rs = await Promise.all([h.CallCompiler(), h.CallCompiler()]);
     const r2 = await h.CallCompiler();
-    check(name, h.calls === 1 && rs.every(r => r === "OK") && r2 === "OK");
+    check(name, h.calls === 1 && rs.every((r) => r === "OK") && r2 === "OK");
   }
   {
     const d = makeDiApi(HostDI1, "pre");
@@ -108,12 +166,23 @@ const h = new Host();
     mod(d.api);
     check("S8 DI-not-yet-registered no-patch", !HostDI2.prototype.CallCompiler.__patchmodDedupe);
     d.container.Register(d.token, d.inst);
-    check("S8 DI-registered-via-OnRegistered patch", !!HostDI2.prototype.CallCompiler.__patchmodDedupe);
+    check(
+      "S8 DI-registered-via-OnRegistered patch",
+      !!HostDI2.prototype.CallCompiler.__patchmodDedupe,
+    );
     await diCoalesceCheck("S8 DI-deferred calls=1", d.inst);
   }
   // S9 stock success sentinel is null (Ha.rW=null; failures are Error
   // objects): a null result must memoize like any other success.
-  class HostNull { constructor() { this.calls = 0; } async CallCompiler() { this.calls++; return null; } }
+  class HostNull {
+    constructor() {
+      this.calls = 0;
+    }
+    async CallCompiler() {
+      this.calls++;
+      return null;
+    }
+  }
   {
     const marked3 = new Set();
     const api3 = {
@@ -121,8 +190,15 @@ const h = new Host();
       has: (id) => marked3.has(id),
       mark: (id) => marked3.add(id),
       log: () => {},
-      manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "null-key" } }] },
-      requireModule: (id) => { if (id !== 26194) throw new Error("bad id"); return { Host: HostNull }; },
+      manifest: {
+        modules: [
+          { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "null-key" } },
+        ],
+      },
+      requireModule: (id) => {
+        if (id !== 26194) throw new Error("bad id");
+        return { Host: HostNull };
+      },
       whenModule: () => false,
     };
     mod(api3);
@@ -131,6 +207,12 @@ const h = new Host();
     const a2 = await hn.CallCompiler();
     check("S9 null-success memo calls=1", hn.calls === 1 && a1 === null && a2 === null);
   }
-  if (failures.length) { console.error("HARNESS FAILURES: " + failures.join(", ")); process.exit(1); }
+  if (failures.length) {
+    console.error("HARNESS FAILURES: " + failures.join(", "));
+    process.exit(1);
+  }
   console.log("HARNESS-DEDUPE DONE");
-})().catch(e => { console.error("HARNESS FAIL", e); process.exit(1); });
+})().catch((e) => {
+  console.error("HARNESS FAIL", e);
+  process.exit(1);
+});
