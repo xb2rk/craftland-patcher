@@ -1,0 +1,6 @@
+archive/
+asar-patches/out-spec2/
+asar-patches/tier3/
+asar-loader/out/
+graphify-out/
+node_modules/
