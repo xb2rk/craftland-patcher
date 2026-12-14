@@ -1,0 +1,148 @@
+// Package install implements the stable install pipeline, ported
+// from scripts/install_stable.py: build locally in serve mode,
+// verify the built artifacts match the pinned release manifest,
+// generate WASM profiler profiles when the Studio WASM modules are
+// present, then publish. The build/profile/publish steps are hooks
+// so the orchestration can be tested with fake Studio fixtures.
+package install
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"craftland/internal/publish"
+	"craftland/internal/release"
+)
+
+// Hooks are the external steps of the pipeline. Build and Publish are
+// required; Profile generates one WASM profiler copy and may be nil
+// only when no WASM modules are present.
+type Hooks struct {
+	Build   func() error
+	Publish func(execute bool) error
+	Profile func(appLower string) error
+	Running func(image string) bool
+}
+
+// Options configures one Install run.
+type Options struct {
+	Root      string
+	StudioDir string
+	Execute   bool
+	Hooks     Hooks
+	Out       io.Writer
+}
+
+type profilePair struct {
+	app, suffix     string
+	profile, target string
+}
+
+// Install runs build -> pin check -> profiles -> publish -> copy profiles.
+func Install(opts Options) error {
+	out := opts.Out
+	if out == nil {
+		out = io.Discard
+	}
+	if opts.Hooks.Build == nil || opts.Hooks.Publish == nil {
+		return fmt.Errorf("install hooks Build and Publish are required")
+	}
+	running := opts.Hooks.Running
+	if running == nil {
+		running = publish.DefaultRunning
+	}
+	root := opts.Root
+	versionBytes, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		return err
+	}
+	version := strings.TrimSpace(string(versionBytes))
+	pinPath := filepath.Join(root, "releases", "v"+version+".json")
+	pin, err := release.LoadManifest(pinPath)
+	if err != nil {
+		return fmt.Errorf("load pinned manifest: %w", err)
+	}
+	if opts.Execute && running("Craftland Studio.exe") {
+		return fmt.Errorf("Close Craftland Studio before installing.")
+	}
+	if err := opts.Hooks.Build(); err != nil {
+		return fmt.Errorf("build: %w", err)
+	}
+	outSpecDir := filepath.Join(root, "asar-patches", "out-spec2")
+	local, err := release.LoadManifest(filepath.Join(outSpecDir, "v"+version+".json"))
+	if err != nil {
+		return fmt.Errorf("load local manifest: %w", err)
+	}
+	for _, key := range []string{"app_asar_candidate", "fccompile_wrapper"} {
+		pinSHA := pin.Artifacts[key].SHA256
+		localSHA := local.Artifacts[key].SHA256
+		if pinSHA == "" || localSHA != pinSHA {
+			return fmt.Errorf("%s differs from release. Check Go version, Studio stock and checkout.", key)
+		}
+	}
+
+	if opts.Hooks.Profile == nil {
+		return fmt.Errorf("install hook Profile is required")
+	}
+	var profiles []profilePair
+	for _, pair := range [][2]string{{"Editor", "u5"}, {"Game", "u11"}} {
+		app, suffix := pair[0], pair[1]
+		wasm := filepath.Join(opts.StudioDir, "resources", "LocalData", app+"App", "Build", app+"App.wasm")
+		if _, err := os.Stat(wasm); err != nil {
+			continue
+		}
+		profile := filepath.Join(outSpecDir, fmt.Sprintf("%sApp.fc-%s.wasm", app, suffix))
+		target := filepath.Join(filepath.Dir(wasm), filepath.Base(profile))
+		if err := opts.Hooks.Profile(strings.ToLower(app)); err != nil {
+			return fmt.Errorf("profile %s: %w", app, err)
+		}
+		profileSHA, err := release.SHA256File(profile)
+		if err != nil {
+			return fmt.Errorf("profile output: %w", err)
+		}
+		if _, err := os.Stat(target); err == nil {
+			targetSHA, err := release.SHA256File(target)
+			if err != nil {
+				return err
+			}
+			if targetSHA != profileSHA {
+				return fmt.Errorf("Existing profile differs: %s", target)
+			}
+		}
+		profiles = append(profiles, profilePair{app: app, suffix: suffix, profile: profile, target: target})
+	}
+
+	if err := opts.Hooks.Publish(opts.Execute); err != nil {
+		return fmt.Errorf("publish: %w", err)
+	}
+
+	if opts.Execute {
+		for _, p := range profiles {
+			if _, err := os.Stat(p.target); err != nil {
+				data, err := os.ReadFile(p.profile)
+				if err != nil {
+					return err
+				}
+				if err := os.WriteFile(p.target, data, 0o644); err != nil {
+					return err
+				}
+			}
+			profileSHA, err := release.SHA256File(p.profile)
+			if err != nil {
+				return err
+			}
+			targetSHA, err := release.SHA256File(p.target)
+			if err != nil {
+				return err
+			}
+			if profileSHA != targetSHA {
+				return fmt.Errorf("Profile verification failed: %s", p.target)
+			}
+			fmt.Fprintf(out, "profile installed: %s\n", p.target)
+		}
+	}
+	return nil
+}

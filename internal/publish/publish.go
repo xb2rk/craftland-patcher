@@ -38,6 +38,9 @@ type Options struct {
 	Out     io.Writer
 }
 
+// DefaultRunning reports whether a Windows image is currently running.
+func DefaultRunning(image string) bool { return defaultRunning(image) }
+
 func defaultRunning(image string) bool {
 	if runtime.GOOS != "windows" {
 		return false
