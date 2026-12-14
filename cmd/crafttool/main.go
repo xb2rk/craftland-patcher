@@ -45,6 +45,8 @@ func run(args []string) int {
 		return runExplain(args[1:])
 	case "build":
 		return runBuild(args[1:])
+	case "publish":
+		return runPublish(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -71,7 +73,8 @@ commands:
   status                  live install vs pinned manifest + cache size
   doctor                  environment checks (studio, stock, node, git)
   explain                 tail shadow-v2 decisions (--key12, -n)
-  build                   build wrapper + asar candidates + release manifest)`)
+  build                   build wrapper + asar candidates + release manifest
+  publish                 publish artifacts to the live install (dry-run default)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the

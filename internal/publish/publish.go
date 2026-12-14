@@ -1,0 +1,297 @@
+// Package publish implements the live-install publisher, ported
+// from scripts/publish_live.py. Dry-run is the default: without
+// Execute it prints the plan and writes nothing. With Execute it
+// SHA-checks every artifact against the pinned release manifest
+// before copying, parks previous live files, and refuses to run
+// while the editor or compiler is active.
+package publish
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"craftland/internal/loader"
+	"craftland/internal/release"
+)
+
+// realCompilerSHA256 is the pinned SHA-256 of the genuine compiler
+// (releases stock.fccompile_real), used to recognise a pristine
+// stock install that has no .real.exe sibling yet. It is a var so
+// tests can substitute a fixture hash.
+var realCompilerSHA256 = "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
+
+// Options configures one Publish run.
+type Options struct {
+	Root          string
+	StudioDir     string
+	What          string // wrapper | asar | loader | all
+	Execute       bool
+	LocalManifest bool
+	// Running reports whether a Windows image name is currently
+	// running; injectable for tests. Nil uses the tasklist default.
+	Running func(image string) bool
+	Out     io.Writer
+}
+
+func defaultRunning(image string) bool {
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq "+image, "/NH").Output()
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(out), image)
+}
+
+func copyPreserve(src, dst string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
+		return err
+	}
+	return os.Chtimes(dst, info.ModTime(), info.ModTime())
+}
+
+// Publish runs the publish flow and returns the first fatal error.
+func Publish(opts Options) error {
+	out := opts.Out
+	if out == nil {
+		out = io.Discard
+	}
+	running := opts.Running
+	if running == nil {
+		running = defaultRunning
+	}
+	switch opts.What {
+	case "wrapper", "asar", "loader", "all":
+	default:
+		return fmt.Errorf("--what must be wrapper|asar|loader|all, got %q", opts.What)
+	}
+	root := opts.Root
+	versionBytes, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		return err
+	}
+	version := strings.TrimSpace(string(versionBytes))
+	manPath := filepath.Join(root, "releases", "v"+version+".json")
+	if opts.LocalManifest {
+		manPath = filepath.Join(root, "asar-patches", "out-spec2", "v"+version+".json")
+	}
+	if _, err := os.Stat(manPath); err != nil {
+		return fmt.Errorf("release manifest not found: %s (run crafttool build first)", manPath)
+	}
+	man, err := release.LoadManifest(manPath)
+	if err != nil {
+		return err
+	}
+	studio := opts.StudioDir
+	releaseDir := filepath.Join(studio, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	fmt.Fprintf(out, "publish v%s what=%s execute=%v studio=%s\n", version, opts.What, opts.Execute, studio)
+
+	checked := func(key, src string) (string, error) {
+		art, ok := man.Artifacts[key]
+		if !ok || art.SHA256 == "" {
+			return "", fmt.Errorf("manifest has no artifact %q; rebuild first", key)
+		}
+		if _, err := os.Stat(src); err != nil {
+			return "", fmt.Errorf("artifact missing: %s (rebuild first)", src)
+		}
+		got, err := release.SHA256File(src)
+		if err != nil {
+			return "", err
+		}
+		if !strings.EqualFold(got, art.SHA256) {
+			return "", fmt.Errorf("%s: built %s != manifest %s (rebuild first)", key, got, art.SHA256)
+		}
+		return art.SHA256, nil
+	}
+
+	candidateSrc := filepath.Join(root, "asar-patches", "out-spec2", "app.candidate.asar")
+	if opts.What == "all" || opts.What == "asar" || opts.What == "loader" {
+		if _, err := checked("app_asar_candidate", candidateSrc); err != nil {
+			return err
+		}
+		if opts.Execute && running("Craftland Studio.exe") {
+			return fmt.Errorf("Close Craftland Studio before installing.")
+		}
+	}
+
+	if opts.What == "all" || opts.What == "wrapper" {
+		target := filepath.Join(releaseDir, "fccompile_external.exe")
+		realSibling := filepath.Join(releaseDir, "fccompile_external.real.exe")
+		src := filepath.Join(root, "wrapper", "fccompile_wrapper.exe")
+		want, err := checked("fccompile_wrapper", src)
+		if err != nil {
+			return err
+		}
+		mode := "off(unknown)"
+		if art, ok := man.Artifacts["fccompile_wrapper"]; ok && art.Mode != "" {
+			mode = art.Mode
+		}
+		if opts.Execute && running("fccompile_external.exe") {
+			return fmt.Errorf("fccompile is running now; aborting wrapper publish")
+		}
+		if _, err := os.Stat(target); err != nil {
+			return fmt.Errorf("live compiler not found at %s; refusing to guess the layout", target)
+		}
+		oldSHA, err := release.SHA256File(target)
+		if err != nil {
+			return err
+		}
+		old := oldSHA[:8]
+		if _, err := os.Stat(realSibling); err == nil {
+			sibSHA, err := release.SHA256File(realSibling)
+			if err != nil {
+				return err
+			}
+			if !strings.EqualFold(sibSHA, realCompilerSHA256) {
+				return fmt.Errorf("Unexpected genuine compiler hash")
+			}
+		} else {
+			// Fresh stock install: the live exe IS the real compiler.
+			// Park a copy as the .real.exe sibling first (never move —
+			// the live path keeps a working compiler until the swap).
+			if !strings.EqualFold(oldSHA, realCompilerSHA256) {
+				return fmt.Errorf("no fccompile_external.real.exe sibling and the live exe is not " +
+					"the pinned genuine compiler; refusing to guess which file is real")
+			}
+			fmt.Fprintln(out, " wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe")
+			if opts.Execute {
+				if err := copyPreserve(target, realSibling); err != nil {
+					return err
+				}
+				sibSHA, err := release.SHA256File(realSibling)
+				if err != nil {
+					return err
+				}
+				if !strings.EqualFold(sibSHA, realCompilerSHA256) {
+					return fmt.Errorf("parked genuine compiler hash mismatch: %s", sibSHA)
+				}
+				fmt.Fprintln(out, " genuine compiler parked:", sibSHA)
+			}
+		}
+		fmt.Fprintf(out, " wrapper (mode=%s): %s -> %s (live parked as fccompile_external_%s.exe)\n", mode, old, want[:12], old)
+		if opts.Execute {
+			if err := copyPreserve(target, filepath.Join(releaseDir, fmt.Sprintf("fccompile_external_%s.exe", old))); err != nil {
+				return err
+			}
+			if err := swapWrapperExe(src, target, want); err != nil {
+				return err
+			}
+			nowSHA, err := release.SHA256File(target)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintln(out, " wrapper installed:", nowSHA)
+		}
+	}
+
+	if opts.What == "all" || opts.What == "asar" || opts.What == "loader" {
+		label := "asar (loader+specs)"
+		if opts.What == "asar" {
+			label = "asar (combined)"
+		}
+		want, err := checked("app_asar_candidate", candidateSrc)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(studio, "resources", "app.asar")
+		if opts.Execute && running("Craftland Studio.exe") {
+			return fmt.Errorf("Studio is running; close it completely before publishing app.asar")
+		}
+		old := "none"
+		if _, err := os.Stat(target); err == nil {
+			oldSHA, err := release.SHA256File(target)
+			if err != nil {
+				return err
+			}
+			old = oldSHA[:8]
+		}
+		fmt.Fprintf(out, " %s: %s -> %s (live backed up as app.asar.pre-%s)\n", label, old, want[:12], old)
+		if opts.Execute {
+			if _, err := os.Stat(target); err == nil {
+				if err := copyPreserve(target, filepath.Join(studio, "resources", "app.asar.pre-"+old)); err != nil {
+					return err
+				}
+			}
+			if err := copyPreserve(candidateSrc, target); err != nil {
+				return err
+			}
+			nowSHA, err := release.SHA256File(target)
+			if err != nil {
+				return err
+			}
+			if !strings.EqualFold(nowSHA, want) {
+				return fmt.Errorf("installed %s hash mismatch: %s != %s", label, nowSHA, want)
+			}
+			fmt.Fprintf(out, " %s installed: %s\n", label, nowSHA)
+		}
+		if opts.What == "loader" || opts.What == "all" {
+			dest := filepath.Join(studio, "resources", "LocalData", "Utilities", "_patchmods")
+			applyMark := "(dry-run)"
+			if opts.Execute {
+				applyMark = "--apply"
+			}
+			fmt.Fprintf(out, " _patchmods -> %s (crafttool loader sync --allow-live %s)\n", dest, applyMark)
+			err := loader.SyncPatchmods(loader.SyncOptions{
+				SourceRoot:  filepath.Join(root, "asar-loader"),
+				DestRoot:    dest,
+				LiveInstall: studio,
+				AllowLive:   true,
+				Apply:       opts.Execute,
+				Out:         out,
+			})
+			if err != nil {
+				return fmt.Errorf("sync_patchmods failed: %w", err)
+			}
+		}
+	}
+
+	if !opts.Execute {
+		fmt.Fprintln(out, "dry-run only; add --execute to install")
+	}
+	return nil
+}
+
+// swapWrapperExe replaces target's contents with src, temporarily
+// adding the write bit (the live compiler may be read-only) and
+// restoring the original permissions afterwards.
+func swapWrapperExe(src, target, wantSHA string) error {
+	info, err := os.Stat(target)
+	if err != nil {
+		return err
+	}
+	origMode := info.Mode().Perm()
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(target, origMode|0o200); err != nil {
+		return err
+	}
+	writeErr := os.WriteFile(target, data, origMode)
+	_ = os.Chmod(target, origMode)
+	if writeErr != nil {
+		return writeErr
+	}
+	got, err := release.SHA256File(target)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(got, wantSHA) {
+		return fmt.Errorf("wrapper install hash mismatch: %s != %s", got, wantSHA)
+	}
+	return nil
+}

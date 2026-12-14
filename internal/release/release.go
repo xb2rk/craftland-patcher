@@ -117,7 +117,8 @@ type ManifestStock struct {
 type ManifestArtifact struct {
 	File   string `json:"file"`
 	SHA256 string `json:"sha256"`
-	Size   int64  `json:"size"`
+	Mode   string `json:"mode,omitempty"`
+	Size   int64  `json:"size,omitempty"`
 }
 
 // LoadManifest reads a release manifest JSON file.
