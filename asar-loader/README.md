@@ -240,18 +240,19 @@ the readable snippet sources) so the injected code stays reviewable JS.
 ## 4. Reproduce + verification evidence (this prototype run)
 
 ```
-cd D:\Craftland Projects\_patch-sources\v2\asar-loader
+# (from the repo root; the node --check / loader-test lines below use
+# asar-loader/-prefixed paths)
 go run ./cmd/crafttool loader gen-spec
 go run ./cmd/crafttool loader anchors
 go run ./cmd/crafttool loader build
 go run ./cmd/crafttool loader verify
-node --check snippets/main-loader.js && node --check snippets/renderer-loader.js && node --check modules/warn-off.js && node --check modules/compile-dedupe.js
-node tools/test_loader_proto.js
-node tools/test_compile_dedupe.js
+node --check asar-loader/snippets/main-loader.js && node --check asar-loader/snippets/renderer-loader.js && node --check asar-loader/modules/warn-off.js && node --check asar-loader/modules/compile-dedupe.js
+node asar-loader/tools/test_loader_proto.js
+node asar-loader/tools/test_compile_dedupe.js
 go run ./cmd/crafttool loader build --out out/app.loader-dedupe.asar --extracted-dir out/extracted-candidate2
 go run ./cmd/crafttool loader verify
-go run ./cmd/crafttool loader sync --dest staging/_patchmods
-go run ./cmd/crafttool loader sync --dest staging/_patchmods --apply
+go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods
+go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods --apply
 ```
 
 Results with the current stock (`d3105967...`):
@@ -267,7 +268,7 @@ Results with the current stock (`d3105967...`):
   4,022,263 -> 4,027,219 chars. Candidate `out/app.loader-proto.asar`:
   69,831,923 bytes (delta +8,726 = +3,358/+4,956 leaf bytes + header
   integrity growth), SHA256
-  `6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354`.
+  `6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354` (số liệu đợt prototype gốc, trước khi snippet được prettier-format lại và gắn JSDoc; candidate hiện hành xem mục Status ở đầu tài liệu).
 - Leaf diff (independent verifier): exactly 2 differing leaves of 625 —
   `background.js` 3,966,707 -> 3,970,065 bytes and
   `js/editorview.fb057455.js` 4,037,094 -> 4,042,050 bytes; re-applying the
@@ -433,28 +434,28 @@ Candidate2 (`out/app.loader-dedupe.asar`) is stock + loader spec only
 and `warn-off` are NOT in the asar; they deploy as external
 `_patchmods` modules (section 2.6). Because the loader spec and stock
 are unchanged from the proto, candidate2 is byte-identical to
-`out/app.loader-proto.asar` (SHA256
+`out/app.loader-proto.asar` (giá trị lịch sử đợt prototype: SHA256
 `6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354`,
-69,831,923 bytes). The builder needed no edit: it already accepted
+69,831,923 bytes; candidate hiện hành khác do snippet đã được reformat + gắn JSDoc — xem Status ở đầu tài liệu). The builder needed no edit: it already accepted
 `--out` (default `out/app.loader-proto.asar` unchanged).
 
 ### 8.1 Build + offline verification
 
 ```powershell
-cd "D:\Craftland Projects\_patch-sources\v2\asar-loader"
-go run ./cmd/crafttool loader build --out out/app.loader-dedupe.asar --extracted-dir out/extracted-candidate2
+# (from the repo root)
+go run ./cmd/crafttool loader build --out asar-loader/out/app.loader-dedupe.asar --extracted-dir asar-loader/out/extracted-candidate2
 go run ./cmd/crafttool loader verify
 go run ./cmd/crafttool loader anchors
-node --check snippets/main-loader.js
-node --check snippets/renderer-loader.js
-node --check modules/warn-off.js
-node --check modules/compile-dedupe.js
-node tools/test_loader_proto.js
-node tools/test_compile_dedupe.js
+node --check asar-loader/snippets/main-loader.js
+node --check asar-loader/snippets/renderer-loader.js
+node --check asar-loader/modules/warn-off.js
+node --check asar-loader/modules/compile-dedupe.js
+node asar-loader/tools/test_loader_proto.js
+node asar-loader/tools/test_compile_dedupe.js
 ```
 
 Expected: build prints candidate SHA256 above and `PATCH BUILD OK`;
-`verify_candidate.py` prints 11/11 PASS (candidate `!=` stock, leaf
+`crafttool loader verify` prints 11/11 PASS (candidate `!=` stock, leaf
 diff exactly the 2 leaves, both snippets verbatim, DISABLE/manifest
 strings present, dedupe/warn-off markers absent from all 625 leaves,
 anchor-only proof, `node --check` exit 0 on both chunks extracted
@@ -464,10 +465,10 @@ from candidate2); anchors OK; loader tests 29/29; dedupe harness
 ### 8.2 Sync _patchmods (staging test, then any destination)
 
 ```powershell
-cd "D:\Craftland Projects\_patch-sources\v2\asar-loader"
-go run ./cmd/crafttool loader sync --dest staging/_patchmods
-go run ./cmd/crafttool loader sync --dest staging/_patchmods --apply
-go run ./cmd/crafttool loader sync --dest staging/_patchmods
+# (from the repo root)
+go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods
+go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods --apply
+go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods
 ```
 
 Semantics (see the tool docstring): `--dest` is required (no `--dest`
@@ -475,7 +476,7 @@ exits 2 with usage); without `--apply` it is a dry-run plan only and
 writes nothing (not even the directory); with `--apply` it copies
 `manifest.json` + `modules/*.js` and SHA256-verifies every copied
 file against the source. A destination inside the live Studio install
-(`C:\Users\hoangtuan.ngo_ctv\AppData\Local\Programs\Craftland Studio`)
+(`$CRAFTLAND_STUDIO_DIR` hoặc `%LOCALAPPDATA%\Programs\Craftland Studio`)
 is refused unless `--allow-live` is given (and `--allow-live` alone
 still writes nothing without `--apply`). The script never deletes
 anything: unknown destination files (including a `DISABLE` kill
@@ -493,7 +494,7 @@ swap (stock `resources/app.asar.stock-d3105967`, SHA256
 
 ```powershell
 # $THROW = your throwaway install copy root (outside the live prefix)
-$THROW = "D:\Craftland Projects\_patch-sources\v2\asar-loader\staging\throwaway-studio"
+$THROW = "$env:TEMP\throwaway-studio"
 Get-FileHash "$THROW\resources\app.asar" -Algorithm SHA256   # stock baseline, record it
 Copy-Item "out\app.loader-dedupe.asar" "$THROW\resources\app.asar" -Force
 go run ./cmd/crafttool loader sync --dest "$THROW\resources\LocalData\Utilities\_patchmods" --apply
