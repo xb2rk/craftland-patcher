@@ -49,6 +49,8 @@ func run(args []string) int {
 		return runPublish(args[1:])
 	case "install":
 		return runInstall(args[1:])
+	case "accept":
+		return runAccept(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -80,7 +82,9 @@ commands:
   explain                 tail shadow-v2 decisions (--key12, -n)
   build                   build wrapper + asar candidates + release manifest
   publish                 publish artifacts to the live install (dry-run default)
-  install                 build serve + pin check + profiles + publish (--execute)`)
+  install                 build serve + pin check + profiles + publish (--execute)
+  accept logs             FE log pattern counts + registration suffix check
+  accept packages         snapshot/compare Cache packages+Atlas inventory`)
 }
 
 // findRepoRoot walks up from the working directory looking for the
