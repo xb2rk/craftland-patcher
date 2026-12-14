@@ -8,7 +8,11 @@ Usage:
   python tools/verify_gif_hud.py --since 18:40:00 [--project PVZ|DigAPet]
 """
 
-import argparse, hashlib, json, pathlib, sys
+import argparse
+import hashlib
+import json
+import pathlib
+import sys
 from collections import Counter
 
 

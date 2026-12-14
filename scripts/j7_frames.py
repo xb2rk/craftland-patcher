@@ -2,10 +2,10 @@
 
 import argparse
 import json
-from pathlib import Path
 import shlex
 import subprocess
 import time
+from pathlib import Path
 
 
 def present(raw):

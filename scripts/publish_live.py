@@ -129,7 +129,7 @@ def main():
                     "the pinned genuine compiler; refusing to guess which file is real"
                 )
             print(
-                f" wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe"
+                " wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe"
             )
             if args.execute:
                 shutil.copy2(str(target), str(real_sibling))

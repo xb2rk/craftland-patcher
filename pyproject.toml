@@ -6,3 +6,10 @@ target-version = "py311"
 extend-exclude = [
     "archive",
 ]
+
+[tool.ruff.lint]
+# Pragmatic lint set: pycodestyle errors + pyflakes + import sorting.
+# Stricter families (UP/PLW/BLE/S/TRY) were surveyed 2026-12-14 and
+# intentionally not enabled: the legacy scripts use %-formatting and
+# broad excepts by design; revisit per-file if desired.
+select = ["E4", "E7", "E9", "F", "I"]

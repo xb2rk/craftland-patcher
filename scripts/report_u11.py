@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+
 from report_game_ui import tree
 
 FIELDS = (

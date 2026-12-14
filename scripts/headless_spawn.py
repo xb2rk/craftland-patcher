@@ -22,7 +22,6 @@ Exit code: the spawned compiler/wrapper exit code (0 = compiled ok).
 """
 
 import argparse
-import json
 import os
 import pathlib
 import shutil

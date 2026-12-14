@@ -14,7 +14,10 @@ Usage:
   python tools/parity_report.py [--since 18:30:00] [--cache-root DIR]
 """
 
-import argparse, json, pathlib, sys
+import argparse
+import json
+import pathlib
+import sys
 
 FULL = {
     "baseline-stored",

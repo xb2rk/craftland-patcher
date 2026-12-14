@@ -4,11 +4,11 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
+from audit_release import audit
 from j7_frames import gaps, present
 from report_game_ui import markers
-from stage_ui_probe import instrument, boards
 from report_u11 import match
-from audit_release import audit
+from stage_ui_probe import boards, instrument
 
 
 class UIProbeTests(unittest.TestCase):
