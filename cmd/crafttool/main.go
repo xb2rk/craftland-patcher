@@ -43,6 +43,8 @@ func run(args []string) int {
 		return runDoctor(args[1:])
 	case "explain":
 		return runExplain(args[1:])
+	case "build":
+		return runBuild(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -67,7 +69,8 @@ commands:
   audit <project>         read-only release audit (--zip, --baseline)
   status                  live install vs pinned manifest + cache size
   doctor                  environment checks (studio, stock, node, git)
-  explain                 tail shadow-v2 decisions (--key12, -n)`)
+  explain                 tail shadow-v2 decisions (--key12, -n)
+  build                   build wrapper + asar candidates + release manifest)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the

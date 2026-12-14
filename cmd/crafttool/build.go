@@ -1,0 +1,290 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"craftland/internal/asar"
+	"craftland/internal/release"
+	"craftland/internal/specs"
+)
+
+type manifestArtifact struct {
+	File   string `json:"file"`
+	SHA256 string `json:"sha256"`
+	Mode   string `json:"mode,omitempty"`
+}
+
+type manifestDoc struct {
+	Version   string `json:"version"`
+	BuiltAt   string `json:"built_at"`
+	Artifacts struct {
+		Wrapper   *manifestArtifact `json:"fccompile_wrapper,omitempty"`
+		Candidate *manifestArtifact `json:"app_asar_candidate,omitempty"`
+		Loader    *manifestArtifact `json:"app_asar_loader,omitempty"`
+	} `json:"artifacts"`
+	Stock struct {
+		AppAsar           *manifestArtifact `json:"app_asar,omitempty"`
+		FCCompileReal     *manifestArtifact `json:"fccompile_real,omitempty"`
+		FCCompileRealLive *manifestArtifact `json:"fccompile_real_live,omitempty"`
+	} `json:"stock"`
+	Rollback struct {
+		WrapperPark     string `json:"wrapper_park"`
+		AsarStockBackup string `json:"asar_stock_backup"`
+		LoaderPatchmods string `json:"loader_patchmods"`
+	} `json:"rollback"`
+}
+
+func runCmdPrint(dir string, name string, args ...string) error {
+	fmt.Println("$", name, strings.Join(args, " "))
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("command failed: %s %s: %w", name, strings.Join(args, " "), err)
+	}
+	return nil
+}
+
+// stageCombinedSpecs copies top-level production specs plus the loader
+// spec into asar-patches/out-spec2/_specs (cleared first), mirroring
+// build_all.stage_combined_specs.
+func stageCombinedSpecs(root string) (string, error) {
+	staging := filepath.Join(root, "asar-patches", "out-spec2", "_specs")
+	if err := os.RemoveAll(staging); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return "", err
+	}
+	entries, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "*.json"))
+	if err != nil {
+		return "", err
+	}
+	sort.Strings(entries)
+	for _, src := range entries {
+		if err := copyFile(src, filepath.Join(staging, filepath.Base(src))); err != nil {
+			return "", err
+		}
+	}
+	loaderSpec := filepath.Join(root, "asar-loader", "specs", "loader.spec.json")
+	if _, err := os.Stat(loaderSpec); err != nil {
+		return "", fmt.Errorf("loader spec not found: %s (run crafttool loader gen-spec)", loaderSpec)
+	}
+	if err := copyFile(loaderSpec, filepath.Join(staging, "loader.spec.json")); err != nil {
+		return "", err
+	}
+	return staging, nil
+}
+
+func copyFile(src, dst string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dst, data, 0o644)
+}
+
+func runBuild(args []string) int {
+	root, err := findRepoRoot()
+	if err != nil {
+		return fail("%v", err)
+	}
+	fs := flag.NewFlagSet("build", flag.ContinueOnError)
+	skipAsar := fs.Bool("skip-asar", false, "skip both asar candidates")
+	skipWrapper := fs.Bool("skip-wrapper", false, "skip wrapper build")
+	mode := fs.String("mode", "shadow", "wrapper mode baked in: off|shadow|serve")
+	localManifest := fs.Bool("local-manifest", false, "write manifest under asar-patches/out-spec2 instead of releases/")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	switch *mode {
+	case "off", "shadow", "serve":
+	default:
+		return fail("--mode must be off|shadow|serve")
+	}
+	versionBytes, err := os.ReadFile(filepath.Join(root, "VERSION"))
+	if err != nil {
+		return fail("%v", err)
+	}
+	version := strings.TrimSpace(string(versionBytes))
+
+	var doc manifestDoc
+	doc.Version = version
+	doc.BuiltAt = time.Now().UTC().Format("2006-01-02T15:04:05.000000Z07:00")
+
+	if !*skipWrapper {
+		wdir := filepath.Join(root, "wrapper")
+		ldflags := fmt.Sprintf("-s -w -buildid= -X main.wrapperVersion=%s", version)
+		if *mode != "off" {
+			ldflags += fmt.Sprintf(" -X main.defaultWrapperMode=%s", *mode)
+		}
+		exePath := filepath.Join(wdir, "fccompile_wrapper.exe")
+		if err := runCmdPrint(root, "go", "build", "-buildvcs=false", "-trimpath", "-ldflags", ldflags, "-o", exePath, "./cmd/fcwrap"); err != nil {
+			return fail("%v", err)
+		}
+		sha, err := release.SHA256File(exePath)
+		if err != nil {
+			return fail("%v", err)
+		}
+		doc.Artifacts.Wrapper = &manifestArtifact{File: "wrapper/fccompile_wrapper.exe", SHA256: sha, Mode: *mode}
+		fmt.Println("wrapper mode (baked):", *mode)
+		fmt.Println("wrapper:", sha)
+	}
+
+	stockName := "app.asar.stock-d3105967"
+	if !*skipAsar {
+		stock, err := release.FindStockAsar(false)
+		if err != nil {
+			return fail("%v", err)
+		}
+		stockSHA, err := release.SHA256File(stock)
+		if err != nil {
+			return fail("%v", err)
+		}
+		doc.Stock.AppAsar = &manifestArtifact{File: filepath.Base(stock), SHA256: stockSHA}
+		stockName = filepath.Base(stock)
+
+		// Combined production candidate (static specs + loader spec).
+		staging, err := stageCombinedSpecs(root)
+		if err != nil {
+			return fail("%v", err)
+		}
+		combinedOut := filepath.Join(root, "asar-patches", "out-spec2", "app.candidate.asar")
+		if err := buildCandidateInternal(root, stock, staging, combinedOut, []string{"cache-server-v2"}); err != nil {
+			return fail("%v", err)
+		}
+		combinedSHA, err := release.SHA256File(combinedOut)
+		if err != nil {
+			return fail("%v", err)
+		}
+		doc.Artifacts.Candidate = &manifestArtifact{File: "asar-patches/out-spec2/app.candidate.asar", SHA256: combinedSHA}
+		fmt.Println("asar candidate (loader+specs):", combinedSHA)
+
+		// Loader-only candidate: still built by the Python prototype
+		// builder until the loader build port lands; invoked exactly
+		// as build_all.py did.
+		loaderDir := filepath.Join(root, "asar-loader")
+		loaderOut := filepath.Join(loaderDir, "out", "app.loader-dedupe.asar")
+		python := os.Getenv("PYTHON")
+		if python == "" {
+			python = "python"
+		}
+		if err := runCmdPrint(loaderDir, python, "tools/build_loader_proto.py", "--base", stock, "--out", loaderOut); err != nil {
+			return fail("%v", err)
+		}
+		loaderSHA, err := release.SHA256File(loaderOut)
+		if err != nil {
+			return fail("%v", err)
+		}
+		doc.Artifacts.Loader = &manifestArtifact{File: "asar-loader/out/app.loader-dedupe.asar", SHA256: loaderSHA}
+		fmt.Println("asar candidate (loader):", loaderSHA)
+	}
+
+	releaseDir := filepath.Join(release.StudioDir(), "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	real := filepath.Join(releaseDir, "fccompile_external.real.exe")
+	if _, err := os.Stat(real); err == nil {
+		sha, err := release.SHA256File(real)
+		if err != nil {
+			return fail("%v", err)
+		}
+		doc.Stock.FCCompileReal = &manifestArtifact{File: filepath.Base(real), SHA256: sha}
+	} else if live := filepath.Join(releaseDir, "fccompile_external.exe"); fileExists(live) {
+		sha, err := release.SHA256File(live)
+		if err != nil {
+			return fail("%v", err)
+		}
+		doc.Stock.FCCompileRealLive = &manifestArtifact{File: filepath.Base(live), SHA256: sha}
+	}
+	doc.Rollback.WrapperPark = "park live fccompile_external.exe before publish (see publish_live.py)"
+	doc.Rollback.AsarStockBackup = stockName
+	doc.Rollback.LoaderPatchmods = "delete LocalData/Utilities/_patchmods to disable the loader"
+
+	relDir := filepath.Join(root, "releases")
+	if *localManifest {
+		relDir = filepath.Join(root, "asar-patches", "out-spec2")
+	}
+	if err := os.MkdirAll(relDir, 0o755); err != nil {
+		return fail("%v", err)
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(doc); err != nil {
+		return fail("%v", err)
+	}
+	relPath := filepath.Join(relDir, "v"+version+".json")
+	if err := os.WriteFile(relPath, buf.Bytes(), 0o644); err != nil {
+		return fail("%v", err)
+	}
+	fmt.Println("wrote", relPath)
+	return 0
+}
+
+func fileExists(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && !info.IsDir()
+}
+
+// buildCandidateInternal builds one candidate asar from a specs dir
+// using the internal libs (selection + apply + atomic write), sharing
+// the atomic writer with the asar build subcommand.
+func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []string) error {
+	all, err := specs.LoadSpecs(specsDir)
+	if err != nil {
+		return err
+	}
+	selected, _, err := specs.Select(all, nil, exclude)
+	if err != nil {
+		return err
+	}
+	if denied := specs.DeniedSelected(selected); len(denied) > 0 {
+		return fmt.Errorf("refusing to build: deny-listed spec(s) would be applied: %s (ADR-004)", strings.Join(denied, ", "))
+	}
+	raw, err := os.ReadFile(basePath)
+	if err != nil {
+		return err
+	}
+	parsed, err := asar.Parse(raw)
+	if err != nil {
+		return err
+	}
+	blobs, err := parsed.ExtractBlobs(raw)
+	if err != nil {
+		return err
+	}
+	unchanged, err := asar.Build(parsed.Header, parsed.Order, blobs, nil)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(unchanged, raw) {
+		return fmt.Errorf("repacker does not reproduce stock byte-for-byte; aborting")
+	}
+	repls, patchedPaths, _, err := specs.Apply(selected, blobs, root, func(s string) { fmt.Println(s) })
+	if err != nil {
+		return err
+	}
+	outBytes, err := asar.Build(parsed.Header, parsed.Order, blobs, repls)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(outBytes)
+	fmt.Printf("out sha256: %s\n", hex.EncodeToString(sum[:]))
+	if err := atomicWriteAndVerify(outPath, outBytes, repls, blobs, len(parsed.Leaves), true); err != nil {
+		return err
+	}
+	// Extract patched leaves next to the output, like the Python builder.
+	return extractPatched(root, outPath, patchedPaths, repls, "")
+}
