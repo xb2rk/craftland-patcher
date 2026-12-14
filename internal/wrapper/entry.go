@@ -180,132 +180,14 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		return r.Direct(inv.RealExe, inv.Args, inv.Cwd)
 	}
 
-	// serve mode: execute HIT when gates pass.
-	if decision.Pass {
-		res := serveHit(in, stdout, stderr)
-		if res.Served {
-			logShadowV2(inv.CacheRoot, ShadowV2Record{
-				Key: key, Mode: mode, Verdict: verdictHit, WouldVerdict: verdictHit,
-				Path: "hit", Exit: res.Exit,
-				HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
-				ServeMs: time.Since(serveStart).Milliseconds(),
-				Reasons: decision.Reasons, Gates: decision.Gates,
-				RegTokenRestored: res.RegTokenRestored,
-			})
-			obs.Emit(verdictHit, map[string]any{
-				"replication": res.Replication,
-				"key":         key12(key), "regRemapped": res.DoRemap, "regRemapFiles": res.RemapFiles,
-			})
-			return res.Exit
-		}
-		// Serve-step failure (egen-restore/copy/...): record the v1
-		// reason, then fall through to the merge attempt below (v1 order).
-		decision.Reasons = append(decision.Reasons, res.Reasons...)
-		serveReason := ""
-		if len(res.Reasons) > 0 {
-			serveReason = res.Reasons[0]
-		}
-		decision.Gates = append(decision.Gates, GateResult{Name: "hit.serve", Pass: false, Reason: serveReason})
-		decision.Pass = false
+	if handled, code := servePhase(servePhaseInput{
+		inv: inv, mode: mode, in: in, decision: &decision,
+		prevDir: prevDir, hasPrev: hasPrev, bad: bad,
+		key: key, hashes: hashes, hashMs: hashMs, lockMs: lockMs, gateMs: gateMs, serveStart: serveStart,
+		obs: obs, stdout: stdout, stderr: stderr,
+	}); handled {
+		return code
 	}
-
-	// Merge-serve attempt (v1 PASS path, design 2.2 P-MERGE-*): HIT
-	// failed (pure gates or serve steps), so try the previous-space
-	// incremental merge before the full compile. Eligibility reasons
-	// accumulate into the same list as the HIT reasons (v1
-	// gateReasons); a terminal merge verdict is logged (v1 detail
-	// shape via observer) and still falls through to full compile.
-	gateReasons := append([]string{}, decision.Reasons...)
-	if mReason, mOK := mergeEligibility(inv, in, prevDir, hasPrev, bad); mOK {
-		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: true})
-		prevHashes := loadHashes(prevDir)
-		mergeStart := time.Now()
-		mergedDir, isoOut, isoErr, mVerdict, detail := tryMergeServe(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
-		costKey, _ := detail["costBucket"].(string)
-		mergeFields := func() map[string]any {
-			f := make(map[string]any, len(detail)+1)
-			for k, v := range detail {
-				f[k] = v
-			}
-			f["key"] = key12(key)
-			return f
-		}
-		var verified *replicationProof
-		if mergedDir != "" {
-			proof, stats, err := verifyReplication(mergedDir, readProof(prevDir))
-			detail["replication"] = stats
-			verified = proof
-			if err != nil {
-				detail["replicationError"] = err.Error()
-				_ = os.RemoveAll(mergedDir)
-				mergedDir, mVerdict = "", "fallback-replication"
-				gateReasons = append(gateReasons, "merge:replication")
-			}
-		}
-		if mergedDir != "" {
-			clearCompiledDir(inv.OutAbs)
-			// Prev-space output is consistent only with the snapshot's
-			// own editorGen: restore it over the freshly generated one
-			// (v1 P-SERVE-COPY; verdict overwrite on failure preserved).
-			if err := restoreEgen(filepath.Join(prevDir, editorGenDirName), inv.EgenAbs); err != nil {
-				obs.Emit(verdictFallbackEgenRestore, mergeFields())
-				_ = os.RemoveAll(mergedDir)
-				clearCompiledDir(inv.OutAbs)
-			} else if err := copyTreeDir(mergedDir, inv.OutAbs); err != nil {
-				obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
-				_ = os.RemoveAll(mergedDir)
-			} else if _, _, err := verifyReplication(inv.OutAbs, verified); err != nil {
-				detail["replicationError"] = err.Error()
-				obs.Emit("fallback-replication-output", mergeFields())
-				_ = os.RemoveAll(mergedDir)
-				clearCompiledDir(inv.OutAbs)
-			} else {
-				_, _ = stdout.Write(isoOut)
-				_, _ = stderr.Write(isoErr)
-				if ro, ok1 := detail["regIDOld"].(string); ok1 {
-					if rn, ok2 := detail["regIDNew"].(string); ok2 && ro != "" && rn != "" {
-						remapIDInDir(inv.EgenAbs, ro, rn)
-					}
-				}
-				meta := Meta{
-					verified: verified,
-					Key:      key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
-					Time: time.Now().Format(time.RFC3339), Exit: 0,
-					RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
-					CompilerHash:    compilerHashOf(inv.CompilerExe),
-					GenerationToken: generationTokenOfEgen(inv.EgenAbs),
-				}
-				// Publish from the isolated candidate, never from a mutable editor directory.
-				if costKey != "" {
-					recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
-				}
-				if err := storeWithRetry(in.CacheDir, meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
-					detail["storeError"] = err.Error()
-					gateReasons = append(gateReasons, "store-failed: "+err.Error())
-					mVerdict = verdictStoreFailed
-				}
-				_ = os.RemoveAll(mergedDir)
-				logShadowV2(inv.CacheRoot, ShadowV2Record{
-					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,
-					Path: "merge", Exit: 0,
-					HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
-					ServeMs: time.Since(serveStart).Milliseconds(),
-					Reasons: gateReasons, Gates: decision.Gates,
-				})
-				obs.Emit(mVerdict, mergeFields())
-				return 0
-			}
-		} else if mVerdict != "" {
-			obs.Emit(mVerdict, mergeFields())
-		}
-		if costKey != "" {
-			recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, true)
-		}
-	} else {
-		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: false, Reason: mReason})
-		gateReasons = append(gateReasons, mReason)
-	}
-	decision.Reasons = gateReasons
 
 	// Full path (serve fallback for every gate/serve failure).
 	t0 := time.Now()
@@ -439,4 +321,175 @@ func gatePhase(inv Invocation, mode string, key string, hashes map[string]string
 		in: in, decision: decision, prevDir: prevDir, hasPrev: hasPrev,
 		bad: bad, entry: entry, gateMs: time.Since(gateStart).Milliseconds(),
 	}
+}
+
+// servePhaseInput carries everything the serve phase needs.
+type servePhaseInput struct {
+	inv        Invocation
+	mode       string
+	in         *GateInput
+	decision   *Decision
+	prevDir    string
+	hasPrev    bool
+	bad        bool
+	key        string
+	hashes     map[string]string
+	hashMs     int64
+	lockMs     int64
+	gateMs     int64
+	serveStart time.Time
+	obs        observer
+	stdout     io.Writer
+	stderr     io.Writer
+}
+
+// servePhase executes the HIT serve when gates pass, then the
+// merge-serve attempt. handled=true means the spawn is finished and
+// the returned code is the process exit code; otherwise the caller
+// continues to the full-compile path. decision is mutated in place
+// (serve/merge reasons and gates accumulate exactly as before).
+func servePhase(inp servePhaseInput) (bool, int) {
+	inv := inp.inv
+	in := inp.in
+	decision := inp.decision
+	prevDir := inp.prevDir
+	hasPrev := inp.hasPrev
+	bad := inp.bad
+	key := inp.key
+	hashes := inp.hashes
+	hashMs := inp.hashMs
+	lockMs := inp.lockMs
+	gateMs := inp.gateMs
+	serveStart := inp.serveStart
+	obs := inp.obs
+	stdout := inp.stdout
+	stderr := inp.stderr
+	mode := inp.mode
+	// serve mode: execute HIT when gates pass.
+	if decision.Pass {
+		res := serveHit(in, stdout, stderr)
+		if res.Served {
+			logShadowV2(inv.CacheRoot, ShadowV2Record{
+				Key: key, Mode: mode, Verdict: verdictHit, WouldVerdict: verdictHit,
+				Path: "hit", Exit: res.Exit,
+				HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
+				ServeMs: time.Since(serveStart).Milliseconds(),
+				Reasons: decision.Reasons, Gates: decision.Gates,
+				RegTokenRestored: res.RegTokenRestored,
+			})
+			obs.Emit(verdictHit, map[string]any{
+				"replication": res.Replication,
+				"key":         key12(key), "regRemapped": res.DoRemap, "regRemapFiles": res.RemapFiles,
+			})
+			return true, res.Exit
+		}
+		// Serve-step failure (egen-restore/copy/...): record the v1
+		// reason, then fall through to the merge attempt below (v1 order).
+		decision.Reasons = append(decision.Reasons, res.Reasons...)
+		serveReason := ""
+		if len(res.Reasons) > 0 {
+			serveReason = res.Reasons[0]
+		}
+		decision.Gates = append(decision.Gates, GateResult{Name: "hit.serve", Pass: false, Reason: serveReason})
+		decision.Pass = false
+	}
+
+	// Merge-serve attempt (v1 PASS path, design 2.2 P-MERGE-*): HIT
+	// failed (pure gates or serve steps), so try the previous-space
+	// incremental merge before the full compile. Eligibility reasons
+	// accumulate into the same list as the HIT reasons (v1
+	// gateReasons); a terminal merge verdict is logged (v1 detail
+	// shape via observer) and still falls through to full compile.
+	gateReasons := append([]string{}, decision.Reasons...)
+	if mReason, mOK := mergeEligibility(inv, in, prevDir, hasPrev, bad); mOK {
+		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: true})
+		prevHashes := loadHashes(prevDir)
+		mergeStart := time.Now()
+		mergedDir, isoOut, isoErr, mVerdict, detail := tryMergeServe(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
+		costKey, _ := detail["costBucket"].(string)
+		mergeFields := func() map[string]any {
+			f := make(map[string]any, len(detail)+1)
+			for k, v := range detail {
+				f[k] = v
+			}
+			f["key"] = key12(key)
+			return f
+		}
+		var verified *replicationProof
+		if mergedDir != "" {
+			proof, stats, err := verifyReplication(mergedDir, readProof(prevDir))
+			detail["replication"] = stats
+			verified = proof
+			if err != nil {
+				detail["replicationError"] = err.Error()
+				_ = os.RemoveAll(mergedDir)
+				mergedDir, mVerdict = "", "fallback-replication"
+				gateReasons = append(gateReasons, "merge:replication")
+			}
+		}
+		if mergedDir != "" {
+			clearCompiledDir(inv.OutAbs)
+			// Prev-space output is consistent only with the snapshot's
+			// own editorGen: restore it over the freshly generated one
+			// (v1 P-SERVE-COPY; verdict overwrite on failure preserved).
+			if err := restoreEgen(filepath.Join(prevDir, editorGenDirName), inv.EgenAbs); err != nil {
+				obs.Emit(verdictFallbackEgenRestore, mergeFields())
+				_ = os.RemoveAll(mergedDir)
+				clearCompiledDir(inv.OutAbs)
+			} else if err := copyTreeDir(mergedDir, inv.OutAbs); err != nil {
+				obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
+				_ = os.RemoveAll(mergedDir)
+			} else if _, _, err := verifyReplication(inv.OutAbs, verified); err != nil {
+				detail["replicationError"] = err.Error()
+				obs.Emit("fallback-replication-output", mergeFields())
+				_ = os.RemoveAll(mergedDir)
+				clearCompiledDir(inv.OutAbs)
+			} else {
+				_, _ = stdout.Write(isoOut)
+				_, _ = stderr.Write(isoErr)
+				if ro, ok1 := detail["regIDOld"].(string); ok1 {
+					if rn, ok2 := detail["regIDNew"].(string); ok2 && ro != "" && rn != "" {
+						remapIDInDir(inv.EgenAbs, ro, rn)
+					}
+				}
+				meta := Meta{
+					verified: verified,
+					Key:      key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
+					Time: time.Now().Format(time.RFC3339), Exit: 0,
+					RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
+					CompilerHash:    compilerHashOf(inv.CompilerExe),
+					GenerationToken: generationTokenOfEgen(inv.EgenAbs),
+				}
+				// Publish from the isolated candidate, never from a mutable editor directory.
+				if costKey != "" {
+					recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
+				}
+				if err := storeWithRetry(in.CacheDir, meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
+					detail["storeError"] = err.Error()
+					gateReasons = append(gateReasons, "store-failed: "+err.Error())
+					mVerdict = verdictStoreFailed
+				}
+				_ = os.RemoveAll(mergedDir)
+				logShadowV2(inv.CacheRoot, ShadowV2Record{
+					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,
+					Path: "merge", Exit: 0,
+					HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
+					ServeMs: time.Since(serveStart).Milliseconds(),
+					Reasons: gateReasons, Gates: decision.Gates,
+				})
+				obs.Emit(mVerdict, mergeFields())
+				return true, 0
+			}
+		} else if mVerdict != "" {
+			obs.Emit(mVerdict, mergeFields())
+		}
+		if costKey != "" {
+			recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, true)
+		}
+	} else {
+		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: false, Reason: mReason})
+		gateReasons = append(gateReasons, mReason)
+	}
+	decision.Reasons = gateReasons
+	return false, 0
 }
