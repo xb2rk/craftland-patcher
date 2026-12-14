@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"craftland/internal/accept"
 )
@@ -17,9 +18,28 @@ func runAccept(args []string) int {
 		return acceptLogs(args[1:])
 	case "packages":
 		return acceptPackages(args[1:])
+	case "cow-test":
+		return acceptCowTest(args[1:])
 	default:
 		return fail("unknown accept subcommand %q", args[0])
 	}
+}
+
+func acceptCowTest(args []string) int {
+	root, err := findRepoRoot()
+	if err != nil {
+		return fail("%v", err)
+	}
+	fs := flag.NewFlagSet("accept cow-test", flag.ContinueOnError)
+	chunk := fs.String("chunk", filepath.Join(root, "asar-patches", "out-spec2", "extracted", "js", "common~E.09b29c2c.js"), "patched common~E chunk (from an extracted candidate build)")
+	outPath := fs.String("out", filepath.Join(root, "asar-patches", "out-spec2", "cow-test.mjs"), "generated test output path")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := accept.GenerateCowTest(*chunk, *outPath, os.Stdout); err != nil {
+		return fail("%v", err)
+	}
+	return 0
 }
 
 func acceptLogs(args []string) int {

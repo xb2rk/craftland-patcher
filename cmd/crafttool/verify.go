@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"craftland/internal/accept"
 	"craftland/internal/gen"
 	"craftland/internal/loader"
 	"craftland/internal/release"
@@ -259,20 +260,14 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			}
 		}
 	}
-	// COW test (Python generator + node runner; transitional until ported).
-	genCow := filepath.Join(adir, "tests", "gen_cow_test.py")
-	if _, err := os.Stat(genCow); err == nil {
-		if py, err := pythonExe(); err == nil {
-			r.execStep("gen cow test", adir, py, "tests/gen_cow_test.py")
-			r.execStep("cow test", adir, "node", "out-spec2/cow-test.mjs")
-		} else {
-			fmt.Println("SKIP cow test (python not found)")
-			r.skipped = append(r.skipped, "cow test (python not found)")
-		}
-	} else {
-		fmt.Println("SKIP cow test (gen_cow_test.py not found)")
-		r.skipped = append(r.skipped, "cow test (gen_cow_test.py not found)")
-	}
+	// COW test: generate from the production extracted chunk, then run.
+	r.step("gen cow test", func() error {
+		return accept.GenerateCowTest(
+			filepath.Join(adir, "out-spec2", "extracted", "js", "common~E.09b29c2c.js"),
+			filepath.Join(adir, "out-spec2", "cow-test.mjs"),
+			os.Stdout)
+	})
+	r.execStep("cow test", adir, "node", "out-spec2/cow-test.mjs")
 	hdir := filepath.Join(adir, "tests", "harnesses")
 	matches, _ := filepath.Glob(filepath.Join(hdir, "harness_*.js"))
 	sort.Strings(matches)
