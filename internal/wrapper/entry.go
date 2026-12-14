@@ -111,17 +111,8 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		logShadowV2(inv.CacheRoot, ShadowV2Record{Mode: mode, Path: "direct", Verdict: "release-direct", Exit: code, ServeMs: time.Since(start).Milliseconds()})
 		return code
 	}
-	// Fingerprint phase (hashMs): indexed parallel hashing, with
-	// v1's incomplete-hash retry before giving up.
-	hashStart := time.Now()
-	fp := NewFingerprinter(inv.CacheRoot, inv.Cwd)
-	hashes, hashesComplete := fp.FileHashes(inv.InDirs)
-	for attempt := 0; !hashesComplete && attempt < hashRetryAttempts; attempt++ {
-		time.Sleep(hashRetryDelay)
-		hashes, hashesComplete = fp.FileHashes(inv.InDirs)
-	}
-	key := computeKey(inv.Cwd, inv.Args, hashes)
-	hashMs := time.Since(hashStart).Milliseconds()
+	fpRes := fingerprintPhase(inv)
+	fp, hashes, hashesComplete, key, hashMs := fpRes.fp, fpRes.hashes, fpRes.complete, fpRes.key, fpRes.hashMs
 
 	_ = os.MkdirAll(inv.CacheRoot, 0o755)
 	lockPath := filepath.Join(inv.CacheRoot, lockDirName, lockNameForCwd(inv.Cwd))
@@ -168,20 +159,8 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		return r.Direct(inv.RealExe, inv.Args, inv.Cwd)
 	}
 
-	// Gate phase (gateMs): entry symbol-wait, then the pure pipeline.
-	gateStart := time.Now()
-	entry := inspectSymbol(inv.EgenAbs)
-	bad := entry.bad
-	// CompileInternal has awaited the entire write batch. A complete
-	// empty HUD is still bad; only skip polling, never the guards.
-	readyEmpty := mode == modeServe && entry.emptyHUD > 0 && os.Getenv("FCC_EDITORGEN_READY") == "1"
-	if bad && !readyEmpty && waitGoodSymbol(inv.EgenAbs, entrySymbolWaitTimeout) {
-		bad = false
-	}
-	in := buildGateInput(inv, key, hashes, hashesComplete, bad)
-	decision := decideHit(in)
-	prevDir, _, hasPrev := latestPrevSnapshot(inv.CacheRoot, inv.Cwd, key)
-	gateMs := time.Since(gateStart).Milliseconds()
+	gateRes := gatePhase(inv, mode, key, hashes, hashesComplete)
+	in, decision, prevDir, hasPrev, bad, entry, gateMs := gateRes.in, gateRes.decision, gateRes.prevDir, gateRes.hasPrev, gateRes.bad, gateRes.entry, gateRes.gateMs
 	serveStart := time.Now()
 
 	if mode == modeShadow {
@@ -402,4 +381,62 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	})
 	obs.Emit(verdict, fields)
 	return code
+}
+
+// fingerprintResult is the outcome of the fingerprint phase.
+type fingerprintResult struct {
+	fp       *Fingerprinter
+	hashes   map[string]string
+	complete bool
+	key      string
+	hashMs   int64
+}
+
+// fingerprintPhase runs indexed parallel hashing (hashMs), with v1's
+// incomplete-hash retry before giving up, then derives the cache key.
+func fingerprintPhase(inv Invocation) fingerprintResult {
+	hashStart := time.Now()
+	fp := NewFingerprinter(inv.CacheRoot, inv.Cwd)
+	hashes, hashesComplete := fp.FileHashes(inv.InDirs)
+	for attempt := 0; !hashesComplete && attempt < hashRetryAttempts; attempt++ {
+		time.Sleep(hashRetryDelay)
+		hashes, hashesComplete = fp.FileHashes(inv.InDirs)
+	}
+	key := computeKey(inv.Cwd, inv.Args, hashes)
+	return fingerprintResult{
+		fp: fp, hashes: hashes, complete: hashesComplete,
+		key: key, hashMs: time.Since(hashStart).Milliseconds(),
+	}
+}
+
+// gateResult is the outcome of the gate phase.
+type gateResult struct {
+	in       *GateInput
+	decision Decision
+	prevDir  string
+	hasPrev  bool
+	bad      bool
+	entry    symbolState
+	gateMs   int64
+}
+
+// gatePhase runs the entry symbol-wait, then the pure HIT gate
+// pipeline, and resolves the previous snapshot for the key.
+func gatePhase(inv Invocation, mode string, key string, hashes map[string]string, hashesComplete bool) gateResult {
+	gateStart := time.Now()
+	entry := inspectSymbol(inv.EgenAbs)
+	bad := entry.bad
+	// CompileInternal has awaited the entire write batch. A complete
+	// empty HUD is still bad; only skip polling, never the guards.
+	readyEmpty := mode == modeServe && entry.emptyHUD > 0 && os.Getenv("FCC_EDITORGEN_READY") == "1"
+	if bad && !readyEmpty && waitGoodSymbol(inv.EgenAbs, entrySymbolWaitTimeout) {
+		bad = false
+	}
+	in := buildGateInput(inv, key, hashes, hashesComplete, bad)
+	decision := decideHit(in)
+	prevDir, _, hasPrev := latestPrevSnapshot(inv.CacheRoot, inv.Cwd, key)
+	return gateResult{
+		in: in, decision: decision, prevDir: prevDir, hasPrev: hasPrev,
+		bad: bad, entry: entry, gateMs: time.Since(gateStart).Milliseconds(),
+	}
 }
