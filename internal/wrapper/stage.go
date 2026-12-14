@@ -40,79 +40,12 @@ func makeStubGen(text string, enumTypes map[string]bool) string {
 		return sort.Search(len(starts), func(i int) bool { return starts[i] > pos })
 	}
 	srcLines := strings.Split(clean, nlStr)
-	var imports []string
-	var importLines []int
-	for idx, line := range srcLines {
-		ln := idx + 1
-		t := strings.TrimLeft(line, string([]byte{32, 9, 13}))
-		isImp := strings.HasPrefix(t, "import") && (len(t) == 6 || !isWordByte(t[6]))
-		if isImp {
-			imports = append(imports, strings.TrimSpace(line))
-			importLines = append(importLines, ln)
-		} else if len(imports) > 0 && strings.TrimSpace(line) == "" {
-			continue
-		} else if len(imports) > 0 {
-			break
-		}
-	}
-	gname := ""
-	gmStart := -1
-	bracePos := -1
-	for search := 0; search < len(clean); {
-		idx := strings.Index(clean[search:], "graph")
-		if idx < 0 {
-			break
-		}
-		idx += search
-		search = idx + 5
-		if idx > 0 && isWordByte(clean[idx-1]) {
-			continue
-		}
-		j := idx + 5
-		if j >= len(clean) || !isSpaceByte(clean[j]) {
-			continue
-		}
-		for j < len(clean) && isSpaceByte(clean[j]) {
-			j++
-		}
-		ns := j
-		for j < len(clean) && isWordByte(clean[j]) {
-			j++
-		}
-		if j == ns {
-			continue
-		}
-		name := clean[ns:j]
-		for j < len(clean) && isSpaceByte(clean[j]) {
-			j++
-		}
-		if j < len(clean) && clean[j] == '{' {
-			gname = name
-			gmStart = idx
-			bracePos = j
-			break
-		}
-	}
+	imports, importLines := collectStubImports(srcLines)
+	gname, gmStart, bracePos := findGraphDecl(clean)
 	if gmStart < 0 {
 		return strings.Join(imports, nlStr) + nlStr
 	}
-	prefix := clean[:gmStart]
-	attr := ""
-	if ai := strings.Index(prefix, "[platform_"); ai >= 0 {
-		if rel := strings.Index(prefix[ai:], "]"); rel >= 0 {
-			inner := prefix[ai+1 : ai+rel]
-			rest := strings.TrimPrefix(inner, "platform_")
-			if rest != "" && isWordOnly(rest) {
-				attr = prefix[ai : ai+rel+1]
-			}
-		}
-	}
-	isStatic := false
-	trimmedRight := strings.TrimRight(prefix, string([]byte{32, 9, 13, 10, 11, 12}))
-	if strings.HasSuffix(trimmedRight, "static") {
-		before := len(trimmedRight) - 6
-		isStatic = before == 0 || !isWordByte(trimmedRight[before-1])
-	}
+	attr, isStatic := stubGraphPrefix(clean, gmStart)
 	bodyStart := bracePos
 	bodyEnd := matchBraceAt(clean, bodyStart)
 	var members []string
@@ -305,29 +238,7 @@ func makeStubGen(text string, enumTypes map[string]bool) string {
 			i = bodyEnd
 		}
 	}
-	var lines []string
-	place := func(text string, atLine int) {
-		for atLine > 0 && len(lines)+1 < atLine {
-			lines = append(lines, "")
-		}
-		lines = append(lines, text)
-	}
-	for idx, imp := range imports {
-		place(imp, importLines[idx])
-	}
-	if attr != "" {
-		place(attr, 0)
-	}
-	graphLine := "graph " + gname + " {"
-	if isStatic {
-		graphLine = "static " + graphLine
-	}
-	place(graphLine, 0)
-	for idx, m := range members {
-		place("  "+m, memberLines[idx])
-	}
-	place("}", 0)
-	return strings.Join(lines, nlStr) + nlStr
+	return assembleStub(imports, importLines, attr, gname, isStatic, members, memberLines)
 }
 
 // Only generated stubs may lose imports. Keep line numbers and retain
@@ -471,4 +382,122 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 		return stubCompiled, stubDir, outBuf.Bytes(), errBuf.Bytes(), sec, runErr
 	}
 	return stubCompiled, stubDir, outBuf.Bytes(), errBuf.Bytes(), sec, nil
+}
+
+// collectStubImports gathers the leading import block (with original
+// line numbers) from comment-stripped source lines.
+func collectStubImports(srcLines []string) ([]string, []int) {
+	var imports []string
+	var importLines []int
+	for idx, line := range srcLines {
+		ln := idx + 1
+		t := strings.TrimLeft(line, string([]byte{32, 9, 13}))
+		isImp := strings.HasPrefix(t, "import") && (len(t) == 6 || !isWordByte(t[6]))
+		if isImp {
+			imports = append(imports, strings.TrimSpace(line))
+			importLines = append(importLines, ln)
+		} else if len(imports) > 0 && strings.TrimSpace(line) == "" {
+			continue
+		} else if len(imports) > 0 {
+			break
+		}
+	}
+	return imports, importLines
+}
+
+// findGraphDecl locates `graph <name> {` in comment-stripped source,
+// returning the graph name, the index of the "graph" keyword, and the
+// index of the opening brace (-1s when absent).
+func findGraphDecl(clean string) (string, int, int) {
+	gname := ""
+	gmStart := -1
+	bracePos := -1
+	for search := 0; search < len(clean); {
+		idx := strings.Index(clean[search:], "graph")
+		if idx < 0 {
+			break
+		}
+		idx += search
+		search = idx + 5
+		if idx > 0 && isWordByte(clean[idx-1]) {
+			continue
+		}
+		j := idx + 5
+		if j >= len(clean) || !isSpaceByte(clean[j]) {
+			continue
+		}
+		for j < len(clean) && isSpaceByte(clean[j]) {
+			j++
+		}
+		ns := j
+		for j < len(clean) && isWordByte(clean[j]) {
+			j++
+		}
+		if j == ns {
+			continue
+		}
+		name := clean[ns:j]
+		for j < len(clean) && isSpaceByte(clean[j]) {
+			j++
+		}
+		if j < len(clean) && clean[j] == '{' {
+			gname = name
+			gmStart = idx
+			bracePos = j
+			break
+		}
+	}
+	return gname, gmStart, bracePos
+}
+
+// stubGraphPrefix extracts the [platform_X] attribute and the static
+// modifier from the text before the graph declaration.
+func stubGraphPrefix(clean string, gmStart int) (string, bool) {
+	prefix := clean[:gmStart]
+	attr := ""
+	if ai := strings.Index(prefix, "[platform_"); ai >= 0 {
+		if rel := strings.Index(prefix[ai:], "]"); rel >= 0 {
+			inner := prefix[ai+1 : ai+rel]
+			rest := strings.TrimPrefix(inner, "platform_")
+			if rest != "" && isWordOnly(rest) {
+				attr = prefix[ai : ai+rel+1]
+			}
+		}
+	}
+	isStatic := false
+	trimmedRight := strings.TrimRight(prefix, string([]byte{32, 9, 13, 10, 11, 12}))
+	if strings.HasSuffix(trimmedRight, "static") {
+		before := len(trimmedRight) - 6
+		isStatic = before == 0 || !isWordByte(trimmedRight[before-1])
+	}
+	return attr, isStatic
+}
+
+// assembleStub lays imports, the graph header, and members onto
+// their original source lines (padding with blank lines), because
+// member IDs embed path:line:col.
+func assembleStub(imports []string, importLines []int, attr, gname string, isStatic bool, members []string, memberLines []int) string {
+	var lines []string
+	place := func(text string, atLine int) {
+		for atLine > 0 && len(lines)+1 < atLine {
+			lines = append(lines, "")
+		}
+		lines = append(lines, text)
+	}
+	for idx, imp := range imports {
+		place(imp, importLines[idx])
+	}
+	if attr != "" {
+		place(attr, 0)
+	}
+	graphLine := "graph " + gname + " {"
+	if isStatic {
+		graphLine = "static " + graphLine
+	}
+	place(graphLine, 0)
+	for idx, m := range members {
+		place("  "+m, memberLines[idx])
+	}
+	place("}", 0)
+	return strings.Join(lines, nlStr) + nlStr
 }
