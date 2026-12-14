@@ -1,21 +1,14 @@
 "use strict";
 // trial-warm spec: Unity merge/fuse traversal profiling and cache validation.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
 const spec = require("../../specs/trials/trial-warm.spec.json");
-const read = (file) =>
-  fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", file.path), "utf8");
+const { readExtracted: read, cut } = require("./_lib");
 const src = read(spec.files[0]);
-function cut(sourceText, startMarker, endMarker) {
-  const startIdx = sourceText.indexOf(startMarker),
-    b = sourceText.indexOf(endMarker, startIdx + startMarker.length);
-  assert(startIdx >= 0 && b > startIdx, startMarker);
-  return sourceText.slice(startIdx, b);
-}
 function cache() {
   const box = {};
   new Function(

@@ -1,24 +1,20 @@
 "use strict";
 // sprite import path guard.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const fs = require("fs"),
   path = require("path"),
   assert = require("node:assert/strict");
 const file = require("../../specs/sprite-import.spec.json").files[0];
-let js = fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", file.path), "utf8");
+const { readExtracted, cut } = require("./_lib");
+let js = readExtracted(file);
 for (const p of file.replacements) {
   if (!js.includes(p.replace)) {
     assert.equal(js.split(p.find).length, 2);
     js = js.replace(p.find, () => p.replace);
   }
 }
-function extract(a, b) {
-  const start = js.indexOf(a),
-    end = js.indexOf(b, start + 1);
-  assert(start >= 0 && end > start, a);
-  return js.slice(start, end);
-}
+const extract = (a, b) => cut(js, a, b);
 const methods =
   extract("async __fcImportSprite(", "importSingleSync(e,t)") +
   extract("async importSingle(e,t){t?.__fcSpriteTrace", "pushCombineEntityData(e){");

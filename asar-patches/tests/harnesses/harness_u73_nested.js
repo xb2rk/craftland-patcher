@@ -1,7 +1,7 @@
 "use strict";
 // Harness assertion.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const { timedBody, cat, sized } = require("../../tools/profile_editor_wasm");
 const sec = (id, b) => cat([id], sized(b));

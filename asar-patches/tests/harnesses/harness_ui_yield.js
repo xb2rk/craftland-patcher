@@ -1,21 +1,14 @@
 "use strict";
 // ui-yield + merge-wait specs: tab-paint yield before Unity preview.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   path = require("node:path");
 const merge = require("../../specs/trials/merge-wait.spec.json").files[0];
 const ui = require("../../specs/trials/ui-yield.spec.json").files;
-const read = (f) =>
-  fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", f.path), "utf8");
+const { readExtracted: read, cut } = require("./_lib");
 const editor = read(merge);
-function cut(sourceText, startMarker, endMarker) {
-  const startIdx = sourceText.indexOf(startMarker),
-    j = sourceText.indexOf(endMarker, startIdx + startMarker.length);
-  assert(startIdx >= 0 && j > startIdx, startMarker);
-  return sourceText.slice(startIdx, j);
-}
 
 async function cooldown(patched) {
   const timers = [],

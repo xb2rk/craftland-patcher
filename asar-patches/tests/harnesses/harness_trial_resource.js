@@ -1,19 +1,15 @@
 "use strict";
 // trial-resource spec: prefab/texture/collider profiling counters.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
 const spec = require("../../specs/trials/trial-resource.spec.json");
-const read = (f) =>
-  fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", f.path), "utf8");
+const { readExtracted: read, cut } = require("./_lib");
 const src = read(spec.files[0]);
 function part(from, to, s = src) {
-  const i = s.indexOf(from),
-    j = s.indexOf(to, i + from.length);
-  assert(i >= 0 && j > i, from);
-  return s.slice(i, j);
+  return cut(s, from, to);
 }
 function host(methods, env) {
   const Host = new Function(...Object.keys(env), "return class {" + methods + "}")(

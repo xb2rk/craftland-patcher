@@ -1,7 +1,7 @@
 "use strict";
 // dc() merged-image rebuild guard (atlas-skip).
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const failures = [];
 let srcMtime = 1000,
   pngMtime = 2000,

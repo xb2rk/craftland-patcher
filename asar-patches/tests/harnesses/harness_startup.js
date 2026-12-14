@@ -1,7 +1,7 @@
 "use strict";
 // startup-cache spec: app:// RAM cache handler guard.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const failures = [];
 const __dirname = "/res";
 let handlers = {};

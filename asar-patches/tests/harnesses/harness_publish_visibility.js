@@ -1,20 +1,13 @@
 "use strict";
 // Harness assertion.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const fs = require("fs"),
   path = require("path"),
   assert = require("node:assert/strict");
-const src = fs.readFileSync(
-  path.resolve(__dirname, "../../out-spec2/extracted/js/common~EGD.b50e4727.js"),
-  "utf8",
-);
-function cut(start, end) {
-  const a = src.indexOf(start),
-    b = src.indexOf(end, a + 1);
-  assert(a >= 0 && b > a, start);
-  return src.slice(a, b);
-}
+const { readExtracted, cut: cutFrom } = require("./_lib");
+const src = readExtracted("js/common~EGD.b50e4727.js");
+const cut = (start, end) => cutFrom(src, start, end);
 const save = cut("async SaveOrDelete(e,t,i=!1)", "async Export(e,t,i,s,a)");
 const lookup = cut("function Ye(e,t,i){let n=Be.JoinPath", "const ze=");
 const disk = { existsSync: fs.existsSync };

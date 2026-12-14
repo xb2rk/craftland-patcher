@@ -1,21 +1,14 @@
 "use strict";
 // trial-r16 + ui-zz-wasm: auto-compile deferral and U4 LoadUI timing counters.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path");
 const auto = require("../../specs/trials/trial-r16.spec.json");
 const wasm = require("../../specs/trials/ui-zz-wasm.spec.json");
 const { timedBody, cat, sized, targets } = require("../../tools/profile_editor_wasm");
-const read = (file) =>
-  fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", file.path), "utf8");
-function cut(sourceText, startMarker, endMarker) {
-  const startIdx = sourceText.indexOf(startMarker),
-    end = sourceText.indexOf(endMarker, startIdx + startMarker.length);
-  assert(startIdx >= 0 && end > startIdx, startMarker);
-  return sourceText.slice(startIdx, end);
-}
+const { readExtracted: read, cut } = require("./_lib");
 async function checkAuto() {
   const code = cut(read(auto.files[0]), "async __fcAuto(", "GetCompilerPath(){");
   const env = {},

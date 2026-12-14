@@ -1,7 +1,7 @@
 "use strict";
 // cache-server diagnostic probe (superseded spec; diagnostic only, never production).
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const failures = [];
 const logs = [];
 const origLog = console.log;

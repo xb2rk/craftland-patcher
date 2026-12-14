@@ -1,15 +1,13 @@
 "use strict";
 // project-create-refresh spec: file list refresh on CREATE.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict"),
   fs = require("fs"),
   path = require("path");
 const file = require("../../specs/project-create-refresh.spec.json").files[0];
-const code = fs.readFileSync(
-  path.resolve(__dirname, "../../out-spec2/extracted", file.path),
-  "utf8",
-);
+const { readExtracted } = require("./_lib");
+const code = readExtracted(file);
 const patch = file.replacements[0].replace;
 assert(code.includes(patch));
 const tail = ":t==_i.Dq.RENAME&&this.selectSingleFile(e.treeViewData)";

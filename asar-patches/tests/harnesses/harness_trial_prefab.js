@@ -1,21 +1,14 @@
 "use strict";
 // trial-prefab spec: bounded concurrent prefab bounding requests.
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
-// Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const spec = require("../../specs/trials/trial-prefab.spec.json").files[0];
-const src = fs.readFileSync(
-  path.resolve(__dirname, "../../out-spec2/extracted", spec.path),
-  "utf8",
-);
-function section(from, to) {
-  const start = src.indexOf(from),
-    end = src.indexOf(to, start);
-  assert(start >= 0 && end > start);
-  return src.slice(start, end);
-}
+const { readExtracted, cut } = require("./_lib");
+const src = readExtracted(spec);
+const section = (from, to) => cut(src, from, to);
 const methods =
   section("async visitResources(e,t){let limit", "async __fcVisit") +
   "async __fcVisit(items,t,q){for(const item of items)await this.pacItem(item,'Dummy',q)}" +
