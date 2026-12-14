@@ -14,8 +14,8 @@
 //   - POSITIVE results are never cached (always a live syscall), so
 //     deletions are observed immediately and no caller can act on a
 //     stale "exists".
-//   - Paths under _patchmods are never cached: the loader's own
-//     discovery/manifest checks must stay exact.
+//   - Project imports probe destination names before copy, then stat
+//     the file and read its sidecar immediately. Keep those reads live.
 //   - Non-string paths (Buffer/URL) pass through untouched, cache
 //     size is capped FIFO, and any internal error falls back to the
 //     original function. This module must never break editor code.
@@ -40,7 +40,13 @@ module.exports = function (api) {
   const wrapped = function (p) {
     try {
       if (typeof p !== "string") { stats.underlying++; return orig.call(this, p); }
-      if (p.indexOf("_patchmods") !== -1) { stats.underlying++; return orig.call(this, p); }
+      // SaveOrDelete probes a missing package before writing it. Ye must
+      // see that new file immediately when constructing the client list.
+      if (p.indexOf("_patchmods") !== -1 ||
+          /(?:^|[\\/])(?:assets|cache|temp[\\/](?:build|release|prebuild|debug|packagehistory))(?:[\\/]|$)|\.meta$/i.test(p)) {
+        stats.underlying++;
+        return orig.call(this, p);
+      }
       const now = Date.now();
       const expiry = negative.get(p);
       if (expiry !== undefined) {

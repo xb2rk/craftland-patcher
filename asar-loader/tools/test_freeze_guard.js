@@ -79,6 +79,17 @@ sleep(90).then(() => {
   mod(makeApi("main", fs2));
   check("S7 main ctx untouched", fs2.existsSync === orig2);
 
+  // Studio's duplicate-name probe must not mask a subsequent write.
+  const art = path.join(tmp, "aSsEtS", "Art");
+  fs.mkdirSync(art, { recursive: true });
+  const sprite = path.join(art, "icon_effect_diamond.png");
+  for (const dest of [sprite, sprite + ".meta", path.join(tmp,"outside.meta")]) {
+    check("S8 absent " + path.basename(dest), !wrapped(dest));
+    fs.copyFileSync(missing, dest);
+    check("S8 visible immediately " + path.basename(dest), wrapped(dest));
+    fs.unlinkSync(dest);
+  }
+
   console.log(failures.length ? ("FREEZE-GUARD FAILURES: " + failures.join(",")) : "HARNESS-FREEZE-GUARD DONE");
   process.exit(failures.length ? 1 : 0);
 });

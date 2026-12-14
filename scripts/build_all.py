@@ -122,6 +122,11 @@ def main():
         "never carry FCC_WRAPPER_V2, so an unbaked binary would stay "
         "permanently off; use serve only after the parity soak passes)",
     )
+    ap.add_argument(
+        "--local-manifest",
+        action="store_true",
+        help="Keep tracked release records unchanged",
+    )
     args = ap.parse_args()
 
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -134,13 +139,15 @@ def main():
     }
     if not args.skip_wrapper:
         wdir = ROOT / "wrapper"
-        ldflags = f"-s -w -X main.wrapperVersion={version}"
+        # Drop the checkout-specific build ID (including LF/CRLF differences).
+        ldflags = f"-s -w -buildid= -X main.wrapperVersion={version}"
         if args.mode != "off":
             ldflags += f" -X main.defaultWrapperMode={args.mode}"
         run(
             [
                 "go",
                 "build",
+                "-buildvcs=false",
                 "-trimpath",
                 "-ldflags",
                 ldflags,
@@ -244,7 +251,11 @@ def main():
         else "app.asar.stock-d3105967",
         "loader_patchmods": "delete LocalData/Utilities/_patchmods to disable the loader",
     }
-    rel_dir = ROOT / "releases"
+    rel_dir = (
+        ROOT / "asar-patches" / "out-spec2"
+        if args.local_manifest
+        else ROOT / "releases"
+    )
     rel_dir.mkdir(parents=True, exist_ok=True)
     rel_path = rel_dir / f"v{version}.json"
     rel_path.write_text(json.dumps(manifest, indent=2) + chr(10), encoding="utf-8")

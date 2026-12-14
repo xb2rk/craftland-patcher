@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0.10 (2026-12-14)
+
+- Stable R1.8 kiểm tra ID replication và tái sử dụng kết quả theo SHA-256.
+- R4 tối ưu export, U1–U4 đo thời gian preview và S1 xác minh metadata sprite.
+- Freeze guard đọc trực tiếp Assets, Cache và các thư mục xuất bản để tránh bỏ sót package vừa tạo.
+- Cài trên Windows bằng `python -X utf8 scripts/install_stable.py --execute` sau khi đóng Studio.
+
 ## v2.0.1 (2026-12-12) — R&D spin-off: REA ID allocation, đo parallel-iso trên project thật, fuzz bắt lỗi tràn số
 
 - REA trên compiler thật (chi tiết `docs/REA-2026-12-12.md`): ID số là counter+seed-map chứ không path-hash; member ID chuỗi là `file:line:col` position-addressed; `_TopologicalSort` gieo hàng đợi theo thứ tự duyệt map (ID của tên mới liên-file có thể hoán vị); map ở `GenPreCompileAssembly` chỉ đổi thứ tự ghi `.fccb`. M2 (append-interface) khả thi có điều kiện — đợt này mới vào ở dạng phân loại quan sát `interfaceAppendOnly`/`interfaceAddedMembers` trong shadow detail (verdict vẫn fallback).

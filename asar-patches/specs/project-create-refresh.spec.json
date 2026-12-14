@@ -1,0 +1,17 @@
+{
+  "id": "project-create-refresh",
+  "title": "Refresh Project file list on CREATE after ImportSourceFile attaches children",
+  "risk": "low",
+  "files": [
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "t==_i.Dq.CREATE?e.fileType&&(0,cu.er)(e.fileType):t==_i.Dq.REIMPORT?this.setSelectedNodes([e.treeViewData])",
+          "replace": "t==_i.Dq.CREATE?(()=>{\n if(!this.__fcFileRefresh){\n  this.__fcFileRefresh=true;\n  this.$nextTick(()=>{\n   this.__fcFileRefresh=false;\n   if(this._isDestroyed||this._isBeingDestroyed)return;\n   this.updateFileNodes();\n   this.fileNodes=this.fileNodes.slice();\n  })\n }\n if(e.fileType)(0,cu.er)(e.fileType)\n})():t==_i.Dq.REIMPORT?this.setSelectedNodes([e.treeViewData])",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -61,10 +61,13 @@ def main():
     ap.add_argument(
         "--execute", action="store_true", help="actually copy (default: dry-run)"
     )
+    ap.add_argument("--local-manifest", action="store_true")
     args = ap.parse_args()
 
     ver = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     man_path = ROOT / "releases" / f"v{ver}.json"
+    if args.local_manifest:
+        man_path = ROOT / "asar-patches" / "out-spec2" / f"v{ver}.json"
     if not man_path.exists():
         raise SystemExit(
             f"release manifest not found: {man_path} (run scripts/build_all.py first)"
@@ -93,19 +96,28 @@ def main():
     REAL_COMPILER_SHA256 = (
         "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
     )
+    if args.what in ("all", "asar", "loader"):
+        checked(
+            "app_asar_candidate",
+            ROOT / "asar-patches" / "out-spec2" / "app.candidate.asar",
+        )
+        if args.execute and running("Craftland Studio.exe"):
+            raise SystemExit("Close Craftland Studio before installing.")
     if args.what in ("wrapper", "all"):
         target = release_dir / "fccompile_external.exe"
         real_sibling = release_dir / "fccompile_external.real.exe"
         src = ROOT / "wrapper" / "fccompile_wrapper.exe"
         want = checked("fccompile_wrapper", src)
         mode = arts.get("fccompile_wrapper", {}).get("mode", "off(unknown)")
-        if running("fccompile_external.exe"):
+        if args.execute and running("fccompile_external.exe"):
             raise SystemExit("fccompile is running now; aborting wrapper publish")
         if not target.exists():
             raise SystemExit(
                 f"live compiler not found at {target}; refusing to guess the layout"
             )
         old = sha256(target)[:8]
+        if real_sibling.exists() and sha256(real_sibling) != REAL_COMPILER_SHA256:
+            raise SystemExit("Unexpected genuine compiler hash")
         if not real_sibling.exists():
             # Fresh stock install: the live exe IS the real compiler. The
             # wrapper resolves its sibling fccompile_external.real.exe, so
@@ -130,7 +142,14 @@ def main():
             shutil.copy2(
                 str(target), str(release_dir / f"fccompile_external_{old}.exe")
             )
-            shutil.copy2(str(src), str(target))
+            import stat
+
+            mode_bits = target.stat().st_mode
+            try:
+                target.chmod(mode_bits | stat.S_IWRITE)
+                shutil.copyfile(src, target)
+            finally:
+                target.chmod(mode_bits)
             assert sha256(target) == want
             print(" wrapper installed:", sha256(target))
 
@@ -146,7 +165,7 @@ def main():
         label = "asar (loader+specs)" if args.what != "asar" else "asar (combined)"
         want = checked(key, src)
         target = studio / "resources" / "app.asar"
-        if running("Craftland Studio.exe"):
+        if args.execute and running("Craftland Studio.exe"):
             raise SystemExit(
                 "Studio is running; close it completely before publishing app.asar"
             )

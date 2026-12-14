@@ -1,0 +1,52 @@
+{
+  "id": "ui-yield",
+  "title": "Yield for tab paint before current Unity preview, preserve message ordering and trace SendMessage",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "globalThis.__fcUITrace=(action,file,id)=>{",
+          "replace": "globalThis.__fcPreview=(()=>{\n const pending=new WeakMap;\n let enabled=true;\n try{enabled=process.env.FCC_UI_YIELD!==\"0\"}catch{}\n function post(bridge,send,trace){\n  if(!enabled||typeof requestAnimationFrame!==\"function\"||typeof document===\"undefined\"||document.hidden)return send(\"direct\");\n  return new Promise((resolve,reject)=>{\n   let done=false,timer;\n   function finish(reason){\n    if(done)return;\n    done=true;\n    pending.delete(bridge);\n    clearTimeout(timer);\n    try{trace?.mark(\"yield\");resolve(send(reason))}catch(err){reject(err)}\n   }\n   pending.get(bridge)?.(\"prior\");\n   pending.set(bridge,finish);\n   timer=setTimeout(()=>finish(\"timeout\"),64);\n   try{requestAnimationFrame(()=>{if(!done)setTimeout(()=>finish(\"frame\"),0)})}catch{finish(\"fallback\")}\n  })\n }\n function flush(bridge,method){\n  if(pending.has(bridge)&&/^(?:UpdateUIEntities|UpdateCurrentUISelections|ChangeUIEditor|SetUIParent|CreateUIEntity|DeleteUIEntity|OnLanguageChange|SetUIPreviewResolution|SetUICameraSize|LoadUI)/.test(method))pending.get(bridge)(\"beforeEdit\")\n }\n return {post,flush}\n})();\nglobalThis.__fcUITrace=(action,file,id)=>{",
+          "count": 1
+        },
+        {
+          "find": "return {id:row.id,mark(key){",
+          "replace": "return {id:row.id,info(fields){Object.assign(row,fields)},mark(key){",
+          "count": 1
+        },
+        {
+          "find": "SendLoadUIInUnity(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const e=++this.loadUIInUnityVersion;let t=this.UIExportUnity.Export();fc?.mark(\"export\");if(null!=t){let a=_.V.Get(D.Ol);const r=a.JoinPath(a.GetPathProvider().GetUnityResourceRoot()+\"UI/Debug/UIModuleExport.json\"),i=JSON.stringify(t);fc?.mark(\"serialize\");a.WriteFileSync(r,i),fc?.mark(\"writeDebug\"),(0,ne.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";try{await this.UIExportUnity.SyncPreviewResources()}catch(t){state=\"error\";console.error(\"Sync UI preview resources failed\",t)}preview?.mark(\"syncResources\");if(e!==this.loadUIInUnityVersion){preview?.end(\"superseded\");return}try{_.V.Get(ie.j).Message(\"LoadUI\",i);preview?.mark(\"sendUnity\")}finally{preview?.end(state)}}))}}SendShowUIInUnity(e){_.V.Get(ie.j).Message(\"ShowUI\",e?1:0)}",
+          "replace": "SendLoadUIInUnity(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const fcRoot=this.currentUIRoot,e=++this.loadUIInUnityVersion;let t=this.UIExportUnity.Export();fc?.mark(\"export\");if(null!=t){let a=_.V.Get(D.Ol);const r=a.JoinPath(a.GetPathProvider().GetUnityResourceRoot()+\"UI/Debug/UIModuleExport.json\"),i=JSON.stringify(t);fc?.mark(\"serialize\");a.WriteFileSync(r,i),fc?.mark(\"writeDebug\"),(0,ne.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";const stale=()=>e!==this.loadUIInUnityVersion||fcRoot!==this.currentUIRoot;if(stale()){preview?.end(\"superseded\");return}try{await this.UIExportUnity.SyncPreviewResources()}catch(t){state=\"error\";console.error(\"Sync UI preview resources failed\",t)}preview?.mark(\"syncResources\");if(stale()){preview?.end(\"superseded\");return}\nconst bridge=_.V.Get(ie.j);\nconst send=reason=>{\n if(stale()){preview?.end(\"superseded\");return}\n try{\n  preview?.info({dispatch:reason,characters:i.length});\n  bridge.Message(\"LoadUI\",i,void 0,preview);\n  preview?.mark(\"sendUnity\")\n }catch(error){state=\"error\";throw error}finally{preview?.end(state)}\n};\nif(fc&&globalThis.__fcPreview)return globalThis.__fcPreview.post(bridge,send,preview);\nreturn send(\"direct\")}))}}SendShowUIInUnity(e){_.V.Get(ie.j).Message(\"ShowUI\",e?1:0)}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~GD.78a09702.js",
+      "replacements": [
+        {
+          "find": "SendLoadUIInUnity(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const e=++this.loadUIInUnityVersion;let t=this.UIExportUnity.Export();fc?.mark(\"export\");if(null!=t){let n=f.V.Get(v.Ol);const r=n.JoinPath(n.GetPathProvider().GetUnityResourceRoot()+\"UI/Debug/UIModuleExport.json\"),a=JSON.stringify(t);fc?.mark(\"serialize\");n.WriteFileSync(r,a),fc?.mark(\"writeDebug\"),(0,ie.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";try{await this.UIExportUnity.SyncPreviewResources()}catch(t){state=\"error\";console.error(\"Sync UI preview resources failed\",t)}preview?.mark(\"syncResources\");if(e!==this.loadUIInUnityVersion){preview?.end(\"superseded\");return}try{f.V.Get(ae.j).Message(\"LoadUI\",a);preview?.mark(\"sendUnity\")}finally{preview?.end(state)}}))}}SendShowUIInUnity(e){f.V.Get(ae.j).Message(\"ShowUI\",e?1:0)}",
+          "replace": "SendLoadUIInUnity(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const fcRoot=this.currentUIRoot,e=++this.loadUIInUnityVersion;let t=this.UIExportUnity.Export();fc?.mark(\"export\");if(null!=t){let n=f.V.Get(v.Ol);const r=n.JoinPath(n.GetPathProvider().GetUnityResourceRoot()+\"UI/Debug/UIModuleExport.json\"),a=JSON.stringify(t);fc?.mark(\"serialize\");n.WriteFileSync(r,a),fc?.mark(\"writeDebug\"),(0,ie.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";const stale=()=>e!==this.loadUIInUnityVersion||fcRoot!==this.currentUIRoot;if(stale()){preview?.end(\"superseded\");return}try{await this.UIExportUnity.SyncPreviewResources()}catch(t){state=\"error\";console.error(\"Sync UI preview resources failed\",t)}preview?.mark(\"syncResources\");if(stale()){preview?.end(\"superseded\");return}\nconst bridge=f.V.Get(ae.j);\nconst send=reason=>{\n if(stale()){preview?.end(\"superseded\");return}\n try{\n  preview?.info({dispatch:reason,characters:a.length});\n  bridge.Message(\"LoadUI\",a,void 0,preview);\n  preview?.mark(\"sendUnity\")\n }catch(error){state=\"error\";throw error}finally{preview?.end(state)}\n};\nif(fc&&globalThis.__fcPreview)return globalThis.__fcPreview.post(bridge,send,preview);\nreturn send(\"direct\")}))}}SendShowUIInUnity(e){f.V.Get(ae.j).Message(\"ShowUI\",e?1:0)}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~E.09b29c2c.js",
+      "replacements": [
+        {
+          "find": "Message(e,t,n){if(!this.gameInstance",
+          "replace": "Message(e,t,n,fcTrace){globalThis.__fcPreview?.flush(this,e);if(!this.gameInstance",
+          "count": 1
+        },
+        {
+          "find": "else this.gameInstance.SendMessage(n,e,s);if(\"UpdateResourceByData\"===e)",
+          "replace": "else if(e===\"LoadUI\"&&fcTrace?.info){const start=performance.now();try{this.gameInstance.SendMessage(n,e,s)}finally{fcTrace.info({nativeMs:Math.round((performance.now()-start)*100)/100})}}else this.gameInstance.SendMessage(n,e,s);if(\"UpdateResourceByData\"===e)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -20,12 +20,12 @@ import (
 //     BEFORE serving compiled blobs (failure: hit:egen-restore for a
 //     remap-only restore, hit:regtoken-restore-failed when the token
 //     path drove the restore), then byte-remap oldID -> newID in the
-//     restored copy when a remap applies -- so the remap operates on
+//     destination while copying when a remap applies -- so the remap operates on
 //     the preserved copy and the live symbol afterwards equals that
 //     copy modulo the suffix remap;
 //   - clear the live compiled dir (guarded) and copy the snapshot's
 //     compiled tree out;
-//   - byte-remap registration IDs in the copied output;
+//   - byte-remap registration IDs during output copy;
 //   - verify the copied ScriptManifest.json loads;
 //   - replay the snapshot's stdout.bin / stderr.bin.
 // Failure at each step returns Served=false with an explicit reason
@@ -38,10 +38,10 @@ import (
 // later fails.
 
 // restoreEgenFn is the editorGen-restore operation serveHit uses. It
-// is a var (production value: restoreEgen) so tests can force a
+// is a var (production value: restoreEgenWithRemap) so tests can force a
 // restore failure deterministically and pin the failure reason,
 // mirroring the lockHeartbeatInterval test seam in config.go.
-var restoreEgenFn = restoreEgen
+var restoreEgenFn = restoreEgenWithRemap
 
 // remapIDInDir byte-replaces oldID with newID in every file under dir
 // that contains it; returns the total number of replacements.
@@ -67,13 +67,14 @@ func remapIDInDir(dir, oldID, newID string) int {
 
 // ServeResult is the outcome of one serveHit attempt.
 type ServeResult struct {
-	Served     bool
-	Exit       int // snapshot meta exit code when Served
-	Reasons    []string
-	RemapFiles int // total registration-ID replacements (egen + out)
-	DoRemap    bool
-	OldID      string
-	NewID      string
+	Replication replicationStats
+	Served      bool
+	Exit        int // snapshot meta exit code when Served
+	Reasons     []string
+	RemapFiles  int // total registration-ID replacements (egen + out)
+	DoRemap     bool
+	OldID       string
+	NewID       string
 	// RegTokenRestored is true when the preserved editorGen was
 	// restored because of a generation-token mismatch (with or
 	// without an accompanying suffix remap).
@@ -115,9 +116,12 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 			return res
 		}
 	}
-	remapFiles := 0
+	var remap *copyRemap
+	if doRemap {
+		remap = &copyRemap{oldID: oldID, newID: newID}
+	}
 	if tokenRestore || doRemap {
-		if err := restoreEgenFn(in.SnapEgen, in.EgenAbs); err != nil {
+		if err := restoreEgenFn(in.SnapEgen, in.EgenAbs, remap); err != nil {
 			// A token-driven restore failure gets its explicit v2
 			// reason; a remap-only restore keeps v1's reason.
 			if tokenRestore {
@@ -128,23 +132,30 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 			return res
 		}
 		res.RegTokenRestored = tokenRestore
-		if doRemap {
-			remapFiles += remapIDInDir(in.EgenAbs, oldID, newID)
-		}
 	}
 	clearCompiledDir(in.OutAbs)
-	if err := copyTreeDir(in.SnapCompiled, in.OutAbs); err != nil {
-		res.Reasons = append(res.Reasons, "hit:copy-failed")
-		res.RemapFiles = remapFiles
-		return res
+	err := copyTreeWithRemap(in.SnapCompiled, in.OutAbs, remap)
+	if remap != nil {
+		res.RemapFiles = remap.count
 	}
-	if doRemap {
-		remapFiles += remapIDInDir(in.OutAbs, oldID, newID)
+	if err != nil {
+		res.Reasons = append(res.Reasons, "hit:copy-failed")
+		return res
 	}
 	if _, err := loadManifest(filepath.Join(in.OutAbs, scriptManifestName)); err != nil {
 		res.Reasons = append(res.Reasons, "hit:copy-manifest-load")
-		res.RemapFiles = remapFiles
 		return res
+	}
+	prior := readProof(in.CacheDir)
+	proof, stats, err := verifyReplication(in.OutAbs, prior)
+	res.Replication = stats
+	if err != nil {
+		res.Reasons = append(res.Reasons, "hit:replication")
+		clearCompiledDir(in.OutAbs)
+		return res
+	}
+	if prior == nil && !doRemap && in.CacheDir != "" {
+		saveProof(in.CacheDir, proof)
 	}
 	if b, err := os.ReadFile(filepath.Join(in.CacheDir, snapshotStdoutName)); err == nil {
 		_, _ = stdout.Write(b)
@@ -154,7 +165,6 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	}
 	res.Served = true
 	res.Exit = in.Meta.Exit
-	res.RemapFiles = remapFiles
 	return res
 }
 

@@ -10,10 +10,8 @@ import (
 	"time"
 )
 
-// store: snapshot persistence with the v1 on-disk layout
-// (<cacheRoot>/<key>/{compiled,editorGen,meta.json,hashes.json,
-// stdout.bin,stderr.bin[,contracts-normalized.json]}) so v1 and v2
-// binaries interoperate on the same cache during shadow/serve trials.
+// R1.7 snapshots use a versioned metadata filename so earlier unchecked
+// snapshots cannot enter either the HIT or incremental path.
 // Commit is atomic: build in a per-process unique stage dir, park any
 // previous snapshot, rename the stage into place, delete the parked
 // copy (v1's park dance, with a unique stage name instead of v1's
@@ -21,6 +19,7 @@ import (
 // design doc (section 5) is NOT implemented in the skeleton.
 
 type Meta struct {
+	verified     *replicationProof // ephemeral input to staging, never serialized
 	Key          string
 	Cwd          string
 	ParentPID    int
@@ -42,7 +41,7 @@ type Meta struct {
 	SymbolBad       bool   `json:",omitempty"`
 }
 
-// loadMeta loads meta.json from a snapshot directory.
+// loadMeta loads only metadata for the current snapshot format.
 func loadMeta(cacheDir string) (Meta, bool) {
 	var m Meta
 	b, err := os.ReadFile(filepath.Join(cacheDir, snapshotMetaName))
@@ -69,6 +68,16 @@ func loadHashes(dir string) map[string]string {
 
 // copyTreeDir recursively copies src to dst (dirs 0o755, files 0o644).
 func copyTreeDir(src, dst string) error {
+	return copyTreeWithRemap(src, dst, nil)
+}
+
+// Only the destination receives substitutions. Never mutate a cached snapshot.
+type copyRemap struct {
+	oldID, newID string
+	count        int
+}
+
+func copyTreeWithRemap(src, dst string, remap *copyRemap) error {
 	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -85,23 +94,35 @@ func copyTreeDir(src, dst string) error {
 		if err != nil {
 			return err
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		// WalkDir has already created the parent before visiting this file.
+		var count int
+		if remap != nil {
+			data, count = remapIDInBytes(data, remap.oldID, remap.newID)
+		}
+		if err := os.WriteFile(target, data, 0o644); err != nil {
 			return err
 		}
-		return os.WriteFile(target, data, 0o644)
+		if remap != nil {
+			remap.count += count
+		}
+		return nil
 	})
 }
 
 // restoreEgen replaces the live editorGen directory with the snapshot
 // copy (registration-space consistency for remapped HIT serves).
 func restoreEgen(src, dst string) error {
+	return restoreEgenWithRemap(src, dst, nil)
+}
+
+func restoreEgenWithRemap(src, dst string, remap *copyRemap) error {
 	if err := os.RemoveAll(dst); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	return copyTreeDir(src, dst)
+	return copyTreeWithRemap(src, dst, remap)
 }
 
 // clearCompiledDir removes stale outputs from the editor's compiled
@@ -201,6 +222,13 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	}
 	ok := copyTreeDir(outAbs, filepath.Join(stageDir, compiledDirName)) == nil &&
 		copyTreeDir(egenAbs, filepath.Join(stageDir, editorGenDirName)) == nil
+	if ok {
+		proof, _, err := verifyReplication(filepath.Join(stageDir, compiledDirName), meta.verified)
+		ok = err == nil
+		if ok {
+			saveProof(stageDir, proof)
+		}
+	}
 	if ok {
 		if err := os.WriteFile(filepath.Join(stageDir, snapshotStdoutName), outBuf, 0o644); err != nil {
 			ok = false

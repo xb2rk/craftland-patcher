@@ -110,10 +110,12 @@ func wrapperMode() string {
 }
 
 const (
-	scriptManifestName      = "ScriptManifest.json"
-	editorGenSymbolName     = "EditorGenSymbol.json"
-	snapshotHashesName      = "hashes.json"
-	snapshotMetaName        = "meta.json"
+	scriptManifestName  = "ScriptManifest.json"
+	editorGenSymbolName = "EditorGenSymbol.json"
+	snapshotHashesName  = "hashes.json"
+	// Old PASS snapshots may contain graph IDs from a different generation.
+	// Both direct hits and previous-snapshot discovery must reject them.
+	snapshotMetaName        = "meta.r17.json"
 	contractsNormalizedName = "contracts-normalized.json" // written only when a contractNorm map is supplied (merge port pending)
 	snapshotStdoutName      = "stdout.bin"
 	snapshotStderrName      = "stderr.bin"

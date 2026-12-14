@@ -1,5 +1,22 @@
 # craftland-patcher
 
+## Stable v2.0.10 · Windows · Craftland Studio 1.19.4689915
+
+Đóng Studio, dùng Python 3.11+, Node 22+ và Go theo `wrapper/go.mod`.
+Chạy từ thư mục repo trên nhánh main.
+
+```powershell
+git pull --ff-only origin main
+python -X utf8 scripts/install_stable.py --execute
+```
+
+Bỏ `--execute` để chỉ build và kiểm tra. Installer dùng wrapper serve, ASAR kết hợp
+và các module trong `_patchmods`. U4 dùng bản sao WASM riêng để đo UI khi có
+đúng bản EditorApp. Không chép cache PVZ từ máy khác.
+Nếu thiếu ASAR gốc, trỏ `CRAFTLAND_STOCK_ASAR` đến file stock có SHA-256
+trong `releases/v2.0.10.json`. Máy cần có `fccompile_external.exe` đúng layout.
+Không đổi tên `fccompile.exe` để thay thế. Xem thêm [quy trình khôi phục](#cài-đặt--rollback-chỉ-qua-script-dry-run-mặc-định).
+
 Patch nguồn cho Craftland Studio: **fccompile wrapper** (Go — thay vị trí gọi
 compiler để biên dịch tăng tiến không cần full-compile mỗi lần) và **asar
 patches** (vá hiệu năng cho Electron shell của editor). Repo này là nguồn

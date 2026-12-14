@@ -6,7 +6,7 @@ enabled (default) it also builds the loader candidate, verifies it
 against stock, rebuilds the spec asar and compares it to the release
 manifest (drift is informational), and runs the JS harnesses.
 
-Usage: python scripts/verify_all.py [--skip-asar] [--legacy]
+Usage: python scripts/verify_all.py [--skip-asar] [--legacy] [--verify-name NAME]
 
 --legacy additionally runs the archived v1 wrapper tests
 (archive/v1-wrapper/); v1 is frozen at tag v1.0.22 and is not part of
@@ -71,7 +71,19 @@ def main():
     ap.add_argument(
         "--legacy", action="store_true", help="also test the archived v1 wrapper"
     )
+    ap.add_argument(
+        "--verify-name",
+        default="app.verify.asar",
+        help="candidate filename inside out-spec2 if an earlier ASAR is open",
+    )
     args = ap.parse_args()
+    if (
+        pathlib.PureWindowsPath(args.verify_name).name != args.verify_name
+        or ":" in args.verify_name
+        or not args.verify_name.endswith(".asar")
+    ):
+        ap.error("--verify-name must be an .asar filename without a directory")
+    candidate = pathlib.Path("out-spec2") / args.verify_name
 
     wdir = ROOT / "wrapper"
     step("go vet (wrapper)", ["go", "vet", "./..."], wdir)
@@ -187,14 +199,12 @@ def main():
                     "--exclude",
                     "cache-server-v2",
                     "--out",
-                    "out-spec2/app.verify.asar",
+                    str(candidate),
                 ],
                 adir,
             )
             if ok and expected:
-                got = hashlib.sha256(
-                    (adir / "out-spec2" / "app.verify.asar").read_bytes()
-                ).hexdigest()
+                got = hashlib.sha256((adir / candidate).read_bytes()).hexdigest()
                 if got == expected:
                     print(f"PASS asar hash matches release manifest ({akey})")
                 else:

@@ -148,6 +148,25 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	closure := closureBFS(prevManifest, seeds)
 	detail["closureGraphs"] = len(closure)
 	cacheRoot := filepath.Dir(prevDir)
+	// A normalized-only contract edit has no graph to transform. Avoid
+	// introducing a second compiler generation or rewriting ScriptDepend.
+	if len(changedGIDs) == 0 && len(added) == 0 {
+		if _, _, remap, blocked := registrationRemapPair(filepath.Join(prevDir, editorGenDirName), compileEgen); remap || blocked {
+			return "", nil, nil, verdictFallbackRegistrationChanged, detail
+		}
+		dir, err := os.MkdirTemp(cacheRoot, "contract-reuse-")
+		if err != nil {
+			return "", nil, nil, verdictFallbackMergeCopy, detail
+		}
+		out, e1 := os.ReadFile(filepath.Join(prevDir, snapshotStdoutName))
+		stderr, e2 := os.ReadFile(filepath.Join(prevDir, snapshotStderrName))
+		if e1 != nil || e2 != nil || copyTreeDir(prevCompiled, dir) != nil {
+			_ = os.RemoveAll(dir)
+			return "", nil, nil, verdictFallbackMergeCopy, detail
+		}
+		detail["contractReuse"] = true
+		return dir, out, stderr, verdictPass, detail
+	}
 	if parallelIsoEnabled() {
 		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, detail); okP {
 			return mergedDirP, outP, errP, verdictP, detail
@@ -956,7 +975,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			setsI := map[string]map[uint64]bool{}
 			collectGraphSpaceIDs(ch.isoG, setsI, isoPropNames, isoEventByID)
 			setsP := map[string]map[uint64]bool{}
-			collectGraphSpaceIDs(ch.prevG, setsP, isoPropNames, isoEventByID)
+			collectGraphSpaceIDs(ch.prevG, setsP, prevPropNames, prevEventByID)
 			diffOf := func(sp string) map[uint64]bool {
 				out := map[uint64]bool{}
 				for id := range setsI[sp] {
@@ -1026,6 +1045,10 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			mapping = ch.bodyPairs
 		}
 		out, unmapped := transformGraph(ch.isoG, mapping, mapsI, isoPropNames, isoEventByID)
+		if !sameReplication(ch.isoG, out, isoPropNames, prevPropNames) {
+			detail["conflictGraph"] = ch.rel
+			return fail(verdictFallbackCanonMismatch)
+		}
 		if len(unmapped) > 0 {
 			detail["unmappedSample"] = truncateStr(strings.Join(unmapped[:minInt(5, len(unmapped))], ";"), 300)
 			if ch.bodyPairs != nil {
@@ -1199,6 +1222,10 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 				return fail(verdictFallbackConflicts)
 			}
 			out, unmapped := transformGraph(gi, flat, mapsI, isoPropNames, isoEventByID)
+			if !sameReplication(gi, out, isoPropNames, prevPropNames) {
+				detail["conflictGraph"] = rel
+				return fail(verdictFallbackCanonMismatch)
+			}
 			if len(unmapped) > 0 {
 				detail["unmappedSample"] = truncateStr(strings.Join(unmapped[:minInt(5, len(unmapped))], ";"), 300)
 				return fail(verdictFallbackUnmapped)

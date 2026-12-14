@@ -196,7 +196,8 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 				RegTokenRestored: res.RegTokenRestored,
 			})
 			obs.Emit(verdictHit, map[string]any{
-				"key": key12(key), "regRemapped": res.DoRemap, "regRemapFiles": res.RemapFiles,
+				"replication": res.Replication,
+				"key":         key12(key), "regRemapped": res.DoRemap, "regRemapFiles": res.RemapFiles,
 			})
 			return res.Exit
 		}
@@ -230,7 +231,20 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			f["key"] = key12(key)
 			return f
 		}
+		var verified *replicationProof
 		if mergedDir != "" {
+			proof, stats, err := verifyReplication(mergedDir, readProof(prevDir))
+			detail["replication"] = stats
+			verified = proof
+			if err != nil {
+				detail["replicationError"] = err.Error()
+				_ = os.RemoveAll(mergedDir)
+				mergedDir, mVerdict = "", "fallback-replication"
+				gateReasons = append(gateReasons, "merge:replication")
+			}
+		}
+		if mergedDir != "" {
+			clearCompiledDir(inv.OutAbs)
 			// Prev-space output is consistent only with the snapshot's
 			// own editorGen: restore it over the freshly generated one
 			// (v1 P-SERVE-COPY; verdict overwrite on failure preserved).
@@ -241,6 +255,11 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			} else if err := copyTreeDir(mergedDir, inv.OutAbs); err != nil {
 				obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
 				_ = os.RemoveAll(mergedDir)
+			} else if _, _, err := verifyReplication(inv.OutAbs, verified); err != nil {
+				detail["replicationError"] = err.Error()
+				obs.Emit("fallback-replication-output", mergeFields())
+				_ = os.RemoveAll(mergedDir)
+				clearCompiledDir(inv.OutAbs)
 			} else {
 				_, _ = stdout.Write(isoOut)
 				_, _ = stderr.Write(isoErr)
@@ -250,7 +269,8 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 					}
 				}
 				meta := Meta{
-					Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
+					verified: verified,
+					Key:      key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 					Time: time.Now().Format(time.RFC3339), Exit: 0,
 					RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
 					CompilerHash:    compilerHashOf(inv.CompilerExe),
@@ -258,7 +278,8 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 				}
 				// Store result deliberately unchecked (v1): a failed store
 				// only adds a store-failed record, never changes verdict/exit.
-				storeSnapshot(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd))
+				// Publish from the isolated candidate, never from a mutable editor directory.
+				storeSnapshot(in.CacheDir, meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd))
 				_ = os.RemoveAll(mergedDir)
 				logShadowV2(inv.CacheRoot, ShadowV2Record{
 					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,

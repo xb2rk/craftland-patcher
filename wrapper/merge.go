@@ -68,7 +68,20 @@ func normalizedContractHash(cwd, rel string) string {
 	if err != nil {
 		return ""
 	}
-	normalized := strings.Join(strings.Fields(stripComments(string(data))), " ")
+	// Whitespace inside quoted defaults is part of the value.
+	src := stripComments(string(data))
+	var quoted strings.Builder
+	for i := 0; i < len(src); {
+		if src[i] != '"' {
+			i++
+			continue
+		}
+		end := skipStringAt(src, i)
+		quoted.WriteString(src[i:end])
+		quoted.WriteByte(0)
+		i = end
+	}
+	normalized := strings.Join(strings.Fields(src), " ") + "\x00" + quoted.String()
 	sum := sha256.Sum256([]byte(normalized))
 	return hex.EncodeToString(sum[:])
 }

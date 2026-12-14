@@ -1,0 +1,102 @@
+{
+  "id": "trial-warm",
+  "title": "Profile Unity merge and fuse model list traversal, validate session collider and PVR metadata caches",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "globalThis.__fcTrialTime=function(phase,start,ok,types){try{",
+          "replace": "globalThis.__fcWarm=(()=>{\n let fs,crypto,path;\n try{fs=require(\"fs\");crypto=require(\"crypto\");path=require(\"path\")}catch{return null}\n const flags=typeof process===\"object\"?process.env||{}:{};\n const meta=new Map,mesh=new Map;\n const stats={metadataHits:0,metadataMisses:0,colliderHits:0,colliderMisses:0,colliderStores:0};\n function put(map,key,value,max){\n  if(map.size>=max&&!map.has(key))map.delete(map.keys().next().value);\n  map.set(key,value)\n }\n function stamp(p,metadata=false){\n  try{\n   const s=fs.statSync(p,{bigint:true});\n   if(metadata&&s.size>16384n)return null;\n   if(s.isFile()&&s.size>0n&&s.mtimeNs!==undefined&&s.ctimeNs!==undefined)return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(\"/\")\n  }catch{}\n  return null\n }\n function metadata(file,read){\n  if(flags.FCC_METADATA_CACHE===\"0\")return read();\n  const id=stamp(file,true),last=meta.get(file);\n  if(id&&last&&last.id===id){stats.metadataHits++;return last.data}\n  stats.metadataMisses++;meta.delete(file);\n  const data=read();\n  if(id&&data&&stamp(file)===id)put(meta,file,{id,data},4096);\n  return data\n }\n function hash(p){\n  const bytes=fs.readFileSync(p);\n  if(!bytes.length)throw Error(\"empty\");\n  return crypto.createHash(\"sha256\").update(bytes).digest(\"hex\")\n }\n async function collider(exe,src,dst,run){\n  if(flags.FCC_COLLIDER_CACHE===\"0\"||dst!==src+\"-mc\"||!/^st-mesh-[a-z0-9_+.-]+$/i.test(path.basename(src))||path.basename(path.dirname(src))!==\"statics\")return run();\n  let key,old;\n  try{\n   key=JSON.stringify([exe,hash(exe),src,hash(src)]);\n   const last=mesh.get(dst);\n   old=stamp(dst);\n   if(old&&last&&last.key===key&&hash(dst)===last.output){stats.colliderHits++;return}\n  }catch{key=null}\n  mesh.delete(dst);stats.colliderMisses++;\n  const ok=await run();\n  if(key&&ok===true)try{\n   const now=stamp(dst);\n   if(now&&now!==old&&key===JSON.stringify([exe,hash(exe),src,hash(src)])){\n    const output=hash(dst);\n    if(stamp(dst)===now){put(mesh,dst,{key,output},256);stats.colliderStores++}\n   }\n  }catch{}\n }\n function report(phase,data){\n  if(!data)return;\n  const prefix=phase===\"texture.stats\"?\"metadata\":phase===\"mesh.stats\"?\"collider\":null;\n  if(prefix)for(const k of Object.keys(stats))if(k.startsWith(prefix)){data[k]=stats[k];stats[k]=0}\n }\n return {metadata,collider,report}\n})();\nglobalThis.__fcTrialTime=function(phase,start,ok,types){try{globalThis.__fcWarm?.report(phase,types);",
+          "count": 1
+        },
+        {
+          "find": "async MergeModel(e){if(this.CurrentScene?.__gfile!==e.Root?.__gfile){let t=e.Root?.__gfile;if(null==t)return null;await this.loadScene(t,!0)}let t=new Map,a=[];if(this.printWarningECA(e),e.children)for(let p of e.children)this.collectModelMergeList(p,t,a);let r=[];for(let p of t)r.push(p[0]);let i=a.map((e=>e._entityId)),n={parent:e._entityId,root:e._entityId,entities:i,blacklist:r},o=await this.unityModule.Request(\"RequestMergeModel\",JSON.stringify(n)),s=XF.Reader.create(o)",
+          "replace": "async MergeModel(e){\n const fcStart=Date.now(),fcRoot=e.Root?.__gfile,fc={fileId:fcRoot?.fileId,entityId:e._entityId,loadMs:0,requestMs:0,switched:false};\n let fcOk=false;\n try{\n if(this.CurrentScene?.__gfile!==fcRoot){\n if(null==fcRoot)return null;\n fc.switched=true;\n const before=performance.now();await this.loadScene(fcRoot,!0,!1,fc);fc.loadMs=performance.now()-before\n }\n const fcPrep=performance.now();\n let t=new Map,a=[];\n this.printWarningECA(e,{root:e,black:t,ids:a,project:f.V.Get(V.B)});\n let n={parent:e._entityId,root:e._entityId,entities:a,blacklist:Array.from(t.keys())};\n const payload=JSON.stringify(n);\n fc.entities=a.length;fc.black=t.size;fc.prepareMs=performance.now()-fcPrep;\n const before=performance.now();\n let o=await this.unityModule.Request(\"RequestMergeModel\",payload);\n fc.requestMs=performance.now()-before;\n let s=XF.Reader.create(o)",
+          "count": 1
+        },
+        {
+          "find": "return{objects:c.objects,blacks:u,warnings:c.warnings}}collectModelMergeList(e,t,a){",
+          "replace": "fcOk=true;return{objects:c.objects,blacks:u,warnings:c.warnings}}finally{globalThis.__fcTrialTime?.(\"merge.detail\",fcStart,fcOk,fc)}}collectModelMergeList(e,t,a){",
+          "count": 1
+        },
+        {
+          "find": "printWarningECA(e){const t=f.V.Get(V.B);let a=e;",
+          "replace": "printWarningECA(e,fc){const t=fc?fc.project:f.V.Get(V.B);let a=e;if(fc&&a!==fc.root){if(a instanceof Sw.S&&a.allowStatic)fc.ids.push(a._entityId);else fc.black.set(a._entityId,a)}",
+          "count": 1
+        },
+        {
+          "find": "if(a.children)for(let r of a.children)this.printWarningECA(r)}CanSelectedAddEmptyParent",
+          "replace": "if(a.children)for(let r of a.children)this.printWarningECA(r,fc)}CanSelectedAddEmptyParent",
+          "count": 1
+        },
+        {
+          "find": "async loadScene(e,t,a=!1){let r=f.V.Get(R_.$u).StartTransaction",
+          "replace": "async loadScene(e,t,a=!1,fcMerge){const fcBegin=fcMerge?performance.now():0;let r=f.V.Get(R_.$u).StartTransaction",
+          "count": 1
+        },
+        {
+          "find": "this.RegisterLoadedEntities(i);let o=this.OpenSceneFromSceneLikeData(i,r);",
+          "replace": "this.RegisterLoadedEntities(i);if(fcMerge)fcMerge.registerMs=performance.now()-fcBegin;let o=this.OpenSceneFromSceneLikeData(i,r,fcMerge);",
+          "count": 1
+        },
+        {
+          "find": "OpenSceneFromSceneLikeData(e,t){this.CurrentScene=e,",
+          "replace": "OpenSceneFromSceneLikeData(e,t,fcMerge){const fcBuildStart=fcMerge?performance.now():0;this.CurrentScene=e,",
+          "count": 1
+        },
+        {
+          "find": "let o=this.unityModule.Request(\"RequestLoadScene\",i,K.y.String);",
+          "replace": "const fcLoadStart=fcMerge?performance.now():0;let o=this.unityModule.Request(\"RequestLoadScene\",i,K.y.String);if(fcMerge){fcMerge.serializeMs=fcLoadStart-fcBuildStart;fcMerge.characters=i.length;o.then(()=>{fcMerge.unityLoadMs=performance.now()-fcLoadStart},()=>{})}",
+          "count": 1
+        },
+        {
+          "find": "let y=(0,g.BC)(_);",
+          "replace": "let y=globalThis.__fcWarm?globalThis.__fcWarm.metadata(_+\".info\",()=>(0,g.BC)(_)):(0,g.BC)(_);",
+          "count": 1
+        },
+        {
+          "find": "v=JSON.parse(p.ReadFileSync(b,\"utf8\"))",
+          "replace": "v=globalThis.__fcWarm?globalThis.__fcWarm.metadata(b,()=>JSON.parse(p.ReadFileSync(b,\"utf8\"))):JSON.parse(p.ReadFileSync(b,\"utf8\"))",
+          "count": 1
+        },
+        {
+          "find": "function Y(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,a,r)=>{t({stdout:a,stderr:r})}))}))}",
+          "replace": "function Y(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,a,r)=>{t({fcSuccess:!e,stdout:a,stderr:r})}))}))}",
+          "count": 1
+        },
+        {
+          "find": "let o=await Y(n);console.log(o.stderr),console.log(o.stdout)}async function Q(e,t={globalscale:",
+          "replace": "const fcRun=async()=>{const out=await Y(n);console.log(out.stderr),console.log(out.stdout);return out.fcSuccess};if(globalThis.__fcWarm)await globalThis.__fcWarm.collider(r,e,t,fcRun);else await fcRun()}async function Q(e,t={globalscale:",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~GD.78a09702.js",
+      "replacements": [
+        {
+          "find": "let b=(0,A.BC)(f);",
+          "replace": "let b=globalThis.__fcWarm?globalThis.__fcWarm.metadata(f+\".info\",()=>(0,A.BC)(f)):(0,A.BC)(f);",
+          "count": 1
+        },
+        {
+          "find": "C=JSON.parse(d.ReadFileSync(g,\"utf8\"))",
+          "replace": "C=globalThis.__fcWarm?globalThis.__fcWarm.metadata(g,()=>JSON.parse(d.ReadFileSync(g,\"utf8\"))):JSON.parse(d.ReadFileSync(g,\"utf8\"))",
+          "count": 1
+        },
+        {
+          "find": "function J(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,n,r)=>{t({stdout:n,stderr:r})}))}))}",
+          "replace": "function J(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,n,r)=>{t({fcSuccess:!e,stdout:n,stderr:r})}))}))}",
+          "count": 1
+        },
+        {
+          "find": "let o=await J(i);console.log(o.stderr),console.log(o.stdout)}async function K(e,t={globalscale:",
+          "replace": "const fcRun=async()=>{const out=await J(i);console.log(out.stderr),console.log(out.stdout);return out.fcSuccess};if(globalThis.__fcWarm)await globalThis.__fcWarm.collider(r,e,t,fcRun);else await fcRun()}async function K(e,t={globalscale:",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

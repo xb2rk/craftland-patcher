@@ -91,6 +91,7 @@ func TestStoreSnapshotFailureKeepsOld(t *testing.T) {
 	outAbs := filepath.Join(root, "proj", "compiled")
 	egenAbs := filepath.Join(root, "proj", "egen")
 	writeTestFile(t, filepath.Join(outAbs, "blob.bin"), "good")
+	writeTestFile(t, filepath.Join(outAbs, scriptManifestName), "{}")
 	writeTestFile(t, filepath.Join(egenAbs, "stream.fcc"), "egen")
 	meta := Meta{Key: "keyXYZ123456", Cwd: root, RegHash: "r1", CompilerHash: "c1"}
 	if !storeSnapshot(cacheDir, meta, map[string]string{}, outAbs, egenAbs, nil, nil, nil) {

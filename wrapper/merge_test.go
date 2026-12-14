@@ -174,7 +174,7 @@ func TestTryMergeServePreGates(t *testing.T) {
 			wantKey: "Assets/Contracts/K.fcc",
 		},
 		{
-			name: "comment-only contract edit passes P7 then iso fails",
+			name: "comment-only contract edit requires cached compiler streams",
 			setup: func(t *testing.T, f *mergeFixture) (map[string]string, map[string]string, map[string]bool) {
 				writeTestFile(t, filepath.Join(f.cwd, filepath.FromSlash(f.contractRel)), "contract K {\n  int x = 1\n}\n// hello\n")
 				cur, complete := fileHashes(f.cwd, []string{"Assets"})
@@ -183,9 +183,8 @@ func TestTryMergeServePreGates(t *testing.T) {
 				}
 				return f.prevHashes, cur, nil
 			},
-			// P7 passes (normalized hash equal); the isolated compile
-			// then fails because f.realExe is a text file, not a binary.
-			want: verdictFallbackIsolatedFailed,
+			// No compiler streams were installed in this fixture.
+			want: verdictFallbackMergeCopy,
 		},
 		{
 			name: "special mode -m",

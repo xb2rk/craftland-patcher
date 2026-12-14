@@ -282,7 +282,13 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 								en = mapsI.TypeByID[dt]
 							}
 						}
-						nv[i] = trVV(sub, en, replSpace)
+						space := replSpace
+						// Entity, property ID, then payload. An integer payload
+						// can coincidentally equal another property ID.
+						if space == "prop" && len(vals) >= 2 && i != 1 {
+							space = ""
+						}
+						nv[i] = trVV(sub, en, space)
 					} else {
 						nv[i] = x
 					}
