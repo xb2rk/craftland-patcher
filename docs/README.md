@@ -5,28 +5,36 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 
 ## Hiện hành (đọc để bảo trì / vận hành)
 
-| Tài liệu | Nội dung |
-|---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Kiến trúc hệ thống: luồng compile HIT/MERGE/FULL, đóng gói, các chốt an toàn |
-| [FEATURE-MAP.md](FEATURE-MAP.md) | Mỗi tính năng/patch: vì sao tồn tại → ở đâu trong code → test nào bảo vệ |
-| [SPEC-INVENTORY.md](SPEC-INVENTORY.md) | Kiểm kê toàn bộ asar patch-spec: trạng thái từng spec |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Xử lý sự cố thường gặp |
-| [UPDATE-STUDIO.md](UPDATE-STUDIO.md) | Playbook khi `app.asar` đổi bản (neo lệch, nghiệm thu, rollback) |
-| [UPDATE-COMPILER.md](UPDATE-COMPILER.md) | Playbook khi compiler thật đổi bản (schema, cổng ngữ nghĩa) |
-| [V2-LIVE-TRIAL.md](V2-LIVE-TRIAL.md) | Cổng live-trial bắt buộc trước khi tag `v2.0.0` (parity soak + loader trial) |
-| [REA-2026-12-12.md](REA-2026-12-12.md) | Kết quả REA compiler (ID allocation, hệ quả cho M2) + phân tích thời gian build từ FE log |
-| [TESTING.md](TESTING.md) | Bản đồ kiểm thử toàn repo, cách chạy không cần editor, quy ước định dạng code |
-| [decisions/](decisions/) | ADR-001…005: prev-space, stub-serve mặc định, registration gate, từ chối cache-server, spec-driven asar patches |
+| Tài liệu                                                                 | Nội dung                                                                                                        |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| [ARCHITECTURE.md](ARCHITECTURE.md)                                       | Kiến trúc hệ thống: luồng compile HIT/MERGE/FULL, đóng gói, các chốt an toàn                                    |
+| [FEATURE-MAP.md](FEATURE-MAP.md)                                         | Mỗi tính năng/patch: vì sao tồn tại → ở đâu trong code → test nào bảo vệ                                        |
+| [SPEC-INVENTORY.md](SPEC-INVENTORY.md)                                   | Kiểm kê toàn bộ asar patch-spec: trạng thái từng spec                                                           |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md)                                 | Xử lý sự cố thường gặp                                                                                          |
+| [UPDATE-STUDIO.md](UPDATE-STUDIO.md)                                     | Playbook khi `app.asar` đổi bản (neo lệch, nghiệm thu, rollback)                                                |
+| [UPDATE-COMPILER.md](UPDATE-COMPILER.md)                                 | Playbook khi compiler thật đổi bản (schema, cổng ngữ nghĩa)                                                     |
+| [V2-LIVE-TRIAL.md](V2-LIVE-TRIAL.md)                                     | Cổng live-trial bắt buộc trước khi tag `v2.0.0` (parity soak + loader trial)                                    |
+| [REA-2026-12-12.md](REA-2026-12-12.md)                                   | Kết quả REA compiler (ID allocation, hệ quả cho M2) + phân tích thời gian build từ FE log                       |
+| [REA-2026-12-14-R1-R2.md](REA-2026-12-14-R1-R2.md)                       | REA vòng R1/R2 (phân bổ ID, import) và hệ quả cho append-interface                                              |
+| [REA-2026-12-14-R16-U4.md](REA-2026-12-14-R16-U4.md)                     | REA R16 + U4: hoãn auto-compile HUD và bộ đếm thời gian LoadUI                                                  |
+| [REA-2026-12-14-R4-resources.md](REA-2026-12-14-R4-resources.md)         | REA R4: đo duyệt prefab/resource và các điểm nghẽn                                                              |
+| [REA-2026-12-14-R4-warm.md](REA-2026-12-14-R4-warm.md)                   | REA R4 warm: đo merge/fuse traversal và kiểm chứng cache collider/PVR                                           |
+| [REA-2026-12-14-merge-ui-preview.md](REA-2026-12-14-merge-ui-preview.md) | MergeModel wait và UI preview yield: phân tích độ trễ merge/preview                                             |
+| [REA-2026-12-14-prefab-remap.md](REA-2026-12-14-prefab-remap.md)         | Prefab remap/bounding: phân tích giới hạn request song song                                                     |
+| [REA-2026-12-14-trial-export.md](REA-2026-12-14-trial-export.md)         | Trace trigger compile tự động và giới hạn tiến trình resource                                                   |
+| [REA-2026-12-14-graph-only.md](REA-2026-12-14-graph-only.md)             | Snapshot full chỉ theo từng graph (v2.0.11) và kỳ vọng HIT khi đầu vào giữ nguyên                               |
+| [TESTING.md](TESTING.md)                                                 | Bản đồ kiểm thử toàn repo, cách chạy không cần editor, quy ước định dạng code                                   |
+| [decisions/](decisions/)                                                 | ADR-001…005: prev-space, stub-serve mặc định, registration gate, từ chối cache-server, spec-driven asar patches |
 
 ## Theo module
 
-| Module | Tài liệu |
-|---|---|
+| Module                            | Tài liệu                                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `wrapper/` (fccompile wrapper v2) | [`../wrapper/README.md`](../wrapper/README.md) — kiến trúc, frozen contracts, env vars, hướng dẫn mở rộng, parity procedure |
-| `fake-compiler/` | [`../fake-compiler/README.md`](../fake-compiler/README.md) — hợp đồng CLI/output của compiler giả |
-| `asar-loader/` | [`../asar-loader/README.md`](../asar-loader/README.md) — bootstrap loader, hợp đồng module ngoài, cách thêm module |
-| `asar-patches/` | [`../asar-patches/README.md`](../asar-patches/README.md) — định dạng spec, builder, nghiệm thu |
-| `archive/v1-wrapper/` | Đóng băng tại tag `v1.0.22` — chỉ dùng để rollback/tái tạo binary cũ. Test của nó chạy sau cờ `--legacy` |
+| `fake-compiler/`                  | [`../fake-compiler/README.md`](../fake-compiler/README.md) — hợp đồng CLI/output của compiler giả                           |
+| `asar-loader/`                    | [`../asar-loader/README.md`](../asar-loader/README.md) — bootstrap loader, hợp đồng module ngoài, cách thêm module          |
+| `asar-patches/`                   | [`../asar-patches/README.md`](../asar-patches/README.md) — định dạng spec, builder, nghiệm thu                              |
+| `archive/v1-wrapper/`             | Đóng băng tại tag `v1.0.22` — chỉ dùng để rollback/tái tạo binary cũ. Test của nó chạy sau cờ `--legacy`                    |
 
 ## Lịch sử (đóng băng tại thời điểm ghi, trong `history/`)
 
@@ -38,6 +46,6 @@ khi một khẳng định cũ còn giá trị, nó đã được chép vào tài
 
 ## Quy ước ghi tài liệu mới
 
-- Measurement mới: một file riêng theo mẫu *mục tiêu / cách đo / kết quả / quyết định*, đặt cạnh các measurement hiện hành hoặc trong mục tương ứng của module — không nối dài file nhật ký cũ.
+- Measurement mới: một file riêng theo mẫu _mục tiêu / cách đo / kết quả / quyết định_, đặt cạnh các measurement hiện hành hoặc trong mục tương ứng của module — không nối dài file nhật ký cũ.
 - Quyết định kiến trúc mới: thêm ADR vào `decisions/` (đánh số tiếp theo), không sửa ADR cũ.
 - Mỗi module giữ README riêng trong thư mục của nó; không đặt tài liệu vận hành chỉ có trong README module mà không trỏ từ trang này.

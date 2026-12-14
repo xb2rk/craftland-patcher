@@ -9,13 +9,18 @@ Thư mục này chứa **toolchain vá theo spec** cho `app.asar` của editor (
 Mỗi file `specs/<id>.spec.json` chỉ có 4 khoá top-level:
 
 ```json
-{"id": "...", "title": "...", "risk": "low|medium|high",
- "files": [
-  {"path": "js/...js",
-   "replacements": [{"find": "...", "replace": "...", "count": 1}]},
-  {"path": "js/...js",
-   "replace_file": {"source": "tier3/...js", "sha256": "<sha256 lowercase>"}}
- ]}
+{
+  "id": "...",
+  "title": "...",
+  "risk": "low|medium|high",
+  "files": [
+    { "path": "js/...js", "replacements": [{ "find": "...", "replace": "...", "count": 1 }] },
+    {
+      "path": "js/...js",
+      "replace_file": { "source": "tier3/...js", "sha256": "<sha256 lowercase>" }
+    }
+  ]
+}
 ```
 
 - `id`: duy nhất, kebab-case. `risk`: `low` = log/no-op; `medium` = đổi async/cache/hành vi request; `high` = đổi dữ liệu (COW, gzip, thay cả blob).
@@ -30,14 +35,14 @@ Hai assert phụ của builder cũ không có trong format spec (đã thay bằn
 
 Specs hiện hành (tập mặc định của builder):
 
-| id | risk | File trong asar | Loại |
-|---|---|---|---|
-| `warn-off` | low | `js/common~E.09b29c2c.js`, `js/gameview.ca581945.js` — bỏ `console.warn("Send UpdateResourceByData...")` → `void 0` | text |
-| `mesh-parallel` | medium | `js/6907.2ccb9400.js` — `loadData` đọc mesh bằng `Promise.all` | text |
-| `scene-cow-p1` | high | `js/common~E.09b29c2c.js` — `Dt.split` copy-on-write (`__gd`/`__chunkArr`) | text |
-| `scene-gzip-stash-p2` | high | P2a `js/common~E.09b29c2c.js` (`e._gzPrebuild=g`) + P2b `js/common~.2f85043b.js` (dùng lại gzip đã stash) | text |
-| `tier3-egd` | high | `js/common~EGD.b50e4727.js` ← `tier3/common~EGD.b50e4727.js` | replace_file |
-| `no-throttle` | low | `background.js` — `a.contextIsolation=!1;` → thêm `a.backgroundThrottling=!1;` | text |
+| id                    | risk   | File trong asar                                                                                                     | Loại         |
+| --------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `warn-off`            | low    | `js/common~E.09b29c2c.js`, `js/gameview.ca581945.js` — bỏ `console.warn("Send UpdateResourceByData...")` → `void 0` | text         |
+| `mesh-parallel`       | medium | `js/6907.2ccb9400.js` — `loadData` đọc mesh bằng `Promise.all`                                                      | text         |
+| `scene-cow-p1`        | high   | `js/common~E.09b29c2c.js` — `Dt.split` copy-on-write (`__gd`/`__chunkArr`)                                          | text         |
+| `scene-gzip-stash-p2` | high   | P2a `js/common~E.09b29c2c.js` (`e._gzPrebuild=g`) + P2b `js/common~.2f85043b.js` (dùng lại gzip đã stash)           | text         |
+| `tier3-egd`           | high   | `js/common~EGD.b50e4727.js` ← `tier3/common~EGD.b50e4727.js`                                                        | replace_file |
+| `no-throttle`         | low    | `background.js` — `a.contextIsolation=!1;` → thêm `a.backgroundThrottling=!1;`                                      | text         |
 
 Specs đã **loại khỏi thiết kế**, nằm trong `specs/superseded/` và không được đưa lại vào tập build mặc định: `cache-server` (RAM cache TTL 60s + header), `cache-ram`, `cache-headers`, `cache-server-v2` (stat-validated) — xem [ADR-004](../docs/decisions/ADR-004-reject-cache-server.md). Ngoài ra còn `cache-server-v2.spec.json` ở thư mục `specs/` gốc trong thời gian chuyển đổi; trước khi build bản ứng viên phải xác nhận tập spec đang áp không chứa biến thể cache nào (ma trận mục 21 đo lường là bằng chứng loại trừ).
 
@@ -123,3 +128,9 @@ Nghiệm thu runtime sau khi build xong (cổng suffix trước mỗi Run, các 
 - [reports/atlas-tier3-ACCEPTANCE.md](reports/atlas-tier3-ACCEPTANCE.md) — kịch bản nghiệm thu Tier-3 sáu vòng.
 - [reports/tier3-diff-analysis.md](reports/tier3-diff-analysis.md) — diff từng điểm vá Tier-3 trên chunk EGD.
 - [tier3-tools/repack_asar.py](tier3-tools/repack_asar.py) + [tier3-tools/verify_asar.py](tier3-tools/verify_asar.py) — công cụ gốc của đợt Tier-3, giữ làm mẫu kỹ thuật đóng gói (đường dẫn Temp bên trong chỉ còn giá trị lịch sử).
+
+## Trial specs (specs/trials/, ngoài candidate production)
+
+Nhóm spec thí nghiệm (trial-_, ui-_, merge-wait) nằm trong thư mục con specs/trials/ và **không** được build_all gom vào ứng viên production (builder chỉ đọc specs/*.json ở tầng gốc). Lý do: đây là các patch đo đạc/thử nghiệm hiệu năng (profile counters, giới hạn song song, nhường nhịp UI...) chưa qua cổng live-trial để vào production.
+
+Lưu ý chuỗi phụ thuộc: một số spec trial neo vào marker do spec trial trước đó tạo ra (ví dụ ui-tab-profile neo vào __fcWarm của trial-warm, ui-yield neo vào __fcUITrace của ui-tab-profile). Khi dựng biến thể trial, hãy áp dụng theo đúng thứ tự tên file và kiểm tra neo bằng builder (lệch neo sẽ dừng ngay). Muốn một spec trial vào production, chuyển file về specs/ gốc, cập nhật SPEC-INVENTORY và qua cổng live-trial như các spec khác.

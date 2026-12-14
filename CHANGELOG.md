@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (2026-12-14, nhánh refactor-structure)
+
+- Dọn dẹp cấu trúc repo: bỏ track bundle tier3 3,37MB khỏi HEAD, dọn cây xuất ra cục bộ (~1,4GB) ở asar-patches/out-spec2 và asar-loader/out.
+- Tái cấu trúc wrapper: logic chuyển vào wrapper/internal/wrapper + internal/scunion, entrypoint mỏng ở wrapper/main.go (ldflags -X main.* giữ nguyên); test đi theo package mới.
+- Format/lint toàn dự án: gofmt (Go), prettier + cấu hình riêng (JS/JSON), ruff với tập luật thực dụng E/F/I (Python); harness được thêm header mô tả và đổi tên helper ở phần tự viết (snippet stock giữ nguyên byte).
+- Tách 10 spec trial/ui (trial-_, ui-_, merge-wait) sang asar-patches/specs/trials/: không còn vào candidate production cho tới khi qua live-trial.
+- Tài liệu: viết lại README gốc theo chuẩn (mô tả, cài đặt một đường chính qua install_stable, troubleshooting stock-asar/hash), thêm README cho tools/scripts/fixtures/archive, bản đồ file wrapper, mục lục REA 14/12 và bổ sung SPEC-INVENTORY cho các spec còn thiếu.
+
 ## v2.0.11 (2026-12-14)
 
 - R1.8e–g restore exact full-compile snapshots for graph-only projects.
@@ -154,7 +162,6 @@ với `regTokenRestored=true` (preserved-copy restore chạy thật). Tag
 - Cross-session HIT: mo lai editor khong sua gi dung snapshot thay vi full compile.
 - Snapshot pruning (giu 3 ban/project) + atomic store kem don rac stage/old.
 - Bo sung day du doc comment cho code Go/Python cua repo; bench moi truong compiler dang o docs/audits khi hoan tat.
-
 
 ## v1.0.0 (baseline, 2026-12-11)
 

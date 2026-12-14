@@ -1,5 +1,12 @@
 # asar-loader — bootstrap loader cho app.asar (đường chính của asar v2)
 
+## Tổng quan nhanh (2026-12-14)
+
+- Đây là: bootstrap loader chèn vào app.asar (2 neo: main + renderer). Nó nạp các module JS ngoài từ LocalData/Utilities/_patchmods/ tại thời điểm chạy, nên sửa hành vi loader không cần dựng lại asar — chỉ cần đồng bộ lại _patchmods.
+- Cách cài: chạy từ gốc repo: python scripts/build_all.py --mode serve (build cả ứng viên loader) rồi python scripts/publish_live.py --execute (cài asar tổ hợp + đồng bộ _patchmods), hoặc dùng scripts/install_stable.py --execute cho đường chuẩn.
+- Tắt khẩn cấp: tạo file _patchmods/DISABLE trong thư mục cài Studio (LocalData/Utilities/_patchmods/DISABLE) — editor về hành vi stock ngay, không cần dựng lại asar.
+- Phần còn lại của tài liệu này là thiết kế/hợp đồng chi tiết và lịch sử prototype; đọc tiếp từ mục 1 (Layout).
+
 - Status: **production candidate, gated by live trial**. Loader này là đường
   asar chính của v2 (`scripts/build_all.py` dựng ứng viên loader,
   `scripts/publish_live.py --what loader|all` cài đặt). Ứng viên
@@ -68,35 +75,37 @@ live outside the asar, synced to:
 ```
 
 This repo directory mirrors that layout (`manifest.json` + `modules/warn-off.js`
-+ `modules/compile-dedupe.js`). Manifest `version` stays 1: neither snippet
-reads it (snippets read only `stockPackage` and `modules[].{file,contexts}`;
-`loaderVersion: 1` is a separate hardcoded snippet field). The sync step now
-exists as `tools/sync_patchmods.py` (section 8.2): `--dest` is required,
-dry-run by default, `--apply` to write, SHA256-verifies every copied file,
-refuses a destination inside the live Studio install unless `--allow-live`
-is given, and never deletes files in the destination. Only the staging
-test copy (`staging/_patchmods/`) was synced by this prototype; no
-install-dir sync was performed (prototype-only scope). Loader absence
-(dir/manifest missing) is safe by design: the editor runs stock. A Studio
-update may wipe LocalData; re-sync afterwards (with the live gate above).
+
+- `modules/compile-dedupe.js`). Manifest `version` stays 1: neither snippet
+  reads it (snippets read only `stockPackage` and `modules[].{file,contexts}`;
+  `loaderVersion: 1` is a separate hardcoded snippet field). The sync step now
+  exists as `tools/sync_patchmods.py` (section 8.2): `--dest` is required,
+  dry-run by default, `--apply` to write, SHA256-verifies every copied file,
+  refuses a destination inside the live Studio install unless `--allow-live`
+  is given, and never deletes files in the destination. Only the staging
+  test copy (`staging/_patchmods/`) was synced by this prototype; no
+  install-dir sync was performed (prototype-only scope). Loader absence
+  (dir/manifest missing) is safe by design: the editor runs stock. A Studio
+  update may wipe LocalData; re-sync afterwards (with the live gate above).
 
 Resolution ladder (synchronous; first existing `manifest.json` wins):
+
 1. `globalThis.__patchmodsDir` if set (prototype/unit-test override only; it is
    a code-execution-equivalent knob, see risk R6).
 2. `process.resourcesPath + "/LocalData/Utilities/_patchmods"`.
 3. `__dirname` up to the `app.asar` substring + `LocalData/Utilities/_patchmods`
    (the stock `GetExtraDataRoot` trick).
-`DISABLE` check: after a directory resolves, if `<dir>/DISABLE` exists the
-snippet logs once and no-ops (stock behavior), in both contexts. An async
-`ipcRenderer.invoke` fallback is intentionally NOT used in the renderer:
-modules must install synchronously before the entry module executes.
+   `DISABLE` check: after a directory resolves, if `<dir>/DISABLE` exists the
+   snippet logs once and no-ops (stock behavior), in both contexts. An async
+   `ipcRenderer.invoke` fallback is intentionally NOT used in the renderer:
+   modules must install synchronously before the entry module executes.
 
 ### 2.2 Bootstrap anchors in this prototype spec (2 replacements)
 
-| id | leaf (stock path) | find (count in stock) | replacement |
-|---|---|---|---|
-| M1 | `background.js` (main) | `(()=>{var __webpack_modules__={199:(e,t,n)=>{` — target 1, global window-JS 1 | main snippet + `;` + original find |
-| R1 | `js/editorview.fb057455.js` | `(()=>{var e={106:(e,t,a)=>{` — target 1, global window-JS 1 | renderer snippet + `;` + original find |
+| id  | leaf (stock path)           | find (count in stock)                                                          | replacement                            |
+| --- | --------------------------- | ------------------------------------------------------------------------------ | -------------------------------------- |
+| M1  | `background.js` (main)      | `(()=>{var __webpack_modules__={199:(e,t,n)=>{` — target 1, global window-JS 1 | main snippet + `;` + original find     |
+| R1  | `js/editorview.fb057455.js` | `(()=>{var e={106:(e,t,a)=>{` — target 1, global window-JS 1                   | renderer snippet + `;` + original find |
 
 Counts verified by `tools/verify_anchors.py` against the current stock asar
 (exit 0; section 4). Spec `risk` is `medium`: the anchors/build/runtime are
@@ -313,21 +322,21 @@ Dispositions follow the design doc section 5. "Remaining" = every current
 `asar-patches/specs/*.spec.json` except warn-off (migrated above, modulo B1).
 Counts are replacements in the current spec files.
 
-| spec (repl) | disposition in v2 | next step / gate |
-|---|---|---|
-| warn-off (2) | DONE in proto as external `warn-off` (renderer) | Add R1-game (+R1-index) anchors, rebuild, re-verify; parity = 0 `Send UpdateResourceByData` warns in editor+gameview logs. Static spec stays in place until then (rollback). |
-| log-noise (9) | SPLIT: console-level items -> loader module (e.g. `console-filters`): MapLoadingProgress warn prefix, Invalid-gfile warns, Unity stdout/stderr `is missing!` line filter, `console.userLogWarning` via setter-intercept (also fixes the LP/index miss D6 for free). `HandleLogMsg` pair (E+gameview) stays static until spike S3, then prototype-wrap `wr(93161).sy.prototype.HandleLogMsg`. | Watch the batch caveat: a console-level Unity filter drops a whole batched log call containing one bad line, vs stock-static per-line logic in module 31083. If parity counts show over-dropping, keep the two EGD `handleUnityLogs` replacements static and loader-filter only warn/userLogWarning. |
-| startup-cache (2) | LOADER (main): implement as M2 `wrapProtocol` module (anchors counted 1/1 in INFO catalog but NOT yet in the spec). Strictly install-files scope only, `clone()` Responses before caching (ADR-004 lesson). | Add M2 open/close replacements to the loader spec (identity fallback already shipped in the M1 snippet), module + parity gate (cache log counts, cold/warm timings, no sprite regression). Static pair remains rollback until the gate passes. |
-| cache-uptodate-fix (1) | LOADER candidate, phase 2 (after S3): wrap the sole ED definition `wr(57706).J.prototype.CheckCacheUpToDate` with a plain-fs mtime fast-path; removes the fragile 27-char anchor. Static until S3 proves reachability. | Spike S3, then parity (audio/terrain reimport counts). |
-| audio-skip (1) | DELETE after cache-uptodate-fix parity (caller-side duplicate of the ED definition fix). | Keep static meanwhile (harmless belt-and-braces). |
-| cache-server-v2 (3) | DELETE / DENY-LIST. Never loader-convert (ADR-004 rejected, sprite breakage). | Builder hygiene (active-set manifest, move to `specs/superseded/`) is P0 in the design doc and is a prerequisite for any production build; this prototype avoids the leak by applying only the loader spec. |
-| no-throttle (1) | STAY STATIC (sole-copy anchor, stable). External `setBackgroundThrottling` alternative only if spike S4 proves the API in this Electron build. | None for v2.0. |
-| atlas-skip (6) | STAY STATIC. Exports are sealed (`a.d` getters not configurable), so wrapping `dc` exports is impossible; the editorview 77677 definition (D1, `${o}x${d}` variant) needs an explicit disposition: patch it or declare accepted-miss with reason. | Builder duplicate-detection (design B1) must force that disposition; do not half-convert via factory-wrap. |
-| mesh-parallel (1), bus-else-parallel (1) | STAY STATIC (sole copy in the tiny 6907 chunk; class-internal protocol reimplementation risk >> anchor benefit). | None. |
-| mesh2collider-parallel (3) | STAY STATIC x3 (24010 in two chunks + 47938; builder verifies all copies present). | None. |
-| pvr-parallel (2) | STAY STATIC x2 (already the model multi-copy patch: EGD 14635 + 1370 21370). | None. |
-| scene-cow-p1 (1), scene-gzip-stash-p2 (2) | STAY STATIC (module-local identity/field contracts; external replica risks silent scene corruption). | None. |
-| atlas-tier3-egd (12) | STAY STATIC (async-ifies callees AND all callers; an external async wrap leaves stock callers fire-and-forget). The 1370/21370 divergence (D8) stays a declared accepted-miss unless a separate BUS-flow product decision ports a subset. | None for the loader. |
+| spec (repl)                               | disposition in v2                                                                                                                                                                                                                                                                                                                                                                            | next step / gate                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| warn-off (2)                              | DONE in proto as external `warn-off` (renderer)                                                                                                                                                                                                                                                                                                                                              | Add R1-game (+R1-index) anchors, rebuild, re-verify; parity = 0 `Send UpdateResourceByData` warns in editor+gameview logs. Static spec stays in place until then (rollback).                                                                                                                         |
+| log-noise (9)                             | SPLIT: console-level items -> loader module (e.g. `console-filters`): MapLoadingProgress warn prefix, Invalid-gfile warns, Unity stdout/stderr `is missing!` line filter, `console.userLogWarning` via setter-intercept (also fixes the LP/index miss D6 for free). `HandleLogMsg` pair (E+gameview) stays static until spike S3, then prototype-wrap `wr(93161).sy.prototype.HandleLogMsg`. | Watch the batch caveat: a console-level Unity filter drops a whole batched log call containing one bad line, vs stock-static per-line logic in module 31083. If parity counts show over-dropping, keep the two EGD `handleUnityLogs` replacements static and loader-filter only warn/userLogWarning. |
+| startup-cache (2)                         | LOADER (main): implement as M2 `wrapProtocol` module (anchors counted 1/1 in INFO catalog but NOT yet in the spec). Strictly install-files scope only, `clone()` Responses before caching (ADR-004 lesson).                                                                                                                                                                                  | Add M2 open/close replacements to the loader spec (identity fallback already shipped in the M1 snippet), module + parity gate (cache log counts, cold/warm timings, no sprite regression). Static pair remains rollback until the gate passes.                                                       |
+| cache-uptodate-fix (1)                    | LOADER candidate, phase 2 (after S3): wrap the sole ED definition `wr(57706).J.prototype.CheckCacheUpToDate` with a plain-fs mtime fast-path; removes the fragile 27-char anchor. Static until S3 proves reachability.                                                                                                                                                                       | Spike S3, then parity (audio/terrain reimport counts).                                                                                                                                                                                                                                               |
+| audio-skip (1)                            | DELETE after cache-uptodate-fix parity (caller-side duplicate of the ED definition fix).                                                                                                                                                                                                                                                                                                     | Keep static meanwhile (harmless belt-and-braces).                                                                                                                                                                                                                                                    |
+| cache-server-v2 (3)                       | DELETE / DENY-LIST. Never loader-convert (ADR-004 rejected, sprite breakage).                                                                                                                                                                                                                                                                                                                | Builder hygiene (active-set manifest, move to `specs/superseded/`) is P0 in the design doc and is a prerequisite for any production build; this prototype avoids the leak by applying only the loader spec.                                                                                          |
+| no-throttle (1)                           | STAY STATIC (sole-copy anchor, stable). External `setBackgroundThrottling` alternative only if spike S4 proves the API in this Electron build.                                                                                                                                                                                                                                               | None for v2.0.                                                                                                                                                                                                                                                                                       |
+| atlas-skip (6)                            | STAY STATIC. Exports are sealed (`a.d` getters not configurable), so wrapping `dc` exports is impossible; the editorview 77677 definition (D1, `${o}x${d}` variant) needs an explicit disposition: patch it or declare accepted-miss with reason.                                                                                                                                            | Builder duplicate-detection (design B1) must force that disposition; do not half-convert via factory-wrap.                                                                                                                                                                                           |
+| mesh-parallel (1), bus-else-parallel (1)  | STAY STATIC (sole copy in the tiny 6907 chunk; class-internal protocol reimplementation risk >> anchor benefit).                                                                                                                                                                                                                                                                             | None.                                                                                                                                                                                                                                                                                                |
+| mesh2collider-parallel (3)                | STAY STATIC x3 (24010 in two chunks + 47938; builder verifies all copies present).                                                                                                                                                                                                                                                                                                           | None.                                                                                                                                                                                                                                                                                                |
+| pvr-parallel (2)                          | STAY STATIC x2 (already the model multi-copy patch: EGD 14635 + 1370 21370).                                                                                                                                                                                                                                                                                                                 | None.                                                                                                                                                                                                                                                                                                |
+| scene-cow-p1 (1), scene-gzip-stash-p2 (2) | STAY STATIC (module-local identity/field contracts; external replica risks silent scene corruption).                                                                                                                                                                                                                                                                                         | None.                                                                                                                                                                                                                                                                                                |
+| atlas-tier3-egd (12)                      | STAY STATIC (async-ifies callees AND all callers; an external async wrap leaves stock callers fire-and-forget). The 1370/21370 divergence (D8) stays a declared accepted-miss unless a separate BUS-flow product decision ports a subset.                                                                                                                                                    | None for the loader.                                                                                                                                                                                                                                                                                 |
 
 Net effect when phases complete (design doc): 47 static replacements shrink
 to bootstrap anchors (M1 + M2 pair + R1 per entry) plus the deliberate
@@ -504,6 +513,7 @@ file by hand (sync preserves unknown `modules/*.js`; it will not
 remove it for you) before the functional trial.
 
 Functional pass criteria (spike section 8 step 4):
+
 - Console shows `[patchmod] compile-dedupe: installed via=di-instance hostModule=26194`
   during startup, before the first compile. `via=exports-scan` or no
   line = binding failure: stop, do not proceed.
