@@ -28,19 +28,19 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fakeDir := filepath.Join(wd, "..", "fake-compiler")
+	fakeDir := filepath.Join(wd, "..", "..", "..", "fake-compiler")
 	fakeExe := filepath.Join(fakeDir, "fccompile_external.real.exe")
 	// Always rebuild: a stale exe would silently ignore newer
 	// FAKE_* knobs (rename-append bit this test in 2026-12-13).
 	fakeBuild := exec.Command("go", "build", "-o", fakeExe, ".")
 	fakeBuild.Dir = fakeDir
 	if out, berr := fakeBuild.CombinedOutput(); berr != nil {
-		t.Skipf("fake compiler build failed: %v\n%s", berr, out)
+		t.Fatalf("fake compiler build failed: %v\n%s", berr, out)
 	}
 	stageRoot := t.TempDir()
 	wrapperExe := filepath.Join(stageRoot, "fccompile-wrapper.exe")
 	build := exec.Command("go", "build", "-o", wrapperExe, ".")
-	build.Dir = wd
+	build.Dir = filepath.Join(wd, "..", "..") // wrapper module root (package main)
 	if out, berr := build.CombinedOutput(); berr != nil {
 		t.Fatalf("build v2 wrapper: %v\n%s", berr, out)
 	}

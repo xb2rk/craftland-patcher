@@ -51,19 +51,19 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fakeDir := filepath.Join(wd, "..", "fake-compiler")
+	fakeDir := filepath.Join(wd, "..", "..", "..", "fake-compiler")
 	fakeExe := filepath.Join(fakeDir, "fccompile_external.real.exe")
 	if _, err := os.Stat(fakeExe); err != nil {
 		build := exec.Command("go", "build", "-o", fakeExe, ".")
 		build.Dir = fakeDir
 		if out, berr := build.CombinedOutput(); berr != nil {
-			t.Skipf("fake compiler missing and build failed: %v\n%s", berr, out)
+			t.Fatalf("fake compiler missing and build failed: %v\n%s", berr, out)
 		}
 	}
 	stageRoot := t.TempDir()
 	wrapperExe := filepath.Join(stageRoot, "fccompile-wrapper.exe")
 	build := exec.Command("go", "build", "-o", wrapperExe, ".")
-	build.Dir = wd
+	build.Dir = filepath.Join(wd, "..", "..") // wrapper module root (package main)
 	if out, berr := build.CombinedOutput(); berr != nil {
 		t.Fatalf("build v2 wrapper: %v\n%s", berr, out)
 	}
@@ -111,7 +111,20 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 		}
 		cacheRoot := filepath.Join(stage, "cache")
 		logPath := filepath.Join(stage, "invocations.jsonl")
-		baseEnv := append(append([]string{}, os.Environ()...),
+		// Do not inherit FCC_V2_* experiment flags from the developer
+		// shell: the sequential leg must run with them OFF regardless
+		// of ambient env (a machine with FCC_V2_PARALLEL_ISO=1 exported
+		// otherwise turns the sequential leg parallel).
+		var inherited []string
+		for _, kv := range os.Environ() {
+			if strings.HasPrefix(kv, "FCC_V2_PARALLEL_ISO=") ||
+				strings.HasPrefix(kv, "FCC_V2_M2_APPEND=") ||
+				strings.HasPrefix(kv, "FCC_V2_FULL_INCREMENTAL=") {
+				continue
+			}
+			inherited = append(inherited, kv)
+		}
+		baseEnv := append(append([]string{}, inherited...),
 			"FCC_WRAPPER_V2=serve",
 			"FCC_CACHE_DIR="+cacheRoot,
 			"FCC_STUB_SERVE=1",
@@ -125,6 +138,8 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 		mergeEnv = append(mergeEnv, "FAKE_SLEEP_MS=700")
 		if parallel {
 			mergeEnv = append(mergeEnv, "FCC_V2_PARALLEL_ISO=1")
+		} else {
+			mergeEnv = append(mergeEnv, "FCC_V2_PARALLEL_ISO=0")
 		}
 		args := []string{"-i", "Assets", "-o", "Temp/UGCLanguage/compiled",
 			"-e", "Temp/UGCLanguage/editorGen",
