@@ -3,7 +3,7 @@
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
 // Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
 const assert = require("node:assert/strict");
-const [editor, exportFile] = require("../../specs/trial-export.spec.json").files;
+const [editor, exportFile] = require("../../specs/trials/trial-export.spec.json").files;
 const patches = exportFile.replacements;
 async function main() {
   for (const mode of [undefined, "save", "open", "both", "invalid"]) {

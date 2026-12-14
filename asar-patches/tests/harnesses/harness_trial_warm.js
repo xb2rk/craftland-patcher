@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   path = require("node:path"),
   os = require("node:os");
-const spec = require("../../specs/trial-warm.spec.json");
+const spec = require("../../specs/trials/trial-warm.spec.json");
 const read = (file) =>
   fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", file.path), "utf8");
 const src = read(spec.files[0]);

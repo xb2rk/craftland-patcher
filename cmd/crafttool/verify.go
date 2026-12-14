@@ -247,27 +247,97 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		r.skipped = append(r.skipped, "cow test (gen_cow_test.py not found)")
 	}
 	hdir := filepath.Join(adir, "tests", "harnesses")
-	if matches, _ := filepath.Glob(filepath.Join(hdir, "harness_*.js")); len(matches) > 0 {
-		sort.Strings(matches)
-		for _, h := range matches {
-			r.execStep("harness "+filepath.Base(h), root, "node", h)
+	matches, _ := filepath.Glob(filepath.Join(hdir, "harness_*.js"))
+	sort.Strings(matches)
+	// Harnesses that require a trial spec need the trial-extended
+	// candidate extracted (trial markers are absent from the
+	// production candidate). They previously failed in full verify
+	// with module-not-found after the trial specs moved to
+	// specs/trials/; classify by their require paths and run them
+	// after building the trial-extended candidate below.
+	var prodHarnesses, trialHarnesses []string
+	for _, h := range matches {
+		data, _ := os.ReadFile(h)
+		if bytes.Contains(data, []byte("specs/trials/")) {
+			trialHarnesses = append(trialHarnesses, h)
+		} else {
+			prodHarnesses = append(prodHarnesses, h)
 		}
 	}
+	for _, h := range prodHarnesses {
+		r.execStep("harness "+filepath.Base(h), root, "node", h)
+	}
+	// node --check on the production extracted leaves, before the
+	// trial build overwrites the extracted directory.
 	extractedRoot := filepath.Join(adir, "out-spec2", "extracted")
-	if matches, _ := filepath.Glob(filepath.Join(extractedRoot, "*.js")); len(matches) > 0 {
-		// Python used rglob over extracted (recursive); mirror with a walk.
-		var jsFiles []string
-		_ = filepath.WalkDir(extractedRoot, func(path string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && strings.HasSuffix(path, ".js") {
-				jsFiles = append(jsFiles, path)
-			}
-			return nil
+	var jsFiles []string
+	_ = filepath.WalkDir(extractedRoot, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".js") {
+			jsFiles = append(jsFiles, path)
+		}
+		return nil
+	})
+	sort.Strings(jsFiles)
+	for _, p := range jsFiles {
+		r.execStep("node --check "+filepath.Base(p), adir, "node", "--check", p)
+	}
+	// Trial-extended candidate (production specs + trials), extracted
+	// over out-spec2/extracted for the trial harnesses.
+	trialStaging, trialStageErr := stageTrialSpecs(root, staging)
+	trialOK := false
+	if trialStageErr != nil {
+		r.step("build asar (verify trials)", func() error { return trialStageErr })
+	} else {
+		trialOK = r.step("build asar (verify trials)", func() error {
+			return buildCandidateInternal(root, stock, trialStaging,
+				filepath.Join(adir, "out-spec2", "app.verify-trial.asar"),
+				[]string{"cache-server-v2"})
 		})
-		sort.Strings(jsFiles)
-		for _, p := range jsFiles {
-			r.execStep("node --check "+filepath.Base(p), adir, "node", "--check", p)
+	}
+	for _, h := range trialHarnesses {
+		if !trialOK {
+			r.step("harness "+filepath.Base(h), func() error {
+				return fmt.Errorf("trial candidate build failed")
+			})
+			continue
+		}
+		r.execStep("harness "+filepath.Base(h), root, "node", h)
+	}
+}
+
+// stageTrialSpecs stages production specs plus every trial spec into
+// out-spec2/_specs-trial for the trial-extended candidate build.
+func stageTrialSpecs(root, prodStaging string) (string, error) {
+	trialStaging := filepath.Join(root, "asar-patches", "out-spec2", "_specs-trial")
+	if err := os.RemoveAll(trialStaging); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(trialStaging, 0o755); err != nil {
+		return "", err
+	}
+	prodFiles, err := filepath.Glob(filepath.Join(prodStaging, "*.json"))
+	if err != nil {
+		return "", err
+	}
+	for _, src := range prodFiles {
+		if err := copyFile(src, filepath.Join(trialStaging, filepath.Base(src))); err != nil {
+			return "", err
 		}
 	}
+	trialFiles, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "trials", "*.json"))
+	if err != nil {
+		return "", err
+	}
+	for _, src := range trialFiles {
+		dst := filepath.Join(trialStaging, filepath.Base(src))
+		if _, err := os.Stat(dst); err == nil {
+			return "", fmt.Errorf("trial spec %s collides with a production spec of the same name", filepath.Base(src))
+		}
+		if err := copyFile(src, dst); err != nil {
+			return "", err
+		}
+	}
+	return trialStaging, nil
 }
 
 func firstLine(s string) string {

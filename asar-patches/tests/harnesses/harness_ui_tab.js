@@ -3,7 +3,7 @@
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
 // Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
 const assert = require("node:assert/strict");
-const { files } = require("../../specs/ui-tab-profile.spec.json");
+const { files } = require("../../specs/trials/ui-tab-profile.spec.json");
 async function run(file) {
   const rows = [],
     queued = [],

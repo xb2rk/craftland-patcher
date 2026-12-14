@@ -3,7 +3,7 @@
 // Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
 // Run after building the candidate (scripts/build_all.py); see asar-patches/README.md.
 const assert = require("node:assert/strict");
-const source = require("../../specs/ui-yield.spec.json").files[0].replacements[0].replace;
+const source = require("../../specs/trials/ui-yield.spec.json").files[0].replacements[0].replace;
 async function run(enabled) {
   const box = {},
     bridge = {},

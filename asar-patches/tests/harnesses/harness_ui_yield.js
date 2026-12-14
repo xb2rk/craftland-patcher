@@ -5,8 +5,8 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   path = require("node:path");
-const merge = require("../../specs/merge-wait.spec.json").files[0];
-const ui = require("../../specs/ui-yield.spec.json").files;
+const merge = require("../../specs/trials/merge-wait.spec.json").files[0];
+const ui = require("../../specs/trials/ui-yield.spec.json").files;
 const read = (f) =>
   fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", f.path), "utf8");
 const editor = read(merge);

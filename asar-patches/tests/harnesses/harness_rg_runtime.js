@@ -6,7 +6,7 @@ const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path");
 const rg = require("../../specs/zz-release-route.spec.json"),
-  hud = require("../../specs/zz-runtime-hud.spec.json");
+  hud = require("../../specs/trials/zz-runtime-hud.spec.json");
 for (const file of [...rg.files, ...hud.files]) {
   const src = fs.readFileSync(path.join(__dirname, "../../out-spec2/extracted", file.path), "utf8");
   for (const p of file.replacements) assert(src.includes(p.replace), p.find);

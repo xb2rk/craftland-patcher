@@ -5,8 +5,8 @@
 const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path");
-const auto = require("../../specs/trial-r16.spec.json");
-const wasm = require("../../specs/ui-zz-wasm.spec.json");
+const auto = require("../../specs/trials/trial-r16.spec.json");
+const wasm = require("../../specs/trials/ui-zz-wasm.spec.json");
 const { timedBody, cat, sized, targets } = require("../../tools/profile_editor_wasm");
 const read = (file) =>
   fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", file.path), "utf8");
@@ -146,7 +146,7 @@ function checkTrace() {
 for (const file of [...auto.files, ...wasm.files]) {
   const code = read(file);
   for (const p of file.replacements) {
-    const runtime = require("../../specs/zz-runtime-hud.spec.json");
+    const runtime = require("../../specs/trials/zz-runtime-hud.spec.json");
     const final = runtime.files[0].replacements.reduce(
       (s, r) => s.replace(r.find, r.replace),
       p.replace,
