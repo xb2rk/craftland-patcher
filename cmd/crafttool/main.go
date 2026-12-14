@@ -66,6 +66,7 @@ commands:
   gen schema-doc          regenerate docs/SCHEMA-REFERENCE.md (--check)
   gen builtin-types       regenerate builtin_types.go (--check)
   loader gen-spec         regenerate specs/loader.spec.json from snippets (--check)
+  loader sync             sync _patchmods to a destination (--dest required)
   audit <project>         read-only release audit (--zip, --baseline)
   status                  live install vs pinned manifest + cache size
   doctor                  environment checks (studio, stock, node, git)
