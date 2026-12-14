@@ -1,7 +1,7 @@
 """Build v2 release artifacts (wrapper + asar candidates) and write releases/<version>.json.
 
 Artifacts:
-  - wrapper/fccompile_wrapper.exe        (Go, from wrapper/; --mode baked in)
+  - wrapper/fccompile_wrapper.exe        (Go, from cmd/fcwrap; --mode baked in)
   - asar-patches/out-spec2/app.candidate.asar  (COMBINED: loader bootstrap spec
                                                 + all static specs, cache-server-v2
                                                 excluded -- the production asar)
@@ -152,10 +152,10 @@ def main():
                 "-ldflags",
                 ldflags,
                 "-o",
-                "fccompile_wrapper.exe",
-                ".",
+                str(wdir / "fccompile_wrapper.exe"),
+                "./cmd/fcwrap",
             ],
-            wdir,
+            ROOT,
         )
         exe = wdir / "fccompile_wrapper.exe"
         manifest["artifacts"]["fccompile_wrapper"] = {

@@ -80,8 +80,17 @@ def build_wrapper(dest_exe, mode):
         ldflags += f" -X main.defaultWrapperMode={mode}"
     print(f"building wrapper (mode={mode}) -> {dest_exe}", flush=True)
     r = subprocess.run(
-        ["go", "build", "-trimpath", "-ldflags", ldflags, "-o", str(dest_exe), "."],
-        cwd=str(ROOT / "wrapper"),
+        [
+            "go",
+            "build",
+            "-trimpath",
+            "-ldflags",
+            ldflags,
+            "-o",
+            str(dest_exe),
+            "./cmd/fcwrap",
+        ],
+        cwd=str(ROOT),
     )
     if r.returncode != 0:
         raise SystemExit(f"go build failed ({r.returncode})")
@@ -218,8 +227,8 @@ def main():
         fake_exe = ROOT / "fake-compiler" / "fccompile_external.real.exe"
         if not fake_exe.exists():
             r = subprocess.run(
-                ["go", "build", "-o", str(fake_exe), "."],
-                cwd=str(ROOT / "fake-compiler"),
+                ["go", "build", "-o", str(fake_exe), "./cmd/fakefc"],
+                cwd=str(ROOT),
             )
             if r.returncode != 0:
                 raise SystemExit("fake-compiler build failed")

@@ -51,7 +51,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fakeDir := filepath.Join(wd, "..", "..", "..", "fake-compiler")
+	fakeDir := filepath.Join(wd, "..", "..", "cmd", "fakefc")
 	fakeExe := filepath.Join(fakeDir, "fccompile_external.real.exe")
 	if _, err := os.Stat(fakeExe); err != nil {
 		build := exec.Command("go", "build", "-o", fakeExe, ".")
@@ -62,8 +62,8 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 	}
 	stageRoot := t.TempDir()
 	wrapperExe := filepath.Join(stageRoot, "fccompile-wrapper.exe")
-	build := exec.Command("go", "build", "-o", wrapperExe, ".")
-	build.Dir = filepath.Join(wd, "..", "..") // wrapper module root (package main)
+	build := exec.Command("go", "build", "-o", wrapperExe, "./cmd/fcwrap")
+	build.Dir = filepath.Join(wd, "..", "..") // repo root (module craftland)
 	if out, berr := build.CombinedOutput(); berr != nil {
 		t.Fatalf("build v2 wrapper: %v\n%s", berr, out)
 	}

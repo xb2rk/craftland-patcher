@@ -87,12 +87,8 @@ def main():
         ap.error("--verify-name must be an .asar filename without a directory")
     candidate = pathlib.Path("out-spec2") / args.verify_name
 
-    wdir = ROOT / "wrapper"
-    step("go vet (wrapper)", ["go", "vet", "./..."], wdir)
-    step("go test (wrapper)", ["go", "test", "./..."], wdir)
-    # Root Go module (rebuild-go-tooling): asar/specs/release libs +
-    # crafttool. Nested modules (wrapper/, fake-compiler/) are excluded
-    # from ./... by Go's module rules, so this covers only the new code.
+    # Single root Go module (rebuild-go-tooling): wrapper, fakefc,
+    # crafttool and all internal libs build/test from ./... at ROOT.
     step("go vet (root module)", ["go", "vet", "./..."], ROOT)
     step("go test (root module)", ["go", "test", "./..."], ROOT)
     step(

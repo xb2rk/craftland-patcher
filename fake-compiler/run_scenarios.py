@@ -550,7 +550,9 @@ def ensure_exe(given):
         if not EXE.exists():
             print(f"building fake compiler -> {EXE}", flush=True)
             subprocess.run(
-                ["go", "build", "-o", str(EXE), "."], cwd=str(SCRIPT_DIR), check=True
+                ["go", "build", "-o", str(EXE), "./cmd/fakefc"],
+                cwd=str(SCRIPT_DIR.parent),
+                check=True,
             )
     if not EXE.exists():
         raise SystemExit(f"fake compiler exe not found: {EXE}")

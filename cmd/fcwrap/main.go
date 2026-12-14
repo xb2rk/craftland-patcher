@@ -7,7 +7,7 @@ package main
 import (
 	"os"
 
-	logic "fcwrap2/internal/wrapper"
+	logic "craftland/internal/wrapper"
 )
 
 var wrapperVersion = "v2.0-skeleton"

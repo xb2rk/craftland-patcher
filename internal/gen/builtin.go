@@ -147,7 +147,7 @@ func DedupeBuiltinEntries(pairs []BuiltinEntry) ([]BuiltinEntry, int) {
 	return entries, conflicts
 }
 
-// RenderBuiltinTypes renders wrapper/internal/wrapper/builtin_types.go.
+// RenderBuiltinTypes renders internal/wrapper/builtin_types.go.
 // The header intentionally matches the former Python generator except
 // for the package clause fix (wrapper, not main) and the generator
 // attribution line.

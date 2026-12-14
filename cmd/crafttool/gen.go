@@ -29,7 +29,7 @@ func genSchemaDoc(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("gen schema-doc", flag.ContinueOnError)
-	wirePath := fs.String("wire", filepath.Join(root, "wrapper", "internal", "wrapper", "wire.go"), "wire.go to parse")
+	wirePath := fs.String("wire", filepath.Join(root, "internal", "wrapper", "wire.go"), "wire.go to parse")
 	outPath := fs.String("out", filepath.Join(root, "docs", "SCHEMA-REFERENCE.md"), "output markdown path")
 	check := fs.Bool("check", false, "exit 1 if the output is stale")
 	if err := fs.Parse(args); err != nil {
@@ -66,7 +66,7 @@ func genBuiltinTypes(args []string) int {
 	}
 	fs := flag.NewFlagSet("gen builtin-types", flag.ContinueOnError)
 	sourceFlag := fs.String("source", "", "BuiltinSymbol.json path (default: env/install resolution)")
-	outPath := fs.String("out", filepath.Join(root, "wrapper", "internal", "wrapper", "builtin_types.go"), "output Go path")
+	outPath := fs.String("out", filepath.Join(root, "internal", "wrapper", "builtin_types.go"), "output Go path")
 	check := fs.Bool("check", false, "exit 1 if the output is stale")
 	if err := fs.Parse(args); err != nil {
 		return 2

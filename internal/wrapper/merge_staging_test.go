@@ -29,11 +29,11 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// wd is wrapper/internal/wrapper; the fake compiler lives at the
-	// repo root (these helpers broke silently when the tests moved
+	// wd is internal/wrapper; the fake compiler main package lives
+	// at cmd/fakefc (these helpers broke silently when the tests moved
 	// from wrapper/ into internal/wrapper in the layout refactor:
 	// every staging test skipped instead of failing).
-	fakeDir := filepath.Join(wd, "..", "..", "..", "fake-compiler")
+	fakeDir := filepath.Join(wd, "..", "..", "cmd", "fakefc")
 	fakeExe := filepath.Join(fakeDir, "fccompile_external.real.exe")
 	if _, err := os.Stat(fakeExe); err != nil {
 		build := exec.Command("go", "build", "-o", fakeExe, ".")
@@ -44,8 +44,8 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 	}
 	stage := t.TempDir()
 	wrapperExe := filepath.Join(stage, "fccompile-wrapper.exe")
-	build := exec.Command("go", "build", "-o", wrapperExe, ".")
-	build.Dir = filepath.Join(wd, "..", "..") // wrapper module root (package main)
+	build := exec.Command("go", "build", "-o", wrapperExe, "./cmd/fcwrap")
+	build.Dir = filepath.Join(wd, "..", "..") // repo root (module craftland)
 	if out, berr := build.CombinedOutput(); berr != nil {
 		t.Fatalf("build v2 wrapper: %v\n%s", berr, out)
 	}
