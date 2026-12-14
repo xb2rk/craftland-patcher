@@ -12,7 +12,7 @@ Mọi sửa đổi làm tại repo này; bản cài live trên máy chỉ thay �
 - `asar-patches/` — patch-spec JSON + builder cho `app.asar` (đường specs).
 - `tools/` — báo cáo parity, kiểm chứng GIF/HUD.
 - `scripts/` — `build_all.py`, `verify_all.py`, `publish_live.py`.
-- `archive/v1-wrapper/` — v1 đóng băng (tag `v1.0.22`); chỉ đụng khi rollback.
+- Nguồn v1 giữ tại git tag `v1.0.22` (không còn trong HEAD); chỉ dùng khi rollback.
 - `docs/` — mục lục tại `docs/README.md`; lịch sử đóng băng ở `docs/history/`.
 
 ## Build & kiểm chứng

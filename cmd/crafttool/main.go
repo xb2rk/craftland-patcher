@@ -93,7 +93,7 @@ commands:
   install                 build serve + pin check + profiles + publish (--execute)
   accept logs             FE log pattern counts + registration suffix check
   accept packages         snapshot/compare Cache packages+Atlas inventory
-  verify                    full verification battery (--skip-asar, --legacy)
+  verify                    full verification battery (--skip-asar)
   fixture                   bootstrap a clean project fixture (--execute)
   spawn                     headless staged fccompile spawn (A/B measurements)
   analyze parity            shadow v1/v2 parity report (--since, --cache-root)

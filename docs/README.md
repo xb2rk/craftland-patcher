@@ -9,7 +9,9 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                                       | Kiến trúc hệ thống: luồng compile HIT/MERGE/FULL, đóng gói, các chốt an toàn                                    |
 | [FEATURE-MAP.md](FEATURE-MAP.md)                                         | Mỗi tính năng/patch: vì sao tồn tại → ở đâu trong code → test nào bảo vệ                                        |
+| [GLOSSARY.md](GLOSSARY.md)                                               | Thuật ngữ Craftland Studio / wrapper dùng chung trong docs và code                                              |
 | [SPEC-INVENTORY.md](SPEC-INVENTORY.md)                                   | Kiểm kê toàn bộ asar patch-spec: trạng thái từng spec                                                           |
+| [SCHEMA-REFERENCE.md](SCHEMA-REFERENCE.md)                               | Bảng schema wire sinh tự động từ `Schemas` (đừng sửa tay; tái sinh bằng `crafttool gen schema-doc`)            |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md)                                 | Xử lý sự cố thường gặp                                                                                          |
 | [UPDATE-STUDIO.md](UPDATE-STUDIO.md)                                     | Playbook khi `app.asar` đổi bản (neo lệch, nghiệm thu, rollback)                                                |
 | [UPDATE-COMPILER.md](UPDATE-COMPILER.md)                                 | Playbook khi compiler thật đổi bản (schema, cổng ngữ nghĩa)                                                     |
@@ -23,18 +25,27 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 | [REA-2026-12-14-prefab-remap.md](REA-2026-12-14-prefab-remap.md)         | Prefab remap/bounding: phân tích giới hạn request song song                                                     |
 | [REA-2026-12-14-trial-export.md](REA-2026-12-14-trial-export.md)         | Trace trigger compile tự động và giới hạn tiến trình resource                                                   |
 | [REA-2026-12-14-graph-only.md](REA-2026-12-14-graph-only.md)             | Snapshot full chỉ theo từng graph (v2.0.11) và kỳ vọng HIT khi đầu vào giữ nguyên                               |
+| [REA-2026-12-14-R17-replication.md](REA-2026-12-14-R17-replication.md)   | R1.7 replication integrity và Project refresh                                                                     |
+| [REA-2026-12-14-R19-U5.md](REA-2026-12-14-R19-U5.md)                     | R1.9 và trial U5 (2026-12-14)                                                                                   |
+| [REA-2026-12-14-S1-R18.md](REA-2026-12-14-S1-R18.md)                     | S1 và trial R1.8                                                                                                |
+| [REA-2026-12-14-j7-ui.md](REA-2026-12-14-j7-ui.md)                       | U7.1–U7.3: cách đo lần mở đầu trên UI-sync (J7)                                                                  |
+| [REA-2026-12-14-release-runtime.md](REA-2026-12-14-release-runtime.md)   | Stable v2.0.11 → 2.0.12-trial.1 (release runtime)                                                                |
 | [TESTING.md](TESTING.md)                                                 | Bản đồ kiểm thử toàn repo, cách chạy không cần editor, quy ước định dạng code                                   |
+| [M2-DESIGN.md](M2-DESIGN.md)                                             | Thiết kế append-interface serving (M2)                                                                          |
+| [RESEARCH-FULL-INCREMENTAL.md](RESEARCH-FULL-INCREMENTAL.md)             | Nghiên cứu full incremental serving (delete / rename / refactor)                                                |
+| [RUNBOOK-BUILD-MEASUREMENT.md](RUNBOOK-BUILD-MEASUREMENT.md)             | Runbook đo thời gian build (một trang)                                                                          |
+| [U11-RUNTIME.md](U11-RUNTIME.md)                                         | U11 (v2.0.12-trial.3): runtime UI bursts và profiler của trial                                                  |
 | [decisions/](decisions/)                                                 | ADR-001…005: prev-space, stub-serve mặc định, registration gate, từ chối cache-server, spec-driven asar patches |
 
 ## Theo module
 
 | Module                            | Tài liệu                                                                                                                    |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `wrapper/` (fccompile wrapper v2) | [`../wrapper/README.md`](../wrapper/README.md) — kiến trúc, frozen contracts, env vars, hướng dẫn mở rộng, parity procedure |
+| `cmd/fcwrap` + `internal/wrapper` | [`../wrapper/README.md`](../wrapper/README.md) — kiến trúc, frozen contracts, env vars, hướng dẫn mở rộng, parity procedure |
 | `fake-compiler/`                  | [`../fake-compiler/README.md`](../fake-compiler/README.md) — hợp đồng CLI/output của compiler giả                           |
 | `asar-loader/`                    | [`../asar-loader/README.md`](../asar-loader/README.md) — bootstrap loader, hợp đồng module ngoài, cách thêm module          |
 | `asar-patches/`                   | [`../asar-patches/README.md`](../asar-patches/README.md) — định dạng spec, builder, nghiệm thu                              |
-| `archive/v1-wrapper/`             | Đóng băng tại tag `v1.0.22` — chỉ dùng để rollback/tái tạo binary cũ. Test của nó chạy sau cờ `--legacy`                    |
+| Nguồn v1 (tag `v1.0.22`)        | Đã xoá khỏi HEAD; xem lại/tái tạo binary cũ từ git tag `v1.0.22`                                                                 |
 
 ## Lịch sử (đóng băng tại thời điểm ghi, trong `history/`)
 

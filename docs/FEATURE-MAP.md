@@ -5,7 +5,7 @@ noi thuc hien cu the -> bai kiem chung bao ve no -> tai lieu chi tiet. Khi bao t
 tuong ung o day roi moi mo cac tai lieu con lai.
 
 > **Lưu ý thế hệ:** các hàng v1 (wrapper cũ) trỏ tới code/test của bản đóng băng
-> trong `archive/v1-wrapper/` (tên file giữ nguyên như trong bảng). Hàng bắt đầu
+> tại git tag `v1.0.22` (tên file giữ nguyên như trong bảng; nguồn v1 không còn trong HEAD). Hàng bắt đầu
 > bằng `V2:` là đường chính hiện tại — code trong `wrapper/`, `asar-loader/`,
 > test trong `wrapper/*_test.go` và `verify_all.py`. Khi một hàng v1 đã có hàng
 > V2 tương ứng, hàng V2 là nơi bảo trì; hàng v1 chỉ để đối chiếu lịch sử.

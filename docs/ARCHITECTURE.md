@@ -1,8 +1,8 @@
 # Kiến trúc hệ thống vá Craftland Studio
 
-Tài liệu này mô tả cách hai artifact đang cài phối hợp với nhau: **fccompile wrapper** (Go, thay vị trí gọi compiler) và **app.asar đã vá** (Electron shell của editor). Mọi khẳng định kỹ thuật trong tài liệu này truy được về [README gốc](../README.md), [đo lường Pha 1–2](history/measurements/PHASE1-2-MEASUREMENT.md) hoặc [REFACTOR-NOTES](../archive/v1-wrapper/REFACTOR-NOTES.md).
+Tài liệu này mô tả cách hai artifact đang cài phối hợp với nhau: **fccompile wrapper** (Go, thay vị trí gọi compiler) và **app.asar đã vá** (Electron shell của editor). Mọi khẳng định kỹ thuật trong tài liệu này truy được về [README gốc](../README.md), [đo lường Pha 1–2](history/measurements/PHASE1-2-MEASUREMENT.md) hoặc REFACTOR-NOTES của v1 (tại git tag `v1.0.22`).
 
-> Trạng thái repo hiện tại: **v2 là đường chính** (`wrapper/`, module `fcwrap2`; asar gồm loader candidate + spec patches). Wrapper v1 đóng băng tại `archive/v1-wrapper/` (tag `v1.0.22` trên GitHub). Tài liệu này mô tả hành vi hệ thống chung của cả hai thế hệ; khi dẫn chứng theo file thì đó là file v2 trừ khi ghi rõ v1. Mục lục tài liệu: [docs/README.md](README.md).
+> Trạng thái repo hiện tại: **v2 là đường chính** (`cmd/fcwrap` + `internal/wrapper`, module `craftland`; asar gồm loader candidate + spec patches). Nguồn wrapper v1 giữ tại git tag `v1.0.22` trên GitHub (không còn trong HEAD). Tài liệu này mô tả hành vi hệ thống chung của cả hai thế hệ; khi dẫn chứng theo file thì đó là file v2 trừ khi ghi rõ v1. Mục lục tài liệu: [docs/README.md](README.md).
 
 ## 1. Sơ đồ luồng
 
@@ -40,7 +40,7 @@ fccompile wrapper  (wrapper/, module fcwrap2)
                            Verdict: baseline-stored (lần đầu) hoặc fallback-*.
 ```
 
-Trước mỗi lần delegate, `prepRoot` đặt các file `.fcc` ở root của project (xem `run()` trong `wrapper/main.go`, mô tả tại [REFACTOR-NOTES mục 1](../archive/v1-wrapper/REFACTOR-NOTES.md)).
+Trước mỗi lần delegate, `prepRoot` đặt các file `.fcc` ở root của project (xem `Run()`/`runCanonical` trong `internal/wrapper/entry.go`; lịch sử v1 tại REFACTOR-NOTES của tag `v1.0.22`).
 
 ### 1b. Đóng gói và chạy game: export → packages → game
 

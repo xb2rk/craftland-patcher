@@ -85,7 +85,6 @@ func runVerify(args []string) int {
 	}
 	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
 	skipAsar := fs.Bool("skip-asar", false, "skip stock-dependent asar builds (loader node tests still run)")
-	legacy := fs.Bool("legacy", false, "also test the archived v1 wrapper")
 	verifyName := fs.String("verify-name", "app.verify.asar", "candidate filename inside out-spec2 if an earlier ASAR is open")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -101,6 +100,16 @@ func runVerify(args []string) int {
 	}
 
 	r.execStep("go vet (root module)", root, "go", "vet", "./...")
+	r.step("gofmt (root module)", func() error {
+		out, err := exec.Command("gofmt", "-l", "cmd", "internal").Output()
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(string(out)) != "" {
+			return fmt.Errorf("unformatted Go files:\n%s", out)
+		}
+		return nil
+	})
 	if r.coverProfile != "" {
 		r.execStep("go test (root module)", root, "go", "test", "./...", "-coverprofile", r.coverProfile)
 	} else {
@@ -175,12 +184,6 @@ func runVerify(args []string) int {
 		{"loader read-probe harness (node)", "test_read_probe.js"},
 	} {
 		r.execStep(tc.name, loaderDir, "node", "tools/"+tc.file)
-	}
-
-	if *legacy {
-		v1Dir := filepath.Join(root, "archive", "v1-wrapper")
-		r.execStep("go vet (v1 legacy)", v1Dir, "go", "vet", "./...")
-		r.execStep("go test (v1 legacy)", v1Dir, "go", "test", "./...")
 	}
 
 	if !*skipAsar {

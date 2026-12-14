@@ -6,7 +6,7 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 
 - Phiên bản hiện tại: xem file VERSION và releases/v<VERSION>.json — đó là nguồn sự thật cho hash của từng artifact.
 - Nhánh main là đường stable; các nhánh codex/* là release candidate đang thử nghiệm; nhánh refactor-structure là nơi tích hợp đợt dọn dẹp cấu trúc/format/lint/documentation trước khi merge về main.
-- v1 đóng băng tại archive/v1-wrapper (tag v1.0.22) — chỉ dùng để rollback/tái tạo binary cũ, không sửa nữa.
+- Nguồn v1 giữ tại git tag `v1.0.22` (đã xoá khỏi HEAD) — chỉ dùng để rollback/tái tạo binary cũ.
 
 ## Kiến trúc tổng quan
 
@@ -28,7 +28,7 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 | cmd/crafttool + scripts/ | Cửa ngõ build/verify/install là binary Go `crafttool` (cmd/crafttool); scripts/ chỉ còn Python lab thăm dò (xem scripts/README.md) |
 | docs/               | Tài liệu vận hành — mục lục tại docs/README.md                                                                                    |
 | releases/           | Manifest từng đợt phát hành (SHA artifact + đường lui)                                                                            |
-| archive/v1-wrapper/ | v1 đóng băng tại v1.0.22 (chỉ rollback)                                                                                           |
+| (tag `v1.0.22`)     | Nguồn v1 giữ tại git tag để rollback/tái tạo binary cũ; không còn trong HEAD                                                       |
 | fixtures/           | Sinh fixture project test sạch bằng `crafttool fixture` (xem fixtures/README.md)                                                                    |
 
 ## Yêu cầu tiên quyết
@@ -44,7 +44,6 @@ Các script tự dò Studio qua $CRAFTLAND_STUDIO_DIR (mặc định %LOCALAPPDA
 
     go run ./cmd/crafttool verify              # toàn cổng: Go + fake scenarios + loader tests + asar builds
     go run ./cmd/crafttool verify --skip-asar  # không cần stock app.asar
-    go run ./cmd/crafttool verify --legacy     # thêm test v1 đóng băng
     go run ./cmd/crafttool build --mode serve  # build wrapper serve + 2 ứng viên asar, ghi releases/<version>.json
 
 Lưu ý: crafttool build mặc định dựng wrapper ở mode shadow. Muốn cài production phải dùng --mode serve (installer chính bên dưới tự làm việc này).

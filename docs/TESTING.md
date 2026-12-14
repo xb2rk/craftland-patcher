@@ -5,7 +5,6 @@ Một lệnh duy nhất bao phủ mọi thứ không cần stock app.asar:
 ```powershell
 go run ./cmd/crafttool verify --skip-asar
 go run ./cmd/crafttool verify            # thêm các bước cần stock (asar build/verify, harness)
-go run ./cmd/crafttool verify --legacy   # thêm test v1 đóng băng
 ```
 
 ## Bản đồ test theo tầng
@@ -19,7 +18,7 @@ go run ./cmd/crafttool verify --legacy   # thêm test v1 đóng băng
 | Asar JS harnesses            | `asar-patches/tests/harnesses/*.js` + COW test                                      | Hành vi các spec đã vá chạy trong Node (atlas guards, startup-cache, audio gate…)                                                                                                                                                                                                                                                                                                                                                           |
 | Loader (node)                | `asar-loader/tools/test_loader_proto.js` (40 ca) + `test_compile_dedupe.js` (S1–S9) | Snippet bootstrap, DISABLE, cách ly module ném lỗi, fail-safe manifest hỏng/thiếu, stockPackage ghi-nhận-không-cổng, warn-off (kể cả dạng `"WARNING:"` của FE), dedupe coalesce/memo/regen                                                                                                                                                                                                                                                  |
 | Loader candidate             | `go run ./cmd/crafttool loader verify` (trong verify khi không --skip-asar)        | Leaf-diff đúng 2 leaf, snippet nguyên văn, anchor-only proof, markers module-ngoài vắng mặt, `node --check` từ candidate                                                                                                                                                                                                                                                                                                                    |
-| Python format                | `ruff format --check .` (bước trong verify_all; thiếu ruff thì SKIP)                | Toàn bộ Python trừ `archive/` theo `pyproject.toml`                                                                                                                                                                                                                                                                                                                                                                                         |
+| Python format/lint           | `ruff format --check .` + `ruff check .` (bước trong `crafttool verify`; thiếu ruff thì SKIP) | Toàn bộ Python còn lại (`lab/`) theo `pyproject.toml`                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **Lưu ý coverage:** `go test -cover` chỉ đo in-process. Các đường subprocess
 (merge-serve qua staging, parallel shards, restore) báo 0% in-process dù
@@ -52,26 +51,21 @@ chi phí thật khi chạy trong editor.
 
 ## Định dạng code
 
-- **Go:** `gofmt`. Trên Windows, `gofmt -l` báo giả toàn bộ cây vì CRLF
-  của working tree — kiểm tra thật phải chuẩn hoá line-ending trước
-  (đưa nội dung đã bỏ `\r` qua `gofmt -d` bằng stdin), hoặc chạy trong
-  môi trường LF. Tại thời điểm viết tài liệu này: 0 file lệch định dạng thật.
-- **Python:** `ruff format` (cấu hình ở `pyproject.toml`, bỏ qua `archive/`).
-  Chạy `ruff format scripts tools asar-loader asar-patches fake-compiler fixtures`
-  để áp dụng; cổng kiểm tra nằm trong `verify_all.py`.
-- **JS (loader):** không có prettier trong repo — giữ style 2-space hiện
-  có theo `.editorconfig`; module mới phải đọc được như code đã có, không
-  minify, mỗi file một trách nhiệm + header mô tả hợp đồng.
+- **Go:** `gofmt -w cmd internal` ở gốc repo (một module duy nhất). Cổng
+  `crafttool verify` có bước `gofmt -l cmd internal`: checkout tuân thủ
+  `.gitattributes` (`*.go text eol=lf`) nên danh sách rỗng là chuẩn; nếu
+  một file local bị CRLF hoá bởi editor ngoài, `gofmt -l` có thể báo giả —
+  chạy `gofmt -w` lại file đó thay vì tắt cổng.
+- **Python (chỉ còn `lab/`):** `ruff format` + `ruff check` (cấu hình ở
+  `pyproject.toml`, tập luật E/F/I) trên `lab/`; cổng nằm trong
+  `crafttool verify` (bỏ qua khi máy không cài ruff).
+- **JS/JSON:** `npx prettier --write` theo `.prettierrc.json` ở gốc
+  (snippet stock trong harness được giữ nguyên nội dung, chỉ format phần
+  logic tự viết); style 2-space theo `.editorconfig`, không minify, mỗi
+  file một trách nhiệm + header mô tả hợp đồng.
+- **Spec JSON** luôn phải qua `go run ./cmd/crafttool asar validate`
+  (kể cả `--specs-dir` cho specs/trials khi sửa nhóm trial).
 - **FC (`.fcg/.fcc` trong project host):** formatter thuộc fc-format
   (repo/project ngoài `craftland-patcher`); xem `docs/LINTING.md` ở đó
   và registry luật `registry/lint-rules.json` dùng chung với project-check.
-
-## Format & lint (2026-12-14)
-
-Chuẩn chung toàn repo (trừ archive/ đóng băng):
-
-- Go: gofmt -w wrapper fake-compiler (chạy trong từng thư mục module).
-- JS/JSON: npx prettier --write theo .prettierrc.json ở gốc (snippet stock trong harness được giữ nguyên nội dung, chỉ format phần logic tự viết).
-- Python: python -m ruff format <paths> và python -m ruff check <paths> với tập luật E/F/I trong pyproject.toml.
-- Spec JSON luôn phải qua: go run ./cmd/crafttool asar validate (kể cả --specs-dir cho specs/trials khi sửa nhóm trial).
-- Cổng tổng: go run ./cmd/crafttool verify (xem mục Build & kiểm chứng trong README gốc).
+- **Cổng tổng:** `go run ./cmd/crafttool verify` (xem mục Build & kiểm chứng trong README gốc).
