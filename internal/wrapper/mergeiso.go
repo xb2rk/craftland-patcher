@@ -65,69 +65,8 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		detail["contractReuse"] = true
 		return dir, out, stderr, verdictPass, detail
 	}
-	k := bucket(len(closure), len(added) > 0)
-	if os.Getenv("FCC_ADAPTIVE") != "0" && history(cacheRoot, cwd).avoid(k, time.Now().Unix()) {
-		detail["skipReason"] = "adaptive-" + k
-		return "", nil, nil, "fallback-adaptive", detail
-	}
-	detail["costBucket"] = k
-	if parallelIsoEnabled() {
-		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, detail); okP {
-			return mergedDirP, outP, errP, verdictP, detail
-		}
-		// detail["parallelIsoFallback"] records why; fall through to the
-		// sequential stub/full isolated compile below.
-	}
-	if stubServeEnabled() {
-		if mergedDirS, outS, errS, verdictS, okS := tryStubServeAttempt(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, closure, changedGIDSet, g2p, modified, changedGIDs, added, prevDir, prevManifest, detail); okS {
-			return mergedDirS, outS, errS, verdictS, detail
-		}
-		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
-			semantic := false
-			switch v {
-			case verdictFallbackCanonMismatch, verdictFallbackInterfaceChanged, verdictFallbackUnknownField, verdictFallbackConflicts, verdictFallbackPairUnstable, verdictFallbackPairNameMismatch, verdictFallbackEnumMissing, verdictFallbackEnumPairMismatch, verdictFallbackUnmapped, verdictFallbackAssemblyChanged:
-				semantic = true
-			}
-			if strings.HasPrefix(v, "fallback-manifest-") || strings.HasPrefix(v, "fallback-transform-") {
-				semantic = true
-			}
-			// Added-graph stub seeding gap: the stub generation
-			// allocates custom IDs for builtin return types that
-			// its sliced TypeMap cannot name, so added-graph
-			// seeding leaves them unmapped. That is a stub artifact,
-			// not a semantic change — retry via the full isolated
-			// compile below, whose generation resolves the names.
-			if v == verdictFallbackUnmapped {
-				if s, _ := detail["stubUnmappedSample"].(string); strings.HasPrefix(s, "rtype ") {
-					semantic = false
-					detail["stubRetryFullIsoForRtype"] = true
-				}
-			}
-			if semantic {
-				detail["stubSkipFullIso"] = true
-				return "", nil, nil, v, detail
-			}
-		}
-		if se, _ := detail["stubServeErr"].(string); se != "" {
-			if skipLargeRetry(len(closure), se) {
-				detail["stubSkipFullIso"] = true
-				detail["skipReason"] = "large-closure-stringcollection"
-				return "", nil, nil, verdictFallbackStringCollection, detail
-			}
-			skip := strings.Contains(se, "does not exist")
-			if !skip {
-				for _, rel := range append(append([]string{}, modified...), added...) {
-					if strings.Contains(se, rel) {
-						skip = true
-						break
-					}
-				}
-			}
-			if skip {
-				detail["stubSkipFullIso"] = true
-				return "", nil, nil, verdictFallbackIsolatedFailed, detail
-			}
-		}
+	if handled, dir, outB, errB, verdict := tryEarlyServeAttempts(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, prevDir, prevManifest, g2p, closure, changedGIDSet, modified, changedGIDs, added, detail); handled {
+		return dir, outB, errB, verdict, detail
 	}
 	ts := time.Now().UnixNano()
 	isoDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-iso-%d-%d", os.Getppid(), ts))
@@ -1412,4 +1351,76 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 		return preGateResult{verdict: verdictFallbackStringCollection}
 	}
 	return preGateResult{modified: modified, added: added, compileEgen: compileEgen, prevCompiled: prevCompiled, prevManifest: prevManifest, g2p: g2p, changedGIDs: changedGIDs, changedGIDSet: changedGIDSet, closure: closure, cacheRoot: cacheRoot}
+}
+
+// tryEarlyServeAttempts runs the adaptive skip check, then the
+// parallel-iso and stub-slice attempts. handled=true means the
+// caller must return (dir, out, isoErr, verdict) immediately;
+// handled=false falls through to the full isolated compile.
+func tryEarlyServeAttempts(cwd string, vals map[string]string, hasFlags map[string]bool, compileEgen, realExe, cacheRoot, prevDir string, prevManifest map[string]any, g2p map[string]string, closure, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (bool, string, []byte, []byte, string) {
+	k := bucket(len(closure), len(added) > 0)
+	if os.Getenv("FCC_ADAPTIVE") != "0" && history(cacheRoot, cwd).avoid(k, time.Now().Unix()) {
+		detail["skipReason"] = "adaptive-" + k
+		return true, "", nil, nil, "fallback-adaptive"
+	}
+	detail["costBucket"] = k
+	if parallelIsoEnabled() {
+		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, prevDir, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, detail); okP {
+			return true, mergedDirP, outP, errP, verdictP
+		}
+		// detail["parallelIsoFallback"] records why; fall through to the
+		// sequential stub/full isolated compile below.
+	}
+	if stubServeEnabled() {
+		if mergedDirS, outS, errS, verdictS, okS := tryStubServeAttempt(cwd, vals, hasFlags, compileEgen, realExe, cacheRoot, closure, changedGIDSet, g2p, modified, changedGIDs, added, prevDir, prevManifest, detail); okS {
+			return true, mergedDirS, outS, errS, verdictS
+		}
+		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
+			semantic := false
+			switch v {
+			case verdictFallbackCanonMismatch, verdictFallbackInterfaceChanged, verdictFallbackUnknownField, verdictFallbackConflicts, verdictFallbackPairUnstable, verdictFallbackPairNameMismatch, verdictFallbackEnumMissing, verdictFallbackEnumPairMismatch, verdictFallbackUnmapped, verdictFallbackAssemblyChanged:
+				semantic = true
+			}
+			if strings.HasPrefix(v, "fallback-manifest-") || strings.HasPrefix(v, "fallback-transform-") {
+				semantic = true
+			}
+			// Added-graph stub seeding gap: the stub generation
+			// allocates custom IDs for builtin return types that
+			// its sliced TypeMap cannot name, so added-graph
+			// seeding leaves them unmapped. That is a stub artifact,
+			// not a semantic change — retry via the full isolated
+			// compile below, whose generation resolves the names.
+			if v == verdictFallbackUnmapped {
+				if s, _ := detail["stubUnmappedSample"].(string); strings.HasPrefix(s, "rtype ") {
+					semantic = false
+					detail["stubRetryFullIsoForRtype"] = true
+				}
+			}
+			if semantic {
+				detail["stubSkipFullIso"] = true
+				return true, "", nil, nil, v
+			}
+		}
+		if se, _ := detail["stubServeErr"].(string); se != "" {
+			if skipLargeRetry(len(closure), se) {
+				detail["stubSkipFullIso"] = true
+				detail["skipReason"] = "large-closure-stringcollection"
+				return true, "", nil, nil, verdictFallbackStringCollection
+			}
+			skip := strings.Contains(se, "does not exist")
+			if !skip {
+				for _, rel := range append(append([]string{}, modified...), added...) {
+					if strings.Contains(se, rel) {
+						skip = true
+						break
+					}
+				}
+			}
+			if skip {
+				detail["stubSkipFullIso"] = true
+				return true, "", nil, nil, verdictFallbackIsolatedFailed
+			}
+		}
+	}
+	return false, "", nil, nil, ""
 }
