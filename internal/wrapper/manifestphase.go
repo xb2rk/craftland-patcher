@@ -125,33 +125,13 @@ type manifestPhaseCtx struct {
 // success or (verdict, nameMappedSoFar) on the first gate failure;
 // the caller maps a non-empty verdict through its fail closure.
 func (c *manifestPhaseCtx) run() (string, int) {
-	prevNameToID := map[string]uint64{}
-	prevNameAmbiguous := false
-	for pid, nm := range c.mapsP.TypeByID {
-		if existing, dup := prevNameToID[nm]; dup && existing != pid {
-			prevNameAmbiguous = true
-		}
-		prevNameToID[nm] = pid
-	}
+	idx := c.buildManifestIndexes()
+	prevNameToID, prevNameAmbiguous := idx.prevNameToID, idx.prevNameAmbiguous
+	prevEventNameToID, prevEventAmbiguous := idx.prevEventNameToID, idx.prevEventAmbiguous
+	isoPropByID, prevPropByID := idx.isoPropByID, idx.prevPropByID
+	prevPropNameToID, prevPropAmbiguous := idx.prevPropNameToID, idx.prevPropAmbiguous
+	_ = prevPropByID
 	nameMapped := 0
-	prevEventNameToID := map[string]uint64{}
-	prevEventAmbiguous := false
-	for pid, nm := range c.prevEventByID {
-		if existing, dup := prevEventNameToID[nm]; dup && existing != pid {
-			prevEventAmbiguous = true
-		}
-		prevEventNameToID[nm] = pid
-	}
-	isoPropByID := propIndexByID(c.isoCompiled)
-	prevPropByID := propIndexByID(c.prevCompiled)
-	prevPropNameToID := map[string]uint64{}
-	prevPropAmbiguous := false
-	for pid, nm := range prevPropByID {
-		if existing, dup := prevPropNameToID[nm]; dup && existing != pid {
-			prevPropAmbiguous = true
-		}
-		prevPropNameToID[nm] = pid
-	}
 	// Manifest: keep the snapshot's, except changed graphs' ScriptDepend
 	// entries. Every ID-bearing field of those entries must remap from the
 	// isolated generation into the snapshot generation and still describe
@@ -472,4 +452,46 @@ func (c *manifestPhaseCtx) run() (string, int) {
 		return verdictFallbackManifestWrite, nameMapped
 	}
 	return "", nameMapped
+}
+
+// manifestIndexes holds the name->ID indexes the manifest phase remaps by.
+type manifestIndexes struct {
+	prevNameToID       map[string]uint64
+	prevNameAmbiguous  bool
+	prevEventNameToID  map[string]uint64
+	prevEventAmbiguous bool
+	isoPropByID        map[uint64]string
+	prevPropByID       map[uint64]string
+	prevPropNameToID   map[string]uint64
+	prevPropAmbiguous  bool
+}
+
+// buildManifestIndexes builds the prev-space name indexes (type, event,
+// prop) and the iso/prev prop-by-ID maps the remapping closures use.
+func (c *manifestPhaseCtx) buildManifestIndexes() manifestIndexes {
+	var idx manifestIndexes
+	idx.prevNameToID = map[string]uint64{}
+	for pid, nm := range c.mapsP.TypeByID {
+		if existing, dup := idx.prevNameToID[nm]; dup && existing != pid {
+			idx.prevNameAmbiguous = true
+		}
+		idx.prevNameToID[nm] = pid
+	}
+	idx.prevEventNameToID = map[string]uint64{}
+	for pid, nm := range c.prevEventByID {
+		if existing, dup := idx.prevEventNameToID[nm]; dup && existing != pid {
+			idx.prevEventAmbiguous = true
+		}
+		idx.prevEventNameToID[nm] = pid
+	}
+	idx.isoPropByID = propIndexByID(c.isoCompiled)
+	idx.prevPropByID = propIndexByID(c.prevCompiled)
+	idx.prevPropNameToID = map[string]uint64{}
+	for pid, nm := range idx.prevPropByID {
+		if existing, dup := idx.prevPropNameToID[nm]; dup && existing != pid {
+			idx.prevPropAmbiguous = true
+		}
+		idx.prevPropNameToID[nm] = pid
+	}
+	return idx
 }
