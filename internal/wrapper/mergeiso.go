@@ -609,330 +609,22 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	if v := checkFullIncrementalRefGate(changed, prevCompiled, g2p, detail); v != "" {
 		return "", nil, nil, v, detail
 	}
-	// Per-space pair gates. The double-compile experiment proved the small
-	// registries (VarDef.TypeID, DefParam types, Func.Type, and the small
-	// ranges of ReturnType/EventType) are stable across generations, so a
-	// non-identity pair there means the declaration itself changed.
-	// Custom (>= 100000) type IDs drift per generation and must keep the
-	// same resolved name — that allowance historically covered only
-	// rtype/event, but unnamed logic types also appear as VarDef.TypeID
-	// (vartype), Func.Type (sigtype) and DefParam types (defparam) on
-	// real projects (parallel-iso A/B rejected 3/3 there). Apply the
-	// rtype rule to all type spaces: both sides >= 100000 with matching
-	// resolved names (or both unnamed, positional pairing as evidence)
-	// is accepted; a name asymmetry or a small-registry change is not.
-	// Retype pairs (vartype only): same member, type changed to a
-	// different NAMED type. Exempt from the stable-registry identity
-	// rule; flat seeding below remaps the iso type ID to the prev
-	// ID of the NEW type name instead of the positional prev ID.
-	retypePairs := map[string]bool{}
-	for _, ch := range changed {
-		for _, rt := range ch.delta.retypes {
-			retypePairs[rt.Kind+"/"+u64s(rt.IsoTypeID)+"/"+u64s(rt.PrevTypeID)] = true
-		}
-	}
-	for _, sp := range []string{"sigtype", "vartype", "defparam"} {
-		for iv, fvs := range globalPairs[sp] {
-			for fv := range fvs {
-				ni, okI := mapsI.TypeByID[iv]
-				np, okP := mapsP.TypeByID[fv]
-				if retypePairs[sp+"/"+u64s(iv)+"/"+u64s(fv)] {
-					_, namedI := typeNameOf(mapsI, iv)
-					_, namedP := typeNameOf(mapsP, fv)
-					if !(namedI && namedP) {
-						detail["pairMismatch"] = fmt.Sprintf("%s retype iso %d -> prev %d (unnamed side)", sp, iv, fv)
-						return "", nil, nil, verdictFallbackPairNameMismatch, detail
-					}
-					continue
-				}
-				// Sigtype IDs live in their own generation-allocated
-				// numbering (measured: same signature shape is 95 in
-				// one generation, 1011/1069 in another; never in
-				// TypeByID). Identity is therefore the wrong test:
-				// both-sides-unnamed pairs pass on positional pairing
-				// evidence, mirroring the rtype unnamed allowance —
-				// shape changes are still caught by the defparam and
-				// rtype gates plus classified retypes above.
-				if sp == "sigtype" {
-					_, okI := mapsI.TypeByID[iv]
-					_, okP := mapsP.TypeByID[fv]
-					if !okI && !okP {
-						continue
-					}
-				}
-				switch {
-				case iv < 100000 || fv < 100000:
-					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> prev %d (stable registry)", sp, iv, fv)
-					return "", nil, nil, verdictFallbackPairUnstable, detail
-				case okI && okP && ni != np:
-					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
-					return "", nil, nil, verdictFallbackPairNameMismatch, detail
-				case okI != okP:
-					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
-					return "", nil, nil, verdictFallbackPairNameMismatch, detail
-				}
-				// Both unnamed (>= 100000, no TypeMap entry on either
-				// side): positional pairing is the only evidence,
-				// mirroring the rtype handling below.
-			}
-		}
-	}
-	for iv, fvs := range globalPairs["rtype"] {
-		for fv := range fvs {
-			if retypePairs["rtype/"+u64s(iv)+"/"+u64s(fv)] {
-				if _, namedI := typeNameOf(mapsI, iv); namedI {
-					if _, namedP := typeNameOf(mapsP, fv); namedP {
-						continue
-					}
-				}
-			}
-			ni, okI := mapsI.TypeByID[iv]
-			np, okP := mapsP.TypeByID[fv]
-			if iv < 100000 || fv < 100000 {
-				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d -> prev %d (stable registry)", iv, fv)
-				return "", nil, nil, verdictFallbackPairUnstable, detail
-			}
-			if okI && okP && ni != np {
-				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
-				return "", nil, nil, verdictFallbackPairNameMismatch, detail
-			}
-			if okI != okP {
-				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
-				return "", nil, nil, verdictFallbackPairNameMismatch, detail
-			}
-			// Both names unknown: compiler/library-generated type IDs have no
-			// assembly definition; positional pairing is the only evidence.
-		}
-	}
-	for iv, fvs := range globalPairs["event"] {
-		for fv := range fvs {
-			ni, okI := isoEventByID[iv]
-			np, okP := prevEventByID[fv]
-			if iv < 100000 || fv < 100000 {
-				detail["pairMismatch"] = fmt.Sprintf("event iso %d -> prev %d (stable registry)", iv, fv)
-				return "", nil, nil, verdictFallbackPairUnstable, detail
-			}
-			if okI && okP && ni != np {
-				detail["pairMismatch"] = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
-				return "", nil, nil, verdictFallbackPairNameMismatch, detail
-			}
-			if okI != okP {
-				detail["pairMismatch"] = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
-				return "", nil, nil, verdictFallbackPairNameMismatch, detail
-			}
-		}
-	}
-	for sp, m := range globalPairs {
-		if !strings.HasPrefix(sp, "enum:") {
-			continue
-		}
-		ename := strings.TrimPrefix(sp, "enum:")
-		ei, okI := enumsI[ename]
-		ep, okP := enumsP[ename]
-		if !okI || !okP {
-			return "", nil, nil, verdictFallbackEnumMissing, detail
-		}
-		for iv, fvs := range m {
-			itemI, iok := ei.Rev[iv]
-			for fv := range fvs {
-				itemP, pok := ep.Rev[fv]
-				if !iok || !pok || itemI != itemP {
-					detail["pairMismatch"] = fmt.Sprintf("enum %s iso %d (%s) -> prev %d (%s)", ename, iv, itemI, fv, itemP)
-					return "", nil, nil, verdictFallbackEnumPairMismatch, detail
-				}
-			}
-		}
-	}
-	for iv, fvs := range globalPairs["prop"] {
-		for fv := range fvs {
-			ni, okI := isoPropNames[iv]
-			np, okP := prevPropNames[fv]
-			if okI && okP && ni != np {
-				detail["pairMismatch"] = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
-				return "", nil, nil, verdictFallbackPairNameMismatch, detail
-			}
-			if okI != okP {
-				detail["pairMismatch"] = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
-				return "", nil, nil, verdictFallbackPairNameMismatch, detail
-			}
-		}
+	if v := validatePairSpaces(changed, globalPairs, mapsI, mapsP, isoEventByID, prevEventByID, isoPropNames, prevPropNames, enumsI, enumsP, detail); v != "" {
+		return "", nil, nil, v, detail
 	}
 	// Per-space iso->prev maps for graph transforms. Spaces were validated
 	// above (stable registries: identity only; custom return/event IDs:
 	// same-name pairs). The same numeric ID in different spaces is fine
 	// because transformGraph applies the map of the position's space.
-	flat := flatMaps{}
-	for _, sp := range []string{"sigtype", "vartype", "defparam", "rtype", "event", "prop"} {
-		m := map[uint64]uint64{}
-		for v := range globalPrevVals[sp] {
-			m[v] = v
-		}
-		for iv, fvs := range globalPairs[sp] {
-			for fv := range fvs {
-				m[iv] = fv
-			}
-		}
-		flat[sp] = m
-	}
-	for sp, set := range globalPrevVals {
-		if !strings.HasPrefix(sp, "enum:") {
-			continue
-		}
-		if flat[sp] == nil {
-			flat[sp] = map[uint64]uint64{}
-		}
-		for v := range set {
-			flat[sp][v] = v
-		}
-	}
-	for sp, m := range globalPairs {
-		if !strings.HasPrefix(sp, "enum:") {
-			continue
-		}
-		if flat[sp] == nil {
-			flat[sp] = map[uint64]uint64{}
-		}
-		for iv, fvs := range m {
-			for fv := range fvs {
-				flat[sp][iv] = fv
-			}
-		}
-	}
-	// Retype flat override: positional pairing recorded
-	// isoNewType -> prevOldType for retyped members; serving must
-	// instead map the iso type ID to the PREV-space ID of the new
-	// type name. Absent name in prev space -> fallback.
-	if len(retypePairs) > 0 {
-		for _, ch := range changed {
-			for _, rt := range ch.delta.retypes {
-				m := flat[rt.Kind]
-				if m == nil {
-					m = map[uint64]uint64{}
-					flat[rt.Kind] = m
-				}
-				m[rt.IsoTypeID] = rt.NewTypePrevID
-			}
-		}
-	}
+	flat := buildFlatMaps(globalPairs, globalPrevVals, changed)
 	// M2 append serving: seed IDs used only by appended members.
 	// Pre-existing members are covered by the pair-derived flat maps
 	// above; appended members have no prev counterpart, so their
 	// type/prop/event IDs seed by resolved name (stable small IDs
 	// identity). Anything left unseeded surfaces as unmapped in
 	// transformGraph and falls back fail-closed.
-	appendGraphs := 0
-	{
-		var prevTypeByName, prevEventByName, prevPropByName map[string]uint64
-		var prevTypeAmbiguous, prevEventAmbiguous, prevPropAmbiguous bool
-		buildByName := func() {
-			prevTypeByName = map[string]uint64{}
-			for pid, nm := range mapsP.TypeByID {
-				if existing, dup := prevTypeByName[nm]; dup && existing != pid {
-					prevTypeAmbiguous = true
-				}
-				prevTypeByName[nm] = pid
-			}
-			prevEventByName = map[string]uint64{}
-			for pid, nm := range prevEventByID {
-				if existing, dup := prevEventByName[nm]; dup && existing != pid {
-					prevEventAmbiguous = true
-				}
-				prevEventByName[nm] = pid
-			}
-			prevPropByName = map[string]uint64{}
-			for pid, nm := range prevPropNames {
-				if existing, dup := prevPropByName[nm]; dup && existing != pid {
-					prevPropAmbiguous = true
-				}
-				prevPropByName[nm] = pid
-			}
-		}
-		seedNamed := func(sp string, diff map[uint64]bool, isoByID map[uint64]string, prevByName map[string]uint64, ambiguous bool) bool {
-			m := flat[sp]
-			if m == nil {
-				m = map[uint64]uint64{}
-				flat[sp] = m
-			}
-			for id := range diff {
-				var fv uint64
-				var seeded bool
-				switch {
-				case id < 100000 || int64(id) < 0:
-					fv, seeded = id, true
-				default:
-					nm, ok := isoByID[id]
-					if !ok {
-						if globalPrevVals[sp][id] {
-							return true
-						}
-						continue
-					}
-					if ambiguous {
-						return true
-					}
-					if pid, ok2 := prevByName[nm]; ok2 {
-						fv, seeded = pid, true
-					}
-				}
-				if seeded {
-					if existing, exists := m[id]; exists && existing != fv {
-						return true
-					}
-					m[id] = fv
-				}
-			}
-			return false
-		}
-		for _, ch := range changed {
-			if !ch.appendOnly && len(ch.delta.appendedKeys) == 0 {
-				continue
-			}
-			appendGraphs++
-			if prevTypeByName == nil {
-				buildByName()
-			}
-			setsI := map[string]map[uint64]bool{}
-			collectGraphSpaceIDs(ch.isoG, setsI, isoPropNames, isoEventByID)
-			setsP := map[string]map[uint64]bool{}
-			collectGraphSpaceIDs(ch.prevG, setsP, prevPropNames, prevEventByID)
-			diffOf := func(sp string) map[uint64]bool {
-				out := map[uint64]bool{}
-				for id := range setsI[sp] {
-					if !setsP[sp][id] {
-						out[id] = true
-					}
-				}
-				return out
-			}
-			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
-				seeds, bad := addedTypeSeeds(diffOf(sp), mapsI.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
-				if bad {
-					detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
-					return "", nil, nil, verdictFallbackConflicts, detail
-				}
-				m := flat[sp]
-				if m == nil {
-					m = map[uint64]uint64{}
-					flat[sp] = m
-				}
-				for iv, fv := range seeds {
-					if existing, exists := m[iv]; exists && existing != fv {
-						detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
-						return "", nil, nil, verdictFallbackConflicts, detail
-					}
-					m[iv] = fv
-				}
-			}
-			if seedNamed("rtype", diffOf("rtype"), mapsI.TypeByID, prevTypeByName, prevTypeAmbiguous) ||
-				seedNamed("event", diffOf("event"), isoEventByID, prevEventByName, prevEventAmbiguous) ||
-				seedNamed("prop", diffOf("prop"), isoPropNames, prevPropByName, prevPropAmbiguous) {
-				detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict (%s)", ch.rel)
-				return "", nil, nil, verdictFallbackConflicts, detail
-			}
-		}
-		if appendGraphs > 0 {
-			detail["m2AppendGraphs"] = appendGraphs
-		}
+	if v := seedAppendSpaces(changed, flat, mapsI, mapsP, isoPropNames, prevPropNames, isoEventByID, prevEventByID, globalPrevVals, detail); v != "" {
+		return "", nil, nil, v, detail
 	}
 	// Merged output starts from the previous snapshot byte-identical.
 	if err := copyTreeDir(prevCompiled, mergedDir); err != nil {
@@ -1324,6 +1016,350 @@ func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p
 			if externalRenames > 0 {
 				detail["renameExternalRefs"] = externalRenames
 			}
+		}
+	}
+	return ""
+}
+
+// validatePairSpaces applies the per-space pair gates over the
+// accumulated global pairs (stable registries identity-only, custom
+// IDs same-name, sigtype positional allowance, retype exemption). A
+// non-empty return is a terminal verdict; detail is populated as before.
+func validatePairSpaces(changed []changedInfo, globalPairs map[string]map[uint64]map[uint64]bool, mapsI, mapsP GenMaps, isoEventByID, prevEventByID, isoPropNames, prevPropNames map[uint64]string, enumsI, enumsP map[string]EnumInfo, detail map[string]any) string {
+	// Per-space pair gates. The double-compile experiment proved the small
+	// registries (VarDef.TypeID, DefParam types, Func.Type, and the small
+	// ranges of ReturnType/EventType) are stable across generations, so a
+	// non-identity pair there means the declaration itself changed.
+	// Custom (>= 100000) type IDs drift per generation and must keep the
+	// same resolved name — that allowance historically covered only
+	// rtype/event, but unnamed logic types also appear as VarDef.TypeID
+	// (vartype), Func.Type (sigtype) and DefParam types (defparam) on
+	// real projects (parallel-iso A/B rejected 3/3 there). Apply the
+	// rtype rule to all type spaces: both sides >= 100000 with matching
+	// resolved names (or both unnamed, positional pairing as evidence)
+	// is accepted; a name asymmetry or a small-registry change is not.
+	// Retype pairs (vartype only): same member, type changed to a
+	// different NAMED type. Exempt from the stable-registry identity
+	// rule; flat seeding below remaps the iso type ID to the prev
+	// ID of the NEW type name instead of the positional prev ID.
+	retypePairs := map[string]bool{}
+	for _, ch := range changed {
+		for _, rt := range ch.delta.retypes {
+			retypePairs[rt.Kind+"/"+u64s(rt.IsoTypeID)+"/"+u64s(rt.PrevTypeID)] = true
+		}
+	}
+	for _, sp := range []string{"sigtype", "vartype", "defparam"} {
+		for iv, fvs := range globalPairs[sp] {
+			for fv := range fvs {
+				ni, okI := mapsI.TypeByID[iv]
+				np, okP := mapsP.TypeByID[fv]
+				if retypePairs[sp+"/"+u64s(iv)+"/"+u64s(fv)] {
+					_, namedI := typeNameOf(mapsI, iv)
+					_, namedP := typeNameOf(mapsP, fv)
+					if !(namedI && namedP) {
+						detail["pairMismatch"] = fmt.Sprintf("%s retype iso %d -> prev %d (unnamed side)", sp, iv, fv)
+						return verdictFallbackPairNameMismatch
+					}
+					continue
+				}
+				// Sigtype IDs live in their own generation-allocated
+				// numbering (measured: same signature shape is 95 in
+				// one generation, 1011/1069 in another; never in
+				// TypeByID). Identity is therefore the wrong test:
+				// both-sides-unnamed pairs pass on positional pairing
+				// evidence, mirroring the rtype unnamed allowance —
+				// shape changes are still caught by the defparam and
+				// rtype gates plus classified retypes above.
+				if sp == "sigtype" {
+					_, okI := mapsI.TypeByID[iv]
+					_, okP := mapsP.TypeByID[fv]
+					if !okI && !okP {
+						continue
+					}
+				}
+				switch {
+				case iv < 100000 || fv < 100000:
+					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> prev %d (stable registry)", sp, iv, fv)
+					return verdictFallbackPairUnstable
+				case okI && okP && ni != np:
+					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
+					return verdictFallbackPairNameMismatch
+				case okI != okP:
+					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
+					return verdictFallbackPairNameMismatch
+				}
+				// Both unnamed (>= 100000, no TypeMap entry on either
+				// side): positional pairing is the only evidence,
+				// mirroring the rtype handling below.
+			}
+		}
+	}
+	for iv, fvs := range globalPairs["rtype"] {
+		for fv := range fvs {
+			if retypePairs["rtype/"+u64s(iv)+"/"+u64s(fv)] {
+				if _, namedI := typeNameOf(mapsI, iv); namedI {
+					if _, namedP := typeNameOf(mapsP, fv); namedP {
+						continue
+					}
+				}
+			}
+			ni, okI := mapsI.TypeByID[iv]
+			np, okP := mapsP.TypeByID[fv]
+			if iv < 100000 || fv < 100000 {
+				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d -> prev %d (stable registry)", iv, fv)
+				return verdictFallbackPairUnstable
+			}
+			if okI && okP && ni != np {
+				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				return verdictFallbackPairNameMismatch
+			}
+			if okI != okP {
+				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				return verdictFallbackPairNameMismatch
+			}
+			// Both names unknown: compiler/library-generated type IDs have no
+			// assembly definition; positional pairing is the only evidence.
+		}
+	}
+	for iv, fvs := range globalPairs["event"] {
+		for fv := range fvs {
+			ni, okI := isoEventByID[iv]
+			np, okP := prevEventByID[fv]
+			if iv < 100000 || fv < 100000 {
+				detail["pairMismatch"] = fmt.Sprintf("event iso %d -> prev %d (stable registry)", iv, fv)
+				return verdictFallbackPairUnstable
+			}
+			if okI && okP && ni != np {
+				detail["pairMismatch"] = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				return verdictFallbackPairNameMismatch
+			}
+			if okI != okP {
+				detail["pairMismatch"] = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				return verdictFallbackPairNameMismatch
+			}
+		}
+	}
+	for sp, m := range globalPairs {
+		if !strings.HasPrefix(sp, "enum:") {
+			continue
+		}
+		ename := strings.TrimPrefix(sp, "enum:")
+		ei, okI := enumsI[ename]
+		ep, okP := enumsP[ename]
+		if !okI || !okP {
+			return verdictFallbackEnumMissing
+		}
+		for iv, fvs := range m {
+			itemI, iok := ei.Rev[iv]
+			for fv := range fvs {
+				itemP, pok := ep.Rev[fv]
+				if !iok || !pok || itemI != itemP {
+					detail["pairMismatch"] = fmt.Sprintf("enum %s iso %d (%s) -> prev %d (%s)", ename, iv, itemI, fv, itemP)
+					return verdictFallbackEnumPairMismatch
+				}
+			}
+		}
+	}
+	for iv, fvs := range globalPairs["prop"] {
+		for fv := range fvs {
+			ni, okI := isoPropNames[iv]
+			np, okP := prevPropNames[fv]
+			if okI && okP && ni != np {
+				detail["pairMismatch"] = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				return verdictFallbackPairNameMismatch
+			}
+			if okI != okP {
+				detail["pairMismatch"] = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				return verdictFallbackPairNameMismatch
+			}
+		}
+	}
+	return ""
+}
+
+// buildFlatMaps derives the per-space iso->prev maps for graph
+// transforms from the validated global pairs, then applies the
+// retype flat override (iso new-type ID maps to the prev-space ID of
+// the new type name instead of the positional prev ID).
+func buildFlatMaps(globalPairs map[string]map[uint64]map[uint64]bool, globalPrevVals map[string]map[uint64]bool, changed []changedInfo) flatMaps {
+	retypePairs := map[string]bool{}
+	for _, ch := range changed {
+		for _, rt := range ch.delta.retypes {
+			retypePairs[rt.Kind+"/"+u64s(rt.IsoTypeID)+"/"+u64s(rt.PrevTypeID)] = true
+		}
+	}
+	flat := flatMaps{}
+	for _, sp := range []string{"sigtype", "vartype", "defparam", "rtype", "event", "prop"} {
+		m := map[uint64]uint64{}
+		for v := range globalPrevVals[sp] {
+			m[v] = v
+		}
+		for iv, fvs := range globalPairs[sp] {
+			for fv := range fvs {
+				m[iv] = fv
+			}
+		}
+		flat[sp] = m
+	}
+	for sp, set := range globalPrevVals {
+		if !strings.HasPrefix(sp, "enum:") {
+			continue
+		}
+		if flat[sp] == nil {
+			flat[sp] = map[uint64]uint64{}
+		}
+		for v := range set {
+			flat[sp][v] = v
+		}
+	}
+	for sp, m := range globalPairs {
+		if !strings.HasPrefix(sp, "enum:") {
+			continue
+		}
+		if flat[sp] == nil {
+			flat[sp] = map[uint64]uint64{}
+		}
+		for iv, fvs := range m {
+			for fv := range fvs {
+				flat[sp][iv] = fv
+			}
+		}
+	}
+	// Retype flat override: positional pairing recorded
+	// isoNewType -> prevOldType for retyped members; serving must
+	// instead map the iso type ID to the PREV-space ID of the new
+	// type name. Absent name in prev space -> fallback.
+	if len(retypePairs) > 0 {
+		for _, ch := range changed {
+			for _, rt := range ch.delta.retypes {
+				m := flat[rt.Kind]
+				if m == nil {
+					m = map[uint64]uint64{}
+					flat[rt.Kind] = m
+				}
+				m[rt.IsoTypeID] = rt.NewTypePrevID
+			}
+		}
+	}
+	return flat
+}
+
+// seedAppendSpaces seeds flat-map entries for IDs used only by
+// appended members (M2 append serving), by resolved name. Returns a
+// terminal verdict or "".
+func seedAppendSpaces(changed []changedInfo, flat flatMaps, mapsI, mapsP GenMaps, isoPropNames, prevPropNames, isoEventByID, prevEventByID map[uint64]string, globalPrevVals map[string]map[uint64]bool, detail map[string]any) string {
+	appendGraphs := 0
+	{
+		var prevTypeByName, prevEventByName, prevPropByName map[string]uint64
+		var prevTypeAmbiguous, prevEventAmbiguous, prevPropAmbiguous bool
+		buildByName := func() {
+			prevTypeByName = map[string]uint64{}
+			for pid, nm := range mapsP.TypeByID {
+				if existing, dup := prevTypeByName[nm]; dup && existing != pid {
+					prevTypeAmbiguous = true
+				}
+				prevTypeByName[nm] = pid
+			}
+			prevEventByName = map[string]uint64{}
+			for pid, nm := range prevEventByID {
+				if existing, dup := prevEventByName[nm]; dup && existing != pid {
+					prevEventAmbiguous = true
+				}
+				prevEventByName[nm] = pid
+			}
+			prevPropByName = map[string]uint64{}
+			for pid, nm := range prevPropNames {
+				if existing, dup := prevPropByName[nm]; dup && existing != pid {
+					prevPropAmbiguous = true
+				}
+				prevPropByName[nm] = pid
+			}
+		}
+		seedNamed := func(sp string, diff map[uint64]bool, isoByID map[uint64]string, prevByName map[string]uint64, ambiguous bool) bool {
+			m := flat[sp]
+			if m == nil {
+				m = map[uint64]uint64{}
+				flat[sp] = m
+			}
+			for id := range diff {
+				var fv uint64
+				var seeded bool
+				switch {
+				case id < 100000 || int64(id) < 0:
+					fv, seeded = id, true
+				default:
+					nm, ok := isoByID[id]
+					if !ok {
+						if globalPrevVals[sp][id] {
+							return true
+						}
+						continue
+					}
+					if ambiguous {
+						return true
+					}
+					if pid, ok2 := prevByName[nm]; ok2 {
+						fv, seeded = pid, true
+					}
+				}
+				if seeded {
+					if existing, exists := m[id]; exists && existing != fv {
+						return true
+					}
+					m[id] = fv
+				}
+			}
+			return false
+		}
+		for _, ch := range changed {
+			if !ch.appendOnly && len(ch.delta.appendedKeys) == 0 {
+				continue
+			}
+			appendGraphs++
+			if prevTypeByName == nil {
+				buildByName()
+			}
+			setsI := map[string]map[uint64]bool{}
+			collectGraphSpaceIDs(ch.isoG, setsI, isoPropNames, isoEventByID)
+			setsP := map[string]map[uint64]bool{}
+			collectGraphSpaceIDs(ch.prevG, setsP, prevPropNames, prevEventByID)
+			diffOf := func(sp string) map[uint64]bool {
+				out := map[uint64]bool{}
+				for id := range setsI[sp] {
+					if !setsP[sp][id] {
+						out[id] = true
+					}
+				}
+				return out
+			}
+			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
+				seeds, bad := addedTypeSeeds(diffOf(sp), mapsI.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
+				if bad {
+					detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
+					return verdictFallbackConflicts
+				}
+				m := flat[sp]
+				if m == nil {
+					m = map[uint64]uint64{}
+					flat[sp] = m
+				}
+				for iv, fv := range seeds {
+					if existing, exists := m[iv]; exists && existing != fv {
+						detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
+						return verdictFallbackConflicts
+					}
+					m[iv] = fv
+				}
+			}
+			if seedNamed("rtype", diffOf("rtype"), mapsI.TypeByID, prevTypeByName, prevTypeAmbiguous) ||
+				seedNamed("event", diffOf("event"), isoEventByID, prevEventByName, prevEventAmbiguous) ||
+				seedNamed("prop", diffOf("prop"), isoPropNames, prevPropByName, prevPropAmbiguous) {
+				detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict (%s)", ch.rel)
+				return verdictFallbackConflicts
+			}
+		}
+		if appendGraphs > 0 {
+			detail["m2AppendGraphs"] = appendGraphs
 		}
 	}
 	return ""
