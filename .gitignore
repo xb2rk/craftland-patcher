@@ -20,3 +20,5 @@ asar-patches/v2/
 
 # graphify knowledge graph (regenerate with /graphify)
 graphify-out/
+
+asar-patches/tier3/
