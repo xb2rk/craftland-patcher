@@ -96,9 +96,22 @@ func logShadow(cacheRoot string, rec map[string]any) {
 	observer{CacheRoot: cacheRoot}.Emit(verdict, rec)
 }
 
+// shadowLogMaxBytes bounds each shadow log file. At the cap the file
+// is rotated to "<path>.1" (previous backup replaced) before the next
+// append. It is a var so tests can shrink it.
+var shadowLogMaxBytes int64 = 4 << 20
+
 func appendJSONLine(path string, rec any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
+	}
+	if info, err := os.Stat(path); err == nil && info.Size() >= shadowLogMaxBytes {
+		// Best-effort rotation: concurrent spawns are serialized by
+		// the editor's spawn rhythm and (for canonical spawns) the
+		// cache lock; a lost race here at worst drops the rename and
+		// appends to the oversized file, never blocks the compile.
+		_ = os.Remove(path + ".1")
+		_ = os.Rename(path, path+".1")
 	}
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {

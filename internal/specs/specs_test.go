@@ -148,6 +148,31 @@ func TestApplyReplaceFilePin(t *testing.T) {
 	}
 }
 
+func TestSpecFormatVersioning(t *testing.T) {
+	// Absent format and format 1 are accepted; future formats refuse.
+	for name, body := range map[string]string{
+		"absent":  validSpec,
+		"format1": strings.Replace(validSpec, `"id":`, `"format":1,"id":`, 1),
+	} {
+		dir := t.TempDir()
+		writeSpec(t, dir, "x.spec.json", body)
+		if errs := ValidateDir(dir); len(errs) != 0 {
+			t.Fatalf("%s must validate: %v", name, errs)
+		}
+		if _, err := LoadSpecs(dir); err != nil {
+			t.Fatalf("%s must load: %v", name, err)
+		}
+	}
+	dir := t.TempDir()
+	writeSpec(t, dir, "x.spec.json", strings.Replace(validSpec, `"id":`, `"format":2,"id":`, 1))
+	if errs := ValidateDir(dir); len(errs) == 0 {
+		t.Fatal("format 2 must fail validation")
+	}
+	if _, err := LoadSpecs(dir); err == nil {
+		t.Fatal("format 2 must fail load")
+	}
+}
+
 func TestSpecJSONRoundTripShape(t *testing.T) {
 	// Guards the wire shape the builder consumes (replacement count is
 	// a pointer so absence stays distinguishable from 0).

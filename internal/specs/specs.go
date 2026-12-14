@@ -64,8 +64,13 @@ type FileEntry struct {
 	ReplaceFile  *ReplaceFile  `json:"replace_file"`
 }
 
+// MaxFormat is the highest spec format version this builder
+// understands. Absent "format" means 0 (the original shape).
+const MaxFormat = 1
+
 // Spec is one patch-spec JSON document.
 type Spec struct {
+	Format int         `json:"format"`
 	ID     string      `json:"id"`
 	Title  string      `json:"title"`
 	Risk   string      `json:"risk"`
@@ -113,6 +118,9 @@ func ValidateDir(dir string) []string {
 		if err := json.Unmarshal(data, &spec); err != nil {
 			errors = append(errors, fmt.Sprintf("%s: invalid JSON: %v", path, err))
 			continue
+		}
+		if spec.Format < 0 || spec.Format > MaxFormat {
+			errors = append(errors, fmt.Sprintf("%s: unsupported spec format %d (max %d)", path, spec.Format, MaxFormat))
 		}
 		sid := spec.ID
 		if !nonEmptyStr(sid) {
@@ -219,6 +227,9 @@ func LoadSpecs(dir string) ([]*Spec, error) {
 		var spec Spec
 		if err := json.Unmarshal(data, &spec); err != nil {
 			return nil, fmt.Errorf("%s: invalid JSON: %v", path, err)
+		}
+		if spec.Format < 0 || spec.Format > MaxFormat {
+			return nil, fmt.Errorf("%s: unsupported spec format %d (max %d)", path, spec.Format, MaxFormat)
 		}
 		if spec.ID == "" {
 			return nil, fmt.Errorf("%s: missing 'id'", path)
