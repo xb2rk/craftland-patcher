@@ -2,7 +2,7 @@
 // compiler wire-protocol definition (Schemas/Msg codec). Body below is
 // byte-identical to v1; change it only together with v1.
 
-package main
+package wrapper
 
 import (
 	"bytes"

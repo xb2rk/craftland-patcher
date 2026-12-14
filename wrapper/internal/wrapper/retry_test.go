@@ -1,7 +1,8 @@
-package main
+package wrapper
 
 import (
 	"encoding/json"
+	"fcwrap2/internal/scunion"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,7 +35,7 @@ func TestPreflightCollection(t *testing.T) {
 	p := filepath.Join(d, rel)
 	src := "const message = \"welcome\"\n"
 	writeTestFile(t, p, src)
-	entries := extractSourceSCEntries([]byte(src), rel)
+	entries := scunion.ExtractSource([]byte(src), rel)
 	if len(entries) != 1 {
 		t.Fatal(entries)
 	}

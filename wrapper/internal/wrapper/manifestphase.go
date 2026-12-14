@@ -1,7 +1,7 @@
 // manifestphase: ScriptDepend manifest-rewrite phase of mergeFromIso,
 // including resource-key enums emitted only in EditorGenSymbol.json.
 
-package main
+package wrapper
 
 import (
 	"encoding/json"

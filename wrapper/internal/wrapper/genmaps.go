@@ -1,6 +1,6 @@
 // genmaps: per-generation type/enum identity maps split from graphpair.go (mechanical move; bodies v1-verbatim).
 
-package main
+package wrapper
 
 import (
 	"os"

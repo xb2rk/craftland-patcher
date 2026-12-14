@@ -1,4 +1,4 @@
-package main
+package wrapper
 
 import (
 	"encoding/json"
@@ -70,7 +70,7 @@ func (o observer) Emit(verdict string, fields map[string]any) {
 	}
 	rec["verdict"] = verdict
 	if _, ok := rec["wrapper"]; !ok {
-		rec["wrapper"] = wrapperVersion
+		rec["wrapper"] = WrapperVersion
 	}
 	rec["ts"] = time.Now().Format("15:04:05")
 	if !o.Start.IsZero() {
@@ -155,10 +155,10 @@ func appendShadowV2(cacheRoot string, rec ShadowV2Record) error {
 		rec.TS = time.Now().Format(time.RFC3339)
 	}
 	if rec.Wrapper == "" {
-		rec.Wrapper = wrapperVersion
+		rec.Wrapper = WrapperVersion
 	}
 	if rec.WrapperV2 == "" {
-		rec.WrapperV2 = wrapperVersion
+		rec.WrapperV2 = WrapperVersion
 	}
 	if rec.Key12 == "" {
 		rec.Key12 = key12(rec.Key)

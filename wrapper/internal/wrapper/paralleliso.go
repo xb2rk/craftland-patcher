@@ -1,8 +1,9 @@
-package main
+package wrapper
 
 import (
 	"bytes"
 	"encoding/json"
+	"fcwrap2/internal/scunion"
 	"fmt"
 	"os"
 	"os/exec"
@@ -281,10 +282,10 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		return fail("sc-prev-read")
 	}
 	hasPrevSC := scErr == nil
-	var prevSCEntries []scEntry
+	var prevSCEntries []scunion.Entry
 	prevSCFake := false
 	if hasPrevSC {
-		entries, fake, errP := parseStringCollection(prevStringCollection)
+		entries, fake, errP := scunion.Parse(prevStringCollection)
 		if errP != nil {
 			return fail("sc-union-mismatch")
 		}
@@ -297,7 +298,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	// The union oracle then enforces the sequential SC contract at
 	// set level before any shard is merged.
 	shardManifests := make([]map[string]any, len(plans))
-	var shardSCs [][]scEntry
+	var shardSCs [][]scunion.Entry
 	var scMissing []bool
 	var stagedFiles []map[string]bool
 	for i, plan := range plans {
@@ -311,7 +312,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 			continue
 		}
 		ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, stringCollectionName))
-		var entries []scEntry
+		var entries []scunion.Entry
 		scMiss := false
 		switch {
 		case err4 != nil && os.IsNotExist(err4):
@@ -325,7 +326,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 			// Empty SC file: the empty set, same as a missing one.
 			scMiss = true
 		default:
-			parsed, fake, err5 := parseStringCollection(ib)
+			parsed, fake, err5 := scunion.Parse(ib)
 			if err5 != nil || fake != prevSCFake {
 				detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
 				return fail(fmt.Sprintf("shard-%d-stringcollection", i))
@@ -336,7 +337,7 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		scMissing = append(scMissing, scMiss)
 		staged := map[string]bool{}
 		for gid := range plan.Closure {
-			if rel := normalizeSCFile(g2p[gid]); rel != "" {
+			if rel := scunion.NormalizeFile(g2p[gid]); rel != "" {
 				staged[rel] = true
 			}
 		}
@@ -347,21 +348,21 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 			if i >= len(scMissing) || !scMissing[i] {
 				continue
 			}
-			var ex []scEntry
+			var ex []scunion.Entry
 			for gid := range plan.Closure {
 				rel := g2p[gid]
 				if rel == "" {
 					continue
 				}
-				data, errR := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(normalizeSCFile(rel))))
+				data, errR := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(scunion.NormalizeFile(rel))))
 				if errR != nil {
 					continue
 				}
-				ex = append(ex, extractSourceSCEntries(data, rel)...)
+				ex = append(ex, scunion.ExtractSource(data, rel)...)
 			}
 			shardSCs[i] = ex
 		}
-		badShard, scReason, scSample := scUnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
+		badShard, scReason, scSample := scunion.UnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
 		if scSample != "" {
 			detail["parallelIsoScBad"] = truncateStr(scSample, 300)
 		}

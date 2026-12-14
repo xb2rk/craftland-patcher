@@ -1,4 +1,4 @@
-package main
+package scunion
 
 import (
 	"encoding/json"
@@ -15,28 +15,28 @@ import (
 // and never index into SC, so no blob remap is involved: the final
 // output serves the prev SC bytes when this oracle passes.
 //
-// Normalization rule (documented choice): scKey is
+// Normalization rule (documented choice): Key is
 // Input + "\x00" + normalized Position, where the Position file part
 // (split off a trailing ":line:col" when both suffix parts are
-// numeric) is normalized via normalizeSCFile (slash form, leading
+// numeric) is normalized via NormalizeFile (slash form, leading
 // "./" stripped) and the ":line:col" suffix is reattached verbatim.
 // Line/col are therefore significant: a literal that moved lines is
 // a different key and fails the subset check (same effect as the
 // sequential byte gate).
 
-// scEntry is one StringCollection entry (real schema). The fake
+// Entry is one StringCollection entry (real schema). The fake
 // compiler schema carries bare literals with no Position.
-type scEntry struct {
+type Entry struct {
 	Input    string
 	Position string
 }
 
-// parseStringCollection parses a StringCollection.json payload. It
+// Parse parses a StringCollection.json payload. It
 // accepts the real schema with a top-level Collection list of
 // Input/Position objects and the fake-compiler schema with a top-level
 // "strings" list (fakeSchema=true, Position=""). Anything else is an
 // error.
-func parseStringCollection(data []byte) (entries []scEntry, fakeSchema bool, err error) {
+func Parse(data []byte) (entries []Entry, fakeSchema bool, err error) {
 	var probe map[string]json.RawMessage
 	if err := json.Unmarshal(data, &probe); err != nil {
 		return nil, false, fmt.Errorf("stringcollection: %w", err)
@@ -49,9 +49,9 @@ func parseStringCollection(data []byte) (entries []scEntry, fakeSchema bool, err
 		if err := json.Unmarshal(raw, &coll); err != nil {
 			return nil, false, fmt.Errorf("stringcollection Collection: %w", err)
 		}
-		out := make([]scEntry, 0, len(coll))
+		out := make([]Entry, 0, len(coll))
 		for _, c := range coll {
-			out = append(out, scEntry{Input: c.Input, Position: c.Position})
+			out = append(out, Entry{Input: c.Input, Position: c.Position})
 		}
 		return out, false, nil
 	}
@@ -60,17 +60,17 @@ func parseStringCollection(data []byte) (entries []scEntry, fakeSchema bool, err
 		if err := json.Unmarshal(raw, &lits); err != nil {
 			return nil, false, fmt.Errorf("stringcollection strings: %w", err)
 		}
-		out := make([]scEntry, 0, len(lits))
+		out := make([]Entry, 0, len(lits))
 		for _, s := range lits {
-			out = append(out, scEntry{Input: s, Position: ""})
+			out = append(out, Entry{Input: s, Position: ""})
 		}
 		return out, true, nil
 	}
 	return nil, false, fmt.Errorf("stringcollection: unrecognized schema")
 }
 
-// normalizeSCFile converts p to slash form and strips a leading "./".
-func normalizeSCFile(p string) string {
+// NormalizeFile converts p to slash form and strips a leading "./".
+func NormalizeFile(p string) string {
 	return strings.TrimPrefix(filepath.ToSlash(p), "./")
 }
 
@@ -90,23 +90,23 @@ func splitSCPosition(pos string) (file, suffix string) {
 	return pos[:j], pos[j:]
 }
 
-// scFileOfPosition returns the normalized source file a Position
+// FileOfPosition returns the normalized source file a Position
 // refers to, without its ":line:col" suffix.
-func scFileOfPosition(pos string) string {
+func FileOfPosition(pos string) string {
 	file, _ := splitSCPosition(pos)
-	return normalizeSCFile(file)
+	return NormalizeFile(file)
 }
 
 // scNormalizedPosition returns Position with its file part
 // normalized (see the normalization rule at the top of this file).
 func scNormalizedPosition(pos string) string {
 	file, suffix := splitSCPosition(pos)
-	return normalizeSCFile(file) + suffix
+	return NormalizeFile(file) + suffix
 }
 
-// scKey is the set identity of an entry: literal plus normalized
+// Key is the set identity of an entry: literal plus normalized
 // position (fake-schema entries have an empty position).
-func scKey(e scEntry) string {
+func Key(e Entry) string {
 	return e.Input + "\x00" + scNormalizedPosition(e.Position)
 }
 
@@ -122,13 +122,13 @@ func scSetsEqual(a, b map[string]bool) bool {
 	return true
 }
 
-// scUnionCheck enforces the sequential SC contract for shard compiles.
+// UnionCheck enforces the sequential SC contract for shard compiles.
 //
 // Fake schema: shard SCs are contracts-only, so the union of shard
 // inputs must equal the prev input set exactly.
 //
 // Real schema: (a) subset - every shard entry must already exist in
-// prev (by scKey); the first violating shard is reported. (b) union -
+// prev (by Key); the first violating shard is reported. (b) union -
 // expected = {prev entries whose file was staged in no shard} union
 // {all shard entries} must reproduce the prev set exactly, so a
 // literal dropped from a staged file fails even if it passes subset.
@@ -136,7 +136,7 @@ func scSetsEqual(a, b map[string]bool) bool {
 // Returns (-1, "", "") on success, (i, "subset", sample) or
 // (-1, "union", sample) on failure; sample describes the first
 // offending entry for observability. Pure: no I/O.
-func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles []map[string]bool) (badShard int, reason string, sample string) {
+func UnionCheck(prev []Entry, fake bool, shardSCs [][]Entry, stagedFiles []map[string]bool) (badShard int, reason string, sample string) {
 	if fake {
 		prevInputs := map[string]bool{}
 		for _, e := range prev {
@@ -156,12 +156,12 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 
 	prevSet := map[string]bool{}
 	for _, e := range prev {
-		prevSet[scKey(e)] = true
+		prevSet[Key(e)] = true
 	}
 	// (a) subset, in shard order for a deterministic report.
 	for i, shard := range shardSCs {
 		for _, e := range shard {
-			if !prevSet[scKey(e)] {
+			if !prevSet[Key(e)] {
 				return i, "subset", fmt.Sprintf("%q @ %s", e.Input, e.Position)
 			}
 		}
@@ -170,18 +170,18 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 	stagedUnion := map[string]bool{}
 	for _, files := range stagedFiles {
 		for f := range files {
-			stagedUnion[normalizeSCFile(f)] = true
+			stagedUnion[NormalizeFile(f)] = true
 		}
 	}
 	expected := map[string]bool{}
 	for _, e := range prev {
-		if !stagedUnion[scFileOfPosition(e.Position)] {
-			expected[scKey(e)] = true
+		if !stagedUnion[FileOfPosition(e.Position)] {
+			expected[Key(e)] = true
 		}
 	}
 	for _, shard := range shardSCs {
 		for _, e := range shard {
-			expected[scKey(e)] = true
+			expected[Key(e)] = true
 		}
 	}
 	if scSetsEqual(expected, prevSet) {
@@ -200,7 +200,7 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 	return -1, "union", ""
 }
 
-// extractSourceSCEntries scans one source file for double-quoted
+// ExtractSource scans one source file for double-quoted
 // string literals that the compiler collects into StringCollection:
 // non-empty literals outside function bodies (file-scope consts,
 // typed declarations and initializer tables), excluding import
@@ -211,9 +211,9 @@ func scUnionCheck(prev []scEntry, fake bool, shardSCs [][]scEntry, stagedFiles [
 // skipped. Escape decoding covers the n, t and r escapes; any other
 // escape keeps the escaped char verbatim. Mismatches against prev
 // SC fail closed downstream.
-func extractSourceSCEntries(data []byte, relPath string) []scEntry {
-	rel := normalizeSCFile(relPath)
-	var out []scEntry
+func ExtractSource(data []byte, relPath string) []Entry {
+	rel := NormalizeFile(relPath)
+	var out []Entry
 	line := 1
 	lineStart := 0
 	depth := 0
@@ -307,7 +307,7 @@ func extractSourceSCEntries(data []byte, relPath string) []scEntry {
 			}
 			atLineStart = false
 			if !inFunc && !isImport && sb.Len() > 0 {
-				out = append(out, scEntry{Input: sb.String(), Position: fmt.Sprintf("%s:%d:%d", rel, startLine, col)})
+				out = append(out, Entry{Input: sb.String(), Position: fmt.Sprintf("%s:%d:%d", rel, startLine, col)})
 			}
 		case c == 123:
 			depth++
@@ -349,4 +349,16 @@ func extractSourceSCEntries(data []byte, relPath string) []scEntry {
 		}
 	}
 	return out
+}
+
+func isDigitsOnly(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
 }

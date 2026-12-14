@@ -1,4 +1,4 @@
-package main
+package wrapper
 
 // Verdict strings written to the "verdict" field of shadow-log.jsonl
 // (and returned by the merge/serve paths). These spellings are an

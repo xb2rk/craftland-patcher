@@ -1,4 +1,4 @@
-package main
+package wrapper
 
 import (
 	"os"
@@ -89,11 +89,11 @@ func parallelIsoWorkers() int {
 	return n
 }
 
-// defaultWrapperMode (ldflags -X main.defaultWrapperMode=shadow|serve) selects
+// DefaultWrapperMode (ldflags -X main.defaultWrapperMode (root main forwards to DefaultWrapperMode)=shadow|serve) selects
 // the mode when FCC_WRAPPER_V2 is unset. Production builds leave it empty
 // (safe delegate); the parity-soak binary sets it to shadow at link time
 // because editor spawns never carry FCC_WRAPPER_V2 in their environment.
-var defaultWrapperMode string
+var DefaultWrapperMode string
 
 // wrapperMode returns the v2 mode requested by the environment:
 // "shadow", "serve", or "" (off / safe default).
@@ -102,8 +102,8 @@ func wrapperMode() string {
 	case modeShadow, modeServe:
 		return os.Getenv(envWrapperV2)
 	default:
-		if defaultWrapperMode == modeShadow || defaultWrapperMode == modeServe {
-			return defaultWrapperMode
+		if DefaultWrapperMode == modeShadow || DefaultWrapperMode == modeServe {
+			return DefaultWrapperMode
 		}
 		return ""
 	}
@@ -222,8 +222,8 @@ var inputHashExts = map[string]bool{
 	".fcgt": true,
 }
 
-// wrapperVersion is a var (not a const) so a build can stamp it with
-// -ldflags -X main.wrapperVersion=<version>. The v1 default was
+// WrapperVersion is a var (not a const) so a build can stamp it with
+// -ldflags -X main.wrapperVersion (root main forwards to WrapperVersion)=<version>. The v1 default was
 // "v9.10-reggate" in source; the v2 skeleton default is deliberately
 // distinct so shadow-v2 and v1 shadow-log records are never confused.
-var wrapperVersion = "v2.0-skeleton"
+var WrapperVersion = "v2.0-skeleton"

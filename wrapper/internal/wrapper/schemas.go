@@ -2,7 +2,7 @@
 // compiler wire-protocol definition (Schemas/Msg codec). Body below is
 // byte-identical to v1; change it only together with v1.
 
-package main
+package wrapper
 
 // Protobuf field numbers per message type, derived from the Schemas
 // table in wire.go (which remains the source of truth for decoding).

@@ -1,10 +1,10 @@
-package main
+package scunion
 
 import "testing"
 
 func TestExtractSourceSCEntries(t *testing.T) {
 	src := "import \"StdLibrary.fcc\" as StdLib\nconst a = \"OR1;\"\n// comment \"nope\"\nconst b = 'x'\nconst c = \"say \\\"hi\\\" ok\"\nstatic graph G {\nfunc F() {\n x = \"inner\"\n}\nY string = \"outer\"\n}\n"
-	got := extractSourceSCEntries([]byte(src), "./Assets/Scripts/Utils/OnlineRewardSaveCodec.fcg")
+	got := ExtractSource([]byte(src), "./Assets/Scripts/Utils/OnlineRewardSaveCodec.fcg")
 	if len(got) != 3 {
 		t.Fatalf("want 3 entries, got %d: %+v", len(got), got)
 	}

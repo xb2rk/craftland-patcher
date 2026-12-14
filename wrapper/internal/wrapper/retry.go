@@ -1,8 +1,9 @@
-package main
+package wrapper
 
 import (
 	"bytes"
 	"encoding/json"
+	"fcwrap2/internal/scunion"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,20 +53,20 @@ func changedLiteralFile(root, prev string, modified []string) string {
 	if err != nil {
 		return ""
 	}
-	entries, fake, err := parseStringCollection(data)
+	entries, fake, err := scunion.Parse(data)
 	if err != nil || fake {
 		return ""
 	}
-	byFile := map[string][]scEntry{}
+	byFile := map[string][]scunion.Entry{}
 	for _, e := range entries {
-		f := scFileOfPosition(e.Position)
+		f := scunion.FileOfPosition(e.Position)
 		byFile[f] = append(byFile[f], e)
 	}
 	for _, rel := range modified {
 		if !strings.HasSuffix(rel, ".fcg") || !filepath.IsLocal(rel) {
 			continue
 		}
-		old := byFile[normalizeSCFile(rel)]
+		old := byFile[scunion.NormalizeFile(rel)]
 		if len(old) == 0 {
 			continue
 		}
@@ -74,12 +75,12 @@ func changedLiteralFile(root, prev string, modified []string) string {
 			continue
 		}
 		cur := map[string]int{}
-		for _, e := range extractSourceSCEntries(src, rel) {
-			cur[scKey(e)]++
+		for _, e := range scunion.ExtractSource(src, rel) {
+			cur[scunion.Key(e)]++
 		}
 		for _, e := range old {
-			cur[scKey(e)]--
-			if cur[scKey(e)] < 0 {
+			cur[scunion.Key(e)]--
+			if cur[scunion.Key(e)] < 0 {
 				return rel
 			}
 		}

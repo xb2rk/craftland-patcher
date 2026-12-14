@@ -5,7 +5,7 @@
 // field-17 replication-space logic, kept identical to v1 rather than
 // unified, so collect/transform stay symmetric by construction).
 
-package main
+package wrapper
 
 import (
 	"sort"
