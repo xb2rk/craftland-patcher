@@ -20,16 +20,16 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 
 | Thư mục             | Nội dung                                                                                                                          |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| wrapper/            | Wrapper v2 (Go): main.go mỏng + internal/wrapper (discover/fingerprint/gates/store/serve/merge/runner/observe) + internal/scunion |
+| cmd/fcwrap + internal/wrapper | Wrapper v2 (Go): entrypoint mỏng ở cmd/fcwrap + internal/wrapper (discover/fingerprint/gates/store/serve/merge/runner/observe) + internal/scunion |
 | fake-compiler/      | Compiler giả lập + scenario runner                                                                                                |
 | asar-loader/        | Loader bootstrap, modules ngoài (_patchmods), tools build/verify/sync                                                             |
 | asar-patches/       | Specs + builder + nghiệm thu cho app.asar                                                                                         |
 | tools/              | Báo cáo parity shadow, kiểm chứng GIF/HUD, phân tích thời gian build từ FE log                                                    |
-| scripts/            | Cửa ngõ build/verify/install: build_all, verify_all, install_stable, publish_live, headless_spawn (xem scripts/README.md)         |
+| cmd/crafttool + scripts/ | Cửa ngõ build/verify/install là binary Go `crafttool` (cmd/crafttool); scripts/ chỉ còn Python lab thăm dò (xem scripts/README.md) |
 | docs/               | Tài liệu vận hành — mục lục tại docs/README.md                                                                                    |
 | releases/           | Manifest từng đợt phát hành (SHA artifact + đường lui)                                                                            |
 | archive/v1-wrapper/ | v1 đóng băng tại v1.0.22 (chỉ rollback)                                                                                           |
-| fixtures/           | Script sinh fixture project test sạch (xem fixtures/README.md)                                                                    |
+| fixtures/           | Sinh fixture project test sạch bằng `crafttool fixture` (xem fixtures/README.md)                                                                    |
 
 ## Yêu cầu tiên quyết
 

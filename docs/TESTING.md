@@ -39,8 +39,8 @@ bật mặc định.
 
 ```powershell
 # Một spawn canonical trên bản sao staging (không đụng project thật/live):
-python scripts/headless_spawn.py --project <project-dir> --mode serve
-python scripts/headless_spawn.py --project <project-dir> --mode serve --parallel --reuse-stage
+go run ./cmd/crafttool spawn --project <project-dir> --mode serve
+go run ./cmd/crafttool spawn --project <project-dir> --mode serve --parallel --reuse-stage
 
 # Phân tích thời gian từ FE log có sẵn:
 python tools/analyze_build_log.py

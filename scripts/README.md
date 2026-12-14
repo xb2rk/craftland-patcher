@@ -8,7 +8,7 @@
 | build (crafttool)     | (Đã chuyển sang Go) `go run ./cmd/crafttool build` — dựng wrapper + các ứng viên asar và ghi releases/<version>.json. Mặc định mode shadow; cài production dùng --mode serve. |
 | gen builtin-types     | (Đã chuyển sang Go) `go run ./cmd/crafttool gen builtin-types` — sinh bảng builtin types cho wrapper; đừng sửa tay file sinh ra. |
 | gen schema-doc        | (Đã chuyển sang Go) `go run ./cmd/crafttool gen schema-doc` — sinh docs/SCHEMA-REFERENCE.md từ định nghĩa wire.                     |
-| headless_spawn.py     | Spawn compiler qua wrapper trên bản sao staging, không cần mở editor (đo A/B headless). Chưa port — bản Go `crafttool spawn` trong kế hoạch rebuild. |
+| spawn (crafttool)     | (Đã chuyển sang Go) `go run ./cmd/crafttool spawn --project <dir>` — spawn compiler qua wrapper trên bản sao staging, không cần mở editor (đo A/B headless). |
 | install (crafttool)   | (Đã chuyển sang Go) `go run ./cmd/crafttool install` — cửa ngõ cài đặt chính: build serve, đối chiếu pin hash với releases/, publish kèm profile WASM. |
 | j7_frames.py          | Lab: đọc Android SurfaceFlinger presentation times. No root, no device writes.                                                 |
 | publish (crafttool)   | (Đã chuyển sang Go) `go run ./cmd/crafttool publish` — publish artifact đã build vào bản cài live (dry-run mặc định; --execute mới ghi, có park bản cũ và kiểm tra SHA). |

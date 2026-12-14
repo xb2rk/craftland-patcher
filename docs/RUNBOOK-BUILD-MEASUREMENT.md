@@ -7,13 +7,13 @@ Mục đích: trả lời "build chậm ở đâu" bằng số đo, không đoá
 
 ```powershell
 # Cold (full compile trên bản sao staging, compiler thật):
-python scripts/headless_spawn.py --project <project-dir> --mode serve
+go run ./cmd/crafttool spawn --project <project-dir> --mode serve
 
 # HIT leg (dùng lại stage vừa cold):
-python scripts/headless_spawn.py --project <project-dir> --mode serve --reuse-stage
+go run ./cmd/crafttool spawn --project <project-dir> --mode serve --reuse-stage
 
 # A/B parallel-iso (sau khi có baseline):
-python scripts/headless_spawn.py --project <project-dir> --mode serve --parallel --reuse-stage
+go run ./cmd/crafttool spawn --project <project-dir> --mode serve --parallel --reuse-stage
 ```
 
 Đọc kết quả ở **shadow-v2 record** cuối output (`hashMs` / `gateMs` /

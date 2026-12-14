@@ -53,6 +53,10 @@ func run(args []string) int {
 		return runAccept(args[1:])
 	case "verify":
 		return runVerify(args[1:])
+	case "fixture":
+		return runFixture(args[1:])
+	case "spawn":
+		return runSpawn(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -87,7 +91,9 @@ commands:
   install                 build serve + pin check + profiles + publish (--execute)
   accept logs             FE log pattern counts + registration suffix check
   accept packages         snapshot/compare Cache packages+Atlas inventory
-  verify                    full verification battery (--skip-asar, --legacy)`)
+  verify                    full verification battery (--skip-asar, --legacy)
+  fixture                   bootstrap a clean project fixture (--execute)
+  spawn                     headless staged fccompile spawn (A/B measurements)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the

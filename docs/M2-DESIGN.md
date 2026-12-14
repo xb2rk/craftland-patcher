@@ -128,7 +128,7 @@ not sufficient (the 2026-12-12 signal was 0 observed cases).
    `graphpair_test.go`; extend for the serving branch decisions.
 3. **Consecutive appends**: two sequential append-merges against the
    evolving snapshot (exercises `uidNext`).
-4. **A/B on PVZ copy** with the real compiler (headless_spawn staging):
+4. **A/B on PVZ copy** with the real compiler (crafttool spawn staging):
    append a member to a real graph, merge must PASS and HUD-equivalent
    output must canon-equal a full compile.
 5. **Live trial**: install serve build with `FCC_V2_M2_APPEND=1` on the
