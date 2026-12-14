@@ -330,6 +330,35 @@ func makeStubGen(text string, enumTypes map[string]bool) string {
 	return strings.Join(lines, nlStr) + nlStr
 }
 
+// Only generated stubs may lose imports. Keep line numbers and retain
+// unaliased, package and contract imports even if they look unused.
+func trimStubImports(stub string) string {
+	lines := strings.Split(stub, nlStr)
+	// Test only the retained declarations. A filename often contains its
+	// own alias, and the other imports cannot themselves use this alias.
+	start := 0
+	for start < len(lines) && (strings.TrimSpace(lines[start]) == "" || strings.HasPrefix(lines[start], "import ")) {
+		start++
+	}
+	if start == 0 || start == len(lines) {
+		return stub
+	}
+	body := strings.Join(lines[start:], nlStr)
+	for i, line := range lines[:start] {
+		if !strings.HasPrefix(line, "import ") {
+			continue
+		}
+		f := strings.Fields(line)
+		if len(f) != 4 || f[2] != "as" || !strings.HasPrefix(f[1], `"`) || !strings.HasSuffix(f[1], `.fcg"`) || !isWordOnly(f[3]) || f[3] == "_" {
+			continue
+		}
+		if !strings.Contains(body, f[3]) {
+			lines[i] = ""
+		}
+	}
+	return strings.Join(lines, nlStr)
+}
+
 // stubDirSeq makes stub staging dirs unique when parallel shard workers
 // stage concurrently (paralleliso.go); UnixNano alone can collide.
 var stubDirSeq uint64
@@ -338,12 +367,30 @@ var stubDirSeq uint64
 // graph except the changed ones is replaced by a signature-only stub, then
 // runs the real compiler. The caller owns stubDir cleanup. On compile
 // failure the returned buffers hold compiler output and err is non-nil.
-func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string) (string, string, []byte, []byte, float64, error) {
+func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail map[string]any) (string, string, []byte, []byte, float64, error) {
 	ts := time.Now().UnixNano()
 	seq := atomic.AddUint64(&stubDirSeq, 1)
 	stubDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-stub-%d-%d-%d", os.Getppid(), ts, seq))
 	enumTypes := scanEnumTypes([]string{filepath.Join(cwd, assetsDirName), egenAbs})
+	slim := detail != nil && len(added) == 0 && len(changedGIDSet) > 0 && os.Getenv("FCC_STUB_SLIM") != "0"
+	var queue []string
+	paths := map[string]string{}
 	for gid := range closure {
+		if !slim || changedGIDSet[gid] {
+			queue = append(queue, gid)
+		}
+		if slim {
+			paths[g2p[gid]] = gid
+		}
+	}
+	seen := map[string]bool{}
+	for len(queue) > 0 {
+		gid := queue[0]
+		queue = queue[1:]
+		if seen[gid] {
+			continue
+		}
+		seen[gid] = true
 		rel := g2p[gid]
 		if rel == "" {
 			continue
@@ -356,11 +403,20 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 		if err != nil {
 			continue
 		}
-		if changedGIDSet[gid] || !strings.HasSuffix(strings.ToLower(cleanRel), ".fcg") {
-			_ = os.WriteFile(dst, data, 0o644)
-		} else {
-			_ = os.WriteFile(dst, []byte(makeStubGen(string(data), enumTypes)), 0o644)
+		if !changedGIDSet[gid] && strings.HasSuffix(strings.ToLower(cleanRel), ".fcg") {
+			stub := makeStubGen(string(data), enumTypes)
+			if slim {
+				stub = trimStubImports(stub)
+			}
+			data = []byte(stub)
 		}
+		if slim {
+			queue = append(queue, sourceImportGIDs(stripComments(string(data)), cleanRel, paths)...)
+		}
+		_ = os.WriteFile(dst, data, 0o644)
+	}
+	if slim {
+		detail["stagedGraphs"] = len(seen)
 	}
 	for _, rel := range added {
 		src := filepath.Join(cwd, filepath.FromSlash(rel))

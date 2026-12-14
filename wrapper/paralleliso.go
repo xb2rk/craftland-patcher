@@ -152,7 +152,7 @@ func compileShardsConcurrently(cwd string, vals map[string]string, hasFlags map[
 					}()
 					plan := plans[idx]
 					if useStub {
-						compiled, dir, out, errB, sec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, plan.Closure, plan.ChangedGIDSet, g2p, nil)
+						compiled, dir, out, errB, sec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, plan.Closure, plan.ChangedGIDSet, g2p, nil, nil)
 						results[idx] = shardCompileResult{compiledDir: compiled, stageDir: dir, out: out, errB: errB, sec: sec, runErr: runErr}
 					} else {
 						compiled, dir, out, errB, sec, runErr := stageAndCompileFullShard(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, plan.Closure, g2p)

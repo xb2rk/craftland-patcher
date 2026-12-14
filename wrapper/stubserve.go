@@ -27,7 +27,7 @@ func runStubShadow(cwd string, vals map[string]string, hasFlags map[string]bool,
 			detail["stubErr"] = fmt.Sprintf("panic %v", r)
 		}
 	}()
-	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added)
+	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added, nil)
 	defer os.RemoveAll(stubDir)
 	detail["stubSec"] = round1(stubSec)
 	if runErr != nil {
@@ -75,7 +75,7 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 			mergedDir, outB, errB, verdict, ok = "", nil, nil, "", false
 		}
 	}()
-	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added)
+	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added, detail)
 	defer os.RemoveAll(stubDir)
 	detail["stubSec"] = round1(stubSec)
 	if runErr != nil {
@@ -101,6 +101,11 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 	mDir, o3, e3, verdict3, _ := mergeFromIso(stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, changedGIDs, added, cacheRoot, outBuf, errBuf, detail2)
 	if mDir == "" {
 		detail["stubAttemptVerdict"] = verdict3
+		for _, key := range []string{"conflicts", "conflictGraph", "bodyGroupMismatch", "bodyGroupVerified"} {
+			if v, ok := detail2[key]; ok {
+				detail[key] = v
+			}
+		}
 		if us, ok := detail2["unmappedSample"]; ok {
 			detail["stubUnmappedSample"] = us
 		}

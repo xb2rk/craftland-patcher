@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -21,6 +24,124 @@ import (
 // field payload for the member-ID shape, not just known fields.
 
 var memberIDPattern = regexp.MustCompile(`[A-Za-z0-9_./\-]+\.fcg:\d+:\d+`)
+
+// Position IDs move even when the interface has exactly the same names.
+// Use the compiler's actual IDs, never an estimated source-line offset.
+type memberMove struct{ name, target string }
+
+func recordMemberMoves(prev, next *Msg, moves map[string]memberMove) bool {
+	for _, field := range []int{graphFieldFunctions, graphFieldVariables} {
+		byKey := map[string]string{}
+		for _, member := range msgList(next, field) {
+			id := msgStr(member, 1)
+			key := normMemberID(id) + "|" + msgStr(member, 2)
+			if _, dup := byKey[key]; dup {
+				return false
+			}
+			byKey[key] = id
+		}
+		for _, member := range msgList(prev, field) {
+			id := msgStr(member, 1)
+			to, ok := byKey[normMemberID(id)+"|"+msgStr(member, 2)]
+			if !ok || id == to {
+				continue
+			}
+			if id == "" || memberIDPattern.FindString(id) != id || memberIDPattern.FindString(to) != to {
+				return false
+			}
+			if _, exists := moves[id]; exists {
+				return false
+			}
+			move := memberMove{target: to}
+			if field == graphFieldFunctions {
+				move.name = msgStr(member, 2)
+			}
+			moves[id] = move
+		}
+	}
+	return true
+}
+
+func moveCallerRefs(m *Msg, schema string, moves map[string]memberMove) (int, bool) {
+	count := 0
+	for field, values := range m.V {
+		for i, v := range values {
+			switch x := v.(type) {
+			case *Msg:
+				// Compiler v119 emits the function's position ID in the
+				// third argument of "Invoke <name>". Never edit literals.
+				if schema == "FuncCaller" && field == funcCallerFieldParams && i == 2 {
+					if move, ok := moves[msgStr(x, varValueFieldStringValue)]; ok {
+						if move.name == "" || msgStr(m, funcCallerFieldName) != "Invoke "+move.name || len(x.V[varValueFieldStringValue]) != 1 {
+							return 0, false
+						}
+						x.V[varValueFieldStringValue][0] = move.target
+						count++
+					}
+				}
+				n, ok := moveCallerRefs(x, Schemas[schema][field].Sub, moves)
+				if !ok {
+					return 0, false
+				}
+				count += n
+			}
+		}
+	}
+	return count, true
+}
+
+// Only rewrite callers in the private merged copy. Any unmatched raw
+// occurrence (including opaque fields or literals) blocks the merge.
+func refreshCallers(dir string, paths map[string]string, changed map[string]bool, moves map[string]memberMove) (int, bool) {
+	if len(moves) == 0 {
+		return 0, true
+	}
+	total := 0
+	prefixes := map[string]bool{}
+	for id := range moves {
+		prefixes[normMemberID(id)+":"] = true
+	}
+	for gid, rel := range paths {
+		if !strings.HasSuffix(rel, ".fcg") || changed[gid] {
+			continue
+		}
+		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid {
+			return 0, false
+		}
+		path := filepath.Join(dir, gid)
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return 0, false
+		}
+		found := false
+		for prefix := range prefixes {
+			if bytes.Contains(raw, []byte(prefix)) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			continue
+		}
+		expected := 0
+		for id := range moves {
+			expected += bytes.Count(raw, []byte(id))
+		}
+		if expected == 0 {
+			continue
+		}
+		g := decodeMsg(unwrapBlob(raw), "Graph")
+		n, ok := moveCallerRefs(g, "Graph", moves)
+		if !ok || n != expected || hasUnknownFields(g) {
+			return 0, false
+		}
+		if err := os.WriteFile(path, wrapBlob(encodeMsg(g, "Graph")), 0644); err != nil {
+			return 0, false
+		}
+		total += n
+	}
+	return total, true
+}
 
 // collectMemberRefs returns every member-ID-shaped string embedded in
 // the graph message tree (definition IDs of its own members plus

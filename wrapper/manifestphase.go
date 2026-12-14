@@ -1,8 +1,5 @@
 // manifestphase: ScriptDepend manifest-rewrite phase of mergeFromIso,
-// extracted verbatim (behavior-preserving) from mergeiso.go into a
-// context-struct method. Gate order, verdict strings and remap
-// semantics are unchanged; nameMapped is returned to the caller for
-// the detail map.
+// including resource-key enums emitted only in EditorGenSymbol.json.
 
 package main
 
@@ -14,6 +11,99 @@ import (
 	"strconv"
 	"strings"
 )
+
+// Resource graph keys can be absent from the compiler TypeMap. Only
+// empty EResKey declarations with a unique positive ID and name qualify.
+func resourceKeyIDs(dir string) map[uint64]string {
+	var doc struct {
+		FileSpaces []struct {
+			Path   string
+			Symbol struct {
+				Enums []struct {
+					Name  string
+					ID    int64
+					Items []json.RawMessage
+				}
+			}
+		}
+	}
+	if json.Unmarshal(readFileBytes(filepath.Join(dir, editorGenSymbolName)), &doc) != nil {
+		return nil
+	}
+	ids := map[uint64]string{}
+	names := map[string]int{}
+	counts := map[uint64]int{}
+	for _, fs := range doc.FileSpaces {
+		for _, e := range fs.Symbol.Enums {
+			if e.ID <= 0 {
+				continue
+			}
+			id := uint64(e.ID)
+			counts[id]++
+			names[e.Name]++
+			if fs.Path == "EditorGenLib.fcc" && strings.HasPrefix(e.Name, "EResKey") && len(e.Name) > len("EResKey") && e.Items != nil && len(e.Items) == 0 {
+				ids[id] = e.Name
+			}
+		}
+	}
+	for id, name := range ids {
+		if counts[id] != 1 || names[name] != 1 {
+			delete(ids, id)
+		}
+	}
+	return ids
+}
+
+// Accept only additional edges to existing, unchanged asset graphs.
+// Keep the compiler's order and multiplicity. Never infer a new graph ID.
+func appendedDependencies(gid string, before, after any, prev, iso map[string]any, changed map[string]bool) bool {
+	a, okA := before.([]any)
+	b, okB := after.([]any)
+	if !okA || !okB || len(b) <= len(a) {
+		return false
+	}
+	left := map[string]int{}
+	for _, v := range a {
+		s, ok := v.(string)
+		if !ok || s == "" {
+			return false
+		}
+		left[s]++
+	}
+	oldPaths, newPaths := graphID2Path(prev), graphID2Path(iso)
+	added := map[string]bool{}
+	for _, v := range b {
+		s, ok := v.(string)
+		if !ok {
+			return false
+		}
+		if count, exists := left[s]; exists {
+			if count == 0 {
+				return false
+			}
+			left[s]--
+			continue
+		}
+		p := oldPaths[s]
+		if s == gid || changed[s] || !strings.HasPrefix(p, "./Assets/") || !strings.HasSuffix(p, ".fcg") || newPaths[s] != p || manifestSD(prev)[s] == nil || manifestSD(iso)[s] == nil {
+			return false
+		}
+		if !added[s] {
+			for dep := range closureBFS(prev, []string{s}) {
+				if dep == gid || changed[dep] {
+					return false
+				}
+			}
+			added[s] = true
+		}
+	}
+	for _, n := range left {
+		if n != 0 {
+			return false
+		}
+	}
+	return len(added) > 0
+}
 
 // manifestPhaseCtx carries the mergeFromIso locals the manifest phase needs.
 type manifestPhaseCtx struct {
@@ -135,6 +225,10 @@ func (c *manifestPhaseCtx) run() (string, int) {
 		}
 		return strings.Join(parts, ",")
 	}
+	// Read staged symbols, never the mutable editor directory. Restrict
+	// this fallback to unchanged IDs in existing dependency lists.
+	var isoKeys, prevKeys map[uint64]string
+	keysLoaded := false
 	remapItems := func(field string, entryP, entryI map[string]any, mode int) bool {
 		prevIDs, ok1 := numList(entryP[field])
 		isoIDs, ok2 := numList(entryI[field])
@@ -147,6 +241,16 @@ func (c *manifestPhaseCtx) run() (string, int) {
 			var ok bool
 			if mode == 0 {
 				mv, ok = remapTypeID(id)
+				if !ok && c.mapsI.TypeByID[id] == "" && c.mapsP.TypeByID[id] == "" {
+					if !keysLoaded {
+						isoKeys = resourceKeyIDs(filepath.Join(filepath.Dir(c.isoCompiled), "Temp", "UGCLanguage", editorGenDirName))
+						prevKeys = resourceKeyIDs(filepath.Join(filepath.Dir(c.prevCompiled), editorGenDirName))
+						keysLoaded = true
+					}
+					if isoKeys[id] != "" && isoKeys[id] == prevKeys[id] {
+						mv, ok = id, true
+					}
+				}
 			} else {
 				mv, ok = remapEventID(id)
 			}
@@ -179,7 +283,10 @@ func (c *manifestPhaseCtx) run() (string, int) {
 			return verdictFallbackManifestEntryMissing, nameMapped
 		}
 		if !setsEqualAny(entryP["Scripts"], entryI["Scripts"]) {
-			return verdictFallbackManifestScripts, nameMapped
+			if len(c.added) > 0 || !appendedDependencies(gid, entryP["Scripts"], entryI["Scripts"], c.prevManifest, c.isoManifest, c.changedGIDSet) {
+				return verdictFallbackManifestScripts, nameMapped
+			}
+			entryP["Scripts"] = entryI["Scripts"]
 		}
 		if !remapItems("ComponentItems", entryP, entryI, 0) ||
 			!remapItems("EnumItems", entryP, entryI, 0) ||

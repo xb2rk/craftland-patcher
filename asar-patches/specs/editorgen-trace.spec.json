@@ -1,0 +1,27 @@
+{
+  "id": "editorgen-trace",
+  "title": "Mark completed EditorGen writes for wrapper and trace HUD on request",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/1393.94758662.js",
+      "replacements": [
+        {
+          "find": "let e=(0,gi.oB)();if(!e){const t=a.V.Get(h.B);e=new dt.i(t)}return e.GenerateSymbolTableResourceEnumInfo()",
+          "replace": "let e=(0,gi.oB)();const fcFresh=!e;if(!e){const t=a.V.Get(h.B);e=new dt.i(t)}const fcResult=e.GenerateSymbolTableResourceEnumInfo();if(globalThis.FCC_TRACE_EDITORGEN===true){try{const hud=fcResult.find(x=>x.Name==='EResUI')?.Items||[];console.info('[FCC EditorGen]',JSON.stringify({fresh:fcFresh,context:!!e.exportContext,hud:hud.length,empty:hud.filter(x=>!x.Value).length}))}catch{}}return fcResult",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "h={cwd:this.projectModule.CurrentProjectFolder},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",
+          "replace": "h={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1'}}:{})},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

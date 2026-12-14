@@ -19,6 +19,12 @@ type pairSpace map[uint64]map[uint64]bool
 
 // collectPairs walks iso/prev graph pairs recording generation-local ID mappings per space; conflicts are reported, not fatal.
 func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+	return walkPairs(isoG, prevG, mapsI, isoPropByID, isoEventByID, nil)
+}
+
+// A non-nil evidence map records only observed correspondences, including
+// identities. A changed subcaller group contributes no positional evidence.
+func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string, evidence flatMaps) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	pairs := map[string]pairSpace{}
 	prevVals := map[string]map[uint64]bool{}
 	var conflicts []string
@@ -27,6 +33,15 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 			prevVals[space] = map[uint64]bool{}
 		}
 		prevVals[space][fv] = true
+		if evidence != nil {
+			if evidence[space] == nil {
+				evidence[space] = map[uint64]uint64{}
+			}
+			if old, ok := evidence[space][iv]; ok && old != fv {
+				conflicts = append(conflicts, path+" inconsistent "+space+" mapping")
+			}
+			evidence[space][iv] = fv
+		}
 		if iv == fv {
 			return
 		}
@@ -115,6 +130,11 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 		if fi == nil || ff == nil {
 			return
 		}
+		// A parameter at the same index may now invoke a different
+		// function. It cannot witness a signature translation.
+		if evidence != nil && msgStr(fi, funcCallerFieldName) != msgStr(ff, funcCallerFieldName) {
+			return
+		}
 		if a, ok1 := msgVar(fi, funcCallerFieldType); ok1 {
 			if b, ok2 := msgVar(ff, funcCallerFieldType); ok2 {
 				addPair("sigtype", a, b, path+"/Type")
@@ -185,7 +205,9 @@ func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map
 			for nm, listI2 := range gi {
 				listF2, ok := gf[nm]
 				if !ok || len(listF2) != len(listI2) {
-					conflicts = append(conflicts, "subcaller group size mismatch for "+nm)
+					if evidence == nil {
+						conflicts = append(conflicts, "subcaller group size mismatch for "+nm+" at "+path+" prev="+strconv.Itoa(len(listF2))+" iso="+strconv.Itoa(len(listI2)))
+					}
 					continue
 				}
 				for idx := range listI2 {
@@ -539,7 +561,9 @@ func computeInterfaceDelta(prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta 
 				continue
 			}
 			pn, in := msgStr(pm, 2), msgStr(im, 2)
-			if pn != in {
+			// A line insertion can put a different, still-existing member
+			// at this raw position. Match surviving names before renames.
+			if pn != in && isoByKey[normMemberID(raw)+"|"+pn] == nil && prevByKey[normMemberID(raw)+"|"+in] == nil {
 				d.renames = append(d.renames, interfaceRename{RawID: raw, OldName: pn, NewName: in})
 				d.renamedRawIDs = append(d.renamedRawIDs, raw)
 				renamedRaw[raw] = true

@@ -50,7 +50,10 @@ func importedGIDs(cwd, rel string, path2gid map[string]string) []string {
 	if err != nil {
 		return nil
 	}
-	clean := stripComments(string(data))
+	return sourceImportGIDs(stripComments(string(data)), rel, path2gid)
+}
+
+func sourceImportGIDs(clean, rel string, path2gid map[string]string) []string {
 	dir := ""
 	if i := strings.LastIndex(rel, "/"); i >= 0 {
 		dir = rel[:i]
@@ -135,23 +138,26 @@ func closureBFS(manifest map[string]any, starts []string) map[string]bool {
 	return seen
 }
 
-// setsEqualAny compares two JSON arrays as sets; duplicates are NOT distinguished (see REFACTOR-NOTES).
+// Reordered script dependencies are equivalent, but a duplicated ID
+// must not mask removal of a different dependency.
 func setsEqualAny(a, b any) bool {
 	la, _ := a.([]any)
 	lb, _ := b.([]any)
 	if len(la) != len(lb) {
 		return false
 	}
-	set := map[string]bool{}
+	set := map[string]int{}
 	for _, x := range la {
 		if s, ok := x.(string); ok {
-			set[s] = true
+			set[s]++
 		}
 	}
 	for _, x := range lb {
-		if s, ok := x.(string); !ok || !set[s] {
+		s, ok := x.(string)
+		if !ok || set[s] == 0 {
 			return false
 		}
+		set[s]--
 	}
 	return true
 }

@@ -62,6 +62,7 @@ func TestSetsEqualAny(t *testing.T) {
 		{"same order", arr("a", "b"), arr("a", "b"), true},
 		{"reordered", arr("a", "b"), arr("b", "a"), true},
 		{"different member", arr("a", "b"), arr("a", "c"), false},
+		{"duplicate masks removal", arr("a", "b"), arr("a", "a"), false},
 		{"different length", arr("a"), arr("a", "b"), false},
 		{"both empty", arr(), arr(), true},
 		{"non-array a", "nope", arr(), true}, // len(non-array)=0 matches empty

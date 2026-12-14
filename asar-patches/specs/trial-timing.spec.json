@@ -1,0 +1,32 @@
+{
+  "id": "trial-timing",
+  "title": "Trial build phase durations in temp directory, no asset names",
+  "risk": "low",
+  "files": [
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "(()=>{var e={106:(e,t,a)=>{",
+          "replace": "globalThis.__fcTrialTime=function(phase,start,ok){try{const end=Date.now(),line=JSON.stringify({phase,start,end,ms:end-start,ok});try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc-trial-build.jsonl'),line+'\\n')}catch{console.info('[fc-trial]',line)}}catch{}};\n(()=>{var e={106:(e,t,a)=>{",
+          "count": 1
+        },
+        {
+          "find": "try{await this.GenerateEditorLib()}catch(_){return console.error(_),Promise.resolve(_)}",
+          "replace": "const fcStart=Date.now();try{await this.GenerateEditorLib()}catch(_){globalThis.__fcTrialTime('EditorGen',fcStart,false);return console.error(_),Promise.resolve(_)}globalThis.__fcTrialTime('EditorGen',fcStart,true);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~EGD.b50e4727.js",
+      "replacements": [
+        {
+          "find": "WrapSpan(e,t,i){if(!this._sentry)return i();\"string\"==typeof t&&(t={name:t,op:t});let n=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(n,i)))}",
+          "replace": "WrapSpan(e,t,i){const log=globalThis.__fcTrialTime,run=(e,t,i)=>{if(!this._sentry)return i();\"string\"==typeof t&&(t={name:t,op:t});let n=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(n,i)))};if(typeof log!=='function'||!['build','compile','exportFCG','exportMainScene','exportUI','resourceExport','visit','meshCombine','mergeModel','packScene','atlas','strategy','buildPreview'].includes(t))return run(e,t,i);const start=Date.now();let result;try{result=run(e,t,i)}catch(err){log(t,start,false);throw err}if(result instanceof Promise)result.then(()=>log(t,start,true),()=>log(t,start,false));else log(t,start,true);return result}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

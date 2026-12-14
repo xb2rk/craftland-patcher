@@ -66,7 +66,13 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 	// before serving (runCanonical), maintaining the pairing
 	// invariant. Path-set/stable mismatches still block via the
 	// same regInputOK check.
-	compileEgen, _, eligible := compileEgenForMerge(prevDir, cwd, egenAbs)
+	compileEgen, snapshotOK, eligible := compileEgenForMerge(prevDir, cwd, egenAbs)
+	if snapshotOK && len(added) == 0 && inspectSymbol(egenAbs).emptyHUD > 0 {
+		snapshot := filepath.Join(prevDir, editorGenDirName)
+		if fp := egenFingerprint(egenAbs); fp != "" && fp == egenFingerprint(snapshot) && !symbolBad(snapshot) {
+			compileEgen = snapshot
+		}
+	}
 	if compileEgen != egenAbs {
 		detail["compileEgenSnapshot"] = true
 	}
@@ -156,7 +162,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
 			semantic := false
 			switch v {
-			case verdictFallbackInterfaceChanged, verdictFallbackUnknownField, verdictFallbackConflicts, verdictFallbackPairUnstable, verdictFallbackPairNameMismatch, verdictFallbackEnumMissing, verdictFallbackEnumPairMismatch, verdictFallbackUnmapped, verdictFallbackAssemblyChanged:
+			case verdictFallbackCanonMismatch, verdictFallbackInterfaceChanged, verdictFallbackUnknownField, verdictFallbackConflicts, verdictFallbackPairUnstable, verdictFallbackPairNameMismatch, verdictFallbackEnumMissing, verdictFallbackEnumPairMismatch, verdictFallbackUnmapped, verdictFallbackAssemblyChanged:
 				semantic = true
 			}
 			if strings.HasPrefix(v, "fallback-manifest-") || strings.HasPrefix(v, "fallback-transform-") {
@@ -286,7 +292,32 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 // per position space, for seeding identity/name maps when transforming a
 // newly added graph that has no previous counterpart.
 func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEventByID map[uint64]string) {
+	scanGraphIDs(g, sets, isoPropByID, isoEventByID, nil)
+}
+
+// A missing signature may use identity only when the same Invoke name
+// has exactly that one ID in both graphs. The merge also checks flat.
+func invokeIDs(g *Msg) map[string]uint64 {
+	ids := map[string]uint64{}
+	scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+		name := msgStr(f, funcCallerFieldName)
+		if !strings.HasPrefix(name, "Invoke ") {
+			return
+		}
+		id, _ := msgVar(f, funcCallerFieldType)
+		if old, ok := ids[name]; ok && old != id {
+			id = 0
+		}
+		ids[name] = id
+	})
+	return ids
+}
+
+func scanGraphIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEventByID map[uint64]string, visit func(*Msg)) {
 	add := func(space string, id uint64) {
+		if sets == nil {
+			return
+		}
 		if sets[space] == nil {
 			sets[space] = map[uint64]bool{}
 		}
@@ -352,6 +383,9 @@ func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, 
 	walkFunc = func(f *Msg) {
 		if f == nil {
 			return
+		}
+		if visit != nil {
+			visit(f)
 		}
 		addAll("sigtype", f, funcCallerFieldType)
 		addAll("rtype", f, funcCallerFieldReturnType)
@@ -514,6 +548,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	globalPairs := map[string]map[uint64]map[uint64]bool{}
 	globalPrevVals := map[string]map[uint64]bool{}
 	type changedInfo struct {
+		bodyPairs  flatMaps
 		rel        string
 		isoG       *Msg
 		prevG      *Msg
@@ -522,6 +557,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		delta      interfaceDelta
 	}
 	var changed []changedInfo
+	moves := map[string]memberMove{}
 	for _, rel := range modified {
 		if strings.HasSuffix(rel, ".fcc") || strings.HasSuffix(rel, ".fcgt") {
 			// Already validated by the normalized-text gate in tryMergeServe:
@@ -535,6 +571,9 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		}
 		gi := decodeMsg(unwrapBlob(readFileBytes(pg)), "Graph")
 		ga := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+		if !recordMemberMoves(ga, gi, moves) {
+			return "", nil, nil, verdictFallbackConflicts, detail
+		}
 		isAppend := false
 		delta := computeInterfaceDelta(ga, gi, mapsI, mapsP)
 		if !interfaceSetsEqual(gi, ga) || len(delta.retypes) > 0 {
@@ -560,7 +599,16 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 			return "", nil, nil, verdictFallbackUnknownField, detail
 		}
 		pairs, prevVals, conflicts := collectPairs(gi, ga, mapsI, isoPropNames, isoEventByID)
+		var bodyPairs flatMaps
+		if len(conflicts) > 0 && strings.HasPrefix(conflicts[0], "subcaller group size mismatch") {
+			detail["bodyGroupMismatch"] = truncateStr(rel+" "+conflicts[0], 300)
+			if !delta.hasChanges() && interfaceSetsEqual(gi, ga) {
+				bodyPairs = flatMaps{}
+				pairs, prevVals, conflicts = walkPairs(gi, ga, mapsI, isoPropNames, isoEventByID, bodyPairs)
+			}
+		}
 		if len(conflicts) > 0 {
+			detail["conflictGraph"] = rel
 			detail["conflicts"] = truncateStr(fmt.Sprint(conflicts[:minInt(3, len(conflicts))]), 300)
 			return "", nil, nil, verdictFallbackConflicts, detail
 		}
@@ -589,7 +637,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 				globalPrevVals[sp][v] = true
 			}
 		}
-		changed = append(changed, changedInfo{rel: rel, isoG: gi, prevG: ga, isoPath: pg, appendOnly: isAppend, delta: delta})
+		changed = append(changed, changedInfo{rel: rel, isoG: gi, prevG: ga, isoPath: pg, appendOnly: isAppend, delta: delta, bodyPairs: bodyPairs})
 	}
 	// Full-incremental reference gate: deleted/renamed members must
 	// not be referenced by any graph outside the changed set (those
@@ -957,10 +1005,43 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		return "", nil, nil, verdict, detail
 	}
 	for _, ch := range changed {
-		out, unmapped := transformGraph(ch.isoG, flat, mapsI, isoPropNames, isoEventByID)
+		mapping := flat
+		if ch.bodyPairs != nil {
+			prevIDs := invokeIDs(ch.prevG)
+			for name, id := range invokeIDs(ch.isoG) {
+				if id == 0 || id >= 100000 || prevIDs[name] != id || flat["sigtype"][id] != id {
+					continue
+				}
+				if _, ok := ch.bodyPairs["sigtype"][id]; !ok {
+					if ch.bodyPairs["sigtype"] == nil {
+						ch.bodyPairs["sigtype"] = map[uint64]uint64{}
+					}
+					ch.bodyPairs["sigtype"][id] = id
+				}
+			}
+			if !ch.bodyPairs.agreesWith(flat) {
+				detail["conflictGraph"] = ch.rel
+				return fail(verdictFallbackConflicts)
+			}
+			mapping = ch.bodyPairs
+		}
+		out, unmapped := transformGraph(ch.isoG, mapping, mapsI, isoPropNames, isoEventByID)
 		if len(unmapped) > 0 {
 			detail["unmappedSample"] = truncateStr(strings.Join(unmapped[:minInt(5, len(unmapped))], ";"), 300)
+			if ch.bodyPairs != nil {
+				detail["conflictGraph"] = ch.rel
+				return fail(verdictFallbackConflicts)
+			}
 			return fail(verdictFallbackUnmapped)
+		}
+		if ch.bodyPairs != nil {
+			tr, ok := mapping.canonicalTypes()
+			expected := canonGraphStrTr(ch.isoG, mapsI, isoPropNames, isoEventByID, tr)
+			if !ok || expected != canonGraphStr(out, mapsP, prevPropNames, prevEventByID) {
+				detail["conflictGraph"] = ch.rel
+				return fail(verdictFallbackCanonMismatch)
+			}
+			detail["bodyGroupVerified"] = true
 		}
 		if ch.appendOnly || ch.delta.hasChanges() {
 			// Every surviving pre-existing member's identity+type
@@ -1127,6 +1208,12 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 				return fail(verdictFallbackWriteBlob)
 			}
 		}
+	}
+	if n, ok := refreshCallers(mergedDir, g2p, changedGIDSet, moves); !ok {
+		detail["conflicts"] = "unverified caller position"
+		return fail(verdictFallbackConflicts)
+	} else if n > 0 {
+		detail["callerRefsUpdated"] = n
 	}
 	phase := &manifestPhaseCtx{
 		prevManifest: prevManifest, isoManifest: isoManifest,

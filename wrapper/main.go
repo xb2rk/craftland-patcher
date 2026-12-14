@@ -152,8 +152,12 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 
 	// Gate phase (gateMs): entry symbol-wait, then the pure pipeline.
 	gateStart := time.Now()
-	bad := symbolBad(inv.EgenAbs)
-	if bad && waitGoodSymbol(inv.EgenAbs, entrySymbolWaitTimeout) {
+	entry := inspectSymbol(inv.EgenAbs)
+	bad := entry.bad
+	// CompileInternal has awaited the entire write batch. A complete
+	// empty HUD is still bad; only skip polling, never the guards.
+	readyEmpty := mode == modeServe && entry.emptyHUD > 0 && os.Getenv("FCC_EDITORGEN_READY") == "1"
+	if bad && !readyEmpty && waitGoodSymbol(inv.EgenAbs, entrySymbolWaitTimeout) {
 		bad = false
 	}
 	in := buildGateInput(inv, key, hashes, hashesComplete, bad)
@@ -279,27 +283,20 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	t0 := time.Now()
 	wasBad := bad
 	code, outBuf, errBuf := fullCompileWithRunner(r, inv.RealExe, inv.Args, inv.Cwd, inv.EgenAbs)
+	fields := map[string]any{"key": key12(key)}
 	if code == 0 {
-		// 1.0.20 store guard: store only when the symbol is good
-		// after the post-compile recheck. The recheck is the short
-		// 2s poll (the editor rewrites EditorGenSymbol.json after our
-		// exit, so long waits cannot succeed): a transiently bad
-		// symbol that completes within it still stores. V1 rechecks
-		// only when the symbol was bad at entry; v2 also re-reads
-		// symbolBad here so a symbol that turned bad during compile
-		// blocks the store too -- snapshots with bad symbols are
-		// NEVER stored (measurement section 52). Still bad after the
-		// recheck -> no store, full-nostore/bad-symbol below, and the
-		// next spawn full-compiles again (correct HUD).
-		if bad || symbolBad(inv.EgenAbs) {
-			bad = true
-			if waitGoodSymbol(inv.EgenAbs, postCompileSymbolRecheck) {
-				bad = false
-			}
+		// A complete but empty HUD table that survived both the entry
+		// wait and compilation cannot be cached. Skip only the extra
+		// store wait. Never admit a bad snapshot.
+		post := inspectSymbol(inv.EgenAbs)
+		bad = post.bad
+		if wasBad && post.emptyHUD > 0 && entry == post {
+			fields["unchangedEmptyHUD"] = post.emptyHUD
+		} else if bad {
+			bad = !waitGoodSymbol(inv.EgenAbs, postCompileSymbolRecheck)
 		}
 	}
 	var verdict string
-	fields := map[string]any{"key": key12(key)}
 	if code == 0 && !bad {
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),

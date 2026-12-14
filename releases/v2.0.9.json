@@ -1,10 +1,10 @@
 {
   "version": "2.0.9",
-  "built_at": "2026-12-12T19:53:53.655313+00:00",
+  "built_at": "2026-12-14T02:22:44.824996+00:00",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "wrapper/fccompile_wrapper.exe",
-      "sha256": "aebda0e6d6261fb1cd40a48daa53d231f30fde6dd742e139dd744638675b910c",
+      "sha256": "13f7062a3d153d5f29812ebfc7f948a2586fd2f61a2e1c0695145d05c3d4f0f2",
       "mode": "serve"
     },
     "app_asar_candidate": {

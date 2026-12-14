@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -324,15 +325,25 @@ func regInputOKMeta(meta Meta, cwd, egenAbs string) bool {
 // must never be served from a snapshot. Gate name: symbolBad
 // ("hit.symbol-bad" for the current generation).
 func symbolBad(egenAbs string) bool {
+	return inspectSymbol(egenAbs).bad
+}
+
+type symbolState struct {
+	bad      bool
+	emptyHUD int
+	digest   [sha256.Size]byte
+}
+
+func inspectSymbol(egenAbs string) symbolState {
 	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
 	if err != nil {
-		return true // missing generation info cannot be trusted for cache paths
+		return symbolState{bad: true}
 	}
 	var root interface{}
 	if json.Unmarshal(data, &root) != nil {
-		return true
+		return symbolState{bad: true}
 	}
-	bad := false
+	var state symbolState
 	var walk func(v interface{})
 	walk = func(v interface{}) {
 		switch t := v.(type) {
@@ -350,7 +361,10 @@ func symbolBad(egenAbs string) bool {
 						}
 					}
 					if allEmpty {
-						bad = true
+						state.bad = true
+						if name == "EResUI" {
+							state.emptyHUD += len(items)
+						}
 					}
 				}
 			}
@@ -364,7 +378,10 @@ func symbolBad(egenAbs string) bool {
 		}
 	}
 	walk(root)
-	return bad
+	if state.emptyHUD > 0 {
+		state.digest = sha256.Sum256(data)
+	}
+	return state
 }
 
 // snapSymbolServeOK reports whether a snapshot may be HIT-served

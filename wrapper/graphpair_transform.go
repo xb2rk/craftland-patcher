@@ -13,6 +13,35 @@ import "strings"
 
 type flatMaps map[string]map[uint64]uint64
 
+// The canonical renderer has one translation table. Reject a number
+// with different meanings across type spaces instead of picking one.
+func (m flatMaps) canonicalTypes() (map[uint64]uint64, bool) {
+	tr := map[uint64]uint64{}
+	for _, space := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
+		for from, to := range m[space] {
+			if old, ok := tr[from]; ok && old != to {
+				return nil, false
+			}
+			tr[from] = to
+		}
+	}
+	return tr, true
+}
+
+// Check identities too: an observed A->A must not coexist with B->A.
+func (m flatMaps) agreesWith(global flatMaps) bool {
+	for space, ids := range m {
+		seen := map[uint64]bool{}
+		for from, to := range ids {
+			if v, ok := global[space][from]; !ok || v != to || seen[to] {
+				return false
+			}
+			seen[to] = true
+		}
+	}
+	return true
+}
+
 // transformGraph rewrites an isolated-generation graph into the
 // previous snapshot's ID space using flat (iso ID -> prev ID per
 // position space). Field 17 is the subtle case: inside a
