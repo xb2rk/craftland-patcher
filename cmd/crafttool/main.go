@@ -1,0 +1,77 @@
+// Command crafttool is the single binary for all production-line
+// tooling (build/verify/publish/asar/loader/...), replacing the
+// collection of Python scripts under scripts/ and the per-module
+// tools/ directories. It is built incrementally per the rebuild
+// master plan: the asar subcommands below are the first ported slice,
+// proven byte-for-byte against the Python builder before the Python
+// originals are retired.
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var toolVersion = "dev"
+
+func main() {
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(args []string) int {
+	if len(args) == 0 {
+		usage()
+		return 2
+	}
+	switch args[0] {
+	case "version", "--version", "-version":
+		fmt.Printf("crafttool %s\n", toolVersion)
+		return 0
+	case "asar":
+		return runAsar(args[1:])
+	case "help", "-h", "--help":
+		usage()
+		return 0
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", args[0])
+		usage()
+		return 2
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, `usage: crafttool <command> [flags]
+
+commands:
+  version                 print tool version
+  asar validate           validate patch specs (--specs-dir)
+  asar list               list specs with deny-list markers
+  asar build              build a patched app.asar candidate`)
+}
+
+// findRepoRoot walks up from the working directory looking for the
+// root go.mod (module craftland), so defaults work from any subdir.
+func findRepoRoot() (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	for {
+		gomod := filepath.Join(dir, "go.mod")
+		if data, err := os.ReadFile(gomod); err == nil && strings.HasPrefix(string(data), "module craftland") {
+			return dir, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", fmt.Errorf("repo root (go.mod, module craftland) not found from %s", dir)
+		}
+		dir = parent
+	}
+}
+
+func fail(format string, args ...any) int {
+	fmt.Fprintf(os.Stderr, "ERROR: "+format+"\n", args...)
+	return 1
+}
