@@ -13,6 +13,7 @@
     };
     var _wraps = [];
     var _loaded = new Set();
+    /** @type {PatchmodApi} */
     var _api = {
       ctx: "main",
       loaderVersion: 1,

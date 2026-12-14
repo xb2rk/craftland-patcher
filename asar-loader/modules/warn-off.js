@@ -12,9 +12,11 @@
 // the combined production asar; this module only silences the console
 // duplicate. One global filter covers every present/future copy.
 "use strict";
+/** @param {PatchmodApi} api */
 module.exports = function (api) {
   if (!api || api.ctx !== "renderer") return; // context guard: renderer-only
   if (typeof api.has === "function" && api.has("warn-off")) return; // idempotent
+  /** @type {any} */
   const origWarn = (api.origConsole && api.origConsole.warn) || console.warn;
   if (typeof origWarn !== "function") return; // feature-detect: nothing to wrap
   if (origWarn.__patchmodWarnOff) {

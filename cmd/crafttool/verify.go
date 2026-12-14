@@ -176,6 +176,23 @@ func runVerify(args []string) int {
 		}
 		return nil
 	})
+	r.step("tsc checkJs (loader)", func() error {
+		tscBin := filepath.Join(root, "node_modules", ".bin", "tsc")
+		if _, err := os.Stat(tscBin); err != nil {
+			if _, err := os.Stat(tscBin + ".cmd"); err == nil {
+				tscBin += ".cmd"
+			} else {
+				fmt.Println("SKIP tsc checkJs (node_modules missing; run npm ci)")
+				r.skipped = append(r.skipped, "tsc checkJs (node_modules missing)")
+				return nil
+			}
+		}
+		cmd := exec.Command(tscBin, "-p", "tsconfig.json")
+		cmd.Dir = root
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		return cmd.Run()
+	})
 	loaderDir := filepath.Join(root, "asar-loader")
 	for _, tc := range []struct{ name, file string }{
 		{"loader tests (node)", "test_loader_proto.js"},

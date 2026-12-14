@@ -21,6 +21,7 @@
 //
 // Remove the sentinel (or the module entry) when done measuring.
 "use strict";
+/** @param {PatchmodApi} api */
 module.exports = function (api) {
   if (!api || api.ctx !== "renderer") return;
   if (typeof api.has === "function" && api.has("read-probe")) return;

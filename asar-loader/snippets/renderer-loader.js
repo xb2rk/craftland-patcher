@@ -16,6 +16,7 @@
     };
     var _orig = { warn: console.warn, log: console.log, error: console.error };
     var _loaded = new Set();
+    /** @type {PatchmodApi} */
     var _api = {
       ctx: "renderer",
       loaderVersion: 1,

@@ -67,6 +67,7 @@ function defaultKey(self, api) {
     return null;
   }
 }
+/** @param {PatchmodApi} api */
 module.exports = function (api) {
   if (!api || api.ctx !== "renderer") return;
   if (typeof api.has === "function" && api.has("compile-dedupe")) return;

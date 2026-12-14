@@ -23,6 +23,7 @@
 // readFileSync is deliberately NOT wrapped: content caching would
 // serve stale bytes. existsSync polling was the measured hot path.
 "use strict";
+/** @param {PatchmodApi} api */
 module.exports = function (api) {
   if (!api || api.ctx !== "renderer") return; // context guard: renderer-only
   if (typeof api.has === "function" && api.has("freeze-guard")) return; // idempotent
