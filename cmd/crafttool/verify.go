@@ -203,6 +203,24 @@ func runVerify(args []string) int {
 		r.execStep(tc.name, loaderDir, "node", "tools/"+tc.file)
 	}
 
+	// Embedded-guard harnesses are self-contained (embedded copies +
+	// stubs) and need no stock candidate, so they run even in
+	// --skip-asar mode. Extracted-reading harnesses (those using
+	// _lib's readExtracted) still require a built candidate.
+	{
+		hdir := filepath.Join(root, "asar-patches", "tests", "harnesses")
+		embedded, readers := classifyHarnesses(hdir)
+		if *skipAsar {
+			for _, h := range embedded {
+				r.execStep("harness "+filepath.Base(h), root, "node", h)
+			}
+			if len(readers) > 0 {
+				fmt.Printf("SKIP %d extracted-reading harness(es) (need stock candidate)\n", len(readers))
+				r.skipped = append(r.skipped, fmt.Sprintf("%d extracted-reading harness(es) (need stock candidate)", len(readers)))
+			}
+		}
+	}
+
 	if !*skipAsar {
 		r.verifyAsar(*verifyName)
 	}
@@ -452,6 +470,23 @@ func (r *verifyRunner) checkCoverageFloors() error {
 		return fmt.Errorf("%s", strings.Join(failed, "; "))
 	}
 	return nil
+}
+
+// classifyHarnesses splits harness files into embedded guards
+// (self-contained, no extracted reads) and extracted readers
+// (use _lib's readExtracted against a built candidate).
+func classifyHarnesses(hdir string) (embedded, readers []string) {
+	matches, _ := filepath.Glob(filepath.Join(hdir, "harness_*.js"))
+	sort.Strings(matches)
+	for _, h := range matches {
+		data, _ := os.ReadFile(h)
+		if bytes.Contains(data, []byte("readExtracted")) {
+			readers = append(readers, h)
+		} else {
+			embedded = append(embedded, h)
+		}
+	}
+	return embedded, readers
 }
 
 func firstLine(s string) string {
