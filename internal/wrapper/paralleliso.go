@@ -212,6 +212,17 @@ func dirFileNames(dir string) ([]string, bool) {
 // any failure it records detail["parallelIsoFallback"] <reason> and
 // returns ok=false so tryMergeServe falls through to the sequential
 // stub/full isolated compile.
+// shardMerged is one shard's merged result carried into the union
+// and oracle stages.
+type shardMerged struct {
+	plan      isoShardPlan
+	result    shardCompileResult
+	mergedDir string
+	detail    map[string]any
+	manifest  map[string]any
+	isoCanon  map[string]string
+}
+
 func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ok bool) {
 	var tempDirs []string
 	finalDir := ""
@@ -243,17 +254,8 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		return fail(reason)
 	}
 	_ = changedGIDSet // coverage is re-derived from plans below
-	covered := map[string]bool{}
-	for _, plan := range plans {
-		for _, gid := range plan.ChangedGIDs {
-			if covered[gid] || !changedGIDSet[gid] {
-				return fail("coverage-mismatch:" + gid)
-			}
-			covered[gid] = true
-		}
-	}
-	if len(covered) != len(changedGIDSet) {
-		return fail("coverage-incomplete")
+	if reason := checkShardCoverage(plans, changedGIDSet); reason != "" {
+		return fail(reason)
 	}
 	detail["parallelIsoShards"] = len(plans)
 	workers := parallelIsoWorkers()
@@ -292,312 +294,30 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		prevSCEntries, prevSCFake = entries, fake
 	}
 
-	// First pass: load each shard manifest (reused by the merge loop
-	// below) and, when prev has an SC, read+parse each shard SC and
-	// collect its staged files (its closure, in normalized form).
-	// The union oracle then enforces the sequential SC contract at
-	// set level before any shard is merged.
-	shardManifests := make([]map[string]any, len(plans))
-	var shardSCs [][]scunion.Entry
-	var scMissing []bool
-	var stagedFiles []map[string]bool
-	for i, plan := range plans {
-		res := results[i]
-		shardManifest, err2 := loadManifest(filepath.Join(res.compiledDir, scriptManifestName))
-		if err2 != nil {
-			return fail(fmt.Sprintf("shard-%d-manifest-load", i))
-		}
-		shardManifests[i] = shardManifest
-		if !hasPrevSC {
-			continue
-		}
-		ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, stringCollectionName))
-		var entries []scunion.Entry
-		scMiss := false
-		switch {
-		case err4 != nil && os.IsNotExist(err4):
-			// A shard whose staged graphs contain no string literals
-			// produces no SC file at all: treat as the empty set.
-			scMiss = true
-		case err4 != nil:
-			detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d read: %v", i, err4), 300)
-			return fail(fmt.Sprintf("shard-%d-stringcollection", i))
-		case len(bytes.TrimSpace(ib)) == 0:
-			// Empty SC file: the empty set, same as a missing one.
-			scMiss = true
-		default:
-			parsed, fake, err5 := scunion.Parse(ib)
-			if err5 != nil || fake != prevSCFake {
-				detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
-				return fail(fmt.Sprintf("shard-%d-stringcollection", i))
-			}
-			entries = parsed
-		}
-		shardSCs = append(shardSCs, entries)
-		scMissing = append(scMissing, scMiss)
-		staged := map[string]bool{}
-		for gid := range plan.Closure {
-			if rel := scunion.NormalizeFile(g2p[gid]); rel != "" {
-				staged[rel] = true
-			}
-		}
-		stagedFiles = append(stagedFiles, staged)
+	shardManifests, scReason := loadAndCheckShardSCs(plans, results, cwd, g2p, hasPrevSC, prevSCEntries, prevSCFake, detail)
+	if scReason != "" {
+		return fail(scReason)
 	}
-	if hasPrevSC {
-		for i, plan := range plans {
-			if i >= len(scMissing) || !scMissing[i] {
-				continue
-			}
-			var ex []scunion.Entry
-			for gid := range plan.Closure {
-				rel := g2p[gid]
-				if rel == "" {
-					continue
-				}
-				data, errR := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(scunion.NormalizeFile(rel))))
-				if errR != nil {
-					continue
-				}
-				ex = append(ex, scunion.ExtractSource(data, rel)...)
-			}
-			shardSCs[i] = ex
-		}
-		badShard, scReason, scSample := scunion.UnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
-		if scSample != "" {
-			detail["parallelIsoScBad"] = truncateStr(scSample, 300)
-		}
-		switch scReason {
-		case "":
-		case "subset":
-			return fail(fmt.Sprintf("shard-%d-stringcollection", badShard))
-		default:
-			return fail("sc-union-mismatch")
-		}
+	infos, addedTemps, mergeReason := mergeShards(plans, results, shardManifests, prevDir, egenAbs, prevManifest, g2p, cacheRoot, prevCompiled, detail)
+	tempDirs = append(tempDirs, addedTemps...)
+	if mergeReason != "" {
+		return fail(mergeReason)
 	}
-
-	type shardMerged struct {
-		plan      isoShardPlan
-		result    shardCompileResult
-		mergedDir string
-		detail    map[string]any
-		manifest  map[string]any
-		isoCanon  map[string]string
-	}
-	var infos []shardMerged
-	for i, plan := range plans {
-		res := results[i]
-		shardManifest := shardManifests[i]
-		d2 := make(map[string]any, len(detail))
-		for k, v := range detail {
-			d2[k] = v
-		}
-		mDir, _, _, v3, _ := mergeFromIso(res.compiledDir, shardManifest, prevDir, egenAbs, prevManifest, g2p, plan.ChangedGIDSet, plan.Modified, plan.ChangedGIDs, nil, cacheRoot, res.out, res.errB, d2)
-		if mDir == "" {
-			return fail(fmt.Sprintf("shard-%d-%s", i, v3))
-		}
-		tempDirs = append(tempDirs, mDir)
-		// Canonical form of each shard iso graph, computed in the
-		// shard generation's own name space (kept for the oracle below).
-		// Unnamed type IDs (>= 100000) are translated iso -> prev via
-		// the collectPairs correspondence so canon comparison happens
-		// in prev space (canonGraphStrTr); without this, generation-
-		// local allocation makes "#<id>" renderings never match.
-		mapsI := genMaps(res.compiledDir)
-		propI := propNameIndex(res.compiledDir)
-		evI := eventIndexByID(res.compiledDir)
-		isoCanon := map[string]string{}
-		for _, rel := range plan.Modified {
-			p := findBlobKind(res.compiledDir, rel, false)
-			if p == "" {
-				return fail(fmt.Sprintf("shard-%d-blob-missing:%s", i, rel))
-			}
-			gi := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
-			var typeTr map[uint64]uint64
-			if pp := findBlobKind(prevCompiled, rel, false); pp != "" {
-				prevG := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
-				pairs, _, _ := collectPairs(gi, prevG, mapsI, propI, evI)
-				typeTr = map[uint64]uint64{}
-				for _, sp := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
-					for iv, fvs := range pairs[sp] {
-						if len(fvs) == 1 {
-							for fv := range fvs {
-								typeTr[iv] = fv
-							}
-						}
-					}
-				}
-			}
-			isoCanon[rel] = canonGraphStrTr(gi, mapsI, propI, evI, typeTr)
-		}
-		mManifest, err2 := loadManifest(filepath.Join(mDir, scriptManifestName))
-		if err2 != nil {
-			return fail(fmt.Sprintf("shard-%d-merged-manifest-load", i))
-		}
-		infos = append(infos, shardMerged{plan: plan, result: res, mergedDir: mDir, detail: d2, manifest: mManifest, isoCanon: isoCanon})
-	}
-
 	// Registration remap pair must agree across shards (it derives from
 	// the same prev snapshot and live editorGen, so any disagreement
 	// means a shard merged against different inputs).
-	regOld, regNew := "", ""
-	for _, info := range infos {
-		o, _ := info.detail["regIDOld"].(string)
-		n, _ := info.detail["regIDNew"].(string)
-		if o != "" {
-			if regOld == "" {
-				regOld, regNew = o, n
-			} else if o != regOld || n != regNew {
-				return fail("reg-remap-disagreement")
-			}
-		}
+	regOld, regNew, regReason := regRemapAgreement(infos)
+	if regReason != "" {
+		return fail(regReason)
 	}
-
-	// Union the per-shard prev-space results. The final dir starts as a
-	// copy of shard 0's merged dir (prev blobs byte-identical plus its
-	// transformed graphs, registration remap already applied); other
-	// shards contribute only their own changed blobs, which are disjoint
-	// by partition. The manifest is rebuilt from prev by copying each
-	// shard's remapped ScriptDepend entries for its own GIDs.
-	ts := time.Now().UnixNano()
-	seq := atomic.AddUint64(&parallelIsoDirSeq, 1)
-	finalDir = filepath.Join(cacheRoot, fmt.Sprintf("shadow-merged-%d-%d-%d", os.Getppid(), ts, seq))
-	if err := copyTreeDir(infos[0].mergedDir, finalDir); err != nil {
-		return fail(verdictFallbackMergeCopy)
+	var unionReason string
+	finalDir, unionReason = unionShardResults(infos, prevManifest, g2p, cacheRoot, hasPrevSC, prevStringCollection, detail)
+	if unionReason != "" {
+		return fail(unionReason)
 	}
-	// Final SC is the prev bytes: shard 0's merged dir nominally
-	// already carries them (mergeFromIso copies prevCompiled), but
-	// write them explicitly so the final SC never depends on a
-	// shard merged dir's provenance.
-	if hasPrevSC {
-		if err := os.WriteFile(filepath.Join(finalDir, stringCollectionName), prevStringCollection, 0o644); err != nil {
-			return fail(verdictFallbackWriteBlob)
-		}
+	if oracleReason := checkCanonicalOracle(infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
+		return fail(oracleReason)
 	}
-	writtenBlob := map[string]bool{}
-	for _, rel := range infos[0].plan.Modified {
-		writtenBlob[rel] = true
-	}
-	for _, info := range infos[1:] {
-		for _, rel := range info.plan.Modified {
-			if writtenBlob[rel] {
-				return fail("duplicate-output:" + rel)
-			}
-			writtenBlob[rel] = true
-			src := findBlobKind(info.mergedDir, rel, false)
-			if src == "" {
-				return fail("blob-missing:" + rel)
-			}
-			data, err2 := os.ReadFile(src)
-			if err2 != nil {
-				return fail("blob-read:" + rel)
-			}
-			if err := os.WriteFile(filepath.Join(finalDir, filepath.Base(src)), data, 0o644); err != nil {
-				return fail(verdictFallbackWriteBlob)
-			}
-		}
-	}
-	finalManifestCopy, errC := deepCopyManifestValue(prevManifest)
-	if errC != nil {
-		return fail(verdictFallbackManifestCopy)
-	}
-	finalManifest, _ := finalManifestCopy.(map[string]any)
-	finalSD := manifestSD(finalManifest)
-	if finalSD == nil {
-		return fail(verdictFallbackManifestShape)
-	}
-	for infoIdx, info := range infos {
-		sd := manifestSD(info.manifest)
-		if sd == nil {
-			return fail(verdictFallbackManifestShape)
-		}
-		g2pInfo := graphID2Path(info.manifest)
-		for _, gid := range info.plan.ChangedGIDs {
-			entry, has := sd[gid].(map[string]any)
-			if !has {
-				// Singleton graphs (no ScriptDepend edges) have no entry
-				// in prev, iso or merged manifests alike: nothing to copy.
-				// Absent only here while present in the final manifest is
-				// a real inconsistency and still fails closed below.
-				if _, hasFinal := finalSD[gid]; !hasFinal {
-					continue
-				}
-				keys := make([]string, 0, len(sd))
-				for k := range sd {
-					keys = append(keys, k)
-					if len(keys) >= 6 {
-						break
-					}
-				}
-				detail["parallelIsoManifestMiss"] = truncateStr(fmt.Sprintf("info=%d gid=%q sdKeys=%v total=%d", infoIdx, gid, keys, len(sd)), 300)
-				return fail(verdictFallbackManifestEntryMissing)
-			}
-			if pInfo, ok := g2pInfo[gid]; ok && pInfo != g2p[gid] {
-				return fail("graphid2path-mismatch:" + gid)
-			}
-			entryCopy, errC := deepCopyManifestValue(entry)
-			if errC != nil {
-				return fail(verdictFallbackManifestCopy)
-			}
-			m, _ := entryCopy.(map[string]any)
-			finalSD[gid] = m
-		}
-	}
-	mergedManifestBytes, err3 := json.Marshal(finalManifest)
-	if err3 != nil {
-		return fail(verdictFallbackManifestMarshal)
-	}
-	if err := os.WriteFile(filepath.Join(finalDir, scriptManifestName), mergedManifestBytes, 0o644); err != nil {
-		return fail(verdictFallbackManifestWrite)
-	}
-
-	// ---- canonical oracle (never raw bytes across generations) ----
-	// 1) Blob set: parallel output must contain exactly the prev files
-	// (added graphs are excluded from partitioning by construction).
-	finalNames, okF := dirFileNames(finalDir)
-	prevNames, okP := dirFileNames(prevCompiled)
-	if !okF || !okP || strings.Join(finalNames, "\x00") != strings.Join(prevNames, "\x00") {
-		return fail("blob-set-mismatch")
-	}
-	// 2) Per-graph canonical equality: transformed graph in prev space
-	// vs shard iso graph in shard space (design 3.7 output check).
-	for _, info := range infos {
-		for _, rel := range info.plan.Modified {
-			p := findBlobKind(finalDir, rel, false)
-			if p == "" {
-				return fail("canon-blob-missing:" + rel)
-			}
-			gf := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
-			canonFinal := canonGraphStr(gf, mapsP, prevPropNames, prevEventByID)
-			if canonFinal != info.isoCanon[rel] {
-				dumpCanonDebug(cacheRoot, rel, canonFinal, info.isoCanon[rel])
-				return fail("canon-mismatch:" + rel)
-			}
-		}
-	}
-	// 3) Manifest canonical check: the written final manifest, reloaded
-	// from disk, must canonically carry each shard's remapped entry for
-	// its own GIDs (sorted-list projection), and GraphID2Path must equal
-	// prev's exactly as a map.
-	finalLoaded, err2 := loadManifest(filepath.Join(finalDir, scriptManifestName))
-	if err2 != nil {
-		return fail("final-manifest-load")
-	}
-	finalLoadedSD := manifestSD(finalLoaded)
-	if finalLoadedSD == nil {
-		return fail("final-manifest-shape")
-	}
-	for _, info := range infos {
-		sd := manifestSD(info.manifest)
-		for _, gid := range info.plan.ChangedGIDs {
-			if canonicalManifestString(finalLoadedSD[gid]) != canonicalManifestString(sd[gid]) {
-				return fail("manifest-canon-mismatch:" + gid)
-			}
-		}
-	}
-	if canonicalManifestString(graphID2Path(finalLoaded)) != canonicalManifestString(graphID2Path(prevManifest)) {
-		return fail("graphid2path-canon-mismatch")
-	}
-
 	// Success: aggregate detail fields in prev space, clean shard temps
 	// (but not finalDir, which the caller owns now).
 	totalTransformed := 0
@@ -642,4 +362,357 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 	tempDirs = nil
 	finalDir = ""
 	return keepFinal, bytes.Join(outAll, nil), bytes.Join(errAll, nil), verdictPass, true
+}
+
+// checkShardCoverage verifies the shard plans cover exactly the
+// changed GID set, returning a fail reason or "".
+func checkShardCoverage(plans []isoShardPlan, changedGIDSet map[string]bool) string {
+	covered := map[string]bool{}
+	for _, plan := range plans {
+		for _, gid := range plan.ChangedGIDs {
+			if covered[gid] || !changedGIDSet[gid] {
+				return "coverage-mismatch:" + gid
+			}
+			covered[gid] = true
+		}
+	}
+	if len(covered) != len(changedGIDSet) {
+		return "coverage-incomplete"
+	}
+	return ""
+}
+
+// loadAndCheckShardSCs loads shard manifests and enforces the
+// sequential StringCollection contract at set level (union oracle)
+// before any shard is merged. Returns the shard manifests or a fail
+// reason for the caller's fail() path.
+func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cwd string, g2p map[string]string, hasPrevSC bool, prevSCEntries []scunion.Entry, prevSCFake bool, detail map[string]any) ([]map[string]any, string) {
+	// First pass: load each shard manifest (reused by the merge loop
+	// below) and, when prev has an SC, read+parse each shard SC and
+	// collect its staged files (its closure, in normalized form).
+	// The union oracle then enforces the sequential SC contract at
+	// set level before any shard is merged.
+	shardManifests := make([]map[string]any, len(plans))
+	var shardSCs [][]scunion.Entry
+	var scMissing []bool
+	var stagedFiles []map[string]bool
+	for i, plan := range plans {
+		res := results[i]
+		shardManifest, err2 := loadManifest(filepath.Join(res.compiledDir, scriptManifestName))
+		if err2 != nil {
+			return nil, fmt.Sprintf("shard-%d-manifest-load", i)
+		}
+		shardManifests[i] = shardManifest
+		if !hasPrevSC {
+			continue
+		}
+		ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, stringCollectionName))
+		var entries []scunion.Entry
+		scMiss := false
+		switch {
+		case err4 != nil && os.IsNotExist(err4):
+			// A shard whose staged graphs contain no string literals
+			// produces no SC file at all: treat as the empty set.
+			scMiss = true
+		case err4 != nil:
+			detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d read: %v", i, err4), 300)
+			return nil, fmt.Sprintf("shard-%d-stringcollection", i)
+		case len(bytes.TrimSpace(ib)) == 0:
+			// Empty SC file: the empty set, same as a missing one.
+			scMiss = true
+		default:
+			parsed, fake, err5 := scunion.Parse(ib)
+			if err5 != nil || fake != prevSCFake {
+				detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
+				return nil, fmt.Sprintf("shard-%d-stringcollection", i)
+			}
+			entries = parsed
+		}
+		shardSCs = append(shardSCs, entries)
+		scMissing = append(scMissing, scMiss)
+		staged := map[string]bool{}
+		for gid := range plan.Closure {
+			if rel := scunion.NormalizeFile(g2p[gid]); rel != "" {
+				staged[rel] = true
+			}
+		}
+		stagedFiles = append(stagedFiles, staged)
+	}
+	if hasPrevSC {
+		for i, plan := range plans {
+			if i >= len(scMissing) || !scMissing[i] {
+				continue
+			}
+			var ex []scunion.Entry
+			for gid := range plan.Closure {
+				rel := g2p[gid]
+				if rel == "" {
+					continue
+				}
+				data, errR := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(scunion.NormalizeFile(rel))))
+				if errR != nil {
+					continue
+				}
+				ex = append(ex, scunion.ExtractSource(data, rel)...)
+			}
+			shardSCs[i] = ex
+		}
+		badShard, scReason, scSample := scunion.UnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
+		if scSample != "" {
+			detail["parallelIsoScBad"] = truncateStr(scSample, 300)
+		}
+		switch scReason {
+		case "":
+		case "subset":
+			return nil, fmt.Sprintf("shard-%d-stringcollection", badShard)
+		default:
+			return nil, "sc-union-mismatch"
+		}
+	}
+
+	return shardManifests, ""
+}
+
+// mergeShards merges each shard against prev via mergeFromIso and
+// precomputes each shard graph's canonical form in prev space.
+// addedTempDirs lists merged dirs created (for caller cleanup even
+// on failure); a non-empty reason is a fail() reason.
+func mergeShards(plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail map[string]any) ([]shardMerged, []string, string) {
+	addedTempDirs := []string{}
+	var infos []shardMerged
+	for i, plan := range plans {
+		res := results[i]
+		shardManifest := shardManifests[i]
+		d2 := make(map[string]any, len(detail))
+		for k, v := range detail {
+			d2[k] = v
+		}
+		mDir, _, _, v3, _ := mergeFromIso(res.compiledDir, shardManifest, prevDir, egenAbs, prevManifest, g2p, plan.ChangedGIDSet, plan.Modified, plan.ChangedGIDs, nil, cacheRoot, res.out, res.errB, d2)
+		if mDir == "" {
+			return nil, addedTempDirs, fmt.Sprintf("shard-%d-%s", i, v3)
+		}
+		addedTempDirs = append(addedTempDirs, mDir)
+		// Canonical form of each shard iso graph, computed in the
+		// shard generation's own name space (kept for the oracle below).
+		// Unnamed type IDs (>= 100000) are translated iso -> prev via
+		// the collectPairs correspondence so canon comparison happens
+		// in prev space (canonGraphStrTr); without this, generation-
+		// local allocation makes "#<id>" renderings never match.
+		mapsI := genMaps(res.compiledDir)
+		propI := propNameIndex(res.compiledDir)
+		evI := eventIndexByID(res.compiledDir)
+		isoCanon := map[string]string{}
+		for _, rel := range plan.Modified {
+			p := findBlobKind(res.compiledDir, rel, false)
+			if p == "" {
+				return nil, addedTempDirs, fmt.Sprintf("shard-%d-blob-missing:%s", i, rel)
+			}
+			gi := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
+			var typeTr map[uint64]uint64
+			if pp := findBlobKind(prevCompiled, rel, false); pp != "" {
+				prevG := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+				pairs, _, _ := collectPairs(gi, prevG, mapsI, propI, evI)
+				typeTr = map[uint64]uint64{}
+				for _, sp := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
+					for iv, fvs := range pairs[sp] {
+						if len(fvs) == 1 {
+							for fv := range fvs {
+								typeTr[iv] = fv
+							}
+						}
+					}
+				}
+			}
+			isoCanon[rel] = canonGraphStrTr(gi, mapsI, propI, evI, typeTr)
+		}
+		mManifest, err2 := loadManifest(filepath.Join(mDir, scriptManifestName))
+		if err2 != nil {
+			return nil, addedTempDirs, fmt.Sprintf("shard-%d-merged-manifest-load", i)
+		}
+		infos = append(infos, shardMerged{plan: plan, result: res, mergedDir: mDir, detail: d2, manifest: mManifest, isoCanon: isoCanon})
+	}
+
+	return infos, addedTempDirs, ""
+}
+
+// regRemapAgreement checks every shard's detail agrees on the
+// registration remap pair, returning the agreed pair or a fail reason.
+func regRemapAgreement(infos []shardMerged) (string, string, string) {
+	regOld, regNew := "", ""
+	for _, info := range infos {
+		o, _ := info.detail["regIDOld"].(string)
+		n, _ := info.detail["regIDNew"].(string)
+		if o != "" {
+			if regOld == "" {
+				regOld, regNew = o, n
+			} else if o != regOld || n != regNew {
+				return "", "", "reg-remap-disagreement"
+			}
+		}
+	}
+
+	return regOld, regNew, ""
+}
+
+// unionShardResults builds the final prev-space directory: shard 0's
+// merged dir as the base, other shards' changed blobs copied in
+// (disjoint by partition), prev StringCollection bytes written
+// explicitly, and the final manifest rebuilt from prev ScriptDepend
+// plus each shard's remapped entries. Returns (finalDir, failReason).
+func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map[string]string, cacheRoot string, hasPrevSC bool, prevStringCollection []byte, detail map[string]any) (string, string) {
+	finalDir := ""
+	// Union the per-shard prev-space results. The final dir starts as a
+	// copy of shard 0's merged dir (prev blobs byte-identical plus its
+	// transformed graphs, registration remap already applied); other
+	// shards contribute only their own changed blobs, which are disjoint
+	// by partition. The manifest is rebuilt from prev by copying each
+	// shard's remapped ScriptDepend entries for its own GIDs.
+	ts := time.Now().UnixNano()
+	seq := atomic.AddUint64(&parallelIsoDirSeq, 1)
+	finalDir = filepath.Join(cacheRoot, fmt.Sprintf("shadow-merged-%d-%d-%d", os.Getppid(), ts, seq))
+	if err := copyTreeDir(infos[0].mergedDir, finalDir); err != nil {
+		return finalDir, verdictFallbackMergeCopy
+	}
+	// Final SC is the prev bytes: shard 0's merged dir nominally
+	// already carries them (mergeFromIso copies prevCompiled), but
+	// write them explicitly so the final SC never depends on a
+	// shard merged dir's provenance.
+	if hasPrevSC {
+		if err := os.WriteFile(filepath.Join(finalDir, stringCollectionName), prevStringCollection, 0o644); err != nil {
+			return finalDir, verdictFallbackWriteBlob
+		}
+	}
+	writtenBlob := map[string]bool{}
+	for _, rel := range infos[0].plan.Modified {
+		writtenBlob[rel] = true
+	}
+	for _, info := range infos[1:] {
+		for _, rel := range info.plan.Modified {
+			if writtenBlob[rel] {
+				return finalDir, "duplicate-output:" + rel
+			}
+			writtenBlob[rel] = true
+			src := findBlobKind(info.mergedDir, rel, false)
+			if src == "" {
+				return finalDir, "blob-missing:" + rel
+			}
+			data, err2 := os.ReadFile(src)
+			if err2 != nil {
+				return finalDir, "blob-read:" + rel
+			}
+			if err := os.WriteFile(filepath.Join(finalDir, filepath.Base(src)), data, 0o644); err != nil {
+				return finalDir, verdictFallbackWriteBlob
+			}
+		}
+	}
+	finalManifestCopy, errC := deepCopyManifestValue(prevManifest)
+	if errC != nil {
+		return finalDir, verdictFallbackManifestCopy
+	}
+	finalManifest, _ := finalManifestCopy.(map[string]any)
+	finalSD := manifestSD(finalManifest)
+	if finalSD == nil {
+		return finalDir, verdictFallbackManifestShape
+	}
+	for infoIdx, info := range infos {
+		sd := manifestSD(info.manifest)
+		if sd == nil {
+			return finalDir, verdictFallbackManifestShape
+		}
+		g2pInfo := graphID2Path(info.manifest)
+		for _, gid := range info.plan.ChangedGIDs {
+			entry, has := sd[gid].(map[string]any)
+			if !has {
+				// Singleton graphs (no ScriptDepend edges) have no entry
+				// in prev, iso or merged manifests alike: nothing to copy.
+				// Absent only here while present in the final manifest is
+				// a real inconsistency and still fails closed below.
+				if _, hasFinal := finalSD[gid]; !hasFinal {
+					continue
+				}
+				keys := make([]string, 0, len(sd))
+				for k := range sd {
+					keys = append(keys, k)
+					if len(keys) >= 6 {
+						break
+					}
+				}
+				detail["parallelIsoManifestMiss"] = truncateStr(fmt.Sprintf("info=%d gid=%q sdKeys=%v total=%d", infoIdx, gid, keys, len(sd)), 300)
+				return finalDir, verdictFallbackManifestEntryMissing
+			}
+			if pInfo, ok := g2pInfo[gid]; ok && pInfo != g2p[gid] {
+				return finalDir, "graphid2path-mismatch:" + gid
+			}
+			entryCopy, errC := deepCopyManifestValue(entry)
+			if errC != nil {
+				return finalDir, verdictFallbackManifestCopy
+			}
+			m, _ := entryCopy.(map[string]any)
+			finalSD[gid] = m
+		}
+	}
+	mergedManifestBytes, err3 := json.Marshal(finalManifest)
+	if err3 != nil {
+		return finalDir, verdictFallbackManifestMarshal
+	}
+	if err := os.WriteFile(filepath.Join(finalDir, scriptManifestName), mergedManifestBytes, 0o644); err != nil {
+		return finalDir, verdictFallbackManifestWrite
+	}
+
+	return finalDir, ""
+}
+
+// checkCanonicalOracle applies the three canonical checks over the
+// unioned result (blob set, per-graph canonical equality, manifest
+// canonical projection). Returns a fail reason or "".
+func checkCanonicalOracle(infos []shardMerged, finalDir, prevCompiled string, prevManifest map[string]any, mapsP GenMaps, prevPropNames, prevEventByID map[uint64]string, cacheRoot string) string {
+	// ---- canonical oracle (never raw bytes across generations) ----
+	// 1) Blob set: parallel output must contain exactly the prev files
+	// (added graphs are excluded from partitioning by construction).
+	finalNames, okF := dirFileNames(finalDir)
+	prevNames, okP := dirFileNames(prevCompiled)
+	if !okF || !okP || strings.Join(finalNames, "\x00") != strings.Join(prevNames, "\x00") {
+		return "blob-set-mismatch"
+	}
+	// 2) Per-graph canonical equality: transformed graph in prev space
+	// vs shard iso graph in shard space (design 3.7 output check).
+	for _, info := range infos {
+		for _, rel := range info.plan.Modified {
+			p := findBlobKind(finalDir, rel, false)
+			if p == "" {
+				return "canon-blob-missing:" + rel
+			}
+			gf := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
+			canonFinal := canonGraphStr(gf, mapsP, prevPropNames, prevEventByID)
+			if canonFinal != info.isoCanon[rel] {
+				dumpCanonDebug(cacheRoot, rel, canonFinal, info.isoCanon[rel])
+				return "canon-mismatch:" + rel
+			}
+		}
+	}
+	// 3) Manifest canonical check: the written final manifest, reloaded
+	// from disk, must canonically carry each shard's remapped entry for
+	// its own GIDs (sorted-list projection), and GraphID2Path must equal
+	// prev's exactly as a map.
+	finalLoaded, err2 := loadManifest(filepath.Join(finalDir, scriptManifestName))
+	if err2 != nil {
+		return "final-manifest-load"
+	}
+	finalLoadedSD := manifestSD(finalLoaded)
+	if finalLoadedSD == nil {
+		return "final-manifest-shape"
+	}
+	for _, info := range infos {
+		sd := manifestSD(info.manifest)
+		for _, gid := range info.plan.ChangedGIDs {
+			if canonicalManifestString(finalLoadedSD[gid]) != canonicalManifestString(sd[gid]) {
+				return "manifest-canon-mismatch:" + gid
+			}
+		}
+	}
+	if canonicalManifestString(graphID2Path(finalLoaded)) != canonicalManifestString(graphID2Path(prevManifest)) {
+		return "graphid2path-canon-mismatch"
+	}
+
+	return ""
 }
