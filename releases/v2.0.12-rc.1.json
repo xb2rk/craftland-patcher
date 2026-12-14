@@ -1,19 +1,19 @@
 {
   "version": "2.0.12-rc.1",
-  "built_at": "2026-12-14T12:06:12.651715+00:00",
+  "built_at": "2026-12-14T15:55:08.702396+00:00",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "wrapper/fccompile_wrapper.exe",
-      "sha256": "30edbd785ffa9873bb42855c768178bbb485834f6a5c6c757ed447a7da3c142c",
+      "sha256": "d305dcaae740110aa34edc8812f5d8c9bdfa0e7fc0e64d13b35c5ba94de4ec14",
       "mode": "serve"
     },
     "app_asar_candidate": {
       "file": "asar-patches/out-spec2/app.candidate.asar",
-      "sha256": "28b4b0fc95bbd0ebc6929d1d76d23ec7bdd41e3aa439fa3adb4cfdd791f2a5cf"
+      "sha256": "f5787932a914a79c350686e909b44eb266368725d3b63f94595a5d19a0193b15"
     },
     "app_asar_loader": {
       "file": "asar-loader/out/app.loader-dedupe.asar",
-      "sha256": "6a00bb76ffccff21efca26a8db22b122cfadc0c6ec56de2f6b05eccde062c354"
+      "sha256": "20e49523b4edd40a96bade9ea39abe05ccbd3123bc8197dc2fe84184af19b82d"
     }
   },
   "stock": {
