@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.0.11 (2026-12-14)
+
+- R1.8e–g restore exact full-compile snapshots for graph-only projects.
+  Bind compiled files and editorGen to the key, validate numeric replication
+  operands, and exclude these snapshots from incremental merges.
+- R1.8h emit one store-failed verdict with the underlying error.
+- R1.8i cover repeated builds, failed stores, registration changes,
+  damaged snapshots and the existing PVZ assembly checks.
+
 ## v2.0.10 (2026-12-14)
 
 - Stable R1.8 kiểm tra ID replication và tái sử dụng kết quả theo SHA-256.

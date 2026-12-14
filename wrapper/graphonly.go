@@ -1,0 +1,133 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Graph-only projects have numeric bindings but no assembly name table.
+// Trust only a successful full compiler generation, never an isolated merge.
+func graphOnlyOutput(dir string, hashes map[string]string) bool {
+	found := false
+	for path := range hashes {
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".fcc":
+			return false
+		case ".fcg":
+			found = true
+		}
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || !found {
+		return false
+	}
+	for _, e := range files {
+		if strings.EqualFold(filepath.Ext(e.Name()), extFCCB) {
+			return false
+		}
+	}
+	return true
+}
+
+// Bind the complete compiled and editorGen trees, including the manifest,
+// to the full compile key. Recheck before restoring any live files.
+func graphSeal(key, compiled, egen string) (string, error) {
+	h := sha256.New()
+	fmt.Fprintf(h, "graph-only-v1:%q;", key)
+	for i, dir := range []string{compiled, egen} {
+		err := filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if e.IsDir() {
+				return nil
+			}
+			if !e.Type().IsRegular() {
+				return fmt.Errorf("unexpected snapshot file %s", path)
+			}
+			rel, err := filepath.Rel(dir, path)
+			if err != nil {
+				return err
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(h, "%d:%q:%x;", i, rel, sha256.Sum256(b))
+			return nil
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+func checkGraphOnly(dir, original string, remap *copyRemap) (replicationStats, error) {
+	var stats replicationStats
+	m, err := loadManifest(filepath.Join(dir, scriptManifestName))
+	if err != nil {
+		return stats, err
+	}
+	deps, _ := m["ScriptDepend"].(map[string]any)
+	paths := graphID2Path(m)
+	if len(paths) == 0 || deps == nil {
+		return stats, fmt.Errorf("missing graph bindings")
+	}
+	if original != "" {
+		a, err := os.ReadFile(filepath.Join(original, scriptManifestName))
+		if err != nil {
+			return stats, err
+		}
+		b, err := os.ReadFile(filepath.Join(dir, scriptManifestName))
+		if err != nil || !bytes.Equal(a, b) {
+			return stats, fmt.Errorf("registration changed manifest")
+		}
+	}
+	for gid, rel := range paths {
+		if !strings.HasSuffix(rel, ".fcg") || !filepath.IsLocal(gid) || filepath.Base(gid) != gid {
+			return stats, fmt.Errorf("invalid graph %q", rel)
+		}
+		b, err := os.ReadFile(filepath.Join(dir, gid))
+		if err != nil {
+			return stats, err
+		}
+		if len(b) == 0 {
+			return stats, fmt.Errorf("empty graph %s", rel)
+		}
+		if original != "" {
+			src, err := os.ReadFile(filepath.Join(original, gid))
+			if err != nil {
+				return stats, err
+			}
+			expected := src
+			if remap != nil {
+				expected, _ = remapIDInBytes(src, remap.oldID, remap.newID)
+			}
+			if !bytes.Equal(expected, b) {
+				return stats, fmt.Errorf("%s: unexpected graph bytes", rel)
+			}
+			if !bytes.Equal(src, b) && (bytes.Contains(src, []byte("ReplicationData")) || bytes.Contains(b, []byte("ReplicationData"))) {
+				before, after := decodeMsg(unwrapBlob(src), "Graph"), decodeMsg(unwrapBlob(b), "Graph")
+				if before == nil || after == nil || !sameReplication(before, after, nil, nil) {
+					return stats, fmt.Errorf("%s: registration changed replication", rel)
+				}
+			}
+		}
+		if !bytes.Contains(b, []byte("ReplicationData")) {
+			continue
+		}
+		entry, _ := deps[gid].(map[string]any)
+		// Built-in-only calls may have no dependency row. An empty
+		// allowlist still rejects every custom operand.
+		if err := validateBindings(rel, b, entry, nil, nil, true); err != nil {
+			return stats, err
+		}
+		stats.Checked++
+	}
+	return stats, nil
+}

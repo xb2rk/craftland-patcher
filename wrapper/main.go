@@ -276,10 +276,12 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 					CompilerHash:    compilerHashOf(inv.CompilerExe),
 					GenerationToken: generationTokenOfEgen(inv.EgenAbs),
 				}
-				// Store result deliberately unchecked (v1): a failed store
-				// only adds a store-failed record, never changes verdict/exit.
 				// Publish from the isolated candidate, never from a mutable editor directory.
-				storeSnapshot(in.CacheDir, meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd))
+				if err := storeWithRetry(in.CacheDir, meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
+					detail["storeError"] = err.Error()
+					gateReasons = append(gateReasons, "store-failed: "+err.Error())
+					mVerdict = verdictStoreFailed
+				}
 				_ = os.RemoveAll(mergedDir)
 				logShadowV2(inv.CacheRoot, ShadowV2Record{
 					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,
@@ -331,9 +333,15 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		// spawn (v1 stores it on every successful full compile).
 		// SymbolBad is false here by construction (the !bad guard
 		// above); the field is written for v1 meta layout compatibility.
-		storeSnapshot(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, normalizedContractHashes(inv.Cwd))
+		meta.fullCompile = hashesComplete
+		storeErr := storeWithRetry(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, normalizedContractHashes(inv.Cwd))
 		fullSec := round1(time.Since(t0).Seconds())
 		switch {
+		case storeErr != nil:
+			verdict = verdictStoreFailed
+			fields["storeError"] = storeErr.Error()
+			fields["fullSec"] = fullSec
+			decision.Reasons = append(decision.Reasons, "store-failed: "+storeErr.Error())
 		case !hasPrev:
 			verdict = verdictBaselineStored
 			fields["fullSec"] = fullSec

@@ -98,6 +98,13 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	oldID, newID, doRemap, _ := in.remapPair()
 	tokenRestore := in.regTokenRestoreEligible()
 	res := ServeResult{DoRemap: doRemap, OldID: oldID, NewID: newID}
+	if in.Meta.GraphSeal != "" {
+		seal, err := graphSeal(in.Meta.Key, in.SnapCompiled, in.SnapEgen)
+		if err != nil || in.Meta.Key != in.Key || seal != in.Meta.GraphSeal {
+			res.Reasons = append(res.Reasons, "hit:graph-seal")
+			return res
+		}
+	}
 	// Defense in depth (1.0.20): a snapshot whose stored symbol is
 	// bad is never served, even if a caller bypassed the HIT gates.
 	// runCanonical already blocks this at hit:symbol-bad-snapshot.
@@ -147,7 +154,13 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 		return res
 	}
 	prior := readProof(in.CacheDir)
-	proof, stats, err := verifyReplication(in.OutAbs, prior)
+	var proof *replicationProof
+	var stats replicationStats
+	if in.Meta.GraphSeal != "" {
+		stats, err = checkGraphOnly(in.OutAbs, in.SnapCompiled, remap)
+	} else {
+		proof, stats, err = verifyReplication(in.OutAbs, prior)
+	}
 	res.Replication = stats
 	if err != nil {
 		res.Reasons = append(res.Reasons, "hit:replication")

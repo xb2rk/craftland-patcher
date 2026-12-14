@@ -23,6 +23,11 @@ import (
 // 2.2 M1-M5) in order. On failure it returns the exact v1 reason
 // (merge:*) and ok=false; ok=true means tryMergeServe may run.
 func mergeEligibility(inv Invocation, in *GateInput, prevDir string, hasPrev, bad bool) (string, bool) {
+	if hasPrev {
+		if prev, ok := loadMeta(prevDir); ok && prev.GraphSeal != "" {
+			return "merge:graph-only", false
+		}
+	}
 	switch {
 	case !hasPrev:
 		return "merge:no-prev", false

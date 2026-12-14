@@ -123,6 +123,10 @@ func verifyReplication(dir string, prior *replicationProof) (result *replication
 	return proof, stats, nil
 }
 func validateGraphProps(rel string, b []byte, entry map[string]any, props, types map[uint64]string) error {
+	return validateBindings(rel, b, entry, props, types, false)
+}
+
+func validateBindings(rel string, b []byte, entry map[string]any, props, types map[uint64]string, numericOnly bool) error {
 	partial, _ := entry["PartialPropItems"].(map[string]any)
 	allowed := map[uint64]bool{}
 	for owner, raw := range partial {
@@ -133,14 +137,18 @@ func validateGraphProps(rel string, b []byte, entry map[string]any, props, types
 		ids, _ := raw.([]any)
 		for _, v := range ids {
 			if id, ok := v.(float64); ok {
-				if cid >= 100000 && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
+				if !numericOnly && cid >= 100000 && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
 					return fmt.Errorf("%s: undefined custom property %.0f", rel, id)
 				}
 				allowed[uint64(id)] = true
 			}
 		}
 	}
-	if err := checkReplicationGraph(decodeMsg(unwrapBlob(b), "Graph"), props, allowed); err != nil {
+	g := decodeMsg(unwrapBlob(b), "Graph")
+	if numericOnly && g == nil {
+		return fmt.Errorf("%s: unreadable graph", rel)
+	}
+	if err := checkReplicationGraph(g, props, allowed); err != nil {
 		return fmt.Errorf("%s: %w", rel, err)
 	}
 	return nil

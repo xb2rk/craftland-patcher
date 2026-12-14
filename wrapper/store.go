@@ -19,6 +19,8 @@ import (
 // design doc (section 5) is NOT implemented in the skeleton.
 
 type Meta struct {
+	fullCompile  bool
+	GraphSeal    string            `json:",omitempty"`
 	verified     *replicationProof // ephemeral input to staging, never serialized
 	Key          string
 	Cwd          string
@@ -173,19 +175,17 @@ func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) 
 
 // storeSnapshot stores a snapshot with one retry: freshly written
 // compiler outputs can be momentarily locked by antivirus scanners.
-// On final failure it emits the v1 double-record verdict
-// "store-failed" to shadow-log.jsonl in Dir(cacheDir) (see observe.go
-// for the skeleton's missing ms/lockMs fields on that record).
+// Production uses storeWithRetry to report one terminal verdict.
 func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
-	if storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) {
-		return true
+	return storeWithRetry(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) == nil
+}
+
+func storeWithRetry(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) error {
+	if err := storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm); err == nil {
+		return nil
 	}
 	time.Sleep(storeSnapshotRetrySleep)
-	if storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) {
-		return true
-	}
-	logShadow(filepath.Dir(cacheDir), map[string]any{"verdict": verdictStoreFailed, "key": key12(meta.Key)})
-	return false
+	return storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm)
 }
 
 // storeSnapshotOnce builds the snapshot in a unique stage directory
@@ -200,7 +200,7 @@ func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs,
 // (design doc 0.9). Instead a scoped prune (pruneSnapshots) runs after
 // a successful commit, limited to this project's snapshots. The
 // content-addressed blob-store GC remains deferred.
-func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
+func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) error {
 	if meta.CompilerHash == "" {
 		meta.CompilerHash = compilerHashOf(realExePath())
 	}
@@ -213,52 +213,56 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	}
 	parent := filepath.Dir(cacheDir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
-		return false
+		return err
 	}
 	stageDir := fmt.Sprintf("%s.stage-%d-%d", cacheDir, os.Getpid(), time.Now().UnixNano())
 	_ = os.RemoveAll(stageDir)
 	if err := os.MkdirAll(stageDir, 0o755); err != nil {
-		return false
+		return err
 	}
-	ok := copyTreeDir(outAbs, filepath.Join(stageDir, compiledDirName)) == nil &&
-		copyTreeDir(egenAbs, filepath.Join(stageDir, editorGenDirName)) == nil
-	if ok {
-		proof, _, err := verifyReplication(filepath.Join(stageDir, compiledDirName), meta.verified)
-		ok = err == nil
-		if ok {
-			saveProof(stageDir, proof)
+	defer os.RemoveAll(stageDir)
+	if err := copyTreeDir(outAbs, filepath.Join(stageDir, compiledDirName)); err != nil {
+		return fmt.Errorf("copy compiled: %w", err)
+	}
+	if err := copyTreeDir(egenAbs, filepath.Join(stageDir, editorGenDirName)); err != nil {
+		return fmt.Errorf("copy editorGen: %w", err)
+	}
+	dir := filepath.Join(stageDir, compiledDirName)
+	meta.GraphSeal = ""
+	if meta.fullCompile && graphOnlyOutput(dir, hashes) {
+		if _, err := checkGraphOnly(dir, "", nil); err != nil {
+			return fmt.Errorf("graph replication: %w", err)
+		}
+		seal, err := graphSeal(meta.Key, dir, filepath.Join(stageDir, editorGenDirName))
+		if err != nil {
+			return err
+		}
+		meta.GraphSeal = seal
+	} else {
+		proof, _, err := verifyReplication(dir, meta.verified)
+		if err != nil {
+			return fmt.Errorf("assembly replication: %w", err)
+		}
+		saveProof(stageDir, proof)
+	}
+	for name, data := range map[string][]byte{snapshotStdoutName: outBuf, snapshotStderrName: errBuf} {
+		if err := os.WriteFile(filepath.Join(stageDir, name), data, 0644); err != nil {
+			return err
 		}
 	}
-	if ok {
-		if err := os.WriteFile(filepath.Join(stageDir, snapshotStdoutName), outBuf, 0o644); err != nil {
-			ok = false
+	for name, value := range map[string]any{snapshotHashesName: hashes, snapshotMetaName: meta} {
+		b, err := json.MarshalIndent(value, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(stageDir, name), b, 0644); err != nil {
+			return err
 		}
 	}
-	if ok {
-		if err := os.WriteFile(filepath.Join(stageDir, snapshotStderrName), errBuf, 0o644); err != nil {
-			ok = false
+	if contractNorm != nil {
+		if b, err := json.Marshal(contractNorm); err == nil {
+			_ = os.WriteFile(filepath.Join(stageDir, contractsNormalizedName), b, 0644)
 		}
-	}
-	if ok {
-		b, err := json.Marshal(hashes)
-		if err != nil || os.WriteFile(filepath.Join(stageDir, snapshotHashesName), b, 0o644) != nil {
-			ok = false
-		}
-	}
-	if ok {
-		b, err := json.MarshalIndent(meta, "", "  ")
-		if err != nil || os.WriteFile(filepath.Join(stageDir, snapshotMetaName), b, 0o644) != nil {
-			ok = false
-		}
-		if contractNorm != nil {
-			if b, err := json.Marshal(contractNorm); err == nil {
-				_ = os.WriteFile(filepath.Join(stageDir, contractsNormalizedName), b, 0o644)
-			}
-		}
-	}
-	if !ok {
-		_ = os.RemoveAll(stageDir)
-		return false
 	}
 	// Park the previous snapshot instead of deleting it outright, so
 	// a failed rename cannot leave the cache empty for this key.
@@ -269,7 +273,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		_ = os.RemoveAll(oldDir)
 		if err := os.Rename(cacheDir, oldDir); err != nil {
 			_ = os.RemoveAll(stageDir)
-			return false
+			return err
 		}
 		hasOld = true
 	}
@@ -278,7 +282,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 			_ = os.Rename(oldDir, cacheDir)
 		}
 		_ = os.RemoveAll(stageDir)
-		return false
+		return err
 	}
 	if hasOld {
 		_ = os.RemoveAll(oldDir)
@@ -288,7 +292,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	// own stage/old leftovers. Other projects' dirs are never touched,
 	// unlike v1's global pruneOldSnapshots sweep.
 	pruneSnapshots(parent, meta.Cwd, cacheDir, snapshotPruneKeepPerCwd)
-	return true
+	return nil
 }
 
 // pruneSnapshots removes all but the newest keep snapshots (by

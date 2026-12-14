@@ -53,7 +53,7 @@ func baseRunFixture(t *testing.T, withSnapshot bool) runFixture {
 	egenAbs := filepath.Join(cwd, "Temp", "UGCLanguage", "editorGen")
 	makeGoodEgen(t, egenAbs, "AAA111")
 	outAbs := filepath.Join(cwd, "compiled")
-	writeTestFile(t, filepath.Join(outAbs, scriptManifestName), "{}")
+	writeTestFile(t, filepath.Join(outAbs, scriptManifestName), `{"GraphID2Path":{"blob.txt":"./Assets/A.fcg"},"ScriptDepend":{}}`)
 	writeTestFile(t, filepath.Join(outAbs, "blob.txt"), "live-blob")
 
 	inv := discover(canonicalArgs(), cwd, exeDir)

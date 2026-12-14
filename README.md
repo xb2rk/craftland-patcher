@@ -1,6 +1,6 @@
 # craftland-patcher
 
-## Stable v2.0.10 · Windows · Craftland Studio 1.19.4689915
+## Stable v2.0.11 · Windows · Craftland Studio 1.19.4689915
 
 Đóng Studio, dùng Python 3.11+, Node 22+ và Go theo `wrapper/go.mod`.
 Chạy từ thư mục repo trên nhánh main.
@@ -14,7 +14,12 @@ Bỏ `--execute` để chỉ build và kiểm tra. Installer dùng wrapper serve
 và các module trong `_patchmods`. U4 dùng bản sao WASM riêng để đo UI khi có
 đúng bản EditorApp. Không chép cache PVZ từ máy khác.
 Nếu thiếu ASAR gốc, trỏ `CRAFTLAND_STOCK_ASAR` đến file stock có SHA-256
-trong `releases/v2.0.10.json`. Máy cần có `fccompile_external.exe` đúng layout.
+trong `releases/v2.0.11.json`. Máy cần có `fccompile_external.exe` đúng layout.
+
+Với DigAPet chỉ dùng graph, lần đầu cần full compile để lưu snapshot.
+Hai lần build tiếp theo khi đầu vào giữ nguyên kỳ vọng `HIT`. Đổi script
+sẽ full compile nếu chưa có snapshot khớp. Xem chi tiết ở
+[ghi chú R1.8e–i](docs/REA-2026-12-14-graph-only.md).
 Không đổi tên `fccompile.exe` để thay thế. Xem thêm [quy trình khôi phục](#cài-đặt--rollback-chỉ-qua-script-dry-run-mặc-định).
 
 Patch nguồn cho Craftland Studio: **fccompile wrapper** (Go — thay vị trí gọi
