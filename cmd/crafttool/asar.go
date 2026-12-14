@@ -135,13 +135,19 @@ func asarBuild(args []string) int {
 	dryRun := fs.Bool("dry-run", false, "apply in memory + counts; writes no output asar")
 	allowRejected := fs.Bool("allow-rejected", false, "override the ADR-004 deny-list (NOT recommended)")
 	noSyntaxCheck := fs.Bool("no-syntax-check", false, "skip node --check on patched leaves")
+	strictDupes := fs.Bool("strict-dupes", false, "fail (exit 2) if any duplicate-found-unpatched candidate exists")
+	minLitLen := fs.Int("min-lit-len", specs.DefaultMinLitLen, "minimum quoted-literal length for the duplicate scan")
+	dupMaxChunks := fs.Int("dup-max-chunks", specs.DefaultDupMaxChunks, "literal is distinctive when present in at most N window chunks")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 
-	// NOTE: the semantic-duplicate scan from build_asar.py is not yet
-	// ported (report-only; --strict-dupes arrives with it). Candidate
-	// bytes are unaffected by the scan.
+	if *minLitLen < 1 {
+		return fail("--min-lit-len must be >= 1")
+	}
+	if *dupMaxChunks < 1 {
+		return fail("--dup-max-chunks must be >= 1")
+	}
 	all, err := specs.LoadSpecs(*specsDir)
 	if err != nil {
 		return fail("%v", err)
@@ -225,6 +231,20 @@ func asarBuild(args []string) int {
 	fmt.Printf("unchanged repack == stock: %v %d vs %d\n", bytes.Equal(unchanged, raw), len(unchanged), len(raw))
 	if !bytes.Equal(unchanged, raw) {
 		return fail("repacker does not reproduce stock byte-for-byte; aborting")
+	}
+
+	// Semantic-duplicate scan on STOCK texts, before any replacement.
+	windowTexts := map[string]string{}
+	for p, b := range blobs {
+		if specs.IsWindowJS(p) {
+			windowTexts[p] = string(b)
+		}
+	}
+	dupResults, rfRecords := specs.ScanDuplicates(selected, windowTexts, *minLitLen, *dupMaxChunks)
+	nUnpatched := specs.PrintDuplicateReport(os.Stdout, dupResults, rfRecords, len(windowTexts), *minLitLen, *dupMaxChunks)
+	if *strictDupes && nUnpatched > 0 {
+		fmt.Fprintf(os.Stderr, "ERROR: --strict-dupes: %d replacement(s) have duplicate-found-unpatched candidates (see report above); refusing to build\n", nUnpatched)
+		return 2
 	}
 
 	log := func(s string) { fmt.Println(s) }
