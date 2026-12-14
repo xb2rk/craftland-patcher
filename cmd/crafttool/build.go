@@ -163,7 +163,7 @@ func runBuild(args []string) int {
 			return fail("%v", err)
 		}
 		combinedOut := filepath.Join(root, "asar-patches", "out-spec2", "app.candidate.asar")
-		if err := buildCandidateInternal(root, stock, staging, combinedOut, []string{"cache-server-v2"}); err != nil {
+		if err := buildCandidateInternal(root, stock, staging, combinedOut, []string{"cache-server-v2"}, true); err != nil {
 			return fail("%v", err)
 		}
 		combinedSHA, err := release.SHA256File(combinedOut)
@@ -244,7 +244,7 @@ func fileExists(p string) bool {
 // buildCandidateInternal builds one candidate asar from a specs dir
 // using the internal libs (selection + apply + atomic write), sharing
 // the atomic writer with the asar build subcommand.
-func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []string) error {
+func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []string, syntaxCheck bool) error {
 	all, err := specs.LoadSpecs(specsDir)
 	if err != nil {
 		return err
@@ -285,7 +285,7 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 	}
 	sum := sha256.Sum256(outBytes)
 	fmt.Printf("out sha256: %s\n", hex.EncodeToString(sum[:]))
-	if err := atomicWriteAndVerify(outPath, outBytes, repls, blobs, len(parsed.Leaves), true); err != nil {
+	if err := atomicWriteAndVerify(outPath, outBytes, repls, blobs, len(parsed.Leaves), syntaxCheck); err != nil {
 		return err
 	}
 	// Extract patched leaves next to the output, like the Python builder.

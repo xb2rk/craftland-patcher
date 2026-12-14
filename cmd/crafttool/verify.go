@@ -205,8 +205,12 @@ func runVerify(args []string) int {
 
 	// Embedded-guard harnesses are self-contained (embedded copies +
 	// stubs) and need no stock candidate, so they run even in
-	// --skip-asar mode. Extracted-reading harnesses (those using
-	// _lib's readExtracted) still require a built candidate.
+	// --skip-asar mode. Extracted-reading harnesses need a real
+	// candidate (their assertions depend on stock context around the
+	// patch sites, which a synthetic stock cannot provide), so they
+	// are skipped here; instead the synthetic-stock step smoke-tests
+	// the full builder pipeline over the production spec set and
+	// asserts every replacement text lands in the extracted leaves.
 	{
 		hdir := filepath.Join(root, "asar-patches", "tests", "harnesses")
 		embedded, readers := classifyHarnesses(hdir)
@@ -214,6 +218,53 @@ func runVerify(args []string) int {
 			for _, h := range embedded {
 				r.execStep("harness "+filepath.Base(h), root, "node", h)
 			}
+			r.step("synthetic stock candidate build + presence", func() error {
+				staging, err := stageCombinedSpecs(root)
+				if err != nil {
+					return err
+				}
+				stockBytes, err := loader.GenerateSyntheticStock(staging)
+				if err != nil {
+					return err
+				}
+				synthPath := filepath.Join(root, "asar-patches", "out-spec2", "synthetic-stock.asar")
+				if err := os.WriteFile(synthPath, stockBytes, 0o644); err != nil {
+					return err
+				}
+				synthOut := filepath.Join(root, "asar-patches", "out-spec2", "app.synthetic.asar")
+				if err := buildCandidateInternal(root, synthPath, staging, synthOut, []string{"cache-server-v2"}, false); err != nil {
+					return err
+				}
+				all, err := specs.LoadSpecs(staging)
+				if err != nil {
+					return err
+				}
+				extractedRoot := filepath.Join(root, "asar-patches", "out-spec2", "extracted")
+				checked := 0
+				for _, spec := range all {
+					if specs.DenyList[spec.ID] {
+						continue
+					}
+					for _, entry := range spec.Files {
+						if entry.ReplaceFile != nil {
+							continue
+						}
+						data, err := os.ReadFile(filepath.Join(extractedRoot, filepath.FromSlash(entry.Path)))
+						if err != nil {
+							return fmt.Errorf("extracted leaf missing for %s: %w", entry.Path, err)
+						}
+						text := string(data)
+						for _, repl := range entry.Replacements {
+							if !strings.Contains(text, repl.Replace) {
+								return fmt.Errorf("replacement text missing in extracted %s (spec %s)", entry.Path, spec.ID)
+							}
+							checked++
+						}
+					}
+				}
+				fmt.Printf("synthetic presence check: %d replacement(s) present\n", checked)
+				return nil
+			})
 			if len(readers) > 0 {
 				fmt.Printf("SKIP %d extracted-reading harness(es) (need stock candidate)\n", len(readers))
 				r.skipped = append(r.skipped, fmt.Sprintf("%d extracted-reading harness(es) (need stock candidate)", len(readers)))
@@ -285,7 +336,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		ok = r.step("build asar (verify)", func() error { return stageErr })
 	} else {
 		ok = r.step("build asar (verify)", func() error {
-			return buildCandidateInternal(root, stock, staging, candidate, []string{"cache-server-v2"})
+			return buildCandidateInternal(root, stock, staging, candidate, []string{"cache-server-v2"}, true)
 		})
 	}
 	if ok && expected != "" {
@@ -351,7 +402,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		trialOK = r.step("build asar (verify trials)", func() error {
 			return buildCandidateInternal(root, stock, trialStaging,
 				filepath.Join(adir, "out-spec2", "app.verify-trial.asar"),
-				[]string{"cache-server-v2"})
+				[]string{"cache-server-v2"}, true)
 		})
 	}
 	for _, h := range trialHarnesses {
