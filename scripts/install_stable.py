@@ -31,17 +31,21 @@ def main():
             raise SystemExit(
                 f"{key} differs from release. Check Go version, Studio stock and checkout."
             )
-    wasm = studio_dir() / "resources/LocalData/EditorApp/Build/EditorApp.wasm"
-    profile = out / "EditorApp.fc-profile.wasm"
-    target = wasm.with_name(profile.name)
-    if wasm.is_file():
+    profiles = []
+    for app, suffix in (("Editor", "u5"), ("Game", "u11")):
+        wasm = studio_dir() / f"resources/LocalData/{app}App/Build/{app}App.wasm"
+        if not wasm.is_file():
+            continue
+        profile = out / f"{app}App.fc-{suffix}.wasm"
+        target = wasm.with_name(profile.name)
         subprocess.run(
-            ["node", "asar-patches/tools/profile_editor_wasm.js"], cwd=ROOT, check=True
+            ["node", f"asar-patches/tools/profile_{app.lower()}_wasm.js"],
+            cwd=ROOT,
+            check=True,
         )
         if target.exists() and sha256(target) != sha256(profile):
-            raise SystemExit(
-                "Existing EditorApp profile differs. Back it up before installing."
-            )
+            raise SystemExit(f"Existing profile differs: {target}")
+        profiles.append((profile, target))
     subprocess.run(
         py
         + ["scripts/publish_live.py", "--local-manifest"]
@@ -49,10 +53,12 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    if args.execute and wasm.is_file() and not target.exists():
-        shutil.copyfile(profile, target)
-        if sha256(profile) != sha256(target):
-            raise SystemExit("Profile verification failed")
+    if args.execute:
+        for profile, target in profiles:
+            if not target.exists():
+                shutil.copyfile(profile, target)
+            if sha256(profile) != sha256(target):
+                raise SystemExit(f"Profile verification failed: {target}")
 
 
 if __name__ == "__main__":

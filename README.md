@@ -1,5 +1,20 @@
 # craftland-patcher
 
+## RC v2.0.12-rc.1 · nhánh codex/rc-2.0.12
+
+Đóng Studio, dùng cùng phiên bản và công cụ như Stable bên dưới.
+
+```powershell
+git fetch origin --tags
+git switch --detach v2.0.12-rc.1
+python -X utf8 scripts/install_stable.py --execute
+```
+
+Installer lấy phiên bản theo VERSION. Để đo GameView, đặt
+`$env:FCC_GAME_PROFILE="1"` rồi mở Studio từ cùng cửa sổ PowerShell.
+Xem [U11](docs/U11-RUNTIME.md) để tạo bản sao PVZ thử nghiệm.
+Khoảng chờ giữa các bảng chỉ áp dụng khi tạo bản sao có --board-gap-ms.
+
 ## Stable v2.0.11 · Windows · Craftland Studio 1.19.4689915
 
 Đóng Studio, dùng Python 3.11+, Node 22+ và Go theo `wrapper/go.mod`.
