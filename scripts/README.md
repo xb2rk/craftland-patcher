@@ -6,8 +6,8 @@ Mọi lệnh dưới đây chạy từ thư mục gốc của repo bằng python
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | audit_release.py      | Kiểm tra một bản phát hành: đối chiếu artifact và manifest trong releases/.                                                |
 | build_all.py          | Dựng wrapper + các ứng viên asar và ghi releases/<version>.json. Mặc định mode shadow; cài production dùng --mode serve.   |
-| gen_builtin_types.py  | Sinh bảng builtin types cho wrapper từ dữ liệu compiler (đừng sửa tay file sinh ra).                                       |
-| gen_schema_doc.py     | Sinh docs/SCHEMA-REFERENCE.md từ định nghĩa wire.                                                                          |
+| gen builtin-types     | (Đã chuyển sang Go) `go run ./cmd/crafttool gen builtin-types` — sinh bảng builtin types cho wrapper; đừng sửa tay file sinh ra. |
+| gen schema-doc        | (Đã chuyển sang Go) `go run ./cmd/crafttool gen schema-doc` — sinh docs/SCHEMA-REFERENCE.md từ định nghĩa wire.                     |
 | headless_spawn.py     | Spawn compiler qua wrapper trên bản sao staging, không cần mở editor (đo A/B headless).                                    |
 | install_stable.py     | Cửa ngõ cài đặt chính: build serve, đối chiếu pin hash với releases/, kiểm tra phiên bản Studio, publish kèm profile WASM. |
 | j7_frames.py          | Read Android SurfaceFlinger presentation times. No root, no device writes.                                                 |

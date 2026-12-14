@@ -31,6 +31,8 @@ func run(args []string) int {
 		return 0
 	case "asar":
 		return runAsar(args[1:])
+	case "gen":
+		return runGen(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -48,7 +50,9 @@ commands:
   version                 print tool version
   asar validate           validate patch specs (--specs-dir)
   asar list               list specs with deny-list markers
-  asar build              build a patched app.asar candidate`)
+  asar build              build a patched app.asar candidate
+  gen schema-doc          regenerate docs/SCHEMA-REFERENCE.md (--check)
+  gen builtin-types       regenerate builtin_types.go (--check)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the

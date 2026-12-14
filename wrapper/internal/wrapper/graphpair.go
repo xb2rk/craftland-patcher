@@ -478,7 +478,7 @@ type interfaceRetype struct {
 }
 
 // builtinScalarTypeNames is generated into builtin_types.go by
-// scripts/gen_builtin_types.py from the editor's BuiltinSymbol.json
+// crafttool gen builtin-types from the editor's BuiltinSymbol.json
 // (Components section, ID<100000). Cross-checked empirically:
 // VarDef.TypeID values measured from real compiled blobs match the
 // generated names for bool/int/float/string/Vector3/Number/int64/

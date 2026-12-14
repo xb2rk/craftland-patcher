@@ -140,8 +140,8 @@ def main():
         ROOT,
     )
     step(
-        "generated schema-doc (gen_schema_doc --check)",
-        [sys.executable, "scripts/gen_schema_doc.py", "--check"],
+        "generated schema-doc (crafttool gen schema-doc --check)",
+        ["go", "run", "./cmd/crafttool", "gen", "schema-doc", "--check"],
         ROOT,
     )
     step(
