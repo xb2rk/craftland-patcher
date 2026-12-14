@@ -42,264 +42,262 @@ func (m flatMaps) agreesWith(global flatMaps) bool {
 	return true
 }
 
-// transformGraph rewrites an isolated-generation graph into the
-// previous snapshot's ID space using flat (iso ID -> prev ID per
-// position space). Field 17 is the subtle case: inside a
-// ReplicationData call its values are component property IDs
-// (space "prop"), inside DispatchEventToEntity/BroadcastCustomEvent
-// they are custom event IDs (space "event"); in both cases only
-// values known to the iso generation's index are remapped, all other
-// field-17 values pass through unchanged. Anything that cannot be
-// mapped is collected in the returned unmapped list (the caller then
-// falls back to a full compile). Field numbers here mirror Schemas
-// in wire.go and must change with the compiler protocol.
-func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID map[uint64]string) (*Msg, []string) {
-	var unmapped []string
-	tmSig := flat["sigtype"]
-	tmRet := flat["rtype"]
-	tmDef := flat["defparam"]
-	tmVar := flat["vartype"]
-	tmEv := flat["event"]
-	var trVV func(v *Msg, enumName string, replSpace string) *Msg
-	var trFunc func(f *Msg) *Msg
-	trVV = func(v *Msg, enumName string, replSpace string) *Msg {
-		if v == nil {
-			return v
-		}
-		out := &Msg{V: map[int][]any{}, U: v.U}
-		for num, vals := range v.V {
-			switch num {
-			case varValueFieldIntValue:
-				if enumName != "" {
-					mp := flat["enum:"+enumName]
-					nv := make([]any, len(vals))
-					for i, x := range vals {
-						if u, ok := x.(uint64); ok {
-							if mv, exists := mp[u]; exists {
+// graphTransformer carries the flat iso->prev maps and accumulates
+// unmapped IDs during one transformGraph call.
+type graphTransformer struct {
+	flat      flatMaps
+	mapsI     GenMaps
+	propByID  map[uint64]string
+	eventByID map[uint64]string
+	tmSig     map[uint64]uint64
+	tmRet     map[uint64]uint64
+	tmDef     map[uint64]uint64
+	tmVar     map[uint64]uint64
+	tmEv      map[uint64]uint64
+	unmapped  []string
+}
+
+func (t *graphTransformer) transformVV(v *Msg, enumName string, replSpace string) *Msg {
+	if v == nil {
+		return v
+	}
+	out := &Msg{V: map[int][]any{}, U: v.U}
+	for num, vals := range v.V {
+		switch num {
+		case varValueFieldIntValue:
+			if enumName != "" {
+				mp := t.flat["enum:"+enumName]
+				nv := make([]any, len(vals))
+				for i, x := range vals {
+					if u, ok := x.(uint64); ok {
+						if mv, exists := mp[u]; exists {
+							nv[i] = mv
+						} else {
+							nv[i] = u
+							t.unmapped = append(t.unmapped, "enum:"+enumName+" "+u64s(u))
+						}
+					} else {
+						nv[i] = x
+					}
+				}
+				out.V[num] = nv
+			} else {
+				out.V[num] = vals
+			}
+		case varValueFieldListValue:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if sub, ok := x.(*Msg); ok {
+					nv[i] = t.transformVV(sub, enumName, replSpace)
+				} else {
+					nv[i] = x
+				}
+			}
+			out.V[num] = nv
+		case varValueFieldFuncValue:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if sub, ok := x.(*Msg); ok {
+					nv[i] = t.transformFunc(sub)
+				} else {
+					nv[i] = x
+				}
+			}
+			out.V[num] = nv
+		case varValueFieldMapValue:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if mv, ok := x.(*Msg); ok {
+					nmv := &Msg{V: map[int][]any{}}
+					for _, fld := range []int{mapValueFieldKeys, mapValueFieldValues} {
+						var lst []any
+						for _, e := range mv.V[fld] {
+							if sub, ok2 := e.(*Msg); ok2 {
+								lst = append(lst, t.transformVV(sub, enumName, replSpace))
+							} else {
+								lst = append(lst, e)
+							}
+						}
+						if lst != nil {
+							nmv.V[fld] = lst
+						}
+					}
+					nv[i] = nmv
+				} else {
+					nv[i] = x
+				}
+			}
+			out.V[num] = nv
+		case varValueFieldInt64Value:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if u, ok := x.(uint64); ok {
+					nv[i] = u
+					if replSpace == "prop" {
+						if _, known := t.propByID[u]; known {
+							if mv, exists := t.flat["prop"][u]; exists {
 								nv[i] = mv
 							} else {
-								nv[i] = u
-								unmapped = append(unmapped, "enum:"+enumName+" "+u64s(u))
+								t.unmapped = append(t.unmapped, "prop "+u64s(u))
 							}
-						} else {
-							nv[i] = x
+						}
+					} else if replSpace == "event" {
+						if _, known := t.eventByID[u]; known {
+							if mv, exists := t.flat["event"][u]; exists {
+								nv[i] = mv
+							} else {
+								t.unmapped = append(t.unmapped, "event "+u64s(u))
+							}
 						}
 					}
-					out.V[num] = nv
 				} else {
-					out.V[num] = vals
+					nv[i] = x
 				}
-			case varValueFieldListValue:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if sub, ok := x.(*Msg); ok {
-						nv[i] = trVV(sub, enumName, replSpace)
+			}
+			out.V[num] = nv
+		default:
+			out.V[num] = vals
+		}
+	}
+	return out
+}
+
+func (t *graphTransformer) transformFunc(f *Msg) *Msg {
+	if f == nil {
+		return f
+	}
+	out := &Msg{V: map[int][]any{}, U: f.U}
+	for num, vals := range f.V {
+		switch num {
+		case funcCallerFieldType:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if u, ok := x.(uint64); ok {
+					if mv, exists := t.tmSig[u]; exists {
+						nv[i] = mv
 					} else {
-						nv[i] = x
-					}
-				}
-				out.V[num] = nv
-			case varValueFieldFuncValue:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if sub, ok := x.(*Msg); ok {
-						nv[i] = trFunc(sub)
-					} else {
-						nv[i] = x
-					}
-				}
-				out.V[num] = nv
-			case varValueFieldMapValue:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if mv, ok := x.(*Msg); ok {
-						nmv := &Msg{V: map[int][]any{}}
-						for _, fld := range []int{mapValueFieldKeys, mapValueFieldValues} {
-							var lst []any
-							for _, e := range mv.V[fld] {
-								if sub, ok2 := e.(*Msg); ok2 {
-									lst = append(lst, trVV(sub, enumName, replSpace))
-								} else {
-									lst = append(lst, e)
-								}
-							}
-							if lst != nil {
-								nmv.V[fld] = lst
-							}
-						}
-						nv[i] = nmv
-					} else {
-						nv[i] = x
-					}
-				}
-				out.V[num] = nv
-			case varValueFieldInt64Value:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if u, ok := x.(uint64); ok {
 						nv[i] = u
-						if replSpace == "prop" {
-							if _, known := propByID[u]; known {
-								if mv, exists := flat["prop"][u]; exists {
-									nv[i] = mv
-								} else {
-									unmapped = append(unmapped, "prop "+u64s(u))
-								}
-							}
-						} else if replSpace == "event" {
-							if _, known := eventByID[u]; known {
-								if mv, exists := flat["event"][u]; exists {
-									nv[i] = mv
-								} else {
-									unmapped = append(unmapped, "event "+u64s(u))
-								}
-							}
-						}
-					} else {
-						nv[i] = x
+						t.unmapped = append(t.unmapped, "sigtype "+u64s(u))
 					}
+				} else {
+					nv[i] = x
 				}
-				out.V[num] = nv
-			default:
-				out.V[num] = vals
 			}
-		}
-		return out
-	}
-	trFunc = func(f *Msg) *Msg {
-		if f == nil {
-			return f
-		}
-		out := &Msg{V: map[int][]any{}, U: f.U}
-		for num, vals := range f.V {
-			switch num {
-			case funcCallerFieldType:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if u, ok := x.(uint64); ok {
-						if mv, exists := tmSig[u]; exists {
-							nv[i] = mv
+			out.V[num] = nv
+		case funcCallerFieldReturnType:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if u, ok := x.(uint64); ok {
+					if mv, exists := t.tmRet[u]; exists {
+						nv[i] = mv
+					} else {
+						nv[i] = u
+						t.unmapped = append(t.unmapped, "rtype "+u64s(u))
+					}
+				} else {
+					nv[i] = x
+				}
+			}
+			out.V[num] = nv
+		case funcCallerFieldParamTypes:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if lst, ok := x.([]uint64); ok {
+					nl := make([]uint64, len(lst))
+					for j, u := range lst {
+						if mv, exists := t.tmDef[u]; exists {
+							nl[j] = mv
 						} else {
-							nv[i] = u
-							unmapped = append(unmapped, "sigtype "+u64s(u))
+							nl[j] = u
+							t.unmapped = append(t.unmapped, "defparam "+u64s(u))
 						}
-					} else {
-						nv[i] = x
 					}
+					nv[i] = nl
+				} else {
+					nv[i] = x
 				}
-				out.V[num] = nv
-			case funcCallerFieldReturnType:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if u, ok := x.(uint64); ok {
-						if mv, exists := tmRet[u]; exists {
-							nv[i] = mv
-						} else {
-							nv[i] = u
-							unmapped = append(unmapped, "rtype "+u64s(u))
-						}
-					} else {
-						nv[i] = x
-					}
-				}
-				out.V[num] = nv
-			case funcCallerFieldParamTypes:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if lst, ok := x.([]uint64); ok {
-						nl := make([]uint64, len(lst))
-						for j, u := range lst {
-							if mv, exists := tmDef[u]; exists {
-								nl[j] = mv
-							} else {
-								nl[j] = u
-								unmapped = append(unmapped, "defparam "+u64s(u))
-							}
-						}
-						nv[i] = nl
-					} else {
-						nv[i] = x
-					}
-				}
-				out.V[num] = nv
-			case funcCallerFieldDefParamInfos:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if sub, ok := x.(*Msg); ok {
-						ns := &Msg{V: map[int][]any{}, U: sub.U}
-						for fn2, fvals := range sub.V {
-							if fn2 == funcDefParamFieldType || fn2 == funcDefParamFieldOutType {
-								nl := make([]any, len(fvals))
-								for j, y := range fvals {
-									if u, ok2 := y.(uint64); ok2 {
-										if mv, exists := tmDef[u]; exists {
-											nl[j] = mv
-										} else {
-											nl[j] = u
-											unmapped = append(unmapped, "defparam "+u64s(u))
-										}
+			}
+			out.V[num] = nv
+		case funcCallerFieldDefParamInfos:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if sub, ok := x.(*Msg); ok {
+					ns := &Msg{V: map[int][]any{}, U: sub.U}
+					for fn2, fvals := range sub.V {
+						if fn2 == funcDefParamFieldType || fn2 == funcDefParamFieldOutType {
+							nl := make([]any, len(fvals))
+							for j, y := range fvals {
+								if u, ok2 := y.(uint64); ok2 {
+									if mv, exists := t.tmDef[u]; exists {
+										nl[j] = mv
 									} else {
-										nl[j] = y
+										nl[j] = u
+										t.unmapped = append(t.unmapped, "defparam "+u64s(u))
 									}
+								} else {
+									nl[j] = y
 								}
-								ns.V[fn2] = nl
-							} else {
-								ns.V[fn2] = fvals
 							}
+							ns.V[fn2] = nl
+						} else {
+							ns.V[fn2] = fvals
 						}
-						nv[i] = ns
-					} else {
-						nv[i] = x
 					}
+					nv[i] = ns
+				} else {
+					nv[i] = x
 				}
-				out.V[num] = nv
-			case funcCallerFieldSubCallerData:
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if sub, ok := x.(*Msg); ok {
-						nv[i] = trFunc(sub)
-					} else {
-						nv[i] = x
-					}
-				}
-				out.V[num] = nv
-			case funcCallerFieldParams:
-				replSpace := ""
-				if strings.Contains(msgStr(f, funcCallerFieldName), "ReplicationData") {
-					replSpace = "prop"
-				} else if strings.Contains(msgStr(f, funcCallerFieldName), "DispatchEventToEntity") || strings.Contains(msgStr(f, funcCallerFieldName), "BroadcastCustomEvent") {
-					replSpace = "event"
-				}
-				pts := msgPacked(f, funcCallerFieldParamTypes)
-				nv := make([]any, len(vals))
-				for i, x := range vals {
-					if sub, ok := x.(*Msg); ok {
-						en := ""
-						if i < len(pts) {
-							en = mapsI.TypeByID[pts[i]]
-						} else if i < len(msgList(f, funcCallerFieldDefParamInfos)) {
-							if dt, ok := msgVar(msgList(f, funcCallerFieldDefParamInfos)[i], funcDefParamFieldType); ok {
-								en = mapsI.TypeByID[dt]
-							}
-						}
-						space := replSpace
-						// Entity, property ID, then payload. An integer payload
-						// can coincidentally equal another property ID.
-						if space == "prop" && len(vals) >= 2 && i != 1 {
-							space = ""
-						}
-						nv[i] = trVV(sub, en, space)
-					} else {
-						nv[i] = x
-					}
-				}
-				out.V[num] = nv
-			default:
-				out.V[num] = vals
 			}
+			out.V[num] = nv
+		case funcCallerFieldSubCallerData:
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if sub, ok := x.(*Msg); ok {
+					nv[i] = t.transformFunc(sub)
+				} else {
+					nv[i] = x
+				}
+			}
+			out.V[num] = nv
+		case funcCallerFieldParams:
+			replSpace := ""
+			if strings.Contains(msgStr(f, funcCallerFieldName), "ReplicationData") {
+				replSpace = "prop"
+			} else if strings.Contains(msgStr(f, funcCallerFieldName), "DispatchEventToEntity") || strings.Contains(msgStr(f, funcCallerFieldName), "BroadcastCustomEvent") {
+				replSpace = "event"
+			}
+			pts := msgPacked(f, funcCallerFieldParamTypes)
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if sub, ok := x.(*Msg); ok {
+					en := ""
+					if i < len(pts) {
+						en = t.mapsI.TypeByID[pts[i]]
+					} else if i < len(msgList(f, funcCallerFieldDefParamInfos)) {
+						if dt, ok := msgVar(msgList(f, funcCallerFieldDefParamInfos)[i], funcDefParamFieldType); ok {
+							en = t.mapsI.TypeByID[dt]
+						}
+					}
+					space := replSpace
+					// Entity, property ID, then payload. An integer payload
+					// can coincidentally equal another property ID.
+					if space == "prop" && len(vals) >= 2 && i != 1 {
+						space = ""
+					}
+					nv[i] = t.transformVV(sub, en, space)
+				} else {
+					nv[i] = x
+				}
+			}
+			out.V[num] = nv
+		default:
+			out.V[num] = vals
 		}
-		return out
 	}
+	return out
+}
+
+func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
 	out := &Msg{V: map[int][]any{}, U: isoG.U}
 	for num, vals := range isoG.V {
 		switch num {
@@ -313,11 +311,11 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 							nl := make([]any, len(fvals))
 							for j, y := range fvals {
 								if u, ok2 := y.(uint64); ok2 {
-									if mv, exists := tmVar[u]; exists {
+									if mv, exists := t.tmVar[u]; exists {
 										nl[j] = mv
 									} else {
 										nl[j] = u
-										unmapped = append(unmapped, "vartype "+u64s(u))
+										t.unmapped = append(t.unmapped, "vartype "+u64s(u))
 									}
 								} else {
 									nl[j] = y
@@ -327,12 +325,12 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 						} else if fn2 == varDefFieldValue {
 							en := ""
 							if tid, ok1 := msgVar(sub, varDefFieldTypeID); ok1 {
-								en = mapsI.TypeByID[tid]
+								en = t.mapsI.TypeByID[tid]
 							}
 							var lst []any
 							for _, e := range fvals {
 								if sub2, ok2 := e.(*Msg); ok2 {
-									lst = append(lst, trVV(sub2, en, ""))
+									lst = append(lst, t.transformVV(sub2, en, ""))
 								} else {
 									lst = append(lst, e)
 								}
@@ -352,7 +350,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 			nv := make([]any, len(vals))
 			for i, x := range vals {
 				if sub, ok := x.(*Msg); ok {
-					nv[i] = trFunc(sub)
+					nv[i] = t.transformFunc(sub)
 				} else {
 					nv[i] = x
 				}
@@ -368,11 +366,11 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 							nl := make([]any, len(fvals))
 							for j, y := range fvals {
 								if u, ok2 := y.(uint64); ok2 {
-									if mv, exists := tmEv[u]; exists {
+									if mv, exists := t.tmEv[u]; exists {
 										nl[j] = mv
 									} else {
 										nl[j] = u
-										unmapped = append(unmapped, "eventtype "+u64s(u))
+										t.unmapped = append(t.unmapped, "eventtype "+u64s(u))
 									}
 								} else {
 									nl[j] = y
@@ -383,7 +381,7 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 							var lst []any
 							for _, e := range fvals {
 								if sub2, ok2 := e.(*Msg); ok2 {
-									lst = append(lst, trFunc(sub2))
+									lst = append(lst, t.transformFunc(sub2))
 								} else {
 									lst = append(lst, e)
 								}
@@ -403,5 +401,25 @@ func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID
 			out.V[num] = vals
 		}
 	}
-	return out, unmapped
+	return out, t.unmapped
+}
+
+// transformGraph rewrites an isolated-generation graph into the
+// previous snapshot's ID space using flat (iso ID -> prev ID per
+// position space). Field 17 is the subtle case: inside a
+// ReplicationData call its values are component property IDs
+// (space "prop"), inside DispatchEventToEntity/BroadcastCustomEvent
+// they are custom event IDs (space "event"); in both cases only
+// values known to the iso generation's index are remapped, all other
+// field-17 values pass through unchanged. Anything that cannot be
+// mapped is collected in the returned unmapped list (the caller then
+// falls back to a full compile). Field numbers here mirror Schemas
+// in wire.go and must change with the compiler protocol.
+func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID map[uint64]string) (*Msg, []string) {
+	tr := &graphTransformer{
+		flat: flat, mapsI: mapsI, propByID: propByID, eventByID: eventByID,
+		tmSig: flat["sigtype"], tmRet: flat["rtype"], tmDef: flat["defparam"],
+		tmVar: flat["vartype"], tmEv: flat["event"],
+	}
+	return tr.transform(isoG)
 }
