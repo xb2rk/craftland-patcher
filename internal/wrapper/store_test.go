@@ -7,6 +7,25 @@ import (
 	"testing"
 )
 
+func TestLoadMetaVersionGate(t *testing.T) {
+	dir := t.TempDir()
+	// Legacy meta without a version field stays readable.
+	writeTestFile(t, filepath.Join(dir, snapshotMetaName), `{"Key":"k1"}`)
+	if m, ok := loadMeta(dir); !ok || m.Key != "k1" || m.Version != 0 {
+		t.Fatalf("legacy meta: ok=%v meta=%+v", ok, m)
+	}
+	// Current version readable.
+	writeTestFile(t, filepath.Join(dir, snapshotMetaName), `{"Key":"k1","version":1}`)
+	if _, ok := loadMeta(dir); !ok {
+		t.Fatal("current-version meta must load")
+	}
+	// Future version fails closed.
+	writeTestFile(t, filepath.Join(dir, snapshotMetaName), `{"Key":"k1","version":99}`)
+	if _, ok := loadMeta(dir); ok {
+		t.Fatal("future-version meta must not load")
+	}
+}
+
 func TestStoreSnapshotRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	cacheDir := filepath.Join(root, "cache", "keyABC123")
@@ -37,6 +56,9 @@ func TestStoreSnapshotRoundTrip(t *testing.T) {
 	}
 	if !loaded.SymbolBad {
 		t.Fatal("SymbolBad flag must persist in meta.json")
+	}
+	if loaded.Version != currentMetaVersion {
+		t.Fatalf("stored meta version = %d, want stamped %d", loaded.Version, currentMetaVersion)
 	}
 	gotHashes := loadHashes(cacheDir)
 	if gotHashes["Assets/A.fcg"] != "h1" {

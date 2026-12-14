@@ -18,7 +18,16 @@ import (
 // fixed ".stage" suffix). The content-addressed blob store from the
 // design doc (section 5) is NOT implemented in the skeleton.
 
+// currentMetaVersion is the snapshot metadata format version
+// written by this binary. Version 0 (absent field) is the pre-
+// versioning format and remains readable; a higher version means
+// the snapshot was written by a newer binary and must not enter
+// the HIT or merge paths here (fail closed, like the versioned
+// meta filename above).
+const currentMetaVersion = 1
+
 type Meta struct {
+	Version      int `json:"version,omitempty"`
 	fullCompile  bool
 	GraphSeal    string            `json:",omitempty"`
 	verified     *replicationProof // ephemeral input to staging, never serialized
@@ -51,6 +60,9 @@ func loadMeta(cacheDir string) (Meta, bool) {
 		return m, false
 	}
 	if json.Unmarshal(b, &m) != nil {
+		return m, false
+	}
+	if m.Version > currentMetaVersion {
 		return m, false
 	}
 	return m, true
@@ -249,6 +261,9 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		if err := os.WriteFile(filepath.Join(stageDir, name), data, 0644); err != nil {
 			return err
 		}
+	}
+	if meta.Version == 0 {
+		meta.Version = currentMetaVersion
 	}
 	for name, value := range map[string]any{snapshotHashesName: hashes, snapshotMetaName: meta} {
 		b, err := json.MarshalIndent(value, "", "  ")
