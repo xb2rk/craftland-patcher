@@ -29,7 +29,7 @@ go run ./cmd/crafttool build               # build 3 artifact + releases/<versio
 ```
 
 Từng phần: `cd wrapper && go vet ./... && go test ./...`;
-`python fake-compiler/run_scenarios.py`; `node asar-loader/tools/test_loader_proto.js`.
+`go test ./cmd/fakefc/ -run TestFakeScenarios -v`; `node asar-loader/tools/test_loader_proto.js`.
 
 ## Quy ước thay đổi
 

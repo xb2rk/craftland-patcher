@@ -36,9 +36,9 @@ point their real-exe source at this build.
 ## Scenario runner
 
 ```powershell
-python run_scenarios.py            # builds sibling exe if missing
-python run_scenarios.py --exe C:\path\to\fccompile_external.real.exe
-python run_scenarios.py --keep     # keep temp workdir (path printed)
+go test ./cmd/fakefc/ -run TestFakeScenarios -v            # builds sibling exe if missing
+go test ./cmd/fakefc/ -run TestFakeScenarios -v --exe C:\path\to\fccompile_external.real.exe
+go test ./cmd/fakefc/ -run TestFakeScenarios -v --keep     # keep temp workdir (path printed)
 ```
 
 Stdlib only. Prints `PASS`/`FAIL` per scenario, exits nonzero on failure.

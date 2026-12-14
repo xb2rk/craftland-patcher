@@ -75,13 +75,7 @@ func runVerify(args []string) int {
 
 	r.execStep("go vet (root module)", root, "go", "vet", "./...")
 	r.execStep("go test (root module)", root, "go", "test", "./...")
-	// Transitional: fake-compiler scenarios are still a Python runner;
-	// they port to Go tests with the fakefc increment.
-	if py, err := pythonExe(); err == nil {
-		r.execStep("fake-compiler scenarios", root, py, "fake-compiler/run_scenarios.py")
-	} else {
-		r.step("fake-compiler scenarios", func() error { return fmt.Errorf("python not found on PATH: %w", err) })
-	}
+	r.execStep("fake-compiler scenarios", root, "go", "test", "./cmd/fakefc/", "-run", "TestFakeScenarios", "-count=1", "-v")
 	r.step("validate specs", func() error {
 		errs := specs.ValidateDir(filepath.Join(root, "asar-patches", "specs"))
 		if len(errs) > 0 {
