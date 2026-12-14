@@ -37,6 +37,12 @@ func run(args []string) int {
 		return runLoader(args[1:])
 	case "audit":
 		return runAudit(args[1:])
+	case "status":
+		return runStatus(args[1:])
+	case "doctor":
+		return runDoctor(args[1:])
+	case "explain":
+		return runExplain(args[1:])
 	case "help", "-h", "--help":
 		usage()
 		return 0
@@ -58,7 +64,10 @@ commands:
   gen schema-doc          regenerate docs/SCHEMA-REFERENCE.md (--check)
   gen builtin-types       regenerate builtin_types.go (--check)
   loader gen-spec         regenerate specs/loader.spec.json from snippets (--check)
-  audit <project>         read-only release audit (--zip, --baseline)`)
+  audit <project>         read-only release audit (--zip, --baseline)
+  status                  live install vs pinned manifest + cache size
+  doctor                  environment checks (studio, stock, node, git)
+  explain                 tail shadow-v2 decisions (--key12, -n)`)
 }
 
 // findRepoRoot walks up from the working directory looking for the

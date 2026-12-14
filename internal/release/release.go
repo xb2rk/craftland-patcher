@@ -103,7 +103,14 @@ func findStockAsarWithPrefix(prefix string, allowMissing bool) (string, error) {
 type Manifest struct {
 	Version   string                      `json:"version"`
 	Artifacts map[string]ManifestArtifact `json:"artifacts"`
+	Stock     ManifestStock               `json:"stock"`
 	Raw       map[string]json.RawMessage  `json:"-"`
+}
+
+// ManifestStock pins the genuine stock artifacts the build targets.
+type ManifestStock struct {
+	AppASAR       ManifestArtifact `json:"app_asar"`
+	FCCompileReal ManifestArtifact `json:"fccompile_real"`
 }
 
 // ManifestArtifact is one pinned artifact entry.
