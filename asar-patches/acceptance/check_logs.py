@@ -322,8 +322,12 @@ def main(argv=None):
 
     log_path = Path(args.log).expanduser() if args.log else latest_fe_log()
     if log_path is None or not log_path.is_file():
+        # NOTE: keep the backslashes out of the f-string expression —
+        # backslash escapes inside f-string braces are Python 3.12+ only,
+        # and this repo supports Python 3.11.
+        shown_path = log_path or "(no *.log under %APPDATA%\\FE\\logs)"
         print(
-            f"ERROR: FE log not found: {log_path or '(no *.log under %APPDATA%\\FE\\logs)'}",
+            f"ERROR: FE log not found: {shown_path}",
             file=sys.stderr,
         )
         return 2
@@ -345,7 +349,7 @@ def main(argv=None):
     risk = [f"{p}={counts[p]}" for p in RISK_PATTERNS if counts[p] > 0]
     tier3_example = examples.get("[tier3]", "")
     if "fail" in tier3_example.lower():
-        risk.append(f"[tier3] failure example (see above)")
+        risk.append("[tier3] failure example (see above)")
     if risk:
         print(
             "RISK FLAGS present: "
@@ -356,7 +360,7 @@ def main(argv=None):
         print(
             "RISK FLAGS: none (Failed to read cache / no prefab registered / Map not initialized all 0, no [tier3] failure example)"
         )
-    if counts["[tier3]"] > 0 and not ("fail" in tier3_example.lower()):
+    if counts["[tier3]"] > 0 and "fail" not in tier3_example.lower():
         print(
             "NOTE: [tier3] lines present - inspect the example above; failures are a FAIL for the tier3 round."
         )

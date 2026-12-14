@@ -1,7 +1,9 @@
 """Run the verification battery for the v2 layout.
 
 Steps: go vet/test (wrapper/), fake-compiler scenarios, asar spec
-validation, loader node tests (unit + dedupe harness). With asar
+validation, ruff format+check, Python unittests (asar tooling/stock,
+audit-release, UI probe), generated schema-doc drift check, loader
+node tests (unit + dedupe harness). With asar
 enabled (default) it also builds the loader candidate, verifies it
 against stock, rebuilds the spec asar and compares it to the release
 manifest (drift is informational), and runs the JS harnesses.
@@ -100,8 +102,38 @@ def main():
     )
     if shutil.which("ruff"):
         step("python format (ruff)", ["ruff", "format", "--check", "."], ROOT)
+        step("python lint (ruff)", ["ruff", "check", "."], ROOT)
     else:
-        print("SKIP python format (ruff not installed; pip install ruff)")
+        print("SKIP python format/lint (ruff not installed; pip install ruff)")
+    step(
+        "python unittests (asar tooling/stock)",
+        [
+            sys.executable,
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+            "-p",
+            "test_*.py",
+        ],
+        ROOT / "asar-patches",
+    )
+    step(
+        "python unittests (audit release)",
+        [sys.executable, "scripts/test_audit_release.py"],
+        ROOT,
+    )
+    step(
+        "python unittests (ui probe)",
+        [sys.executable, "scripts/test_ui_probe.py"],
+        ROOT,
+    )
+    step(
+        "generated schema-doc (gen_schema_doc --check)",
+        [sys.executable, "scripts/gen_schema_doc.py", "--check"],
+        ROOT,
+    )
     step(
         "loader tests (node)",
         ["node", "tools/test_loader_proto.js"],

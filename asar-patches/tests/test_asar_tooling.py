@@ -24,7 +24,9 @@ TOOLS_DIR = REPO / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from lib.asar_io import (
+# TOOLS_DIR must be on sys.path before these imports.
+import validate_specs  # noqa: E402
+from lib.asar_io import (  # noqa: E402
     BLOCK,
     apply_text_replacements,
     build_asar,
@@ -34,7 +36,6 @@ from lib.asar_io import (
     parse_asar,
     verify_unchanged,
 )
-import validate_specs
 
 
 def _align4(n):

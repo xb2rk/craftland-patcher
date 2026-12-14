@@ -1,4 +1,7 @@
-import json, struct, hashlib, pathlib
+import hashlib
+import json
+import pathlib
+import struct
 
 V2 = pathlib.Path(
     r"C:\Users\hoangtuan.ngo_ctv\AppData\Local\Temp\opencode\craftland-perf\subagents2\atlas-tier3\app.asar"

@@ -1,6 +1,7 @@
 """Generate the COW equivalence test from the patched common~E chunk."""
 
-import pathlib, sys
+import pathlib
+import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent

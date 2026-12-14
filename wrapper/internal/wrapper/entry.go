@@ -37,7 +37,6 @@ import (
 
 // Run is the wrapper orchestrator entry point (called by the thin
 // root main package, which forwards the ldflags-stamped version/mode).
-
 func Run() int {
 	inv := discoverCurrent()
 	if !inv.RealExeFound {
