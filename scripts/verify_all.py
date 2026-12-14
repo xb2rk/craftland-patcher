@@ -1,6 +1,6 @@
 """Run the verification battery for the v2 layout.
 
-Steps: go vet/test (wrapper/), fake-compiler scenarios, asar spec
+Steps: go vet/test (wrapper/ and the root Go module), fake-compiler scenarios, asar spec
 validation, ruff format+check, Python unittests (asar tooling/stock,
 audit-release, UI probe), generated schema-doc drift check, loader
 node tests (unit + dedupe harness). With asar
@@ -90,6 +90,16 @@ def main():
     wdir = ROOT / "wrapper"
     step("go vet (wrapper)", ["go", "vet", "./..."], wdir)
     step("go test (wrapper)", ["go", "test", "./..."], wdir)
+    # Root Go module (rebuild-go-tooling): asar/specs/release libs +
+    # crafttool. Nested modules (wrapper/, fake-compiler/) are excluded
+    # from ./... by Go's module rules, so this covers only the new code.
+    step("go vet (root module)", ["go", "vet", "./..."], ROOT)
+    step("go test (root module)", ["go", "test", "./..."], ROOT)
+    step(
+        "crafttool asar validate",
+        ["go", "run", "./cmd/crafttool", "asar", "validate"],
+        ROOT,
+    )
     step(
         "fake-compiler scenarios",
         [sys.executable, "fake-compiler/run_scenarios.py"],
