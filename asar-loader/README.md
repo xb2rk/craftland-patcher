@@ -10,7 +10,7 @@
 - Status: **production candidate, gated by live trial**. Loader này là đường
   asar chính của v2 (`go run ./cmd/crafttool build` dựng ứng viên loader,
   `go run ./cmd/crafttool publish --what loader|all` cài đặt). Ứng viên
-  `out/app.loader-dedupe.asar` (SHA `6a00bb76…`, tái tạo byte-for-byte từ
+  `out/app.loader-dedupe.asar` (SHA `95a4d5ec…` hiện tại, tái tạo byte-for-byte từ
   stock bằng `crafttool loader build`) là asar chỉ chứa 2 bootstrap
   snippet; `compile-dedupe` và `warn-off` là module ngoài trong
   `_patchmods/`. Chỉ cài lên live sau khi qua cổng live-trial trong

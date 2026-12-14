@@ -13,13 +13,12 @@ the shortened `FAKE_*` env prefix from its task spec; the design doc's
 ## Build & sibling layout
 
 ```powershell
-cd D:\Craftland Projects\_patch-sources\v2\fake-compiler
-go build -o fccompile_external.real.exe .
+go build -o fccompile_external.real.exe ./cmd/fakefc   # from the repo root
 ```
 
 The wrapper locates the real compiler **only** as a sibling of its own exe
 (`fccompile_external.real.exe`, fallback `fccompile.exe` — see
-`wrapper/serve.go: realExePath`). Stage it like this:
+`internal/wrapper/discover.go: resolveRealExe`). Stage it like this:
 
 ```
 <stage>\fccompile_external.exe        <- wrapper (renamed copy of fccompile_wrapper.exe)
@@ -28,20 +27,18 @@ The wrapper locates the real compiler **only** as a sibling of its own exe
 ```
 
 Run the *wrapper* exe with the canonical editor args; `FAKE_*` env vars are
-inherited by the stub through the wrapper. Staging scripts in
-`wrapper/tests/run_sandbox_suite.py` already copy wrapper + real
-exe (+ sibling `.fcc/.json/.bytes` files when present) into a stage dir —
-point their real-exe source at this build.
+inherited by the stub through the wrapper. The Go staging tests in
+`internal/wrapper/*_staging_test.go` build both binaries and stage them
+side by side in a temp dir — point their real-exe source at this build.
 
 ## Scenario runner
 
 ```powershell
-go test ./cmd/fakefc/ -run TestFakeScenarios -v            # builds sibling exe if missing
-go test ./cmd/fakefc/ -run TestFakeScenarios -v --exe C:\path\to\fccompile_external.real.exe
-go test ./cmd/fakefc/ -run TestFakeScenarios -v --keep     # keep temp workdir (path printed)
+go test ./cmd/fakefc/ -run TestFakeScenarios -v
+# Override the binary under test with $env:FAKE_SCENARIO_EXE = "C:\path\to\fccompile_external.real.exe"
 ```
 
-Stdlib only. Prints `PASS`/`FAIL` per scenario, exits nonzero on failure.
+Standard Go tests (`-v` prints PASS/FAIL per scenario subtest).
 Scenarios: `plain_compile`, `compile_twice_byte_identical`,
 `preserve_incoming_suffix`, `stream_error_retry` (direct-invocation
 simulation of the wrapper `fullCompile` retry),
@@ -53,7 +50,7 @@ a third fresh-seed compile checks the recorded-seed default),
 `StringCollection.json` — the wrapper's I7/SC gates must observe the
 iso-vs-prev mismatch).
 
-Source layout: `main.go` (CLI contract + config + orchestration),
+Source layout (now in `cmd/fakefc/`): `main.go` (CLI contract + config + orchestration),
 `symbol.go` (registration suffix, symbol synthesis/repair, ID drift),
 `emit.go` (source discovery, blob/manifest/SC emission), `wire.go`
 (codec copy — deliberately duplicated from the wrapper so the fake
