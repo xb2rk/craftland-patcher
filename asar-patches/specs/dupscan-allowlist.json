@@ -188,6 +188,48 @@
       "findSha256": "c24bcdc91c47c388d326499dd35fda529237e0e469207b2d08198b0a6a6d8496",
       "candidateChunk": "name:editorview",
       "reason": "'ExportPackage' here is the editorview Init deps-collector call (N.ExportPackage(this.gfiles)); a different feature from the E release-route progress callsite"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "35cf769a73677bd370503fe4a6cf00045f17eaff8821cee7e55c621e65fd745c",
+      "candidateChunk": "chunk:6867",
+      "reason": "trial-atlas-sub instruments only the two packageAtlas definitions that write .pck files (EGD 14635 and 1370 21370); merged_image.png in common~E is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "35cf769a73677bd370503fe4a6cf00045f17eaff8821cee7e55c621e65fd745c",
+      "candidateChunk": "chunk:4311",
+      "reason": "GD dc/buildAtlasEntity code shares the merged_image.png literal; it does not define packageAtlas or write .pck files, so the EGD instrumentation anchor intentionally does not target it"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "35cf769a73677bd370503fe4a6cf00045f17eaff8821cee7e55c621e65fd745c",
+      "candidateChunk": "name:editorview",
+      "reason": "editorview atlas/PVR helper code shares the merged_image.png literal but is not a packaging definition; sub-phase timing is scoped to the 14635/21370 packageAtlas copies"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "chunk:6867",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; common~E merged_image.png hits are build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "chunk:4311",
+      "reason": "GD dc/buildAtlasEntity code shares the merged_image.png literal; it does not define packageAtlas or write .pck files"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "name:editorview",
+      "reason": "editorview atlas/PVR helper code shares the merged_image.png literal but is not a packaging definition; instrumentation is scoped to 14635/21370"
     }
   ]
 }
