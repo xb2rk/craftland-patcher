@@ -19,6 +19,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"craftland/internal/pathutil"
 )
 
 // Markers are byte sequences that must never appear in a release
@@ -301,7 +303,7 @@ func equalStringSets(a, b map[string]bool) bool {
 
 // Audit runs the full read-only release audit for a project directory.
 func Audit(project, archivePath, baseline string, out io.Writer) error {
-	if fileExists(filepath.Join(project, "UI-PROBE-DO-NOT-PUBLISH.txt")) {
+	if pathutil.FileExists(filepath.Join(project, "UI-PROBE-DO-NOT-PUBLISH.txt")) {
 		return fmt.Errorf("Diagnostic project copy. Use the original project for Release.")
 	}
 	temp := filepath.Join(project, "Temp")
@@ -395,11 +397,6 @@ func Audit(project, archivePath, baseline string, out io.Writer) error {
 	}
 	fmt.Fprintln(out, "ZIP unchecked. Pass --zip from this export to check file hashes and platforms.")
 	return nil
-}
-
-func fileExists(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && !info.IsDir()
 }
 
 func pyStr(s string) string {

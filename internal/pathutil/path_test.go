@@ -6,6 +6,23 @@ import (
 	"testing"
 )
 
+func TestFileExists(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "exists.txt")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !FileExists(file) {
+		t.Errorf("FileExists(%q) = false, want true for an existing file", file)
+	}
+	if FileExists(filepath.Join(dir, "missing.txt")) {
+		t.Errorf("FileExists(missing) = true, want false")
+	}
+	if FileExists(dir) {
+		t.Errorf("FileExists(%q) = true, want false for a directory", dir)
+	}
+}
+
 func TestResolveMissingOutput(t *testing.T) {
 	root := t.TempDir()
 	canonical, err := filepath.EvalSymlinks(root)

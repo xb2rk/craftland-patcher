@@ -111,7 +111,7 @@ func stageProject(src, stageRoot string, reuse bool, out io.Writer) (string, err
 			return "", err
 		}
 	}
-	if cfg := filepath.Join(src, "fcconfig.json"); fileExists(cfg) {
+	if cfg := filepath.Join(src, "fcconfig.json"); pathutil.FileExists(cfg) {
 		dst := filepath.Join(proj, "fcconfig.json")
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return "", err
@@ -124,7 +124,7 @@ func stageProject(src, stageRoot string, reuse bool, out io.Writer) (string, err
 	// compiler resolves StdLibrary.fcc through; without it the staged
 	// compiler falls back to <proj>/StdLibrary.fcc and dies (P0 run).
 	ugcCfg := filepath.Join(src, "Temp", "UGCLanguage", "fcconfig.json")
-	if fileExists(ugcCfg) {
+	if pathutil.FileExists(ugcCfg) {
 		ugcDst := filepath.Join(proj, "Temp", "UGCLanguage", "fcconfig.json")
 		if err := os.MkdirAll(filepath.Dir(ugcDst), 0o755); err != nil {
 			return "", err
@@ -149,11 +149,6 @@ func stageProject(src, stageRoot string, reuse bool, out io.Writer) (string, err
 		return "", err
 	}
 	return proj, nil
-}
-
-func fileExists(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && !info.IsDir()
 }
 
 func realBuildWrapper(root string) func(destExe, mode string) error {

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"craftland/internal/pathutil"
 )
 
 // MaxBuiltinID bounds the compiler's stable builtin type ID space.
@@ -28,7 +30,7 @@ type BuiltinEntry struct {
 // extension copy. Returns "" when nothing is found.
 func FindBuiltinSource() string {
 	if env := os.Getenv("CRAFTLAND_BUILTIN_SYMBOL"); env != "" {
-		if fileExists(env) {
+		if pathutil.FileExists(env) {
 			return env
 		}
 		return ""
@@ -50,16 +52,11 @@ func FindBuiltinSource() string {
 		}
 	}
 	for _, c := range candidates {
-		if fileExists(c) {
+		if pathutil.FileExists(c) {
 			return c
 		}
 	}
 	return ""
-}
-
-func fileExists(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && !info.IsDir()
 }
 
 // ExtractComponents collects (ID, Name) from every Components array

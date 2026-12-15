@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"craftland/internal/release"
+	"craftland/internal/strutil"
 )
 
 // ArtifactStatus is one live-vs-pinned comparison.
@@ -244,7 +245,7 @@ func CollectDoctor(root string) []Check {
 	}
 
 	if stock, err := release.FindStockAsar(true); err != nil {
-		add("stock app.asar", "fail", firstLine(err.Error()))
+		add("stock app.asar", "fail", strutil.FirstLine(err.Error()))
 	} else if stock == "" {
 		add("stock app.asar", "warn", "not found (set CRAFTLAND_STOCK_ASAR for asar builds)")
 	} else {
@@ -261,13 +262,6 @@ func CollectDoctor(root string) []Check {
 		add("git tree", "ok", "clean")
 	}
 	return checks
-}
-
-func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
-	}
-	return s
 }
 
 func countLines(s string) int {

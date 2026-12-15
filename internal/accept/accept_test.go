@@ -3,12 +3,13 @@ package accept
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/binary"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"craftland/internal/compwire"
 )
 
 func writeBytes(t *testing.T, path string, data []byte) {
@@ -19,12 +20,6 @@ func writeBytes(t *testing.T, path string, data []byte) {
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func appendVarint(dst []byte, v uint64) []byte {
-	var tmp [binary.MaxVarintLen64]byte
-	n := binary.PutUvarint(tmp[:], v)
-	return append(dst, tmp[:n]...)
 }
 
 func feFileBytes(t *testing.T, suffix string, occurrences int) []byte {
@@ -38,10 +33,10 @@ func feFileBytes(t *testing.T, suffix string, occurrences int) []byte {
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	out := appendVarint(nil, 8)
-	out = appendVarint(out, 16)
-	out = appendVarint(out, 18)
-	out = appendVarint(out, uint64(body.Len()))
+	out := compwire.AppendVarint(nil, 8)
+	out = compwire.AppendVarint(out, 16)
+	out = compwire.AppendVarint(out, 18)
+	out = compwire.AppendVarint(out, uint64(body.Len()))
 	out = append(out, body.Bytes()...)
 	return out
 }

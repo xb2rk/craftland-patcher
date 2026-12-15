@@ -15,6 +15,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"craftland/internal/strutil"
 )
 
 // Marker is the registration suffix key (sic: REGISTERATION).
@@ -108,18 +110,9 @@ func AnalyseLogText(text string) (map[string]int, map[string]string) {
 	return counts, examples
 }
 
-func sortedKeys(m map[string]int) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
 func counterString(m map[string]int) string {
 	var parts []string
-	for _, s := range sortedKeys(m) {
+	for _, s := range strutil.SortedKeys(m) {
 		parts = append(parts, fmt.Sprintf("%sx%d", s, m[s]))
 	}
 	return strings.Join(parts, ", ")
@@ -365,7 +358,7 @@ func CheckSuffixes(project string, out io.Writer) (string, int) {
 			if r.errText != "" {
 				fmt.Fprintf(out, "        %s: %s\n", variant, r.errText)
 			} else {
-				suffixes := strings.Join(sortedKeys(r.counter), ", ")
+				suffixes := strings.Join(strutil.SortedKeys(r.counter), ", ")
 				if suffixes == "" {
 					suffixes = "-"
 				}
@@ -413,13 +406,13 @@ func CheckSuffixes(project string, out io.Writer) (string, int) {
 		}
 	}
 	if len(distinct) == 1 {
-		only := sortedKeysBool(distinct)[0]
+		only := strutil.SortedKeys(distinct)[0]
 		fmt.Fprintf(out, "  VERDICT: MATCH (all three sources agree on suffix '%s')\n", only)
 		return "MATCH", 0
 	}
 	var details []string
 	for _, s := range sources {
-		details = append(details, fmt.Sprintf("%s={%s}", s.name, strings.Join(sortedKeysBool(s.vals), ", ")))
+		details = append(details, fmt.Sprintf("%s={%s}", s.name, strings.Join(strutil.SortedKeys(s.vals), ", ")))
 	}
 	fmt.Fprintf(out, "  VERDICT: MISMATCH (%s) - DO NOT Run; regenerate compile+export in one generation, then re-check\n", strings.Join(details, "; "))
 	return "MISMATCH", 1
@@ -431,15 +424,6 @@ func counterKeysSet(m map[string]int) map[string]bool {
 		out[k] = true
 	}
 	return out
-}
-
-func sortedKeysBool(m map[string]bool) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // LogsOptions configures RunLogs.

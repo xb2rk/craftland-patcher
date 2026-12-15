@@ -13,6 +13,7 @@ import (
 	"craftland/internal/asarbuild"
 	"craftland/internal/loader"
 	"craftland/internal/release"
+	"craftland/internal/strutil"
 )
 
 func (r *verifyRunner) verifyAsar(verifyName string) {
@@ -20,7 +21,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	stock, err := release.FindStockAsar(true)
 	if err != nil {
 		fmt.Printf("SKIP asar builds: %v\n", err)
-		r.skipped = append(r.skipped, "asar builds ("+firstLine(err.Error())+")")
+		r.skipped = append(r.skipped, "asar builds ("+strutil.FirstLine(err.Error())+")")
 		return
 	}
 	if stock == "" {

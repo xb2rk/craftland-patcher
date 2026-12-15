@@ -92,8 +92,8 @@ func ParseFields(data []byte) []RawField {
 	return out
 }
 
-// appendVarint appends v as a varint to dst.
-func appendVarint(dst []byte, v uint64) []byte {
+// AppendVarint appends v as a varint to dst.
+func AppendVarint(dst []byte, v uint64) []byte {
 	var tmp [10]byte
 	n := binary.PutUvarint(tmp[:], v)
 	return append(dst, tmp[:n]...)
@@ -103,12 +103,12 @@ func appendVarint(dst []byte, v uint64) []byte {
 func EncodeFields(fs []RawField) []byte {
 	var out []byte
 	for _, f := range fs {
-		out = appendVarint(out, uint64(f.Num<<3|f.Wire))
+		out = AppendVarint(out, uint64(f.Num<<3|f.Wire))
 		switch f.Wire {
 		case 0:
-			out = appendVarint(out, f.Var)
+			out = AppendVarint(out, f.Var)
 		case 2:
-			out = appendVarint(out, uint64(len(f.Data)))
+			out = AppendVarint(out, uint64(len(f.Data)))
 			out = append(out, f.Data...)
 		case 5, 1:
 			out = append(out, f.Data...)
@@ -313,7 +313,7 @@ func EncodeMsg(m *Msg, schema string) []byte {
 				list, _ := v.([]uint64)
 				var packed []byte
 				for _, x := range list {
-					packed = appendVarint(packed, x)
+					packed = AppendVarint(packed, x)
 				}
 				rf = RawField{Num: num, Wire: 2, Data: packed}
 			case KMsg:

@@ -13,6 +13,7 @@ import (
 
 	"craftland/internal/asarbuild"
 	"craftland/internal/loader"
+	"craftland/internal/pathutil"
 	"craftland/internal/release"
 )
 
@@ -196,7 +197,7 @@ func runBuild(args []string) int {
 			return fail("%v", err)
 		}
 		doc.Stock.FCCompileReal = &manifestArtifact{File: filepath.Base(real), SHA256: sha}
-	} else if live := filepath.Join(releaseDir, "fccompile_external.exe"); fileExists(live) {
+	} else if live := filepath.Join(releaseDir, "fccompile_external.exe"); pathutil.FileExists(live) {
 		sha, err := release.SHA256File(live)
 		if err != nil {
 			return fail("%v", err)
@@ -227,9 +228,4 @@ func runBuild(args []string) int {
 	}
 	fmt.Println("wrote", relPath)
 	return 0
-}
-
-func fileExists(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && !info.IsDir()
 }

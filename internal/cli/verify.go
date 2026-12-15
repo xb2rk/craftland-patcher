@@ -355,10 +355,3 @@ func runVerify(args []string) int {
 	fmt.Println("RESULT: ALL PASS")
 	return 0
 }
-
-func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
-	}
-	return s
-}

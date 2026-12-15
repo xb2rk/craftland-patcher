@@ -2,6 +2,7 @@ package compwire_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"reflect"
 	"testing"
 
@@ -336,5 +337,24 @@ func TestMalformedKeepsValidPrefix(t *testing.T) {
 	m := compwire.DecodeMsg(data, "Graph")
 	if strField(m, 1) != "ok" {
 		t.Fatalf("valid prefix string lost: %q", strField(m, 1))
+	}
+}
+
+func TestAppendVarintRoundTrip(t *testing.T) {
+	values := []uint64{0, 1, 127, 128, 300, 1 << 32, 1<<63 - 1, 1 << 63, ^uint64(0)}
+	for _, v := range values {
+		enc := compwire.AppendVarint(nil, v)
+		got, n := binary.Uvarint(enc)
+		if got != v || n != len(enc) {
+			t.Errorf("AppendVarint(%d) = % x, Uvarint decode = %d (%d bytes)", v, enc, got, n)
+		}
+	}
+	// AppendVarint appends to dst without disturbing the prefix.
+	enc := compwire.AppendVarint([]byte{0xff}, 300)
+	if enc[0] != 0xff {
+		t.Errorf("AppendVarint clobbered prefix byte: % x", enc)
+	}
+	if got, n := binary.Uvarint(enc[1:]); got != 300 || n != len(enc)-1 {
+		t.Errorf("AppendVarint prefix decode = %d (%d bytes), want 300", got, n)
 	}
 }
