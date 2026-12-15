@@ -44,7 +44,7 @@ func TestGenerationValidatorInstalled(t *testing.T) {
 		t.Fatal("generation already active")
 	}
 	defer processGeneration.CompareAndSwap(c, nil)
-	if err := validateGenerationBindings(dir, editorGen, nil); err != nil {
+	if err := validateGenerationBindings(dir, editorGen); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -68,27 +68,58 @@ func TestGenerationValidatorRejectsCandidate(t *testing.T) {
 	if err := copyTreeDir(base, dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateCandidate(dir, base, "", nil, "", "", nil); err != nil {
+	if err := validateCandidate(dir, base, "", nil, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	writeTestFile(t, filepath.Join(dir, gid), string(append(append([]byte(nil), graph...), 0)))
-	if err := validateCandidate(dir, base, "", nil, "", "", nil); err == nil {
+	if err := validateCandidate(dir, base, "", nil, "", ""); err == nil {
 		t.Fatal("changed retained graph accepted")
 	}
 	if err := os.Remove(filepath.Join(dir, gid)); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateCandidate(dir, base, "", nil, "", "", nil); err == nil {
+	if err := validateCandidate(dir, base, "", nil, "", ""); err == nil {
 		t.Fatal("missing graph accepted")
 	}
 	types := GenMaps{TypeByID: map[uint64]string{100000: "ZombieStateComp", 100001: "Other"}}
 	props := map[uint64]string{100002: "ZombieStateComp._Owner"}
 	entry := map[string]any{"PartialPropItems": map[string]any{"100000": []any{float64(100002)}}}
-	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil, nil); err != nil {
+	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	entry["PartialPropItems"] = map[string]any{"100001": []any{float64(100002)}}
-	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil, nil); err == nil {
+	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil); err == nil {
 		t.Fatal("existing property under the wrong owner accepted")
+	}
+}
+
+func TestResourceKeyDoesNotDeclareEvent(t *testing.T) {
+	const id = 694094
+	keys := map[uint64]string{id: "EResKeyPrefab"}
+	for _, tc := range []struct {
+		field string
+		valid bool
+	}{{"ComponentItems", true}, {"EnumItems", true}, {"EventItems", false}} {
+		err := validateDependencyRow(map[string]any{tc.field: []any{float64(id)}}, nil, "", GenMaps{}, nil, keys, nil, nil, nil)
+		if (err == nil) != tc.valid {
+			t.Errorf("%s: %v", tc.field, err)
+		}
+	}
+}
+
+func TestHitRejectsLegacyMergeBindingBeforeRestore(t *testing.T) {
+	m := Meta{Version: pairedMergeMetaVersion - 1, Generation: &generationRecord{Parent: "previous"}}
+	res := serveHit(&GateInput{Meta: m}, nil, nil)
+	if res.Served || len(res.Reasons) != 1 || res.Reasons[0] != "hit:legacy-merge-binding" {
+		t.Fatal(res)
+	}
+	m.Generation.Parent = ""
+	if staleMergeBinding(m) {
+		t.Fatal("full generation lost compatibility")
+	}
+	m.Generation.Parent = "previous"
+	m.Version = pairedMergeMetaVersion
+	if staleMergeBinding(m) {
+		t.Fatal("new merge generation lost compatibility")
 	}
 }

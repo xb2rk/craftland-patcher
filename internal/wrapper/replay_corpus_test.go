@@ -184,6 +184,11 @@ func TestReplayCorpus(t *testing.T) {
 					if len(modified) != 1 || modified[0] != tc.File || len(added)+len(removed) != 0 {
 						t.Fatal("edit did not isolate source", modified)
 					}
+					if tc.RegenSymbol {
+						full := checkFull(t, after)
+						replayRegeneratedServe(t, a, eg, compiler, base, full, after)
+						return
+					}
 					if tc.Route == "graph-only" {
 						if why, ok := mergeEligibility(Invocation{}, &GateInput{}, base, true, false); ok || why != "merge:graph-only" {
 							t.Fatal("unexpected merge gate", why)

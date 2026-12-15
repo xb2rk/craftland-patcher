@@ -190,7 +190,17 @@ func (c *generationContext) seal(stage string, m *Meta) error {
 	m.Version = currentMetaVersion
 	return os.WriteFile(filepath.Join(stage, registryFile), c.encoded, 0600)
 }
+
+// Earlier full generations remain valid. Merge snapshots written before
+// the output and symbol were paired can have internally valid checksums.
+func staleMergeBinding(m Meta) bool {
+	return m.Version < pairedMergeMetaVersion && m.Generation != nil && m.Generation.Parent != ""
+}
+
 func compatibleSnapshot(dir string, m Meta) bool {
+	if staleMergeBinding(m) {
+		return false
+	}
 	c := processGeneration.Load()
 	if c == nil {
 		return m.Generation == nil

@@ -11,6 +11,7 @@ func TestReplicationProofPVZ(t *testing.T) {
 	if full == "" {
 		t.Skip("requires PVZ snapshot")
 	}
+	pinIntegrationGeneration(t, filepath.Join(filepath.Dir(full), editorGenDirName))
 	checkReplicationProof(t, full)
 }
 

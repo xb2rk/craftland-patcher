@@ -2,6 +2,18 @@ package wrapper
 
 import "testing"
 
+func TestResourceTypePairsUseSymbolDeclarations(t *testing.T) {
+	idx := mergeIndexes{
+		iso:  generationIndex{resourceTypes: map[uint64]string{694094: "EResKeyPrefab"}},
+		prev: generationIndex{resourceTypes: map[uint64]string{369742: "EResKeyPrefab", 754400: "EResKeySprite"}},
+	}
+	for _, role := range []string{"rtype", "defparam", "vartype"} {
+		if !idx.sameDeclaration(role, 694094, 369742) || idx.sameDeclaration(role, 694094, 754400) {
+			t.Errorf("%s did not use the resource's declaration", role)
+		}
+	}
+}
+
 // buildRemapPlan must authorize a type change only through a classified
 // retype at the exact member/field that changed. These cases pin the
 // per-field override: a matching field path remaps to the prev ID of the
@@ -144,11 +156,11 @@ func TestValidateDependencyRowComponentEnumResolution(t *testing.T) {
 		EnumByTID: map[uint64]EnumInfo{241141: {Name: "EResKeyPrefab", Rev: map[uint64]string{}}},
 	}
 	entry := map[string]any{"ComponentItems": []any{float64(241141)}}
-	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil, nil); err != nil {
+	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil); err != nil {
 		t.Fatalf("enum-typed component item rejected: %v", err)
 	}
 	entry["ComponentItems"] = []any{float64(241142)}
-	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil, nil); err == nil || !contains(err.Error(), "no declaration") {
+	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil); err == nil || !contains(err.Error(), "no declaration") {
 		t.Fatalf("unresolved component item accepted: %v", err)
 	}
 }

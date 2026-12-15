@@ -88,6 +88,21 @@ func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
 // profile[0] data for tests that exercise role/scalar resolution without
 // a full toolchain fixture. It fails the test if a generation is already
 // pinned, so accidental double-pins surface immediately.
+// Optional integration tests must exercise the same registry-backed
+// validators as the real wrapper.
+func pinIntegrationGeneration(t *testing.T, editorGen string) *generationContext {
+	t.Helper()
+	ctx, err := newGeneration(os.Getenv("FC_TEST_COMPILER"), editorGen)
+	if err != nil {
+		t.Fatalf("pin integration compiler (set FC_TEST_COMPILER): %v", err)
+	}
+	if !processGeneration.CompareAndSwap(nil, ctx) {
+		t.Fatal("generation already pinned")
+	}
+	t.Cleanup(func() { processGeneration.CompareAndSwap(ctx, nil) })
+	return ctx
+}
+
 func pinLegacyProfile(t *testing.T) {
 	t.Helper()
 	prof := compatibility{Floor: 100000}

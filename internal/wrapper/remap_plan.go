@@ -91,6 +91,10 @@ func (idx *mergeIndexes) sameDeclaration(space string, from, to uint64) bool {
 			return g.props[id]
 		case "event":
 			return g.events[id]
+		case "vartype", "rtype", "defparam":
+			if g.types.TypeByID[id] == "" {
+				return g.resourceTypes[id]
+			}
 		}
 		if enum, ok := strings.CutPrefix(space, "enum:"); ok {
 			return g.enums[enum].Rev[id]

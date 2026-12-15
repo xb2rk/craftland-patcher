@@ -12,7 +12,7 @@ import (
 // Verify the complete staged tree against the planned writes and the pinned
 // destination. Unmodified graphs, assemblies and resource tables keep their
 // original provenance. Registration rebinding is replayed from the same pair.
-func validateCandidate(dir, baseline, editorGen string, planned map[string][]byte, oldRegID, newRegID string, volatileNew map[uint64]bool) error {
+func validateCandidate(dir, baseline, editorGen string, planned map[string][]byte, oldRegID, newRegID string) error {
 	names, ok := dirFileNames(baseline)
 	if !ok {
 		return fmt.Errorf("read destination inventory")
@@ -48,7 +48,7 @@ func validateCandidate(dir, baseline, editorGen string, planned map[string][]byt
 			return fmt.Errorf("output differs from plan at %s", name)
 		}
 	}
-	return validateGenerationBindings(dir, editorGen, volatileNew)
+	return validateGenerationBindings(dir, editorGen)
 }
 
 var manifestIDRoles = []struct{ field, space string }{
@@ -63,7 +63,7 @@ func manifestID(v any) (uint64, bool) {
 // Validate every graph row including those inherited from the destination.
 // Anonymous compiler types have no assembly declaration. Their numbered
 // fields are covered by the remap plan and byte provenance.
-func validateGenerationBindings(dir, editorGen string, volatileNew map[uint64]bool) error {
+func validateGenerationBindings(dir, editorGen string) error {
 	manifest, err := loadManifest(filepath.Join(dir, scriptManifestName))
 	if err != nil {
 		return err
@@ -93,7 +93,7 @@ func validateGenerationBindings(dir, editorGen string, volatileNew map[uint64]bo
 		if deps[gid] != nil && entry == nil {
 			return fmt.Errorf("%s: invalid dependency row", rel)
 		}
-		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, volatileNew, ctx); err != nil {
+		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
 		if err := validateGraphEvents(data, events, ctx); err != nil {
@@ -116,7 +116,7 @@ func validateGenerationBindings(dir, editorGen string, volatileNew map[uint64]bo
 		if !valid || !fileForScript(dir, gid) {
 			return fmt.Errorf("orphan dependency row %q", gid)
 		}
-		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, volatileNew, ctx); err != nil {
+		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, ctx); err != nil {
 			return err
 		}
 	}
@@ -295,7 +295,7 @@ func validateGraphEvents(data []byte, events map[uint64]string, ctx *generationC
 	return err
 }
 
-func validateDependencyRow(entry map[string]any, paths map[string]string, dir string, types GenMaps, events, keys, props map[uint64]string, partial partialFields, volatileNew map[uint64]bool, ctx *generationContext) error {
+func validateDependencyRow(entry map[string]any, paths map[string]string, dir string, types GenMaps, events, keys, props map[uint64]string, partial partialFields, ctx *generationContext) error {
 	scripts, ok := entry["Scripts"].([]any)
 	if !ok && entry["Scripts"] != nil {
 		return fmt.Errorf("invalid Scripts")
@@ -319,11 +319,7 @@ func validateDependencyRow(entry map[string]any, paths map[string]string, dir st
 			if !ok {
 				return fmt.Errorf("invalid %s ID", role.field)
 			}
-			// volatileNew IDs were rewritten into this candidate from the
-			// prev generation by unique enum name (volatileRemapDir);
-			// they resolve by that proof even though neither the prev
-			// symbol key table nor the candidate TypeMap contains them.
-			resolved := ctx.stableOperand(role.space, id) || volatileNew[id]
+			resolved := ctx.stableOperand(role.space, id)
 			_, isEnum := types.EnumByTID[id]
 			switch role.space {
 			case "event":
@@ -331,10 +327,7 @@ func validateDependencyRow(entry map[string]any, paths map[string]string, dir st
 			case "enum":
 				resolved = resolved || isEnum || keys[id] != ""
 			case "component":
-				// Resource-key enums (EResKey*) appear in ComponentItems
-				// too. After a symbol regeneration + volatile remap their
-				// IDs exist only in the candidate assemblies (EnumByTID),
-				// not in the prev symbol's key table or the TypeMap.
+				// Resource-key enums can also appear in ComponentItems.
 				resolved = resolved || isEnum || types.TypeByID[id] != "" || keys[id] != ""
 			}
 			if !resolved {

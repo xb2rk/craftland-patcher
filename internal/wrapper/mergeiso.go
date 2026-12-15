@@ -5,12 +5,9 @@ import (
 	"path/filepath"
 )
 
-// tryMergeServe attempts the previous-space incremental merge: the previous
-// snapshot's compiled output is served byte-identical except for the graphs
-// of modified files, which are recompiled in isolation and remapped from the
-// isolated generation's ID space into the snapshot's ID space via paired
-// walks. The caller restores the snapshot's editorGen so registration IDs
-// stay in the same space. Any doubt -> fallback to a full compile.
+// tryMergeServe recompiles changed graphs in isolation and maps them into
+// the previous snapshot's namespace. The publisher restores that snapshot's
+// EditorGen with the same registration suffix applied to the compiled files.
 func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool, outAbs, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string) (string, []byte, []byte, string, map[string]any) {
 	detail := map[string]any{}
 	if m, ok := loadMeta(prevDir); ok && m.ArchiveSHA != "" {
@@ -43,7 +40,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 			_ = os.RemoveAll(dir)
 			return "", nil, nil, verdictFallbackMergeCopy, detail
 		}
-		if err := validateCandidate(dir, pre.prevCompiled, filepath.Join(prevDir, editorGenDirName), nil, "", "", nil); err != nil {
+		if err := validateCandidate(dir, pre.prevCompiled, filepath.Join(prevDir, editorGenDirName), nil, "", ""); err != nil {
 			_ = os.RemoveAll(dir)
 			detail["validationError"] = truncateStr(err.Error(), 300)
 			return "", nil, nil, verdictFallbackGenerationValidation, detail
@@ -151,22 +148,15 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	detail["pairs"] = pairInfo
 	detail["componentNameMapped"] = nameMapped
 	detail["transformed"] = len(changed) + len(added)
-	// Anchor volatile editor IDs (EResKey enums, rerandomized per symbol
-	// generation) to the live generation by unique enum name, in blobs
-	// and manifest alike. Compiler-generated IDs stay in prev space.
-	var volatilePairs map[uint64]uint64
-	if pairs, nFiles := volatileRemapDir(mergedDir, filepath.Join(prevDir, editorGenDirName), egenAbs, files); len(pairs) > 0 {
-		volatilePairs = pairs
-		detail["volatileEnumPairs"] = len(pairs)
-		detail["volatileEnumFiles"] = nFiles
-	}
+	// The manifest remapper targets the snapshot resource IDs by name.
+	// Keep that namespace in all blobs served with the preserved symbol.
 	if regRemap {
 		n := remapIDInDir(mergedDir, oldRegID, newRegID)
 		detail["regIDOld"] = oldRegID
 		detail["regIDNew"] = newRegID
 		detail["regIDRemappedFiles"] = n
 	}
-	if err := validateCandidate(mergedDir, prevCompiled, filepath.Join(prevDir, editorGenDirName), files, oldRegID, newRegID, volatileNewSet(volatilePairs)); err != nil {
+	if err := validateCandidate(mergedDir, prevCompiled, filepath.Join(prevDir, editorGenDirName), files, oldRegID, newRegID); err != nil {
 		detail["validationError"] = truncateStr(err.Error(), 300)
 		return fail(verdictFallbackGenerationValidation)
 	}

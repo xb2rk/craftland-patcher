@@ -26,7 +26,10 @@ import (
 // the snapshot was written by a newer binary and must not enter
 // the HIT or merge paths here (fail closed, like the versioned
 // meta filename above).
-const currentMetaVersion = 3
+const (
+	pairedMergeMetaVersion = 4
+	currentMetaVersion     = pairedMergeMetaVersion
+)
 
 type Meta struct {
 	Generation   *generationRecord `json:",omitempty"`

@@ -136,12 +136,22 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 	return out
 }
 
-func replayRead(t *testing.T, d string) map[string]string {
+func replayRead(t *testing.T, d, editorGen string) map[string]string {
 	m, err := loadManifest(filepath.Join(d, scriptManifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
 	idx := replayIndex{genMaps(d), propNameIndex(d), eventIndexByID(d)}
+	if editorGen != "" {
+		// Resource key names resolve both manifest entries and graph
+		// type positions (for example GetPrefabKey return types).
+		for id, name := range resourceKeyIDs(editorGen) {
+			if declared := idx.types.TypeByID[id]; declared != "" && declared != name {
+				t.Fatalf("resource key %s conflicts with type %s at ID %d", name, declared, id)
+			}
+			idx.types.TypeByID[id] = name
+		}
+	}
 	out := idx.manifest(t, m)
 	graphs := 0
 	for gid, rel := range graphID2Path(m) {
@@ -169,7 +179,11 @@ func replayRead(t *testing.T, d string) map[string]string {
 	return out
 }
 func replayCompare(t *testing.T, a, b string) {
-	x, y := replayRead(t, a), replayRead(t, b)
+	replayCompareWithSymbols(t, a, "", b, "")
+}
+
+func replayCompareWithSymbols(t *testing.T, a, aSymbol, b, bSymbol string) {
+	x, y := replayRead(t, a, aSymbol), replayRead(t, b, bSymbol)
 	var diff []string
 	for k, v := range x {
 		if other, ok := y[k]; !ok || v != other {

@@ -98,6 +98,10 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	oldID, newID, doRemap, _ := in.remapPair()
 	tokenRestore := in.regTokenRestoreEligible()
 	res := ServeResult{DoRemap: doRemap, OldID: oldID, NewID: newID}
+	if staleMergeBinding(in.Meta) {
+		res.Reasons = append(res.Reasons, "hit:legacy-merge-binding")
+		return res
+	}
 	if in.Meta.GraphSeal != "" && in.Meta.ArchiveSHA != "" {
 		tmp, err := os.MkdirTemp(in.CacheRoot, ".g-")
 		if err != nil {

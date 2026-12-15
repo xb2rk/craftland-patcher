@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
@@ -11,6 +12,7 @@ type generationIndex struct {
 	dir           string
 	types         GenMaps
 	props, events map[uint64]string
+	resourceTypes map[uint64]string
 	enums         map[string]EnumInfo
 }
 
@@ -26,6 +28,8 @@ func loadMergeIndexes(isoDir, prevDir string) (*mergeIndexes, bool) {
 	idx := &mergeIndexes{ctx: processGeneration.Load()}
 	idx.iso.dir, idx.prev.dir = isoDir, prevDir
 	idx.iso.types, idx.prev.types = genMaps(isoDir), genMaps(prevDir)
+	idx.iso.resourceTypes = resourceKeyIDs(filepath.Join(filepath.Dir(isoDir), "Temp", "UGCLanguage", editorGenDirName))
+	idx.prev.resourceTypes = resourceKeyIDs(filepath.Join(filepath.Dir(prevDir), editorGenDirName))
 	idx.iso.props, idx.prev.props = propNameIndex(isoDir), propNameIndex(prevDir)
 	idx.iso.events, idx.prev.events = eventIndexByID(isoDir), eventIndexByID(prevDir)
 	var isoOK, prevOK bool

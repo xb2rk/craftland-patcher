@@ -514,17 +514,22 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			mergedDir, mVerdict = "", "fallback-generation-changed"
 		}
 		if mergedDir != "" {
-			clearCompiledDir(inv.OutAbs)
-			// Prev-space output is consistent only with the snapshot's
-			// own editorGen: restore it over the freshly generated one
-			// (v1 P-SERVE-COPY; verdict overwrite on failure preserved).
-			if err := restoreEgen(filepath.Join(prevDir, editorGenDirName), inv.EgenAbs); err != nil {
+			symbolDir, err := stageMergeSymbol(inv.CacheRoot, filepath.Join(prevDir, editorGenDirName), mergedDir, detail)
+			if err == nil {
+				defer os.RemoveAll(symbolDir)
+			}
+			if err != nil {
+				detail["validationError"] = err.Error()
+				obs.Emit(verdictFallbackGenerationValidation, mergeFields())
+				_ = os.RemoveAll(mergedDir)
+			} else if err := restoreEgen(symbolDir, inv.EgenAbs); err != nil {
 				obs.Emit(verdictFallbackEgenRestore, mergeFields())
 				_ = os.RemoveAll(mergedDir)
 				clearCompiledDir(inv.OutAbs)
-			} else if err := copyTreeDir(mergedDir, inv.OutAbs); err != nil {
+			} else if err := copyMergedOutput(mergedDir, inv.OutAbs); err != nil {
 				obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
 				_ = os.RemoveAll(mergedDir)
+				clearCompiledDir(inv.OutAbs)
 			} else if _, _, err := verifyReplication(inv.OutAbs, verified); err != nil {
 				detail["replicationError"] = err.Error()
 				obs.Emit("fallback-replication-output", mergeFields())
@@ -533,24 +538,19 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			} else {
 				_, _ = stdout.Write(isoOut)
 				_, _ = stderr.Write(isoErr)
-				if ro, ok1 := detail["regIDOld"].(string); ok1 {
-					if rn, ok2 := detail["regIDNew"].(string); ok2 && ro != "" && rn != "" {
-						remapIDInDir(inv.EgenAbs, ro, rn)
-					}
-				}
 				meta := Meta{
 					verified: verified, parent: generationParent(prevDir),
 					Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 					Time: time.Now().Format(time.RFC3339), Exit: 0,
-					RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
+					RegHash:         regFingerprint(inv.Cwd, symbolDir),
 					CompilerHash:    compilerHashOf(inv.CompilerExe),
-					GenerationToken: generationTokenOfEgen(inv.EgenAbs),
+					GenerationToken: generationTokenOfEgen(symbolDir),
 				}
 				// Publish from the isolated candidate, never from a mutable editor directory.
 				if costKey != "" {
 					recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
 				}
-				if err := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
+				if err := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, mergedDir, symbolDir, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
 					detail["storeError"] = err.Error()
 					gateReasons = append(gateReasons, "store-failed: "+err.Error())
 					mVerdict = verdictStoreFailed
