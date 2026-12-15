@@ -59,6 +59,28 @@ func TestClassifyPreflight(t *testing.T) {
 
 // CERTAIN-class late-failure predictions mirror mergeFromIso's check
 // order using pre-spawn facts only.
+func TestPlannerSuppressed(t *testing.T) {
+	pred := preflightPrediction{Route: routeMerge, Late: verdictFallbackBlobMissing, Changed: []string{"Assets/A.fcg"}}
+	if plannerSuppressed(pred, "1") != true {
+		t.Fatal("env=1 with CERTAIN prediction must suppress")
+	}
+	for _, env := range []string{"", "0", "true"} {
+		if plannerSuppressed(pred, env) {
+			t.Fatalf("env=%q must not suppress (default off until soak)", env)
+		}
+	}
+	if plannerSuppressed(preflightPrediction{Route: routeMerge}, "1") {
+		t.Fatal("empty Late must not suppress")
+	}
+	if plannerSuppressed(preflightPrediction{Route: routeExactHit, Late: verdictFallbackBlobMissing}, "1") {
+		t.Fatal("non-merge route must not suppress")
+	}
+	d := suppressedDetail(pred)
+	if d["plannerSuppressed"] != true || len(d["changed"].([]string)) != 1 {
+		t.Fatalf("detail = %v", d)
+	}
+}
+
 func TestPredictLateFailure(t *testing.T) {
 	t.Run("registration length block", func(t *testing.T) {
 		root := t.TempDir()
@@ -69,7 +91,7 @@ func TestPredictLateFailure(t *testing.T) {
 		writeTestFile(t, filepath.Join(liveEgen, editorGenSymbolName),
 			`{"x":"`+registrationIDPrefix+`bbbbbbb"}`)
 		inv := Invocation{Cwd: root, EgenAbs: liveEgen}
-		if got := predictLateFailure(inv, &GateInput{}, prevDir); got != verdictFallbackRegistrationIDLength {
+		if got, _, _ := predictLateFailure(inv, &GateInput{}, prevDir); got != verdictFallbackRegistrationIDLength {
 			t.Fatalf("late = %q, want %q", got, verdictFallbackRegistrationIDLength)
 		}
 	})
@@ -85,7 +107,7 @@ func TestPredictLateFailure(t *testing.T) {
 		writeTestFile(t, filepath.Join(prevDir, snapshotHashesName), `{"Assets/Scripts/G1.fcg":"old"}`)
 		inv := Invocation{Cwd: root, EgenAbs: liveEgen}
 		in := &GateInput{Hashes: map[string]string{"Assets/Scripts/G1.fcg": "abc"}}
-		if got := predictLateFailure(inv, in, prevDir); got != verdictFallbackBlobMissing {
+		if got, changed, _ := predictLateFailure(inv, in, prevDir); got != verdictFallbackBlobMissing || len(changed) != 1 || changed[0] != "Assets/Scripts/G1.fcg" {
 			t.Fatalf("late = %q, want %q", got, verdictFallbackBlobMissing)
 		}
 	})

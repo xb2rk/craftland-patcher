@@ -475,7 +475,19 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: true})
 		prevHashes := loadHashes(prevDir)
 		mergeStart := time.Now()
-		mergedDir, isoOut, isoErr, mVerdict, detail := tryMergeServe(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
+		var mergedDir string
+		var isoOut, isoErr []byte
+		var mVerdict string
+		var detail map[string]any
+		if plannerSuppressed(inp.pred, os.Getenv(plannerSuppressEnv)) {
+			// CERTAIN-class late failure predicted pre-spawn: skip the
+			// doomed isolated compile and fall through to the same full
+			// compile the real failure would have reached.
+			mVerdict = inp.pred.Late
+			detail = suppressedDetail(inp.pred)
+		} else {
+			mergedDir, isoOut, isoErr, mVerdict, detail = tryMergeServe(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
+		}
 		costKey, _ := detail["costBucket"].(string)
 		mergeFields := func() map[string]any {
 			f := make(map[string]any, len(detail)+1)

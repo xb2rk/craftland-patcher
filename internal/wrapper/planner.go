@@ -20,9 +20,31 @@ type preflightPrediction struct {
 	Route  string
 	Reason string
 	// Late is the predicted post-spawn failure verdict for CERTAIN-class
-	// late fallbacks, or "" when no such failure is predictable. It is
-	// observational only in this phase (logged, never acted on).
+	// late fallbacks, or "" when no such failure is predictable.
 	Late string
+	// Changed/Added carry the meta-stripped hash diff predictLateFailure
+	// computed, so a suppressed merge emits the same v1 detail keys
+	// (changed/added) the real attempt would have.
+	Changed, Added []string
+}
+
+// plannerSuppressEnv gates CERTAIN-class spawn suppression. It stays
+// off until live soak data shows plannerLate predictions matching real
+// late verdicts; when on, a suppressed merge falls through to the same
+// full compile the real failure would have reached, with the predicted
+// verdict recorded instead of a fresh merge failure.
+const plannerSuppressEnv = "FCC_PLANNER_SUPPRESS"
+
+func plannerSuppressed(pred preflightPrediction, envVal string) bool {
+	return envVal == "1" && pred.Route == routeMerge && pred.Late != ""
+}
+
+func suppressedDetail(pred preflightPrediction) map[string]any {
+	return map[string]any{
+		"changed":           pred.Changed,
+		"added":             pred.Added,
+		"plannerSuppressed": true,
+	}
 }
 
 const (
@@ -49,7 +71,8 @@ func classifyPreflight(inv Invocation, in *GateInput, decision Decision, prevDir
 		hitReason = decision.Reasons[0]
 	}
 	if why, eligible := mergeEligibility(inv, in, prevDir, hasPrev, bad); eligible {
-		return preflightPrediction{Route: routeMerge, Reason: "hit-fail:" + hitReason, Late: predictLateFailure(inv, in, prevDir)}
+		late, changed, added := predictLateFailure(inv, in, prevDir)
+		return preflightPrediction{Route: routeMerge, Reason: "hit-fail:" + hitReason, Late: late, Changed: changed, Added: added}
 	} else {
 		return preflightPrediction{Route: routeFull, Reason: why}
 	}
@@ -61,23 +84,30 @@ func classifyPreflight(inv Invocation, in *GateInput, decision Decision, prevDir
 // and prev blob presence for modified graphs. Anything requiring the
 // isolated compile output (interface delta, pair conflicts, manifest
 // items) is deliberately not predicted in this phase.
-func predictLateFailure(inv Invocation, in *GateInput, prevDir string) string {
+func predictLateFailure(inv Invocation, in *GateInput, prevDir string) (string, []string, []string) {
+	modified, added, _ := diffHashes(in.Hashes, loadHashes(prevDir))
+	keep := func(list []string) []string {
+		out := make([]string, 0, len(list))
+		for _, rel := range list {
+			if !strings.HasSuffix(strings.ToLower(rel), ".meta") {
+				out = append(out, rel)
+			}
+		}
+		return out
+	}
+	modified, added = keep(modified), keep(added)
 	resolveEgen, _, _ := compileEgenForMerge(prevDir, inv.Cwd, inv.EgenAbs)
 	if _, _, _, blocked := registrationRemapPair(filepath.Join(prevDir, editorGenDirName), resolveEgen); blocked {
-		return verdictFallbackRegistrationIDLength
+		return verdictFallbackRegistrationIDLength, modified, added
 	}
 	prevCompiled := filepath.Join(prevDir, compiledDirName)
 	if _, ok := enumIndexByName(genMaps(prevCompiled)); !ok {
-		return verdictFallbackEnumIndex
+		return verdictFallbackEnumIndex, modified, added
 	}
-	modified, _, _ := diffHashes(in.Hashes, loadHashes(prevDir))
 	for _, rel := range modified {
-		if strings.HasSuffix(strings.ToLower(rel), ".meta") {
-			continue
-		}
 		if strings.HasSuffix(strings.ToLower(rel), ".fcg") && findBlobKind(prevCompiled, rel, false) == "" {
-			return verdictFallbackBlobMissing
+			return verdictFallbackBlobMissing, modified, added
 		}
 	}
-	return ""
+	return "", modified, added
 }
