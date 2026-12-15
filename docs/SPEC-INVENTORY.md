@@ -2,7 +2,7 @@
 
 Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement deu co neo (find) va ban thay the (replace) nguyen van. Builder khang dinh find xuat hien dung so lan ghi trong spec (thuong la 1); lech neo => builder dung ngay, khong ap dung mot phan. Chi tiet ly do tung dot nam o docs/history/measurements/PHASE1-2-MEASUREMENT.md (muc tuong ung) va docs/history/ADDENDUM-2026-12-11.md.
 
-> Cập nhật 2026-12-15: startup-cache, cache-uptodate-fix và audio-skip đã chuyển sang loader patchmod (xem APP-ASAR-REFACTOR-PLAN ASAR-P3/P4) và chuyển vào specs/superseded/; các mục chi tiết bên dưới cho ba spec này nay là lịch sử, bản đang chạy là module tương ứng trong asar-loader/modules/.
+> Cập nhật 2026-12-15: startup-cache, cache-uptodate-fix và audio-skip đã chuyển sang loader patchmod (xem APP-ASAR-REFACTOR-PLAN ASAR-P3/P4) và chuyển vào specs/superseded/; các mục chi tiết bên dưới cho ba spec này nay là lịch sử, bản đang chạy là module tương ứng trong asar/runtime/modules/.
 
 ## Spec da loai (specs/superseded/)
 
@@ -318,7 +318,7 @@ Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement
 
 ## Trial specs (specs/trials/ — một phần thuộc candidate production qua active.json)
 
-Các spec dưới đây nằm trong specs/trials/. Theo specs/active.json, merge-wait, trial-export, trial-prefab, trial-r16, trial-resource, trial-timing và trial-warm thuộc candidate production; ui-tab-profile, ui-yield, ui-zz-wasm, zz-runtime-hud và các spec trials không có tên trong active.json thì chưa thuộc (xem mục Trial specs trong asar-patches/README.md).
+Các spec dưới đây nằm trong specs/trials/. Theo specs/active.json, merge-wait, trial-export, trial-prefab, trial-r16, trial-resource, trial-timing và trial-warm thuộc candidate production; ui-tab-profile, ui-yield, ui-zz-wasm, zz-runtime-hud và các spec trials không có tên trong active.json thì chưa thuộc (xem mục Trial specs trong asar/README.md).
 
 ### merge-wait
 

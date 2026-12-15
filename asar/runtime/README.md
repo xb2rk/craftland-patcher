@@ -1,4 +1,4 @@
-# asar-loader — bootstrap loader cho app.asar (đường chính của asar v2)
+# asar/runtime — bootstrap loader cho app.asar (đường chính của asar v2)
 
 ## Tổng quan nhanh (2026-12-14)
 
@@ -16,10 +16,10 @@
   `_patchmods/`. Chỉ cài lên live sau khi qua cổng live-trial trong
   `docs/V2-LIVE-TRIAL.md` (Trial 2: dedupe giảm spawn thật, GIF/HUD sạch,
   test `DISABLE` + rollback). Fallback mọi lúc: spec asar
-  (`asar-patches/`) hoặc tắt loader bằng file `_patchmods/DISABLE`.
+  (`asar/specs/`) hoặc tắt loader bằng file `_patchmods/DISABLE`.
 - Thêm module mới = thêm file trong `modules/` (CommonJS
   `module.exports = function(api)`) + một dòng trong `manifest.json` +
-  test trong `tools/` — không sửa snippet, không sửa spec.
+  test trong `../tests/loader/` — không sửa snippet, không sửa spec.
 - Design source: `docs/history/audits/v2-asar-loader.md` (bootstrap anchors M1/R1,
   module contract, spec-by-spec disposition, spikes S1-S5).
 - Stock base: `resources/app.asar.stock-d3105967`, 69,823,197 bytes,
@@ -30,21 +30,22 @@
 ## 1. Layout
 
 ```
-asar-loader/
+asar/runtime/
   manifest.json                  deployed-layout manifest (source of truth, section 2.1)
   modules/warn-off.js            migrated warn-off module (renderer, external plain JS)
-  modules/compile-dedupe.js      compile coalesce/memoize module (renderer, external; docs/dedupe-binding-spike.md)
+  modules/compile-dedupe.js      compile coalesce/memoize module (renderer, external; docs/history/audits/dedupe-binding-spike.md)
   modules/freeze-guard.js        existsSync negative-cache module (renderer, external; throttles editor filesystem polling)
   snippets/main-loader.js        M1 snippet source (readable; spec is generated from it)
   snippets/renderer-loader.js    R1 snippet source (readable; spec is generated from it)
-  specs/loader.spec.json         loader spec (same JSON format as asar-patches/specs/*.spec.json)
-  gen-spec (Go)           crafttool loader gen-spec: snippets/*.js + anchors -> specs/loader.spec.json
+  types/electron.d.ts            ambient host-API declarations for tsc --checkJs
+  ../specs/loader.spec.json         loader spec (generated; same JSON format as ../specs/*.spec.json)
+  gen-spec (Go)           crafttool loader gen-spec: snippets/*.js + anchors -> ../specs/loader.spec.json
   crafttool loader anchors        counts every loader find in CURRENT stock (target + global)
   crafttool loader build    adapted builder; writes out/app.loader-dedupe.asar
   crafttool loader verify      unified candidate verifier (leaf diff + snippets verbatim + DISABLE/manifest strings + external-only markers + anchor-only proof + node --check)
-  tools/test_loader_proto.js     behavioral tests (warn-off, both snippets, DISABLE, isolation, fail-safe: corrupt/missing manifest, missing module, stockPackage recorded-not-gated)
-  tools/test_compile_dedupe.js   compile-dedupe harness (S1-S9: coalesce/memo/regen/failure/DI binding/null sentinel)
-  tools/test_freeze_guard.js     freeze-guard harness (S0-S7: install, polling collapse, TTL expiry, passthrough rules, idempotence, ctx guard)
+  ../tests/loader/test_loader_proto.js     behavioral tests (warn-off, both snippets, DISABLE, isolation, fail-safe: corrupt/missing manifest, missing module, stockPackage recorded-not-gated)
+  ../tests/loader/test_compile_dedupe.js   compile-dedupe harness (S1-S9: coalesce/memo/regen/failure/DI binding/null sentinel)
+  ../tests/loader/test_freeze_guard.js     freeze-guard harness (S0-S7: install, polling collapse, TTL expiry, passthrough rules, idempotence, ctx guard)
   crafttool loader sync        sync manifest+modules to a _patchmods dest (dry-run default, --dest required, --apply to write, SHA256-verify)
   out/app.loader-proto.asar      CANDIDATE (loader spec only; warn-off stays external)
   out/app.loader-dedupe.asar     CANDIDATE2 (loader spec only; dedupe+warn-off external; byte-identical to proto)
@@ -187,7 +188,7 @@ unavailable — call inside try/catch or feature-detect first),
 
 ### 2.5 warn-off migration (the one migrated module in this prototype)
 
-Old static spec (`asar-patches/specs/warn-off.spec.json`, unchanged): in the
+Old static spec (`asar/specs/warn-off.spec.json`, unchanged): in the
 `common~E` and `gameview` copies of module 93161, replace
 `console.warn("Send UpdateResourceByData to Unity", e.name, e.uuid, e.type, e.data?.substring(0,64))`
 with `void 0` (2 leaves, count 1 each; the identical find occurs in exactly
@@ -213,7 +214,7 @@ whole duplicate-copy class for warn-off once R1-game/index are added.
 editor `CallCompiler` calls, awaits an in-flight `GenerateEditorLib`
 before spawning, and memoizes the last successful call per input key
 (editorGen `.fcc`/`editorGenSymbol.json` size+mtime key). Binding per
-`docs/dedupe-binding-spike.md`: module 26194 exports nothing, so the
+`docs/history/audits/dedupe-binding-spike.md`: module 26194 exports nothing, so the
 primary path resolves the DI singleton (`requireModule(32492).V`,
 token `requireModule(95228).j_`, subscribed via `OnRegistered` if not
 yet registered) and patches `Object.getPrototypeOf(instance)`
@@ -224,7 +225,7 @@ fallback. Stock success resolves `null` (`Ha.rW`), failures resolve
 / any error -> original behavior. The module is NOT in the asar:
 candidate2 is loader-spec-only, and `crafttool loader verify`
 scans every candidate leaf for `__patchmodDedupe`/`compile-dedupe`
-markers (absent). Harness: `node tools/test_compile_dedupe.js` (S1-S9).
+markers (absent). Harness: `node ../tests/loader/test_compile_dedupe.js` (S1-S9).
 
 ## 3. Builder (adapted copy, original untouched)
 
@@ -243,18 +244,18 @@ the readable snippet sources) so the injected code stays reviewable JS.
 
 ```
 # (from the repo root; the node --check / loader-test lines below use
-# asar-loader/-prefixed paths)
+# asar/runtime/- and asar/tests/loader/-prefixed paths)
 go run ./cmd/crafttool loader gen-spec
 go run ./cmd/crafttool loader anchors
 go run ./cmd/crafttool loader build
 go run ./cmd/crafttool loader verify
-node --check asar-loader/snippets/main-loader.js && node --check asar-loader/snippets/renderer-loader.js && node --check asar-loader/modules/warn-off.js && node --check asar-loader/modules/compile-dedupe.js
-node asar-loader/tools/test_loader_proto.js
-node asar-loader/tools/test_compile_dedupe.js
+node --check asar/runtime/snippets/main-loader.js && node --check asar/runtime/snippets/renderer-loader.js && node --check asar/runtime/modules/warn-off.js && node --check asar/runtime/modules/compile-dedupe.js
+node asar/tests/loader/test_loader_proto.js
+node asar/tests/loader/test_compile_dedupe.js
 go run ./cmd/crafttool loader build --out out/app.loader-dedupe.asar --extracted-dir out/extracted-candidate2
 go run ./cmd/crafttool loader verify
-go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods
-go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods --apply
+go run ./cmd/crafttool loader sync --dest asar/runtime/staging/_patchmods
+go run ./cmd/crafttool loader sync --dest asar/runtime/staging/_patchmods --apply
 ```
 
 Results with the current stock (`d3105967...`):
@@ -278,7 +279,7 @@ Results with the current stock (`d3105967...`):
   exactly (anchor-only diff proof). Full record: `out/verify-report.json`.
 - `node --check`: both patched chunks extracted FROM THE CANDIDATE pass
   (exit 0); snippet sources, `modules/warn-off.js` and the test file also pass.
-- Behavioral tests: 29/29 pass (`node tools/test_loader_proto.js`) — warn-off
+- Behavioral tests: 29/29 pass (`node ../tests/loader/test_loader_proto.js`) — warn-off
   drop/pass-through/exactness/brand idempotency + ctx guard; renderer capture
   ordering (console untouched before the simulated entry-runtime callback,
   wrapped after), DISABLE kill switch, snippet re-eval idempotency; main
@@ -290,7 +291,7 @@ Results with the current stock (`d3105967...`):
   the renderer fixture logs one `compile-dedupe` load failure (file absent
   there) and continues by loader isolation; 29/29 still pass. The deployed
   staging copy (below) contains both module files.
-- Compile-dedupe harness: 12/12 checks pass (`node tools/test_compile_dedupe.js`,
+- Compile-dedupe harness: 12/12 checks pass (`node ../tests/loader/test_compile_dedupe.js`,
   S1-S9 incl. DI pre-registered / DI deferred-via-OnRegistered / null-sentinel
   memoization; `HARNESS-DEDUPE DONE`).
 - Candidate2: `out/app.loader-dedupe.asar`, 69,831,923 bytes, SHA256
@@ -322,7 +323,7 @@ What this does NOT prove: actual behavior inside the real Studio process
 ## 5. Migration checklist per remaining spec
 
 Dispositions follow the design doc section 5. "Remaining" = every current
-`asar-patches/specs/*.spec.json` except warn-off (migrated above, modulo B1).
+`asar/specs/*.spec.json` except warn-off (migrated above, modulo B1).
 Counts are replacements in the current spec files.
 
 | spec (repl)                               | disposition in v2                                                                                                                                                                                                                                                                                                                                                                            | next step / gate                                                                                                                                                                                                                                                                                     |
@@ -450,12 +451,12 @@ are unchanged from the proto, candidate2 is byte-identical to
 go run ./cmd/crafttool loader build --out out/loader/app.loader-dedupe.asar --extracted-dir out/loader/extracted-candidate2
 go run ./cmd/crafttool loader verify
 go run ./cmd/crafttool loader anchors
-node --check asar-loader/snippets/main-loader.js
-node --check asar-loader/snippets/renderer-loader.js
-node --check asar-loader/modules/warn-off.js
-node --check asar-loader/modules/compile-dedupe.js
-node asar-loader/tools/test_loader_proto.js
-node asar-loader/tools/test_compile_dedupe.js
+node --check asar/runtime/snippets/main-loader.js
+node --check asar/runtime/snippets/renderer-loader.js
+node --check asar/runtime/modules/warn-off.js
+node --check asar/runtime/modules/compile-dedupe.js
+node asar/tests/loader/test_loader_proto.js
+node asar/tests/loader/test_compile_dedupe.js
 ```
 
 Expected: build prints candidate SHA256 above and `PATCH BUILD OK`;
@@ -470,9 +471,9 @@ from candidate2); anchors OK; loader tests 29/29; dedupe harness
 
 ```powershell
 # (from the repo root)
-go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods
-go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods --apply
-go run ./cmd/crafttool loader sync --dest asar-loader/staging/_patchmods
+go run ./cmd/crafttool loader sync --dest asar/runtime/staging/_patchmods
+go run ./cmd/crafttool loader sync --dest asar/runtime/staging/_patchmods --apply
+go run ./cmd/crafttool loader sync --dest asar/runtime/staging/_patchmods
 ```
 
 Semantics (see the tool docstring): `--dest` is required (no `--dest`

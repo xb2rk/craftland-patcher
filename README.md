@@ -12,8 +12,8 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 
 - **Wrapper** (`cmd/fcwrap` và `internal/wrapper`): mỗi lần editor spawn compiler, wrapper bám đầu vào rồi qua các cổng HIT → merge-serve theo prev-space (stub-slicing mặc định) → full-compile. Mọi quyết định ghi shadow-log. Parallel iso-compile cho tập graph rời nhau nằm sau env FCC_V2_PARALLEL_ISO (mặc định TẮT, fail-closed về tuần tự). Logic nằm trong internal/wrapper, entrypoint mỏng ở cmd/fcwrap/main.go, oracle StringCollection ở internal/scunion. Chi tiết: docs/WRAPPER.md, docs/ARCHITECTURE.md.
 - **Asar** gồm hai tầng bổ sung nhau:
-  - asar-patches/: patch-spec JSON (mỗi thay thế neo chuỗi nguyên văn, builder khẳng định đúng số lần xuất hiện) cho các vụ việc tĩnh (tier-3 atlas, scene COW/gzip, atlas-skip...). Spec bị ADR-004 bác bỏ (cache-server) nằm trong deny-list của builder; một số spec trong asar-patches/specs/trials/ đã được promotion vào asar-patches/specs/active.json (merge-wait, trial-export, trial-prefab, trial-r16, trial-resource, trial-timing, trial-warm) và thuộc candidate production; các spec trials không có tên trong active.json thì chưa thuộc.
-  - asar-loader/: bootstrap 2 neo (main + renderer) nạp các module JS ngoài từ _patchmods/ (warn-off, compile-dedupe, freeze-guard, read-probe), có kill-switch DISABLE và fail-safe về stock. Thêm module mới = thêm file + một dòng manifest.
+  - asar/specs/: patch-spec JSON (mỗi thay thế neo chuỗi nguyên văn, builder khẳng định đúng số lần xuất hiện) cho các vụ việc tĩnh (tier-3 atlas, scene COW/gzip, atlas-skip...). Spec bị ADR-004 bác bỏ (cache-server) nằm trong deny-list của builder; một số spec trong asar/specs/trials/ đã được promotion vào asar/specs/active.json (merge-wait, trial-export, trial-prefab, trial-r16, trial-resource, trial-timing, trial-warm) và thuộc candidate production; các spec trials không có tên trong active.json thì chưa thuộc.
+  - asar/runtime/: bootstrap 2 neo (main + renderer) nạp các module JS ngoài từ _patchmods/ (warn-off, compile-dedupe, freeze-guard, read-probe), có kill-switch DISABLE và fail-safe về stock. Thêm module mới = thêm file + một dòng manifest.
 - **Fake-compiler** (cmd/fakefc/): compiler giả lập để test toàn bộ đường đi wrapper không cần editor/compiler thật.
 
 ## Cấu trúc repo
@@ -26,7 +26,7 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 | `internal/asar`, `internal/specs`, `internal/loader`       | Đọc, sửa, đóng gói và kiểm tra ASAR bằng Go.                             |
 | `internal/release`, `internal/install`, `internal/publish` | Manifest, cài đặt và đồng bộ artifact.                                   |
 | `internal/analyze`, `internal/accept`, `internal/audit`    | Phân tích log và kiểm tra package.                                       |
-| `asar-loader/`, `asar-patches/`                            | Module JavaScript, snippet, spec JSON, công cụ WASM và test Node.        |
+| `asar/`                            | Module JavaScript, snippet, spec JSON, công cụ WASM và test Node.        |
 | `lab/`                                                     | Thử nghiệm và đo hiệu năng bằng Python.                                  |
 | `docs/`, `releases/`                                       | Tài liệu và manifest phát hành.                                          |
 
@@ -58,7 +58,7 @@ go run ./cmd/crafttool clean --all --dry-run
 go run ./cmd/crafttool config show
 ```
 
-Chỉ clean khi các tác vụ build và verify đã kết thúc. Mặc định xóa các thư mục verify và staging. Thêm `--all` để dọn cả bốn thư mục artifact ở trên. Không đặt dữ liệu thủ công trong những thư mục này. Cache compile, cấu hình và bản cài Studio nằm ngoài phạm vi clean. Nếu file bị khóa, đóng ứng dụng giữ file và chạy lại. Output cũ trong `asar-patches/out-spec2` không còn tham gia build.
+Chỉ clean khi các tác vụ build và verify đã kết thúc. Mặc định xóa các thư mục verify và staging. Thêm `--all` để dọn cả bốn thư mục artifact ở trên. Không đặt dữ liệu thủ công trong những thư mục này. Cache compile, cấu hình và bản cài Studio nằm ngoài phạm vi clean. Nếu file bị khóa, đóng ứng dụng giữ file và chạy lại. Output cũ trong `asar/out-spec2` không còn tham gia build.
 
 Parallel mặc định tắt. Đọc [kết quả A/B, thứ tự ưu tiên và các cờ CLI](docs/INCREMENTAL-PARALLEL.md).
 

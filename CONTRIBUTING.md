@@ -10,7 +10,7 @@ Xem [sơ đồ thư mục](README.md#cấu-trúc-repo). Repo dùng một Go modu
 
 - Giữ `cmd/crafttool/main.go` làm điểm chạy. Khi thêm lệnh, đăng ký tên, mô tả và hàm xử lý trong `internal/cli/cli.go`. Đặt phần đọc cờ trong file theo nhóm lệnh và logic nghiệp vụ trong package tương ứng ở `internal/`.
 - `internal/cli/verify.go` điều phối các bước kiểm tra. Phần ASAR và độ phủ test nằm trong `verify_asar.go` và `verify_coverage.go`.
-- Đặt mã chạy trong Studio và test Node cạnh module trong `asar-loader/` hoặc `asar-patches/`. Đặt thử nghiệm Python trong `lab/`.
+- Đặt mã chạy trong Studio trong `asar/runtime/` và test Node trong `asar/tests/`. Đặt thử nghiệm Python trong `lab/`.
 
 ## Build & kiểm chứng
 
@@ -25,7 +25,7 @@ go run ./cmd/crafttool build               # build 3 artifact + releases/<versio
 ```
 
 Từng phần: `go vet ./... && go test ./internal/wrapper`;
-`go test ./cmd/fakefc/ -run TestFakeScenarios -v`; `node asar-loader/tools/test_loader_proto.js`.
+`go test ./cmd/fakefc/ -run TestFakeScenarios -v`; `node asar/tests/loader/test_loader_proto.js`.
 
 ## Quy ước thay đổi
 
@@ -38,7 +38,7 @@ Từng phần: `go vet ./... && go test ./internal/wrapper`;
   mỗi commit refactor phải giữ test xanh (Go + fake scenarios + node tests).
 - **Gate/func mới bắt buộc kèm test**: thêm gate = thêm dòng trong bảng
   `hitGateDefs` + test row; thêm loader module = test trong
-  `asar-loader/tools/`; thêm scenario fake-compiler = một hàm `scen_*` + đăng ký.
+  `asar/tests/loader/`; thêm scenario fake-compiler = một hàm `scen_*` + đăng ký.
 - Không commit binary (`.exe`/`.asar`), output dựng sẵn, hay dữ liệu trích
   từ stock (đều đã gitignore, tái tạo được bằng builder).
 - Không sửa manifest trong `releases/` bằng tay — chúng do `go run ./cmd/crafttool build --mode serve` sinh.

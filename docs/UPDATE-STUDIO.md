@@ -1,6 +1,6 @@
 # Playbook: khi app.asar (Craftland Studio) đổi bản
 
-Áp dụng khi `app.asar` của bản cài Studio có bản mới: hash stock đổi, chunk đổi tên, minifier đổi biến/phrasing. Nguyên tắc: builder **dừng ngay tại neo lệch** thay vì vá sai, và mọi kết luận nguyên nhân chỉ được rút ra sau khi khoanh vùng bằng biến thể — không suy đoán từ một lần cài gộp. Nguồn quy trình: [README gốc mục quy trình cập nhật](../README.md), [spec-builder mục 4](../asar-patches/reports/spec-builder.md) và ma trận khoanh vùng mục 20–21 của [đo lường](measurements/PHASE1-2-MEASUREMENT.md).
+Áp dụng khi `app.asar` của bản cài Studio có bản mới: hash stock đổi, chunk đổi tên, minifier đổi biến/phrasing. Nguyên tắc: builder **dừng ngay tại neo lệch** thay vì vá sai, và mọi kết luận nguyên nhân chỉ được rút ra sau khi khoanh vùng bằng biến thể — không suy đoán từ một lần cài gộp. Nguồn quy trình: [README gốc mục quy trình cập nhật](../README.md), [spec-builder mục 4](history/asar-reports/spec-builder.md) và ma trận khoanh vùng mục 20–21 của [đo lường](history/measurements/PHASE1-2-MEASUREMENT.md).
 
 ## Bước 0 — Mốc stock mới và điều kiện đóng/mở editor
 
@@ -15,10 +15,10 @@
 
 ## Bước 1 — Chạy builder theo spec để khoanh vùng neo lệch
 
-Toolchain chính thức là [specs/](../asar-patches/specs/) + [crafttool asar build](../crafttool asar build) (định dạng spec và các đảm bảo của builder xem [asar-patches/README.md](../asar-patches/README.md)); builder cũ `build_combined_asar.py` giữ lại làm tham chiếu đối chiếu hash. Chạy từng spec độc lập trên base mới trước, để biết neo nào lệch:
+Toolchain chính thức là [specs/](../asar/specs/) + `crafttool asar build` (định dạng spec và các đảm bảo của builder xem [asar/README.md](../asar/README.md)); builder cũ `build_combined_asar.py` giữ lại làm tham chiếu đối chiếu hash. Chạy từng spec độc lập trên base mới trước, để biết neo nào lệch:
 
 ```powershell
-cd "D:\Craftland Projects\_patch-sources\asar-patches"
+cd "D:\Craftland Projects\_patch-sources\asar"
 python tools\build_asar.py --list
 python tools\build_asar.py --base "<resources>\app.asar.stock-<newprefix>" --only <id> --out out-spec\app.only-<id>.asar
 ```
@@ -34,11 +34,11 @@ Các lỗi neo thường gặp và cách xử lý (spec-builder mục 4):
 
 ### Định vị lại vùng code khi neo lệch
 
-README gốc (mục quy trình cập nhật, bước 3) chỉ đường: trích lại vùng code tương ứng bằng **marker đặc trưng** — các chuỗi đã chứng minh hữu ích gồm `[GameDataSplitter]`, `load cache`, `Send UpdateResourceByData` — rồi viết lại chuỗi thay thế giữ nguyên ngữ nghĩa. `find` phải là chuỗi con nguyên văn trong file stock mới (lấy từ file stock đã trích, không phỏng đoán theo trí nhớ), đủ ngữ cảnh để xuất hiện đúng 1 lần, và `replace` phải hợp lệ tại đúng vị trí đó (statement vs expression). Patch thay cả file (`replace_file`, điển hình là Tier-3 trên chunk `common~EGD`) thì phải vá lại Tier-1/Tier-3 trên chunk mới theo [atlas-patch.md](../asar-patches/reports/atlas-patch.md) và [atlas-tier3-ACCEPTANCE.md](../asar-patches/reports/atlas-tier3-ACCEPTANCE.md) — đây là phần tốn công nhất khi nâng cấp lớn.
+README gốc (mục quy trình cập nhật, bước 3) chỉ đường: trích lại vùng code tương ứng bằng **marker đặc trưng** — các chuỗi đã chứng minh hữu ích gồm `[GameDataSplitter]`, `load cache`, `Send UpdateResourceByData` — rồi viết lại chuỗi thay thế giữ nguyên ngữ nghĩa. `find` phải là chuỗi con nguyên văn trong file stock mới (lấy từ file stock đã trích, không phỏng đoán theo trí nhớ), đủ ngữ cảnh để xuất hiện đúng 1 lần, và `replace` phải hợp lệ tại đúng vị trí đó (statement vs expression). Patch thay cả file (`replace_file`, điển hình là Tier-3 trên chunk `common~EGD`) thì phải vá lại Tier-1/Tier-3 trên chunk mới theo [atlas-patch.md](history/asar-reports/atlas-patch.md) và [atlas-tier3-ACCEPTANCE.md](history/asar-reports/atlas-tier3-ACCEPTANCE.md) — đây là phần tốn công nhất khi nâng cấp lớn.
 
 ### Cập nhật 2026-12-15 — đường dẫn spec nay resolve theo chunk identity
 
-Từ các commit 6e90a4f/f56c596, `path` trong spec dùng dạng `chunk:<id>` (resolve từ webpack runtime map đọc trong chính stock, xung đột map là lỗi build) hoặc `name:<entry>` cho các entry chunk (editorview/gameview/index), thay vì tên file chứa hash. Hệ quả cho ngày cập nhật: đổi hash tên chunk một mình không còn làm vỡ spec nào; test `TestBuildCandidateRenamedChunkHashes` là diễn tập cho trường hợp này. Neo vẫn phải đúng occurrence trong chunk đã resolve, và các cổng B1/B7 (signatures dispositions, anchor lint) cùng strict-dupes trong production build sẽ chỉ đúng module/anchor lệch. Bản tĩnh của `startup-cache`, `cache-uptodate-fix`, `audio-skip` đã chuyển sang loader patchmod (xem APP-ASAR-REFACTOR-PLAN ASAR-P3/P4); khi neo trong các module đó lệch, sửa trong `asar-loader/modules/` và đối chiếu `signatures.json` thay vì sửa chuỗi trong chunk.
+Từ các commit 6e90a4f/f56c596, `path` trong spec dùng dạng `chunk:<id>` (resolve từ webpack runtime map đọc trong chính stock, xung đột map là lỗi build) hoặc `name:<entry>` cho các entry chunk (editorview/gameview/index), thay vì tên file chứa hash. Hệ quả cho ngày cập nhật: đổi hash tên chunk một mình không còn làm vỡ spec nào; test `TestBuildCandidateRenamedChunkHashes` là diễn tập cho trường hợp này. Neo vẫn phải đúng occurrence trong chunk đã resolve, và các cổng B1/B7 (signatures dispositions, anchor lint) cùng strict-dupes trong production build sẽ chỉ đúng module/anchor lệch. Bản tĩnh của `startup-cache`, `cache-uptodate-fix`, `audio-skip` đã chuyển sang loader patchmod (xem APP-ASAR-REFACTOR-PLAN ASAR-P3/P4); khi neo trong các module đó lệch, sửa trong `asar/runtime/modules/` và đối chiếu `signatures.json` thay vì sửa chuỗi trong chunk.
 
 ## Bước 2 — Kiểm tra tĩnh trước đóng gói
 
@@ -52,7 +52,7 @@ Get-ChildItem -Recurse out-spec\extracted -Filter *.js | ForEach-Object { node -
 ```
 
 3. **COW test** khi động tới scene (`scene-cow-p1`): trích nguyên văn `St`/`Mt`/`At`/`Dt.split` từ chunk đã vá và kiểm chứng tương đương stock trên 5 case biên (mixed/noGraphData/noRemovals/noChunksNoLogic/allRemoved — `clientEqual=true` cả 5). Script hiện tại `asar-patches/tests/gen_cow_test.py` đọc `out/extracted/js/common~E.09b29c2c.js` do builder cũ sinh và ghi `out/cow-test.mjs`, chạy bằng `node out\\cow-test.mjs`. Cần lưu ý script này gắn với đầu ra của builder cũ; khi chỉ dùng `crafttool asar build` (trích ra `out-spec/extracted/`) phải đối chiếu lại đường đọc của script trước khi tin kết quả.
-4. **Đối chiếu hash** với builder cũ khi đã port builder cũ sang cùng base mới (hoặc ghi hash kỳ vọng mới vào [spec-builder mục 5](../asar-patches/reports/spec-builder.md)). Hai assert phụ của builder cũ không có trong format spec — assert marker `.fp.json` của tier3 (thay bằng sha256 pin của `replace_file`) và assert anchor `GetPackageInfo()` đứng trước P2b (thay bằng `count == 1`) — khi port phải tự kiểm tra lại hai điểm này nếu còn liên quan.
+4. **Đối chiếu hash** với builder cũ khi đã port builder cũ sang cùng base mới (hoặc ghi hash kỳ vọng mới vào [spec-builder mục 5](history/asar-reports/spec-builder.md)). Hai assert phụ của builder cũ không có trong format spec — assert marker `.fp.json` của tier3 (thay bằng sha256 pin của `replace_file`) và assert anchor `GetPackageInfo()` đứng trước P2b (thay bằng `count == 1`) — khi port phải tự kiểm tra lại hai điểm này nếu còn liên quan.
 
 Sha256 pin trong `replace_file` lấy bằng hash thật, tuyệt đối không chép tay hay bịa:
 
