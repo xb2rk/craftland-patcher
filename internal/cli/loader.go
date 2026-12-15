@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -20,26 +20,6 @@ func syncExitCode(err error) int {
 		return 1
 	}
 	return fail("%v", err)
-}
-
-func runLoader(args []string) int {
-	if len(args) == 0 {
-		return fail("usage: crafttool loader <gen-spec> [--check]")
-	}
-	switch args[0] {
-	case "gen-spec":
-		return loaderGenSpec(args[1:])
-	case "sync":
-		return loaderSync(args[1:])
-	case "build":
-		return loaderBuild(args[1:])
-	case "verify":
-		return loaderVerify(args[1:])
-	case "anchors":
-		return loaderAnchors(args[1:])
-	default:
-		return fail("unknown loader subcommand %q", args[0])
-	}
 }
 
 func loaderBuild(args []string) int {

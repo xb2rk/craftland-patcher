@@ -5,37 +5,36 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 ## Trạng thái
 
 - Phiên bản hiện tại: xem file VERSION và releases/v<VERSION>.json — đó là nguồn sự thật cho hash của từng artifact.
-- Nhánh main là đường stable; các nhánh codex/* là release candidate đang thử nghiệm; nhánh refactor-structure là nơi tích hợp đợt dọn dẹp cấu trúc/format/lint/documentation trước khi merge về main.
+- `main` là nhánh Stable. Nhánh `rebuild-go-tooling` dùng một Go module tại gốc repo.
 - Nguồn v1 giữ tại git tag `v1.0.22` (đã xoá khỏi HEAD) — chỉ dùng để rollback/tái tạo binary cũ.
 
 ## Kiến trúc tổng quan
 
-- **Wrapper** (wrapper/, module fcwrap2): mỗi lần editor spawn compiler, wrapper bám đầu vào rồi qua các cổng HIT → merge-serve theo prev-space (stub-slicing mặc định) → full-compile. Mọi quyết định ghi shadow-log. Parallel iso-compile cho tập graph rời nhau nằm sau env FCC_V2_PARALLEL_ISO (mặc định TẮT, fail-closed về tuần tự). Logic nằm trong internal/wrapper, entrypoint mỏng ở wrapper/main.go, oracle StringCollection ở internal/scunion. Chi tiết: wrapper/README.md, docs/ARCHITECTURE.md.
+- **Wrapper** (wrapper/, module fcwrap2): mỗi lần editor spawn compiler, wrapper bám đầu vào rồi qua các cổng HIT → merge-serve theo prev-space (stub-slicing mặc định) → full-compile. Mọi quyết định ghi shadow-log. Parallel iso-compile cho tập graph rời nhau nằm sau env FCC_V2_PARALLEL_ISO (mặc định TẮT, fail-closed về tuần tự). Logic nằm trong internal/wrapper, entrypoint mỏng ở cmd/fcwrap/main.go, oracle StringCollection ở internal/scunion. Chi tiết: wrapper/README.md, docs/ARCHITECTURE.md.
 - **Asar** gồm hai tầng bổ sung nhau:
   - asar-patches/: patch-spec JSON (mỗi thay thế neo chuỗi nguyên văn, builder khẳng định đúng số lần xuất hiện) cho các vụ việc tĩnh (tier-3 atlas, scene COW/gzip, atlas-skip...). Spec bị ADR-004 bác bỏ (cache-server) nằm trong deny-list của builder; nhóm spec trial nằm ở asar-patches/specs/trials/ và không thuộc candidate production.
   - asar-loader/: bootstrap 2 neo (main + renderer) nạp các module JS ngoài từ _patchmods/ (warn-off, compile-dedupe, freeze-guard, read-probe), có kill-switch DISABLE và fail-safe về stock. Thêm module mới = thêm file + một dòng manifest.
-- **Fake-compiler** (fake-compiler/): compiler giả lập để test toàn bộ đường đi wrapper không cần editor/compiler thật.
+- **Fake-compiler** (cmd/fakefc/): compiler giả lập để test toàn bộ đường đi wrapper không cần editor/compiler thật.
 
 ## Cấu trúc repo
 
-| Thư mục             | Nội dung                                                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| cmd/fcwrap + internal/wrapper | Wrapper v2 (Go): entrypoint mỏng ở cmd/fcwrap + internal/wrapper (discover/fingerprint/gates/store/serve/merge/runner/observe) + internal/scunion |
-| fake-compiler/      | Compiler giả lập + scenario runner                                                                                                |
-| asar-loader/        | Loader bootstrap, modules ngoài (_patchmods), tools build/verify/sync                                                             |
-| asar-patches/       | Specs + builder + nghiệm thu cho app.asar                                                                                         |
-| tools/              | Báo cáo parity shadow, kiểm chứng GIF/HUD, phân tích thời gian build từ FE log                                                    |
-| cmd/crafttool + scripts/ | Cửa ngõ build/verify/install là binary Go `crafttool` (cmd/crafttool); scripts/ chỉ còn Python lab thăm dò (xem scripts/README.md) |
-| docs/               | Tài liệu vận hành — mục lục tại docs/README.md                                                                                    |
-| releases/           | Manifest từng đợt phát hành (SHA artifact + đường lui)                                                                            |
-| (tag `v1.0.22`)     | Nguồn v1 giữ tại git tag để rollback/tái tạo binary cũ; không còn trong HEAD                                                       |
-| fixtures/           | Sinh fixture project test sạch bằng `crafttool fixture` (xem fixtures/README.md)                                                                    |
+| Thư mục | Trách nhiệm |
+| --- | --- |
+| `cmd/crafttool`, `internal/cli` | Điểm chạy, tham số và điều phối lệnh. Xem `go run ./cmd/crafttool help`. |
+| `cmd/fcwrap`, `internal/wrapper`, `internal/scunion` | Wrapper, cache, incremental compile và hợp nhất StringCollection. |
+| `cmd/fakefc`, `internal/fixture` | Compiler giả lập, kịch bản kiểm thử và project mẫu. |
+| `internal/asar`, `internal/specs`, `internal/loader` | Đọc, sửa, đóng gói và kiểm tra ASAR bằng Go. |
+| `internal/release`, `internal/install`, `internal/publish` | Manifest, cài đặt và đồng bộ artifact. |
+| `internal/analyze`, `internal/accept`, `internal/audit` | Phân tích log và kiểm tra package. |
+| `asar-loader/`, `asar-patches/` | Module JavaScript, snippet, spec JSON, công cụ WASM và test Node. |
+| `lab/` | Thử nghiệm và đo hiệu năng bằng Python. |
+| `docs/`, `releases/` | Tài liệu và manifest phát hành. |
 
 ## Yêu cầu tiên quyết
 
 - Craftland Studio 1.19.4689915 (stock asar SHA-256 d3105967... như trong releases/)
-- Go theo wrapper/go.mod
-- Python 3.11+
+- Go theo `go.mod` ở gốc repo
+- Python 3.11+ cho lab và unit test trong verify
 - Node 22+
 
 ## Build và kiểm chứng

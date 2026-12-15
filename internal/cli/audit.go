@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"flag"
@@ -12,7 +12,7 @@ func runAudit(args []string) int {
 	zipPath := fs.String("zip", "", "export ZIP to verify against the project catalog")
 	baseline := fs.String("baseline", "", "previous known-good release PRL CSV")
 	fs.Usage = func() {
-		os.Stderr.WriteString("usage: crafttool audit <project> [--zip ZIP] [--baseline CSV]\n")
+		os.Stderr.WriteString("usage: crafttool audit [--zip ZIP] [--baseline CSV] <project>\n")
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2

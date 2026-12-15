@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"flag"
@@ -8,22 +8,6 @@ import (
 
 	"craftland/internal/accept"
 )
-
-func runAccept(args []string) int {
-	if len(args) == 0 {
-		return fail("usage: crafttool accept <logs|packages> [flags]")
-	}
-	switch args[0] {
-	case "logs":
-		return acceptLogs(args[1:])
-	case "packages":
-		return acceptPackages(args[1:])
-	case "cow-test":
-		return acceptCowTest(args[1:])
-	default:
-		return fail("unknown accept subcommand %q", args[0])
-	}
-}
 
 func acceptCowTest(args []string) int {
 	root, err := findRepoRoot()

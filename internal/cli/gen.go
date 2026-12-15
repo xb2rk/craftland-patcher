@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"flag"
@@ -8,20 +8,6 @@ import (
 
 	"craftland/internal/gen"
 )
-
-func runGen(args []string) int {
-	if len(args) == 0 {
-		return fail("usage: crafttool gen <schema-doc|builtin-types> [--check]")
-	}
-	switch args[0] {
-	case "schema-doc":
-		return genSchemaDoc(args[1:])
-	case "builtin-types":
-		return genBuiltinTypes(args[1:])
-	default:
-		return fail("unknown gen subcommand %q", args[0])
-	}
-}
 
 func genSchemaDoc(args []string) int {
 	root, err := findRepoRoot()
