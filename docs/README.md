@@ -48,7 +48,7 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 | Module                            | Tài liệu                                                                                                           |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `cmd/fcwrap` + `internal/wrapper` | [`WRAPPER.md`](WRAPPER.md) — kiến trúc, frozen contracts, env vars, hướng dẫn mở rộng, parity procedure            |
-| `fake-compiler/`                  | [`../fake-compiler/README.md`](../fake-compiler/README.md) — hợp đồng CLI/output của compiler giả                  |
+| `cmd/fakefc/`                     | [`../cmd/fakefc/main.go`](../cmd/fakefc/main.go) — hợp đồng CLI/output của compiler giả                            |
 | `asar-loader/`                    | [`../asar-loader/README.md`](../asar-loader/README.md) — bootstrap loader, hợp đồng module ngoài, cách thêm module |
 | `asar-patches/`                   | [`../asar-patches/README.md`](../asar-patches/README.md) — định dạng spec, builder, nghiệm thu                     |
 | Nguồn v1 (tag `v1.0.22`)          | Đã xoá khỏi HEAD; xem lại/tái tạo binary cũ từ git tag `v1.0.22`                                                   |

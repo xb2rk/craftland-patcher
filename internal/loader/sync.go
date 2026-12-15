@@ -38,10 +38,6 @@ func usageErr(format string, args ...any) error {
 	return &syncError{kind: ErrSyncUsage, msg: fmt.Sprintf(format, args...)}
 }
 
-func verifyErr(format string, args ...any) error {
-	return &syncError{kind: ErrSyncVerify, msg: fmt.Sprintf(format, args...)}
-}
-
 // SyncOptions configures SyncPatchmods.
 type SyncOptions struct {
 	SourceRoot  string // layout root holding manifest.json + modules/

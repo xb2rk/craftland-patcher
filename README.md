@@ -12,7 +12,7 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 
 - **Wrapper** (`cmd/fcwrap` và `internal/wrapper`): mỗi lần editor spawn compiler, wrapper bám đầu vào rồi qua các cổng HIT → merge-serve theo prev-space (stub-slicing mặc định) → full-compile. Mọi quyết định ghi shadow-log. Parallel iso-compile cho tập graph rời nhau nằm sau env FCC_V2_PARALLEL_ISO (mặc định TẮT, fail-closed về tuần tự). Logic nằm trong internal/wrapper, entrypoint mỏng ở cmd/fcwrap/main.go, oracle StringCollection ở internal/scunion. Chi tiết: docs/WRAPPER.md, docs/ARCHITECTURE.md.
 - **Asar** gồm hai tầng bổ sung nhau:
-  - asar-patches/: patch-spec JSON (mỗi thay thế neo chuỗi nguyên văn, builder khẳng định đúng số lần xuất hiện) cho các vụ việc tĩnh (tier-3 atlas, scene COW/gzip, atlas-skip...). Spec bị ADR-004 bác bỏ (cache-server) nằm trong deny-list của builder; nhóm spec trial nằm ở asar-patches/specs/trials/ và không thuộc candidate production.
+  - asar-patches/: patch-spec JSON (mỗi thay thế neo chuỗi nguyên văn, builder khẳng định đúng số lần xuất hiện) cho các vụ việc tĩnh (tier-3 atlas, scene COW/gzip, atlas-skip...). Spec bị ADR-004 bác bỏ (cache-server) nằm trong deny-list của builder; một số spec trong asar-patches/specs/trials/ đã được promotion vào asar-patches/specs/active.json (merge-wait, trial-export, trial-prefab, trial-r16, trial-resource, trial-timing, trial-warm) và thuộc candidate production; các spec trials không có tên trong active.json thì chưa thuộc.
   - asar-loader/: bootstrap 2 neo (main + renderer) nạp các module JS ngoài từ _patchmods/ (warn-off, compile-dedupe, freeze-guard, read-probe), có kill-switch DISABLE và fail-safe về stock. Thêm module mới = thêm file + một dòng manifest.
 - **Fake-compiler** (cmd/fakefc/): compiler giả lập để test toàn bộ đường đi wrapper không cần editor/compiler thật.
 
@@ -80,9 +80,9 @@ Script kiểm tra SHA với manifest trước khi chép, park bản live cũ (fc
 ## Xử lý sự cố thường gặp
 
 - **Báo thiếu app.asar gốc / sai checksum khi build:** khâu dựng chỉ chấp nhận file asar gốc có SHA d3105967... làm nền; app.asar đã vá sẽ bị từ chối. Hãy đặt $CRAFTLAND_STOCK_ASAR trỏ tới file stock gốc (thường là resources/app.asar.stock-d3105967 trong thư mục cài Studio), hoặc khôi phục file đó từ bản cài Studio chưa vá. Lưu ý các file app.asar.pre-<sha8> là bản vá cũ được park lại, không dùng làm nền dựng được.
-- **Báo artifact khác manifest khi publish:** hãy build lại bằng build_all.py --mode serve rồi publish lại trong cùng một trạng thái cây nguồn; đừng dùng artifact của lần dựng khác (hash binary thay đổi theo trạng thái git/phiên bản Go).
+- **Báo artifact khác manifest khi publish:** hãy build lại bằng `go run ./cmd/crafttool build --mode serve` rồi publish lại trong cùng một trạng thái cây nguồn; đừng dùng artifact của lần dựng khác (hash binary thay đổi theo trạng thái git/phiên bản Go).
 - **Báo Studio/compiler đang chạy:** đóng editor hoàn toàn (và đợi lượt spawn đang chạy xong) rồi cài lại.
-- **Wrapper bị thay lại bằng compiler thật sau khi dùng editor ở phiên khác:** chạy lại publish_live.py --what wrapper --execute (vài giây); các bản đã park nằm cùng thư mục release.
+- **Wrapper bị thay lại bằng compiler thật sau khi dùng editor ở phiên khác:** chạy lại `go run ./cmd/crafttool publish --what wrapper --execute` (vài giây); các bản đã park nằm cùng thư mục release.
 - **Lượt spawn đầu tiên luôn full-compile:** đúng thiết kế — chưa có snapshot thì phải compile thật một lần để lưu baseline. Nếu lần đó compile lỗi (exit khác 0), wrapper không lưu baseline (full-nostore) và lượt sau vẫn full-compile; sửa lỗi project trước thì HIT sẽ tự có ở lượt kế tiếp. Với project chỉ dùng graph, lần đầu cần full compile để lưu snapshot, hai lần sau khi đầu vào giữ nguyên kỳ vọng HIT.
 
 ## Khi Studio / compiler có bản mới

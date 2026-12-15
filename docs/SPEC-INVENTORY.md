@@ -316,9 +316,9 @@ Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement
     Thay bằng: [globalThis.__fcGameProfile.attach(createUnityInstance(s,a,r?.onProgress),a.codeUrl)]
 - Tổng replacement: 3
 
-## Trial specs (specs/trials/ — ngoài candidate production)
+## Trial specs (specs/trials/ — một phần thuộc candidate production qua active.json)
 
-Các spec dưới đây là thí nghiệm đo đạc/hiệu năng ngày 14/12, nằm trong specs/trials/ và không thuộc ứng viên production (xem mục Trial specs trong asar-patches/README.md).
+Các spec dưới đây nằm trong specs/trials/. Theo specs/active.json, merge-wait, trial-export, trial-prefab, trial-r16, trial-resource, trial-timing và trial-warm thuộc candidate production; ui-tab-profile, ui-yield, ui-zz-wasm, zz-runtime-hud và các spec trials không có tên trong active.json thì chưa thuộc (xem mục Trial specs trong asar-patches/README.md).
 
 ### merge-wait
 

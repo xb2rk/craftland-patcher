@@ -13,7 +13,7 @@ Craftland Studio (editor)
   │  spawn fccompile_external.exe  (file này thực chất là wrapper Go)
   │  với các tham số của compiler: -i/-o/-e/-s/-g/-bnd/-d ...
   ▼
-fccompile wrapper  (wrapper/, module fcwrap2)
+fccompile wrapper  (cmd/fcwrap + internal/wrapper, module craftland)
   │  Thiếu đủ tham số -i/-o/-e/-s → delegate thẳng compiler thật, không cache.
   │  Tính cache key từ: cwd + toàn bộ args + hash Libraries/*.library
   │  + fcconfig.json + hash đầu vào .fcg/.fcc/.fcgt (+ .meta) dưới -i.
@@ -57,25 +57,25 @@ Game load được tài nguyên sau khi cổng suffix ở
 asar-patches/acceptance/RUNBOOK.md cho MATCH (xem mục 3a).
 ```
 
-Stock mỗi lần Run đều xoá `Cache/packages` rồi gzip + ghi lại toàn bộ; Tier-3 (`tier3-egd`) skip bước ghi lại khi sidecar khớp (chi tiết tại [atlas-tier3-ACCEPTANCE](../asar-patches/reports/atlas-tier3-ACCEPTANCE.md), nghiệm thu bằng `check_packages.py` — snapshot/compare chỉ đọc, không sửa project).
+Stock mỗi lần Run đều xoá `Cache/packages` rồi gzip + ghi lại toàn bộ; Tier-3 (`tier3-egd`) skip bước ghi lại khi sidecar khớp (chi tiết tại [atlas-tier3-ACCEPTANCE](../asar-patches/reports/atlas-tier3-ACCEPTANCE.md), nghiệm thu bằng `crafttool accept packages` — snapshot/compare chỉ đọc, không sửa project).
 
 ### 1c. Luồng đọc tài nguyên ở editor (phần app.asar phụ trách)
 
 - Main process (`background.js`) của stock có sẵn một cache-server phục vụ file từ `Cache/` cho renderer.
-- Bản vá **không** thay cơ chế phục vụ gốc này nữa: mọi biến thể RAM cache / header immutable đều đã bị loại qua thực nghiệm khoanh vùng (mục 21 của [đo lường](measurements/PHASE1-2-MEASUREMENT.md), xem [ADR-004](decisions/ADR-004-reject-cache-server.md)).
+- Bản vá **không** thay cơ chế phục vụ gốc này nữa: mọi biến thể RAM cache / header immutable đều đã bị loại qua thực nghiệm khoanh vùng (mục 21 của [đo lường](history/measurements/PHASE1-2-MEASUREMENT.md), xem [ADR-004](decisions/ADR-004-reject-cache-server.md)).
 - Các vá asar còn sống trên bản cài cuối (final3 `baee1c59...`): Tier-3 skip `.pck`, scene COW + gzip stash, tắt warn, đọc mesh song song, `backgroundThrottling=!1` (cho thông khi minimize).
 
 ## 2. Ranh giới từng thành phần
 
 | Thành phần             | Nằm ở đâu trong repo                                                                                   | Trách nhiệm                                                                                                                                         | Không làm gì                                                          |
 | ---------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Wrapper biên dịch (Go) | `wrapper/` (`main.go`, `serve.go`, `merge.go`, `stubgen.go`, `stubshadow.go`, `wire.go`, `verdict.go`) | Chặn cuộc gọi compiler của editor; HIT/MERGE/FULL; replay stdout/stderr; lưu snapshot trong cache root                                              | Không sửa nguồn `.fcg`; không khởi động editor; không đụng `app.asar` |
+| Wrapper biên dịch (Go) | `cmd/fcwrap` + `internal/wrapper/` (`main.go`, `serve.go`, `merge.go`, `stubgen.go`, `stubshadow.go`, `message.go`, `verdict.go`) | Chặn cuộc gọi compiler của editor; HIT/MERGE/FULL; replay stdout/stderr; lưu snapshot trong cache root                                              | Không sửa nguồn `.fcg`; không khởi động editor; không đụng `app.asar` |
 | Compiler thật          | `fccompile_external.real.exe` cạnh wrapper trên máy cài (ngoài repo)                                   | Biên dịch dứt điểm khi FULL; là nguồn của mọi output "đúng generation"                                                                              | Không nằm trong repo; repo chỉ chứa wrapper bọc quanh nó              |
 | Cache-server stock     | Bên trong `app.asar` gốc của Studio (main process)                                                     | Phục vụ file `Cache/` cho renderer theo cơ chế gốc                                                                                                  | Repo **không** vá nó nữa (ADR-004)                                    |
 | Patch-spec asar        | `asar-patches/specs/*.spec.json` + `crafttool asar build`                                              | Áp các thay thế theo neo chuỗi lên stock, đóng gói lại kèm integrity, tự kiểm chứng unchanged == stock                                              | Builder không tự cài lên bản thật, không khởi động editor             |
-| Acceptance checkers    | `asar-patches/acceptance/check_logs.py`, `check_packages.py`                                           | Chỉ đọc: đếm marker trong log FE (`%APPDATA%/FE/logs`), snapshot/compare `Cache/packages` + `Cache/Atlas`, kiểm tra suffix đăng ký ở 3 nơi trên đĩa | Không sửa project gốc, không sửa bản cài                              |
+| Acceptance checkers    | `crafttool accept logs`, `crafttool accept packages`                                           | Chỉ đọc: đếm marker trong log FE (`%APPDATA%/FE/logs`), snapshot/compare `Cache/packages` + `Cache/Atlas`, kiểm tra suffix đăng ký ở 3 nơi trên đĩa | Không sửa project gốc, không sửa bản cài                              |
 
-Cache của wrapper nằm tại `%LocalAppData%\\craftland-fccompile-cache` (qua `os.UserCacheDir`), fallback `<exeDir>/.fc-cache`. Mỗi thư mục theo-key chứa `compiled/`, `editorGen/`, `stdout.bin`, `stderr.bin`, `hashes.json`, `meta.json` (gồm `RegHash`), `contracts-normalized.json`; staging qua `<key>.stage` rồi rename; khoá `.lock`; log `shadow-log.jsonl` (chi tiết tại [REFACTOR-NOTES mục 1](../wrapper/REFACTOR-NOTES.md)).
+Cache của wrapper nằm tại `%LocalAppData%\\craftland-fccompile-cache` (qua `os.UserCacheDir`), fallback `<exeDir>/.fc-cache`. Mỗi thư mục theo-key chứa `compiled/`, `editorGen/`, `stdout.bin`, `stderr.bin`, `hashes.json`, `meta.json` (gồm `RegHash`), `contracts-normalized.json`; staging qua `<key>.stage` rồi rename; khoá `.lock`; log `shadow-log.jsonl` (chi tiết lịch sử tại `fccompile-wrapper/REFACTOR-NOTES.md` mục 1, nguồn v1 tại git tag `v1.0.22`, không còn trong HEAD).
 
 ## 3. Các chốt an toàn theo lớp
 
@@ -89,7 +89,7 @@ Nguyên tắc xuyên suốt: **nghi ngờ thì full compile**. Mọi chốt bên
 ### 3a-bis. Lớp hợp đồng — contract gate
 
 - `normalizedContractHash` (trong `main.go`): strip comment rồi gộp khoảng trắng bằng `strings.Fields`, băm văn bản đã chuẩn hoá của từng `.fcc`/`.fcgt`.
-- Sửa `.fcc`/`.fcgt` được phép qua đường merge **chỉ khi** văn bản chuẩn hoá giống hệt bản ghi trong snapshot (`contracts-normalized.json` lưu lúc store): đổi comment/whitespace PASS; mọi thay đổi ngữ nghĩa (kể cả đổi giá trị mặc định của tuple — thứ được compiler nhúng vào graph của file tiêu thụ) bị chặn ngay trước iso-compile và rơi thẳng xuống full compile (mục 16 đo lường). Giới hạn đã biết: chuẩn hoá gộp whitespace kể cả bên trong string literal, và `stripComments` chỉ nhận diện string ngoặc kép kèm escape — giả định mã nguồn không có char literal/raw string (REFACTOR-NOTES mục 4–5).
+- Sửa `.fcc`/`.fcgt` được phép qua đường merge **chỉ khi** văn bản chuẩn hoá giống hệt bản ghi trong snapshot (`contracts-normalized.json` lưu lúc store): đổi comment/whitespace PASS; mọi thay đổi ngữ nghĩa (kể cả đổi giá trị mặc định của tuple — thứ được compiler nhúng vào graph của file tiêu thụ) bị chặn ngay trước iso-compile và rơi thẳng xuống full compile (mục 16 đo lường). Giới hạn đã biết: chuẩn hoá gộp whitespace kể cả bên trong string literal, và `stripComments` chỉ nhận diện string ngoặc kép kèm escape — giả định mã nguồn không có char literal/raw string (REFACTOR-NOTES v1 tại git tag `v1.0.22`, mục 4–5).
 
 ### 3b. Lớp ngữ nghĩa của merge — các cổng trong tryMergeServe/mergeFromIso
 
@@ -143,11 +143,11 @@ Hệ quả thực tế: khi điều tra sự cố, `fallback-*` trong shadow-log
 ## 5. Tài liệu liên quan
 
 - [README gốc](../README.md) — trạng thái artifact đang cài, cấu trúc repo, quy trình cài/rollback tổng quan.
-- [Đo lường Pha 1–2](measurements/PHASE1-2-MEASUREMENT.md) — toàn bộ lịch sử đo lường và quyết định của pha compiler (mục 1–21).
-- [wrapper/REFACTOR-NOTES.md](../wrapper/REFACTOR-NOTES.md) — cấu trúc source Go sau refactor, điểm giòn khi compiler đổi protocol, các nghi ngờ bug đã ghi nhận.
+- [Đo lường Pha 1–2](history/measurements/PHASE1-2-MEASUREMENT.md) — toàn bộ lịch sử đo lường và quyết định của pha compiler (mục 1–21).
+- `fccompile-wrapper/REFACTOR-NOTES.md` (nguồn v1 tại git tag `v1.0.22`, không còn trong HEAD) — cấu trúc source Go sau refactor, điểm giòn khi compiler đổi protocol, các nghi ngờ bug đã ghi nhận.
 - [docs/WRAPPER.md](WRAPPER.md) — build/test/chạy sandbox của wrapper.
 - [asar-patches/README.md](../asar-patches/README.md) — định dạng spec và quy trình build biến thể asar.
-- [asar-patches/acceptance/RUNBOOK.md](acceptance/RUNBOOK.md) — nghiệm thu từng đợt vá app.asar (cổng suffix trước mỗi lần Run).
+- [docs/acceptance/RUNBOOK.md](acceptance/RUNBOOK.md) — nghiệm thu từng đợt vá app.asar (cổng suffix trước mỗi lần Run).
 - Các quyết định: [ADR-001](decisions/ADR-001-prev-space.md) · [ADR-002](decisions/ADR-002-stub-serve-default.md) · [ADR-003](decisions/ADR-003-registration-gate.md) · [ADR-004](decisions/ADR-004-reject-cache-server.md) · [ADR-005](decisions/ADR-005-spec-driven-asar-patches.md).
 
 ## Addendum 2026-12-11

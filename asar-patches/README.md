@@ -1,6 +1,6 @@
 # asar-patches — vá app.asar của Craftland Studio theo patch-spec
 
-> Cập nhật: builder chính thức là `crafttool asar build` — từ đợt refactor v2, file này chính là builder đời mới (phát hiện bản sao trùng lặp theo ngữ nghĩa, ghi nguyên tử qua tmp+replace, chặn spec bị loại theo ADR-004) sau khi parity byte-for-byte với builder cũ được chứng minh (cùng SHA trên toàn bộ spec set, xem CHANGELOG mục 2.0.0). `build_asar_v2.py` đã bị xóa; đừng tạo lại hai builder song song. Stack live hiện tại xem ../README.md và ../docs/history/ADDENDUM-2026-12-11.md.
+> Cập nhật: builder chính thức là `crafttool asar build` — từ đợt refactor v2, file này chính là builder đời mới (phát hiện bản sao trùng lặp theo ngữ nghĩa, ghi nguyên tử qua tmp+replace, chặn spec bị loại theo ADR-004) sau khi parity byte-for-byte với builder cũ được chứng minh (cùng SHA trên toàn bộ spec set, xem CHANGELOG mục 2.0.0). `build_asar_v2.py` đã bị xóa khỏi HEAD (bản cũ tại git tag `v1.0.22`); đừng tạo lại hai builder song song. Stack live hiện tại xem ../README.md và ../docs/history/ADDENDUM-2026-12-11.md.
 
 Thư mục này chứa **toolchain vá theo spec** cho `app.asar` của editor (Electron shell), gồm các spec JSON trong `specs/`, builder trong `crafttool asar build`, bộ nghiệm thu chỉ-đọc trong `../docs/acceptance/` và toàn bộ báo cáo thực nghiệm trong `reports/`. Mô tả kiến trúc tổng thể xem [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); quy trình port khi Studio đổi bản xem [docs/UPDATE-STUDIO.md](../docs/UPDATE-STUDIO.md); quyết định loại cache-server xem [ADR-004](../docs/decisions/ADR-004-reject-cache-server.md) và quyết định chuyển sang spec xem [ADR-005](../docs/decisions/ADR-005-spec-driven-asar-patches.md).
 
@@ -46,31 +46,31 @@ Specs hiện hành (tập mặc định của builder):
 
 Specs đã **loại khỏi thiết kế**, nằm trong `specs/superseded/` và không được đưa lại vào tập build mặc định: `cache-server` (RAM cache TTL 60s + header), `cache-ram`, `cache-headers`, `cache-server-v2` (stat-validated) — xem [ADR-004](../docs/decisions/ADR-004-reject-cache-server.md). Ngoài ra còn `cache-server-v2.spec.json` ở thư mục `specs/` gốc trong thời gian chuyển đổi; trước khi build bản ứng viên phải xác nhận tập spec đang áp không chứa biến thể cache nào (ma trận mục 21 đo lường là bằng chứng loại trừ).
 
-Builder cũ `build_combined_asar.py` (và các đầu ra trong `out/`) giữ nguyên làm tham chiếu đối chiếu hash byte-for-byte, không phải toolchain chính để mở rộng tiếp.
+Builder cũ `build_combined_asar.py` chỉ còn giá trị lịch sử đối chiếu hash byte-for-byte (nguồn v1 tại `asar-patches/archive/legacy-builders/build_combined_asar.py` ở git tag `v1.0.22`, không còn trong HEAD), không phải toolchain chính để mở rộng tiếp.
 
 ## Build biến thể (--exclude / --only)
 
 ```powershell
-cd "D:\Craftland Projects\_patch-sources\asar-patches"
+# Chạy từ gốc repo
 
 # Liệt kê spec
-python tools\build_asar.py --list
+go run ./cmd/crafttool asar list
 
 # Build đủ spec (base mặc định: resources\app.asar.stock-d3105967, không có thì resources\app.asar)
-python tools\build_asar.py --out out-spec\app.combined.asar
+go run ./cmd/crafttool asar build --out asar-patches\out-spec\app.combined.asar
 
 # Biến thể loại trừ một spec (lặp lại được)
-python tools\build_asar.py --exclude tier3-egd --out out-spec\app.no-tier3.asar
+go run ./cmd/crafttool asar build --exclude tier3-egd --out asar-patches\out-spec\app.no-tier3.asar
 
 # Chỉ một spec (bisect khi một patch lỗi)
-python tools\build_asar.py --only mesh-parallel --out out-spec\app.only-mesh.asar
+go run ./cmd/crafttool asar build --only mesh-parallel --out asar-patches\out-spec\app.only-mesh.asar
 
 # Base tường minh (khi port sang stock mới) + extracted-dir riêng cho từng biến thể
-python tools\build_asar.py --base "C:\...\resources\app.asar.stock-<newprefix>" `
-  --out out-spec\app.combined.asar --extracted-dir out-spec\extracted
+go run ./cmd/crafttool asar build --base "C:\...\resources\app.asar.stock-<newprefix>" `
+  --out asar-patches\out-spec\app.combined.asar --extracted-dir asar-patches\out-spec\extracted
 ```
 
-Tuỳ chọn: `--specs-dir <dir>`, `--no-extract`. Mặc định `--out out-spec\app.spec.asar`, file đã vá trích ra `<thư mục của out>/extracted/`.
+Tuỳ chọn: `--specs-dir <dir>`, `--no-extract`. Mặc định `--out out/asar/app.spec.asar`, file đã vá trích ra `<thư mục của out>/extracted/`.
 
 Đảm bảo của builder:
 
@@ -80,21 +80,21 @@ Tuỳ chọn: `--specs-dir <dir>`, `--no-extract`. Mặc định `--out out-spec
 4. Sau khi ghi, parse lại output đối chiếu từng leaf với blob gốc/blob đã vá: 0 mismatch mới báo `PATCH BUILD OK`.
 5. Thư mục extracted do tool quản lý, bị xoá sạch trước khi trích; tool từ chối các đích nguy hiểm (repo root, chứa chính file out). Đừng trỏ `--extracted-dir` vào thư mục nguồn.
 
-Builder **không** tự cài vào bản cài thật và **không** khởi động editor. Đầu ra trong `out-spec/` là artifact tái tạo được — nguồn sự thật là `specs/` + `tools/`.
+Builder **không** tự cài vào bản cài thật và **không** khởi động editor. Đầu ra trong `asar-patches/out-spec/` là artifact tái tạo được — nguồn sự thật là `specs/` + builder Go (`crafttool asar build`).
 
 Thêm patch mới: tạo `specs/<id>.spec.json`, lấy `find` từ file stock đã trích (không phỏng đoán), build thử `--only <id>` trước rồi build đủ, chạy `node --check` cho mọi file đã trích, ghi hash mới vào báo cáo/commit. Quy trình đầy đủ tại [reports/spec-builder.md](reports/spec-builder.md) mục 3.
 
 ## Kiểm tra sau build
 
 ```powershell
-python tools\build_asar.py --list
-python tools\build_asar.py --only <id> --out out-spec\app.only-<id>.asar
-python tools\build_asar.py --out out-spec\app.combined.asar
-Get-FileHash -Algorithm SHA256 out-spec\app.combined.asar
-Get-ChildItem -Recurse out-spec\extracted -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -eq 0) { "OK $($_.FullName)" } }
+go run ./cmd/crafttool asar list
+go run ./cmd/crafttool asar build --only <id> --out asar-patches\out-spec\app.only-<id>.asar
+go run ./cmd/crafttool asar build --out asar-patches\out-spec\app.combined.asar
+Get-FileHash -Algorithm SHA256 asar-patches\out-spec\app.combined.asar
+Get-ChildItem -Recurse asar-patches\out-spec\extracted -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -eq 0) { "OK $($_.FullName)" } }
 ```
 
-Khi động tới scene COW: chạy thêm bộ kiểm chứng tương đương COW — `tests/gen_cow_test.py` trích nguyên văn `St`/`Mt`/`At`/`Dt.split` từ chunk đã vá và kiểm chứng 5 case biên (ghi `out/cow-test.mjs`, chạy bằng `node out\\cow-test.mjs`). Lưu ý script này đọc `out/extracted/...` của builder cũ; nếu chỉ dùng toolchain spec mới (trích ra `out-spec/extracted/`) phải đối chiếu lại đường đọc trước khi tin kết quả.
+Khi động tới scene COW: chạy thêm bộ kiểm chứng tương đương COW — `go run ./cmd/crafttool accept cow-test` trích nguyên văn `St`/`Mt`/`At`/`Dt.split` từ chunk đã vá (`--chunk` mặc định `out/asar/extracted/js/common~E.09b29c2c.js`) và kiểm chứng 5 case biên (ghi `out/asar/cow-test.mjs`, chạy bằng `node out\asar\cow-test.mjs`).
 
 ## Port khi neo lệch
 
@@ -127,10 +127,10 @@ Nghiệm thu runtime sau khi build xong (cổng suffix trước mỗi Run, các 
 - [reports/atlas-patch.md](reports/atlas-patch.md) — phân tích để vá lại Tier-1/Tier-3 trên chunk mới khi nâng cấp.
 - [reports/atlas-tier3-ACCEPTANCE.md](reports/atlas-tier3-ACCEPTANCE.md) — kịch bản nghiệm thu Tier-3 sáu vòng.
 - [reports/tier3-diff-analysis.md](reports/tier3-diff-analysis.md) — diff từng điểm vá Tier-3 trên chunk EGD.
-- [tier3-tools/repack_asar.py](tier3-tools/repack_asar.py) + [tier3-tools/verify_asar.py](tier3-tools/verify_asar.py) — công cụ gốc của đợt Tier-3, giữ làm mẫu kỹ thuật đóng gói (đường dẫn Temp bên trong chỉ còn giá trị lịch sử).
+- `tier3-tools/repack_asar.py` + `tier3-tools/verify_asar.py` (công cụ gốc của đợt Tier-3 tại git tag `v1.0.22`, không còn trong HEAD; đường dẫn Temp bên trong chỉ còn giá trị lịch sử) — xem lại từ tag khi cần mẫu kỹ thuật đóng gói cũ.
 
-## Trial specs (specs/trials/, ngoài candidate production)
+## Trial specs (specs/trials/ — một phần đã vào production qua active.json)
 
-Nhóm spec thí nghiệm (trial-_, ui-_, merge-wait) nằm trong thư mục con specs/trials/ và **không** được build_all gom vào ứng viên production (builder chỉ đọc specs/*.json ở tầng gốc). Lý do: đây là các patch đo đạc/thử nghiệm hiệu năng (profile counters, giới hạn song song, nhường nhịp UI...) chưa qua cổng live-trial để vào production.
+Nhóm spec thí nghiệm (trial-_, ui-_, merge-wait, zz-_) nằm trong thư mục con specs/trials/. Tập production do `specs/active.json` quyết định: các spec `merge-wait`, `trial-export`, `trial-prefab`, `trial-r16`, `trial-resource`, `trial-timing`, `trial-warm` hiện thuộc candidate production dù file còn nằm ở trials/; các spec trials không có tên trong active.json thì chưa thuộc production. Các spec chưa được promotion là patch đo đạc/thử nghiệm hiệu năng (profile counters, giới hạn song song, nhường nhịp UI...) chưa qua cổng live-trial để vào production.
 
-Lưu ý chuỗi phụ thuộc: một số spec trial neo vào marker do spec trial trước đó tạo ra (ví dụ ui-tab-profile neo vào __fcWarm của trial-warm, ui-yield neo vào __fcUITrace của ui-tab-profile). Khi dựng biến thể trial, hãy áp dụng theo đúng thứ tự tên file và kiểm tra neo bằng builder (lệch neo sẽ dừng ngay). Muốn một spec trial vào production, chuyển file về specs/ gốc, cập nhật SPEC-INVENTORY và qua cổng live-trial như các spec khác.
+Lưu ý chuỗi phụ thuộc: một số spec trial neo vào marker do spec trial trước đó tạo ra (ví dụ ui-tab-profile neo vào __fcWarm của trial-warm, ui-yield neo vào __fcUITrace của ui-tab-profile). Khi dựng biến thể trial, hãy áp dụng theo đúng thứ tự tên file và kiểm tra neo bằng builder (lệch neo sẽ dừng ngay). Muốn một spec trial vào production, thêm id của nó vào specs/active.json, cập nhật SPEC-INVENTORY và qua cổng live-trial như các spec khác.

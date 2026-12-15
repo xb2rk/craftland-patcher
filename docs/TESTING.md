@@ -64,6 +64,34 @@ xanh) + A/B PASS trên bản sao PVZ thật (parallelIso, 3 shards, wall
 23,7s). Cổng quyết định vẫn là A/B trên bản sao project thật trước khi
 bật mặc định.
 
+## Sinh fixture project sạch (không giữ bản sao project nặng trong repo)
+
+Cơ chế sinh fixture nằm trong Go (`internal/fixture`, lệnh `crafttool fixture`);
+repo không giữ một bản sao project nặng hàng trăm MB chỉ để test wrapper/loader.
+
+`crafttool fixture` chỉ sao chép `Assets/`, `Libraries/` và `fcconfig.json` từ
+một template project (`--template`) sang `--target`, bỏ qua `Cache/`, `Temp/`,
+`.git/`, `graphify-out/`, `tools/` và `.codex/` ở mọi cấp, rồi tạo cấu trúc
+runtime trống `Temp/UGCLanguage/{editorGen,compiled}`. Mặc định chỉ in kế
+hoạch (dry-run); thêm `--execute` mới chép thật:
+
+```powershell
+go run ./cmd/crafttool fixture --template <clean-template> --target <fixture-dir>
+go run ./cmd/crafttool fixture --template <clean-template> --target <fixture-dir> --execute
+```
+
+Cách dùng điển hình: tạo fixture mới từ project mẫu sạch của bạn trước mỗi đợt
+đo A/B, rồi trỏ các cổng headless (`crafttool spawn`) vào fixture đó thay vì
+project đang mở trong editor. Spawn dựng bản sao staging riêng từ project được
+trỏ tới, không đụng project thật/live (xem mục dưới).
+
+Phân biệt fixture với replay corpus/project thật: fixture là bản sao sạch sinh
+mới từ template, sinh lại được trước mỗi đợt đo và không phải dữ liệu đối
+chứng. Các corpus PVZ/DigAPet ở mục «Kiểm tra wrapper với project thật» phía
+trên là snapshot/output compiler thật dùng làm mốc đối chiếu — fixture không
+thay thế các snapshot đó, và snapshot graph-only thiếu bảng tên không được gán
+cho `FC_TEST_FULL` hay dùng làm cache.
+
 ## Không cần editor: đo/A-B bằng headless
 
 ```powershell

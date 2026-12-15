@@ -41,13 +41,13 @@ Phương pháp đã dùng (mục 1 đo lường): lấy **cùng một trạng th
 
 Sản phẩm đo mẫu để đối chiếu phương pháp: `phase12_ext.py`, `phase12_iso.py`, `phase12_libs.py` (lưu ở Temp trong đợt đo) và toàn bộ bảng mục 1 đo lường.
 
-## Bước 2 — Cập nhật Schemas trong wire.go (nếu protocol đổi)
+## Bước 2 — Cập nhật Schemas trong compwire (nếu protocol đổi)
 
-`wire.go` chứa bảng `Schemas` tự viết theo protobuf thật (Graph/Rule/VarDef/FuncCaller/VarValue/Assembly…): số field, kind (packed ↔ lặp, varint ↔ fixed…), sub-message. Đây là điểm giòn số 1 của REFACTOR-NOTES: compiler đổi số field/kind thì decode/encode, paired walk, field-17 remap, `hasUnknownFields` đều đi theo layout sai — tệ nhất là **sai mà không fallback**.
+`internal/compwire/wire.go` chứa bảng `Schemas` (hằng số field ở `internal/wrapper/schemas.go`, accessor Msg ở `internal/wrapper/message.go`) tự viết theo protobuf thật (Graph/Rule/VarDef/FuncCaller/VarValue/Assembly…): số field, kind (packed ↔ lặp, varint ↔ fixed…), sub-message. Đây là điểm giòn số 1 của REFACTOR-NOTES: compiler đổi số field/kind thì decode/encode, paired walk, field-17 remap, `hasUnknownFields` đều đi theo layout sai — tệ nhất là **sai mà không fallback**.
 
 Khi protocol đổi, phải sửa đồng bộ một lượt cả ba chỗ:
 
-1. Bảng `Schemas` trong `wire.go` (field number/kind/sub-message từng message).
+1. Bảng `Schemas` trong `internal/compwire/wire.go` (+ hằng số field trong `internal/wrapper/schemas.go`) (field number/kind/sub-message từng message).
 2. Các số field cứng rải trong `merge.go`/`serve.go`/`stubshadow.go` — tại thời điểm viết: VarValue field 5 (IntValue), 14 (MapValue), 17 (Int64Value dùng lại làm ID); FuncCaller field 3/7/8/9; các offset trong `collectGraphSpaceIDs`/`transformGraph`.
 3. `unwrapBlob`/`wrapBlob` (field 2 ContentData) và cách đặt tên blob (`findBlobKind` giải base64 phần đuôi tên file, neo vào component `./`) nếu compiler đổi cách đóng gói.
 
@@ -98,7 +98,7 @@ Chỉ bật lại merge (cài wrapper trên live) khi đủ cả năm điều ki
 1. **Bảng ổn định đa thế hệ đã đo lại** (bước 1): các không gian registry nhỏ identity 100%; mọi không gian trôi đã có đường remap theo tên và cổng `unmapped` bắt được trường hợp không resolve. Ghi bảng mới cạnh bảng mục 1 đo lường để đối chiếu.
 2. **Schemas đồng bộ + test xanh**: bảng `Schemas`, số field cứng ở `merge.go`/`serve.go`/`stubshadow.go`, blob unwrap/wrap đã sửa đồng bộ nếu protocol đổi; `gofmt -l .` sạch, `go vet ./...` pass, `go test ./...` pass (đặc biệt wire roundtrip) — xem [docs/WRAPPER.md](WRAPPER.md).
 3. **Census field 17 theo ngữ cảnh khớp lại** (bước 3a): prop/event/slot/literal phân loại được trên output mới; không còn giá trị treo sau remap (mẫu kiểm chứng mục 12: `missingNormal=0`).
-4. **Sandbox suite xanh trên fixture dựng lại**: các script `phase12_newfile4.py` (thêm/xoá/đổi tên file, sửa thân hàm), `phase12_nocaptest.py` (sửa nhiều file đồng thời), `phase12_bodyprobe2.py`, `phase12_bigprobe.py` trong `wrapper/tests/` — fixture sandbox (`wrapper-test/projUi`) nằm ở Temp, dựng lại theo [crafttool fixture](../fixtures/README.md) (mặc định dry-run, `--execute` mới chép thật). Tiêu chí PASS cụ thể lấy từ các bảng sandbox mục 17–19 đo lường (baseline-stored, PASS qua stub, full exit 1 đúng khi file mới lỗi cú pháp, `RegHash` đổi khi chạm `.prefab` → full compile).
+4. **Sandbox suite xanh trên fixture dựng lại**: các script `phase12_newfile4.py` (thêm/xoá/đổi tên file, sửa thân hàm), `phase12_nocaptest.py` (sửa nhiều file đồng thời), `phase12_bodyprobe2.py`, `phase12_bigprobe.py` trong `wrapper/tests/` — fixture sandbox (`wrapper-test/projUi`) nằm ở Temp, dựng lại theo [crafttool fixture](TESTING.md) (mặc định dry-run, `--execute` mới chép thật). Tiêu chí PASS cụ thể lấy từ các bảng sandbox mục 17–19 đo lường (baseline-stored, PASS qua stub, full exit 1 đúng khi file mới lỗi cú pháp, `RegHash` đổi khi chạm `.prefab` → full compile).
 5. **Registration gate về MATCH end-to-end**: sau lượt full compile đầu trên live với compiler mới, chạy cổng suffix của [acceptance/RUNBOOK.md mục 3](acceptance/RUNBOOK.md) bằng `check_logs.py --project` — chỉ Run tiếp khi `VERDICT: MATCH` ở cả ba nơi. `MISMATCH`/`INCONCLUSIVE` = không được Run, không sửa tay suffix.
 
 Sau khi bật lại, theo dõi `shadow-log.jsonl` trong cache root: tỉ lệ `fallback-*` bất thường (đặc biệt `fallback-unknown-field`, `fallback-manifest-shape`, `fallback-unmapped` tăng vọt so với trước) là tín hiệu quay lại bước 1–3, không phải tín hiệu tắt hẳn merge — vì mọi fallback đều kết thúc bằng full compile đúng generation.
