@@ -51,27 +51,10 @@ func scanGraphIDs(ctx *generationContext, g *Msg, sets map[string]map[uint64]boo
 			}
 		}
 	}
-	var walkVV func(v *Msg)
-	var walkFunc func(f *Msg)
-	walkVV = func(v *Msg) {
-		if v == nil {
-			return
-		}
-		for _, x := range msgList(v, varValueFieldListValue) {
-			walkVV(x)
-		}
-		for _, x := range msgList(v, varValueFieldFuncValue) {
-			walkFunc(x)
-		}
-		if mv := msgFirst(v, varValueFieldMapValue); mv != nil {
-			for _, x := range msgList(mv, mapValueFieldKeys) {
-				walkVV(x)
-			}
-			for _, x := range msgList(mv, mapValueFieldValues) {
-				walkVV(x)
-			}
-		}
-	}
+	// collect17 gathers scalar operands of one param position: it
+	// recurses list/map children but deliberately not FuncValue —
+	// nested callers collect their own params when the shared walker
+	// reaches them.
 	var collect17 func(v *Msg, space string, idx map[uint64]string)
 	collect17 = func(v *Msg, space string, idx map[uint64]string) {
 		if v == nil {
@@ -96,10 +79,10 @@ func scanGraphIDs(ctx *generationContext, g *Msg, sets map[string]map[uint64]boo
 			}
 		}
 	}
-	walkFunc = func(f *Msg) {
-		if f == nil {
-			return
-		}
+	// collect runs pre-order per caller (graphwalk.go): the optional
+	// visit hook first, then signature-space IDs, then per-position
+	// scalar operands. Descent into params/subcallers is the walker's.
+	collect := func(f *Msg, _ bool) error {
 		if visit != nil {
 			visit(f)
 		}
@@ -119,26 +102,23 @@ func scanGraphIDs(ctx *generationContext, g *Msg, sets map[string]map[uint64]boo
 			case "event":
 				collect17(p2, "event", isoEventByID)
 			}
-			walkVV(p2)
 		}
-		for _, s2 := range msgList(f, funcCallerFieldSubCallerData) {
-			walkFunc(s2)
-		}
+		return nil
 	}
 	for _, r := range msgList(g, graphFieldRules) {
 		addAll("event", r, ruleFieldEventType)
 		if c := msgFirst(r, ruleFieldCallerData); c != nil {
-			walkFunc(c)
+			_ = walkFuncTree(c, false, collect)
 		}
 	}
 	for _, v := range msgList(g, graphFieldVariables) {
 		addAll("vartype", v, varDefFieldTypeID)
 		if fv := msgFirst(v, varDefFieldValue); fv != nil {
-			walkVV(fv)
+			_ = walkVVTree(fv, collect)
 		}
 	}
 	for _, f := range msgList(g, graphFieldFunctions) {
-		walkFunc(f)
+		_ = walkFuncTree(f, false, collect)
 	}
 }
 

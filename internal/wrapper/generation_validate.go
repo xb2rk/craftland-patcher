@@ -184,40 +184,9 @@ func validateGraphSignatures(data []byte, types GenMaps, ctx *generationContext)
 		}
 		return !ctx.reservedID(id)
 	}
-	var walkValue func(v *Msg) error
-	var walkCall func(f *Msg, declared bool) error
-	walkValue = func(v *Msg) error {
-		if v == nil {
-			return nil
-		}
-		for _, x := range msgList(v, varValueFieldListValue) {
-			if err := walkValue(x); err != nil {
-				return err
-			}
-		}
-		if fv := msgFirst(v, varValueFieldFuncValue); fv != nil {
-			if err := walkCall(fv, false); err != nil {
-				return err
-			}
-		}
-		if mv := msgFirst(v, varValueFieldMapValue); mv != nil {
-			for _, x := range msgList(mv, mapValueFieldKeys) {
-				if err := walkValue(x); err != nil {
-					return err
-				}
-			}
-			for _, x := range msgList(mv, mapValueFieldValues) {
-				if err := walkValue(x); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-	walkCall = func(f *Msg, declared bool) error {
-		if f == nil {
-			return nil
-		}
+	// check runs pre-order per caller via the shared walker
+	// (graphwalk.go); declared roots skip only the Type check.
+	check := func(f *Msg, declared bool) error {
 		if !declared {
 			if id, ok := msgVar(f, funcCallerFieldType); ok && !ctx.registry.APIIDs[id] && !callerKindTag(id) && types.TypeByID[id] == "" {
 				return fmt.Errorf("unresolved caller type %d (%s)", id, msgStr(f, funcCallerFieldName))
@@ -239,16 +208,6 @@ func validateGraphSignatures(data []byte, types GenMaps, ctx *generationContext)
 				return fmt.Errorf("unresolved defparam out type %d (%s)", id, msgStr(f, funcCallerFieldName))
 			}
 		}
-		for _, p := range msgList(f, funcCallerFieldParams) {
-			if err := walkValue(p); err != nil {
-				return err
-			}
-		}
-		for _, s := range msgList(f, funcCallerFieldSubCallerData) {
-			if err := walkCall(s, false); err != nil {
-				return err
-			}
-		}
 		return nil
 	}
 	g := decodeMsg(unwrapBlob(data), "Graph")
@@ -256,12 +215,12 @@ func validateGraphSignatures(data []byte, types GenMaps, ctx *generationContext)
 		return fmt.Errorf("unreadable graph")
 	}
 	for _, fn := range msgList(g, graphFieldFunctions) {
-		if err := walkCall(fn, true); err != nil {
+		if err := walkFuncTree(fn, true, check); err != nil {
 			return err
 		}
 	}
 	for _, r := range msgList(g, graphFieldRules) {
-		if err := walkCall(msgFirst(r, ruleFieldCallerData), false); err != nil {
+		if err := walkFuncTree(msgFirst(r, ruleFieldCallerData), false, check); err != nil {
 			return err
 		}
 	}
