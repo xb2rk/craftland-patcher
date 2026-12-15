@@ -27,7 +27,7 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.4",
-  "built_at": "2026-12-15T11:24:09.081782Z",
+  "built_at": "2026-12-15T11:34:01.320258Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
@@ -43,6 +43,53 @@
       "sha256": "310ba7460d9aa13349d3b4af0acc66a148418338300cf3b6306e711cc879995c"
     }
   },
+  "runtime": [
+    {
+      "path": "manifest.json",
+      "sha256": "3cdf2f034a690405720997235a2d3769862ba12a606f3d8da737a60c6165c911",
+      "size": 1111
+    },
+    {
+      "path": "modules/_proto-scan.js",
+      "sha256": "dc8b6ef7183897bd0879b3a5147bca9630abfca90587023d4ab25687fa5085eb",
+      "size": 3204
+    },
+    {
+      "path": "modules/cache-uptodate.js",
+      "sha256": "4cd9ffa673420e6d3a585cbf696b98fdff43697cc48f3c717f0adb74e5624ca2",
+      "size": 5449
+    },
+    {
+      "path": "modules/compile-dedupe.js",
+      "sha256": "74ada8354e409177db5ef824f3a2cc5b201ed3d2cb8d473a08d0bbe5b3bf680d",
+      "size": 14781
+    },
+    {
+      "path": "modules/freeze-guard.js",
+      "sha256": "2ecd60c6cc63e69712b64b2347ef448311e3880206633a2a6ead28a4c80c466e",
+      "size": 3547
+    },
+    {
+      "path": "modules/log-method-filters.js",
+      "sha256": "abdfa4c69fd0764464dc9fe2122414455c3eb0b4fdb26641bb4602100e9976a0",
+      "size": 3554
+    },
+    {
+      "path": "modules/read-probe.js",
+      "sha256": "4d12d26de3ed83871fb7210300ad676e3f599ee15feb7f3b44981744aade388f",
+      "size": 5484
+    },
+    {
+      "path": "modules/startup-cache.js",
+      "sha256": "125e286b597e7c8100447dff211f979ebf275a39710fc1f294500af2c88fd2e9",
+      "size": 3963
+    },
+    {
+      "path": "modules/warn-off.js",
+      "sha256": "733dea04f7e611b41c0edc45c4413d2bc3d5c785a16ce394ea994d3cbc4db121",
+      "size": 2196
+    }
+  ],
   "stock": {
     "app_asar": {
       "file": "app.asar.stock-d3105967",
