@@ -262,7 +262,7 @@ func TestCanonicalManifestEquality(t *testing.T) {
 			"G1": map[string]any{"ComponentItems": []any{float64(1), float64(3)}, "Scripts": []any{"S1", "S2"}},
 		},
 	}
-	if !canonicalManifestEqual(a, b) {
+	if canonicalManifestString(a) != canonicalManifestString(b) {
 		t.Fatalf("canonically equal manifests differ:\n%s\nvs\n%s", canonicalManifestString(a), canonicalManifestString(b))
 	}
 	// Different ID multiset -> not equal.
@@ -272,13 +272,13 @@ func TestCanonicalManifestEquality(t *testing.T) {
 		},
 		"GraphID2Path": map[string]any{"G1": "./Assets/Scripts/A.fcg"},
 	}
-	if canonicalManifestEqual(a, c) {
+	if canonicalManifestString(a) == canonicalManifestString(c) {
 		t.Fatal("manifests with different ComponentItems must differ canonically")
 	}
 	// Duplicate-aware: [1,1,2] vs [1,2] differ (multiset projection).
 	d := map[string]any{"X": []any{float64(1), float64(1), float64(2)}}
 	e := map[string]any{"X": []any{float64(1), float64(2)}}
-	if canonicalManifestEqual(d, e) {
+	if canonicalManifestString(d) == canonicalManifestString(e) {
 		t.Fatal("duplicate counts must be preserved in canonical projection")
 	}
 }

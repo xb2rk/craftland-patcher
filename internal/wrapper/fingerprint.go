@@ -197,13 +197,6 @@ func registrationRemapPair(oldEgenDir, newEgenDir string) (string, string, bool,
 	return oldID, newID, true, false
 }
 
-// registrationRemapBlocked reports whether a remap would be required
-// but is length-unsafe.
-func registrationRemapBlocked(oldEgenDir, newEgenDir string) bool {
-	_, _, _, blocked := registrationRemapPair(oldEgenDir, newEgenDir)
-	return blocked
-}
-
 // regFingerprint hashes the registrable-asset inputs
 // (.prefab/.ui/.scene/.fab) whose change re-derives the registration
 // suffix, plus the stable half of the symbol fingerprint

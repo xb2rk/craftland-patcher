@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -214,4 +216,17 @@ func TestRegistrationRemapPairTable(t *testing.T) {
 	if !strings.HasPrefix(registrationIDOf(mk("oy", "ZZ")), registrationIDPrefix) {
 		t.Fatal("registrationIDOf must carry the prefix")
 	}
+}
+
+// Test-local copies of production-removed helpers: the assertions that
+// exercised them now pin the successor APIs directly, but these two
+// helpers remain the clearest expression of the invariant under test.
+func normalizedSymbolHash(data []byte) string {
+	sh := sha256.Sum256(normalizeSymbolBytes(data))
+	return hex.EncodeToString(sh[:])
+}
+
+func registrationRemapBlocked(oldEgenDir, newEgenDir string) bool {
+	_, _, _, blocked := registrationRemapPair(oldEgenDir, newEgenDir)
+	return blocked
 }

@@ -301,7 +301,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 	}
 
 	// Oracle: parallel output canonically equals sequential output.
-	if !canonicalManifestEqual(par.manifest, seq.manifest) {
+	if canonicalManifestString(par.manifest) != canonicalManifestString(seq.manifest) {
 		t.Fatalf("parallel manifest != sequential manifest canonically:\nparallel:  %s\nsequential: %s",
 			canonicalManifestString(par.manifest), canonicalManifestString(seq.manifest))
 	}

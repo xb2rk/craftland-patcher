@@ -14,13 +14,13 @@ import (
 
 func TestResolveTypeID(t *testing.T) {
 	maps := GenMaps{TypeByID: map[uint64]string{7: "MyType"}}
-	if got := resolveTypeID(maps, 7); got != "MyType" {
+	if got := resolveTypeIDTr(maps, 7, nil); got != "MyType" {
 		t.Errorf("named type = %q, want MyType", got)
 	}
-	if got := resolveTypeID(maps, 102052); got != "#102052" {
+	if got := resolveTypeIDTr(maps, 102052, nil); got != "#102052" {
 		t.Errorf("unnamed logic type = %q, want #102052 (generation-local fallback)", got)
 	}
-	if got := resolveTypeID(GenMaps{}, 42); got != "#42" {
+	if got := resolveTypeIDTr(GenMaps{}, 42, nil); got != "#42" {
 		t.Errorf("empty maps = %q, want #42", got)
 	}
 }

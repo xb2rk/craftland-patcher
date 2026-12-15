@@ -71,7 +71,7 @@ func TestProjectParallelAB(t *testing.T) {
 		maps, events := genMaps(merged), eventIndexByID(merged)
 		if refManifest == nil {
 			refManifest = m
-		} else if !canonicalManifestEqual(m, refManifest) {
+		} else if canonicalManifestString(m) != canonicalManifestString(refManifest) {
 			t.Error("canonical manifest drift")
 		}
 		actual := map[string]string{}

@@ -183,11 +183,6 @@ func canonicalManifestString(v any) string {
 	}
 }
 
-// canonicalManifestEqual reports canonical equality of two manifests.
-func canonicalManifestEqual(a, b map[string]any) bool {
-	return canonicalManifestString(a) == canonicalManifestString(b)
-}
-
 // deepCopyManifestValue deep-copies a JSON-shaped value via a JSON round trip.
 func deepCopyManifestValue(v any) (any, error) {
 	b, err := json.Marshal(v)

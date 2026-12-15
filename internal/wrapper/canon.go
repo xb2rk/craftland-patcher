@@ -45,11 +45,6 @@ func reprValsLocal(vals []any) string {
 	return strings.Join(parts, ",")
 }
 
-// resolveTypeID maps a type ID to its name in this generation, falling back to a hash-prefixed numeric form.
-func resolveTypeID(maps GenMaps, id uint64) string {
-	return resolveTypeIDTr(maps, id, nil)
-}
-
 // resolveTypeIDTr is resolveTypeID with an optional cross-generation
 // translation for unnamed IDs: when the ID has no TypeMap name in this
 // generation but the pair correspondence (iso -> prev, from

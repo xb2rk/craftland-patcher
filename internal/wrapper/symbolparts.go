@@ -343,12 +343,3 @@ func normalizeSymbolBytes(data []byte) []byte {
 	}
 	return out
 }
-
-// normalizedSymbolHash is sha256(normalizeSymbolBytes(data)) hex:
-// the plain normalized-content hash. regFingerprint (fingerprint.go) does NOT
-// use it (it uses the stable half of symbolFingerprintParts); this
-// helper is kept for callers/tests that want raw normalized content.
-func normalizedSymbolHash(data []byte) string {
-	sh := sha256.Sum256(normalizeSymbolBytes(data))
-	return hex.EncodeToString(sh[:])
-}

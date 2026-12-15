@@ -167,6 +167,15 @@ func TestTransformGraphField17PropSpace(t *testing.T) {
 }
 
 func TestInterfaceAppendOnly(t *testing.T) {
+	// Production classification (mergeiso_pairs.go) via interface delta,
+	// guarded by the same graph-identity precondition the old helper had.
+	appendOnlyOf := func(prev, iso *Msg) (bool, int) {
+		if msgStr(prev, graphFieldID) != msgStr(iso, graphFieldID) || msgStr(prev, graphFieldName) != msgStr(iso, graphFieldName) {
+			return false, 0
+		}
+		d := computeInterfaceDelta(prev, iso, GenMaps{}, GenMaps{})
+		return len(d.appendedKeys) > 0 && !d.hasDeleteOrRename(), len(d.appendedKeys)
+	}
 	mkGraph := func(vars []string, funcs []string) *Msg {
 		m := &Msg{V: map[int][]any{graphFieldID: {"g1"}, graphFieldName: {"G"}}}
 		for _, n := range vars {
@@ -182,27 +191,27 @@ func TestInterfaceAppendOnly(t *testing.T) {
 	prev := mkGraph([]string{"a"}, []string{"F"})
 	// Pure append in both lists.
 	iso := mkGraph([]string{"a", "b"}, []string{"F", "G"})
-	if ok, added := interfaceAppendOnly(prev, iso); !ok || added != 2 {
+	if ok, added := appendOnlyOf(prev, iso); !ok || added != 2 {
 		t.Errorf("append-only = (%v,%d), want (true,2)", ok, added)
 	}
 	// Equal sets are not append.
-	if ok, _ := interfaceAppendOnly(prev, prev); ok {
+	if ok, _ := appendOnlyOf(prev, prev); ok {
 		t.Error("identical interfaces must not classify as append-only")
 	}
 	// Removal is not append.
 	isoRemoved := mkGraph([]string{}, []string{"F"})
-	if ok, _ := interfaceAppendOnly(prev, isoRemoved); ok {
+	if ok, _ := appendOnlyOf(prev, isoRemoved); ok {
 		t.Error("removal must not classify as append-only")
 	}
 	// Rename (same count, different name) is not append.
 	isoRenamed := mkGraph([]string{"a"}, []string{"F2"})
-	if ok, _ := interfaceAppendOnly(prev, isoRenamed); ok {
+	if ok, _ := appendOnlyOf(prev, isoRenamed); ok {
 		t.Error("rename must not classify as append-only")
 	}
 	// Different graph identity is never append.
 	other := mkGraph([]string{"a", "b"}, []string{"F"})
 	other.V[graphFieldName] = []any{"Other"}
-	if ok, _ := interfaceAppendOnly(prev, other); ok {
+	if ok, _ := appendOnlyOf(prev, other); ok {
 		t.Error("different graph name must not classify as append-only")
 	}
 }

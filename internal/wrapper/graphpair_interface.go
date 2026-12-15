@@ -398,28 +398,3 @@ func interfaceSetsEqual(a, b *Msg) bool {
 // interfaceAppendOnly reports whether prev's member sets are a strict
 // subset of iso's in both Variables and Functions (same graph ID/name),
 // i.e. the interface change is append-only. added counts the new member
-// keys across both fields. REA (2026-12-12, docs/REA-2026-12-12.md) proved
-// member identity is position-based (file:line:col) and pre-existing
-// numeric IDs are seed-stable, which makes append a candidate for a
-// future PASS path (M2) — but allocating prev-space IDs for the new
-// members and resolving their types across generations is NOT
-// implemented yet. Today this is classification-only observability: the
-// merge gate still falls back, and the shadow detail records
-// interfaceAppendOnly/interfaceAddedMembers so real-world frequency of
-// the append case can be measured before committing to the serving path.
-func interfaceAppendOnly(prev, iso *Msg) (appendOnly bool, added int) {
-	if msgStr(prev, graphFieldID) != msgStr(iso, graphFieldID) ||
-		msgStr(prev, graphFieldName) != msgStr(iso, graphFieldName) {
-		return false, 0
-	}
-	for _, f := range []int{graphFieldVariables, graphFieldFunctions} {
-		sp, si := memberSet(prev, f), memberSet(iso, f)
-		for k := range sp {
-			if !si[k] {
-				return false, 0
-			}
-		}
-		added += len(si) - len(sp)
-	}
-	return added > 0, added
-}
