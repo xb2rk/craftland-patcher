@@ -20,10 +20,11 @@ import (
 	"craftland/internal/release"
 )
 
-// realCompilerSHA256 is the pinned SHA-256 of the genuine compiler
-// (releases stock.fccompile_real), used to recognise a pristine
-// stock install that has no .real.exe sibling yet. It is a var so
-// tests can substitute a fixture hash.
+// realCompilerSHA256 is the legacy fallback pin for the genuine
+// compiler SHA-256, used only when the release manifest predates
+// stock.fccompile_real. Publish prefers the manifest pin so a Studio
+// update bumps exactly one place (releases/<version>.json). It is a
+// var so tests can substitute a fixture hash.
 var realCompilerSHA256 = "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
 
 // Options configures one Publish run.
@@ -85,6 +86,12 @@ func Publish(opts Options) error {
 	if err != nil {
 		return err
 	}
+	// Genuine-compiler pin: manifest first (bumps with the release),
+	// legacy literal only for manifests without stock.fccompile_real.
+	realSHA := man.Stock.FCCompileReal.SHA256
+	if realSHA == "" {
+		realSHA = realCompilerSHA256
+	}
 	studio := opts.StudioDir
 	releaseDir := filepath.Join(studio, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
 	fmt.Fprintf(out, "publish v%s what=%s execute=%v studio=%s\n", version, opts.What, opts.Execute, studio)
@@ -145,14 +152,14 @@ func Publish(opts Options) error {
 			if err != nil {
 				return err
 			}
-			if !strings.EqualFold(sibSHA, realCompilerSHA256) {
+			if !strings.EqualFold(sibSHA, realSHA) {
 				return fmt.Errorf("Unexpected genuine compiler hash")
 			}
 		} else {
 			// Fresh stock install: the live exe IS the real compiler.
 			// Park a copy as the .real.exe sibling first (never move —
 			// the live path keeps a working compiler until the swap).
-			if !strings.EqualFold(oldSHA, realCompilerSHA256) {
+			if !strings.EqualFold(oldSHA, realSHA) {
 				return fmt.Errorf("no fccompile_external.real.exe sibling and the live exe is not " +
 					"the pinned genuine compiler; refusing to guess which file is real")
 			}
@@ -165,7 +172,7 @@ func Publish(opts Options) error {
 				if err != nil {
 					return err
 				}
-				if !strings.EqualFold(sibSHA, realCompilerSHA256) {
+				if !strings.EqualFold(sibSHA, realSHA) {
 					return fmt.Errorf("parked genuine compiler hash mismatch: %s", sibSHA)
 				}
 				fmt.Fprintln(out, " genuine compiler parked:", sibSHA)

@@ -2,26 +2,15 @@ package merge
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
 	"craftland/internal/pathutil"
+	"craftland/internal/runtimecfg"
 	"craftland/internal/strutil"
 )
-
-// Append/full-incremental serving gates read their env spellings
-// per call, exactly as the wrapper config helpers did
-// (FCC_V2_M2_APPEND / FCC_V2_FULL_INCREMENTAL, "1" enables).
-func fullIncrementalEnabled() bool {
-	return os.Getenv("FCC_V2_FULL_INCREMENTAL") == "1"
-}
-
-func appendServingEnabled() bool {
-	return os.Getenv("FCC_V2_M2_APPEND") == "1" || fullIncrementalEnabled()
-}
 
 // generationIndex keeps the names and IDs of one compiler output together.
 // Numeric IDs are only meaningful within their own generation and space.
@@ -106,8 +95,8 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 				detail["interfaceAppendOnly"] = true
 				detail["interfaceAddedMembers"] = len(delta.appendedKeys)
 			}
-			serving := (appendOnly && appendServingEnabled()) ||
-				(fullIncrementalEnabled() && delta.hasChanges())
+			serving := (appendOnly && runtimecfg.AppendServingEnabled()) ||
+				(runtimecfg.FullIncrementalEnabled() && delta.hasChanges())
 			if !serving {
 				return nil, nil, nil, nil, VerdictFallbackInterfaceChanged
 			}
@@ -179,7 +168,7 @@ func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p
 	// would pair a stale referrer with output that no longer defines
 	// the member — the compiler would reject this in a full compile,
 	// but the isolated compile of the changed graph cannot see it).
-	if fullIncrementalEnabled() {
+	if runtimecfg.FullIncrementalEnabled() {
 		changedRelSet := map[string]bool{}
 		needRefGate := false
 		for _, ch := range changed {

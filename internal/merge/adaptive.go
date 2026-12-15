@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"craftland/internal/pathutil"
+	"craftland/internal/runtimecfg"
 )
 
 // Per-project bounded EWMA. Advice may only skip work in favor of full.
@@ -101,7 +102,7 @@ func (h *AdaptiveHistory) Observe(k string, ms int64, failed bool, now int64) {
 
 // RecordCost persists one attempt outcome unless FCC_ADAPTIVE=0.
 func RecordCost(root, cwd, k string, start time.Time, failed bool) {
-	if os.Getenv("FCC_ADAPTIVE") == "0" {
+	if !runtimecfg.AdaptiveEnabled() {
 		return
 	}
 	h := history(root, cwd)

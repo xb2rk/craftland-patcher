@@ -20,5 +20,10 @@ func CopyPreserve(src, dst string) error {
 	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
 		return err
 	}
+	// WriteFile applies perm only when creating dst; chmod so an
+	// existing destination also ends up with the source's bits.
+	if err := os.Chmod(dst, info.Mode().Perm()); err != nil {
+		return err
+	}
 	return os.Chtimes(dst, info.ModTime(), info.ModTime())
 }

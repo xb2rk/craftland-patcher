@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"craftland/internal/runtimecfg"
 )
 
 // Incremental fingerprint index (design doc section 3, skeleton scope):
@@ -131,18 +132,12 @@ func saveFpIndex(cacheRoot string, idx *FpIndex) error {
 	return nil
 }
 
-// DefaultWorkers is W = min(8, NumCPU) (design doc 3.5: a few streams
-// saturate SSD SHA-256; the compiler/editor run alongside).
-func DefaultWorkers() int {
-	n := runtime.NumCPU()
-	if n > 8 {
-		n = 8
-	}
-	if n < 1 {
-		n = 1
-	}
-	return n
-}
+// DefaultWorkers is the fingerprint hashing parallelism: env
+// FCC_HASH_WORKERS when set (1..64), else min(8, NumCPU) (design doc
+// 3.5: a few streams saturate SSD SHA-256; the compiler/editor run
+// alongside). The knob lives in runtimecfg so per-machine tuning has
+// one home.
+func DefaultWorkers() int { return runtimecfg.HashWorkers() }
 
 // CandidateFile is one stat-ed input file awaiting a hash decision.
 type CandidateFile struct {

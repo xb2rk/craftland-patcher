@@ -163,7 +163,15 @@ func CompactPath(root, key string, keyOf func(dir string) (string, bool)) string
 	return filepath.Join(root, key)
 }
 
-func CompactSlots(key string) []string { return []string{key[:24], key[24:48], key[40:]} }
+// CompactSlots returns the three slot suffixes for a 64-hex-char key.
+// Short or malformed keys yield nil (CompactPath pre-validates, so a
+// nil result here means a caller bypassed it; never panic).
+func CompactSlots(key string) []string {
+	if len(key) < 48 {
+		return nil
+	}
+	return []string{key[:24], key[24:48], key[40:]}
+}
 
 // SnapshotPath resolves the compact slot for key. Pre-C4 full-key
 // directories are no longer resolved: a stale legacy cache misses

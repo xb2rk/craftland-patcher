@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"craftland/internal/generation"
+	"craftland/internal/runtimecfg"
 	"craftland/internal/store"
 	"craftland/internal/strutil"
 )
@@ -18,9 +19,7 @@ import (
 // primary merge path. Enabled by default; set FCC_STUB_SERVE=0 to fall
 // back to full isolated compiles only. (Was wrapper stubserve.go;
 // only the merge cluster calls it.)
-func stubServeEnabled() bool {
-	return os.Getenv("FCC_STUB_SERVE") != "0"
-}
+func stubServeEnabled() bool { return runtimecfg.StubServeEnabled() }
 
 // tryEarlyServeAttempts runs the adaptive skip check, then the
 // parallel-iso and stub-slice attempts. handled=true means the
@@ -28,7 +27,7 @@ func stubServeEnabled() bool {
 // handled=false falls through to the full isolated compile.
 func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail map[string]any) (bool, string, []byte, []byte, string, RegRemapIDs) {
 	k := Bucket(len(pre.Closure), len(pre.Added) > 0)
-	if os.Getenv("FCC_ADAPTIVE") != "0" && history(pre.CacheRoot, cwd).Avoid(k, time.Now().Unix()) {
+	if runtimecfg.AdaptiveEnabled() && history(pre.CacheRoot, cwd).Avoid(k, time.Now().Unix()) {
 		detail["skipReason"] = "adaptive-" + k
 		return true, "", nil, nil, "fallback-adaptive", RegRemapIDs{}
 	}

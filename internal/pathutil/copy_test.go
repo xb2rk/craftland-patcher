@@ -53,6 +53,43 @@ func TestCopyPreserve(t *testing.T) {
 	}
 }
 
+func TestCopyPreserveExistingDstPerm(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src.txt")
+	dst := filepath.Join(dir, "dst.txt")
+	if err := os.WriteFile(src, []byte("new\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(src, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte("old longer content\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dst, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyPreserve(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "new\n" {
+		t.Fatalf("bytes: got %q", got)
+	}
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o640 {
+			t.Fatalf("existing-dst perm: got %v, want 0o640 (source)", info.Mode().Perm())
+		}
+	}
+}
+
 func TestCopyPreserveMissingSource(t *testing.T) {
 	dir := t.TempDir()
 	dst := filepath.Join(dir, "dst.txt")

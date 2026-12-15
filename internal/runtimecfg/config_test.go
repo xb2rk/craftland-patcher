@@ -45,3 +45,49 @@ func TestOptions(t *testing.T) {
 		t.Fatal("malformed config")
 	}
 }
+
+func TestFeatureGates(t *testing.T) {
+	for _, key := range []string{EnvM2Append, EnvFullIncremental, EnvStubServe, EnvAdaptive, EnvHashWorkers} {
+		t.Setenv(key, "")
+		os.Unsetenv(key)
+	}
+	if M2AppendEnabled() || FullIncrementalEnabled() || AppendServingEnabled() {
+		t.Fatal("append gates must default off")
+	}
+	if !StubServeEnabled() || !AdaptiveEnabled() {
+		t.Fatal("stub-serve and adaptive must default on")
+	}
+	if HashWorkers() != DefaultHashWorkers() {
+		t.Fatal("hash workers must default to min(8, NumCPU)")
+	}
+
+	t.Setenv(EnvM2Append, "1")
+	if !M2AppendEnabled() || !AppendServingEnabled() {
+		t.Fatal("FCC_V2_M2_APPEND=1 must enable M2 and append serving")
+	}
+	t.Setenv(EnvFullIncremental, "1")
+	if !FullIncrementalEnabled() {
+		t.Fatal("FCC_V2_FULL_INCREMENTAL=1 must enable full incremental")
+	}
+	t.Setenv(EnvStubServe, "0")
+	t.Setenv(EnvAdaptive, "0")
+	if StubServeEnabled() || AdaptiveEnabled() {
+		t.Fatal("=0 must disable stub-serve and adaptive")
+	}
+	t.Setenv(EnvHashWorkers, "3")
+	if HashWorkers() != 3 {
+		t.Fatalf("FCC_HASH_WORKERS=3: got %d", HashWorkers())
+	}
+	t.Setenv(EnvHashWorkers, "999")
+	if HashWorkers() != 64 {
+		t.Fatalf("FCC_HASH_WORKERS must clamp to 64, got %d", HashWorkers())
+	}
+	t.Setenv(EnvHashWorkers, "bogus")
+	if HashWorkers() != DefaultHashWorkers() {
+		t.Fatal("invalid FCC_HASH_WORKERS must fall back to default")
+	}
+	t.Setenv(EnvHashWorkers, "0")
+	if HashWorkers() != DefaultHashWorkers() {
+		t.Fatal("FCC_HASH_WORKERS=0 must fall back to default")
+	}
+}
