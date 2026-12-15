@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,7 +132,7 @@ func TestProfiledSiblingCompiler(t *testing.T) {
 	content := []byte("fake-real-compiler")
 	seedPath := filepath.Join(exeDir, "seed.bin")
 	writeTestFile(t, seedPath, string(content))
-	sha := compilerHashOf(seedPath)
+	sha := generation.CompilerHashOf(seedPath)
 	if sha == "" {
 		t.Fatal("hash of fixture failed")
 	}

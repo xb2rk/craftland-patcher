@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"encoding/json"
 	"io"
 	"os"
@@ -54,10 +55,10 @@ func TestReplayCorpus(t *testing.T) {
 				}
 				saved := os.Getenv("FC_TEST_PVZ_EDITORGEN")
 				live := filepath.Join(copyDir, "Temp/UGCLanguage/editorGen")
-				from, err := readIdentity(live)
-				to, err2 := readIdentity(saved)
-				liveCore, liveOK := symbolCoreOfEgen(live)
-				savedCore, savedOK := symbolCoreOfEgen(saved)
+				from, err := generation.ReadIdentity(live)
+				to, err2 := generation.ReadIdentity(saved)
+				liveCore, liveOK := generation.SymbolCoreOfEgen(live)
+				savedCore, savedOK := generation.SymbolCoreOfEgen(saved)
 				if err != nil || err2 != nil || from.Seed != to.Seed || !liveOK || !savedOK || liveCore != savedCore || symbolBad(saved) {
 					t.Fatal("saved EditorGen does not match the fixture")
 				}
@@ -68,14 +69,14 @@ func TestReplayCorpus(t *testing.T) {
 			})
 			clean := filepath.Join(a, compiledDirName)
 			eg := filepath.Join(a, "Temp/UGCLanguage/editorGen")
-			ctx, err := newGeneration(compiler, eg)
+			ctx, err := generation.NewGeneration(compiler, eg)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !processGeneration.CompareAndSwap(nil, ctx) {
+			if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
 				t.Fatal("generation already active")
 			}
-			defer processGeneration.CompareAndSwap(ctx, nil)
+			defer generation.ProcessGeneration.CompareAndSwap(ctx, nil)
 			t.Log("profile", ctx.ProfileHash, "registry", ctx.RegistryHash, "seed", ctx.Symbol.Seed, "types", len(ctx.Registry.Types), "apis", len(ctx.Registry.APIs))
 			hashes := func(t *testing.T, p string) map[string]string {
 				h, ok := fileHashes(p, []string{"Assets"})
@@ -85,14 +86,14 @@ func TestReplayCorpus(t *testing.T) {
 				return h
 			}
 			digest := func(t *testing.T, p string) string {
-				h, err := hashFileHex(p)
+				h, err := generation.HashFileHex(p)
 				if err != nil {
 					t.Fatal(err)
 				}
 				return h
 			}
 			before := hashes(t, a)
-			t.Log("compiler", compilerHashOf(compiler), "inputs", len(before), "symbol", digest(t, filepath.Join(eg, editorGenSymbolName)))
+			t.Log("compiler", generation.CompilerHashOf(compiler), "inputs", len(before), "symbol", digest(t, filepath.Join(eg, editorGenSymbolName)))
 			checkFull := func(t *testing.T, want map[string]string) string {
 				b := compileProjectCopy(t, a)
 				if !reflect.DeepEqual(hashes(t, b), want) || digest(t, filepath.Join(eg, editorGenSymbolName)) != digest(t, filepath.Join(b, "Temp/UGCLanguage/editorGen", editorGenSymbolName)) {
@@ -104,10 +105,10 @@ func TestReplayCorpus(t *testing.T) {
 			t.Run("negative", func(t *testing.T) { replayMutations(t, clean) })
 			cache := t.TempDir()
 			snapshot := func(t *testing.T, dir string, h map[string]string, parent string) string {
-				k := computeKey(a, []string{"-i", "Assets", "-g"}, h)
+				k := generation.ComputeKey(a, []string{"-i", "Assets", "-g"}, h)
 				k = ctx.Input(k)
 				prev := compactPath(cache, k)
-				m := Meta{Key: k, Cwd: a, fullCompile: dir == clean || graphOnlyOutput(dir, h), RegHash: regFingerprint(a, eg), CompilerHash: compilerHashOf(compiler), GenerationToken: generationTokenOfEgen(eg)}
+				m := Meta{Key: k, Cwd: a, fullCompile: dir == clean || graphOnlyOutput(dir, h), RegHash: generation.RegFingerprint(a, eg), CompilerHash: generation.CompilerHashOf(compiler), GenerationToken: generation.GenerationTokenOfEgen(eg)}
 				m.parent = parent
 				if err := storeSnapshotOnce(prev, m, h, dir, eg, nil, nil, normalizedContractHashes(a)); err != nil {
 					t.Fatal(err)
@@ -201,7 +202,7 @@ func TestReplayCorpus(t *testing.T) {
 						replayCompare(t, clean, full)
 						return
 					}
-					merged, _, _, verdict, detail := tryMergeServe(processGeneration.Load(), a, nil, nil, clean, eg, base, compiler, before, after)
+					merged, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), a, nil, nil, clean, eg, base, compiler, before, after)
 					if verdict != verdictPass || merged == "" || detail["transformed"] != 1 {
 						t.Fatalf("expected merge, got %s reasons=%v validation=%v pairMismatch=%v conflicts=%v", verdict, detail["reasons"], detail["validationError"], detail["pairMismatch"], detail["conflicts"])
 					}
@@ -228,7 +229,7 @@ func TestReplayCorpus(t *testing.T) {
 // editor regeneration does: EResKey enum IDs and the Res graph ID get
 // fresh values (unique here, same string length for the Res ID) while
 // names, items and UIDSeed stay untouched. Only the EditorGenLib
-// FileSpace is mutated, mirroring resourceKeyIDs' filter.
+// FileSpace is mutated, mirroring generation.ResourceKeyIDs' filter.
 func mutateRegeneratedSymbol(t *testing.T, path string) {
 	t.Helper()
 	b, err := os.ReadFile(path)

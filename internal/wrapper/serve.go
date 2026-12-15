@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"io"
 	"os"
 	"path/filepath"
@@ -145,7 +146,7 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 		checkManifest:    true,
 		checkReplication: true,
 		prior:            prior,
-		ctx:              processGeneration.Load(), // pinned generation read once at pair build
+		ctx:              generation.ProcessGeneration.Load(), // pinned generation read once at pair build
 	}
 	if in.Meta.ArchiveSHA != "" && in.Meta.GraphSeal == "" {
 		// Legacy compact-archive snapshot: unpack the archive from

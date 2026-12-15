@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"craftland/internal/store"
 	"encoding/json"
 	"fmt"
@@ -36,7 +37,7 @@ const (
 )
 
 type Meta struct {
-	Generation   *generationRecord `json:",omitempty"`
+	Generation   *generation.Record `json:",omitempty"`
 	parent       string
 	ArchiveSHA   string `json:",omitempty"`
 	Version      int    `json:"version,omitempty"`
@@ -51,7 +52,7 @@ type Meta struct {
 	RegHash      string
 	CompilerHash string
 	// GenerationToken is the volatile half of the symbol fingerprint
-	// (symbolFingerprintParts): sha256 over the sorted (Name, ID) pairs
+	// (generation.SymbolFingerprintParts): sha256 over the sorted (Name, ID) pairs
 	// of every ERes*/EResKey*/Res entry in the symbol copy stored in
 	// this snapshot's editorGen. The HIT reg gate requires it to match
 	// the current live symbol's token, or -- when only the token
@@ -183,14 +184,14 @@ func storeWithRetry(cacheDir string, meta Meta, hashes map[string]string, outAbs
 // scoped prune stay here.
 func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) error {
 	if meta.CompilerHash == "" {
-		meta.CompilerHash = compilerHashOf(realExePath())
+		meta.CompilerHash = generation.CompilerHashOf(realExePath())
 	}
 	if meta.GenerationToken == "" {
 		// From the exact symbol copy about to be stored as this
 		// snapshot's editorGen (egenAbs is the copy source), so the
 		// token always describes the preserved generation the
 		// compiled outputs were produced from.
-		meta.GenerationToken = generationTokenOfEgen(egenAbs)
+		meta.GenerationToken = generation.GenerationTokenOfEgen(egenAbs)
 	}
 	parent := filepath.Dir(cacheDir)
 	stageDir, err := store.StageSnapshot(cacheDir)
@@ -208,7 +209,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	meta.GraphSeal = ""
 	// Single pin read for this store attempt, shared by the replication
 	// branches below and the generation seal at the end of staging.
-	c := processGeneration.Load()
+	c := generation.ProcessGeneration.Load()
 	if meta.fullCompile && graphOnlyOutput(dir, hashes) {
 		if _, err := checkGraphOnly(c, dir, "", nil); err != nil {
 			return fmt.Errorf("graph replication: %w", err)

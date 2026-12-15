@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -56,9 +57,9 @@ func baseMergeFixture(t *testing.T) *mergeFixture {
 	writeTestFile(t, filepath.Join(prevDir, compiledDirName, scriptManifestName), string(mb))
 	meta := Meta{
 		Key: "prevkey1234567890", Cwd: cwd, Time: "2026-01-01T00:00:00Z", Exit: 0,
-		RegHash:         regFingerprint(cwd, egenAbs),
-		CompilerHash:    compilerHashOf(realExe),
-		GenerationToken: generationTokenOfEgen(egenAbs),
+		RegHash:         generation.RegFingerprint(cwd, egenAbs),
+		CompilerHash:    generation.CompilerHashOf(realExe),
+		GenerationToken: generation.GenerationTokenOfEgen(egenAbs),
 	}
 	b, _ := json.MarshalIndent(meta, "", "  ")
 	writeTestFile(t, filepath.Join(prevDir, snapshotMetaName), string(b))
@@ -85,7 +86,7 @@ func (f *mergeFixture) rewriteMeta(t *testing.T, mutate func(*Meta)) {
 
 func (f *mergeFixture) tryMerge(t *testing.T, prevHashes, curHashes map[string]string, hasFlags map[string]bool) (string, map[string]any) {
 	t.Helper()
-	mergedDir, _, _, verdict, detail := tryMergeServe(processGeneration.Load(), f.cwd, map[string]string{}, hasFlags,
+	mergedDir, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), f.cwd, map[string]string{}, hasFlags,
 		filepath.Join(f.cwd, "compiled"), f.egenAbs, f.prevDir, f.realExe, prevHashes, curHashes)
 	if mergedDir != "" {
 		t.Fatalf("pre-gate fallback must not produce a merged dir (leaked %s)", mergedDir)
@@ -311,7 +312,7 @@ func TestMergeEligibilityTable(t *testing.T) {
 		prevDir := filepath.Join(inv.CacheRoot, "prevkey123456")
 		makeGoodEgen(t, filepath.Join(prevDir, editorGenDirName), "AAA111")
 		meta := Meta{Key: "prevkey1234567890", Cwd: cwd, Time: "2026-01-01T00:00:00Z",
-			RegHash: regFingerprint(cwd, egenAbs), GenerationToken: generationTokenOfEgen(egenAbs)}
+			RegHash: generation.RegFingerprint(cwd, egenAbs), GenerationToken: generation.GenerationTokenOfEgen(egenAbs)}
 		b, _ := json.MarshalIndent(meta, "", "  ")
 		writeTestFile(t, filepath.Join(prevDir, snapshotMetaName), string(b))
 		in := &GateInput{Cwd: cwd, EgenAbs: egenAbs}

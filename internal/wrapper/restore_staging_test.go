@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/generation"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -163,9 +164,9 @@ func TestRestoreServeStagingWithFakeCompilerDrift(t *testing.T) {
 		t.Fatal("baseline snapshot must be stored from a good symbol")
 	}
 	if preservedMeta.GenerationToken == "" ||
-		preservedMeta.GenerationToken != generationTokenOfEgen(snapEgen) {
+		preservedMeta.GenerationToken != generation.GenerationTokenOfEgen(snapEgen) {
 		t.Fatalf("stored token = %q, want token of preserved copy %q",
-			preservedMeta.GenerationToken, generationTokenOfEgen(snapEgen))
+			preservedMeta.GenerationToken, generation.GenerationTokenOfEgen(snapEgen))
 	}
 	liveSym, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
 	if err != nil {
@@ -188,9 +189,9 @@ func TestRestoreServeStagingWithFakeCompilerDrift(t *testing.T) {
 	if bytes.Equal(regenSym, preservedSym) {
 		t.Fatal("setup: drift seeds 111111/222222 must produce different symbol bytes")
 	}
-	liveStable, liveToken := symbolPartsOfEgen(egenAbs)
-	snapStable, snapToken := symbolPartsOfEgen(snapEgen)
-	if !symbolPartsParseable(liveStable, liveToken) || !symbolPartsParseable(snapStable, snapToken) {
+	liveStable, liveToken := generation.SymbolPartsOfEgen(egenAbs)
+	snapStable, snapToken := generation.SymbolPartsOfEgen(snapEgen)
+	if !generation.SymbolPartsParseable(liveStable, liveToken) || !generation.SymbolPartsParseable(snapStable, snapToken) {
 		t.Fatalf("setup: both symbols must be parseable: live %q/%q snap %q/%q", liveStable, liveToken, snapStable, snapToken)
 	}
 	if liveStable != snapStable {

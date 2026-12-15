@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"fmt"
 	"io"
 	"os"
@@ -283,15 +284,15 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 			Time: time.Now().Format(time.RFC3339), Exit: code,
-			RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
-			CompilerHash:    compilerHashOf(inv.CompilerExe),
-			GenerationToken: generationTokenOfEgen(inv.EgenAbs),
+			RegHash:         generation.RegFingerprint(inv.Cwd, inv.EgenAbs),
+			CompilerHash:    generation.CompilerHashOf(inv.CompilerExe),
+			GenerationToken: generation.GenerationTokenOfEgen(inv.EgenAbs),
 			SymbolBad:       bad,
 		}
 		// contracts-normalized.json is a merge-gate input for the NEXT
 		// spawn (v1 stores it on every successful full compile).
 		// SymbolBad is false here by construction (the !bad guard
-		// above); the field is written for v1 meta layout compatibility.
+		// above); the field is written for v1 meta layout generation.Compatibility.
 		meta.fullCompile = hashesComplete
 		// Full-compile candidate is the live pair (plan 4.2: full route enters the same VerifiedPair contract with empty staged dirs).
 		pair := verifiedPair{}
@@ -343,7 +344,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 
 // fingerprintResult is the outcome of the fingerprint phase.
 type fingerprintResult struct {
-	fp       *Fingerprinter
+	fp       *generation.Fingerprinter
 	hashes   map[string]string
 	complete bool
 	key      string
@@ -354,14 +355,14 @@ type fingerprintResult struct {
 // incomplete-hash retry before giving up, then derives the cache key.
 func fingerprintPhase(inv Invocation) fingerprintResult {
 	hashStart := time.Now()
-	fp := NewFingerprinter(inv.CacheRoot, inv.Cwd)
+	fp := generation.NewFingerprinter(inv.CacheRoot, inv.Cwd)
 	hashes, hashesComplete := fp.FileHashes(inv.InDirs)
 	for attempt := 0; !hashesComplete && attempt < hashRetryAttempts; attempt++ {
 		time.Sleep(hashRetryDelay)
 		hashes, hashesComplete = fp.FileHashes(inv.InDirs)
 	}
-	key := computeKey(inv.Cwd, inv.Args, hashes)
-	if c := processGeneration.Load(); c != nil {
+	key := generation.ComputeKey(inv.Cwd, inv.Args, hashes)
+	if c := generation.ProcessGeneration.Load(); c != nil {
 		key = c.Input(key)
 	}
 	return fingerprintResult{
@@ -448,7 +449,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 	// Pinned generation read once at servePhase entry; threaded to the
 	// merge attempt, its replication verify, the generation-changed
 	// guard, symbol staging and the merge verified pair below.
-	ctx := processGeneration.Load()
+	ctx := generation.ProcessGeneration.Load()
 	// serve mode: execute HIT when gates pass.
 	if decision.Pass {
 		res := serveHit(in, stdout, stderr)
@@ -572,9 +573,9 @@ func servePhase(inp servePhaseInput) (bool, int) {
 					verified: verified, parent: generationParent(prevDir),
 					Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 					Time: time.Now().Format(time.RFC3339), Exit: 0,
-					RegHash:         regFingerprint(inv.Cwd, symbolDir),
-					CompilerHash:    compilerHashOf(inv.CompilerExe),
-					GenerationToken: generationTokenOfEgen(symbolDir),
+					RegHash:         generation.RegFingerprint(inv.Cwd, symbolDir),
+					CompilerHash:    generation.CompilerHashOf(inv.CompilerExe),
+					GenerationToken: generation.GenerationTokenOfEgen(symbolDir),
 				}
 				// Publish from the isolated candidate, never from a mutable editor directory.
 				if costKey != "" {
@@ -614,8 +615,8 @@ func runProfiled(inv Invocation, mode string, r Runner, stdout, stderr io.Writer
 	if bypassCache(os.Getenv("FCC_BUILD_KIND"), inv.HasFlags) {
 		return runCanonical(inv, mode, r, stdout, stderr)
 	}
-	c, err := newGeneration(inv.CompilerExe, inv.EgenAbs)
-	if err != nil || !processGeneration.CompareAndSwap(nil, c) {
+	c, err := generation.NewGeneration(inv.CompilerExe, inv.EgenAbs)
+	if err != nil || !generation.ProcessGeneration.CompareAndSwap(nil, c) {
 		reason := "busy_generation"
 		if err != nil {
 			reason = err.Error()
@@ -624,6 +625,6 @@ func runProfiled(inv Invocation, mode string, r Runner, stdout, stderr io.Writer
 		logShadowV2(inv.CacheRoot, ShadowV2Record{Mode: mode, Path: "direct", Verdict: "profile-passthrough", Reasons: []string{reason}, Exit: code})
 		return code
 	}
-	defer processGeneration.CompareAndSwap(c, nil)
+	defer generation.ProcessGeneration.CompareAndSwap(c, nil)
 	return runCanonical(inv, mode, r, stdout, stderr)
 }

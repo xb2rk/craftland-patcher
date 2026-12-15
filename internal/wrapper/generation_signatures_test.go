@@ -1,5 +1,7 @@
 package wrapper
 
+import "craftland/internal/generation"
+
 import "craftland/internal/compwire"
 
 import "testing"
@@ -8,17 +10,17 @@ import "testing"
 // (REA GetIFuncCallerFuncTypeID): call Type is an API ID, a caller-kind
 // tag, or a named func-point type; return/param types resolve by name.
 func TestValidateGraphSignatures(t *testing.T) {
-	ctx := &generationContext{Profile: compatibility{Floor: 100000}, Registry: semanticRegistry{
+	ctx := &generation.Context{Profile: generation.Compatibility{Floor: 100000}, Registry: generation.Registry{
 		Types:       map[uint64]string{5: "string", 3: "int"},
 		TypeAliases: map[uint64][]string{13: {"UIWidget", "AliasWidget"}},
 		Enums:       map[uint64]string{453: "RenderQualityType", 31: ""}, // 31: alias-conflicted, blanked at harvest
 		APIIDs:      map[uint64]bool{12: true},
 	}}
-	if !processGeneration.CompareAndSwap(nil, ctx) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
 		t.Fatal("generation already active")
 	}
-	defer processGeneration.CompareAndSwap(ctx, nil)
-	types := GenMaps{TypeByID: map[uint64]string{100301: "FnSig"}}
+	defer generation.ProcessGeneration.CompareAndSwap(ctx, nil)
+	types := generation.GenMaps{TypeByID: map[uint64]string{100301: "FnSig"}}
 	graph := func(call *compwire.Msg) []byte {
 		decl := msgOf(map[int][]any{
 			compwire.FuncCallerFieldID:            {"f:1:1"},
@@ -54,7 +56,7 @@ func TestValidateGraphSignatures(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateGraphSignatures(tc.data, types, ctx)
+			err := generation.ValidateGraphSignatures(tc.data, types, ctx)
 			if tc.ok && err != nil {
 				t.Fatalf("rejected valid graph: %v", err)
 			}

@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"os"
 	"os/exec"
@@ -118,7 +119,7 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 	}
 	blobBytes := func(rel string) []byte {
 		t.Helper()
-		p := findBlobKind(compiledLive, rel, false)
+		p := generation.FindBlobKind(compiledLive, rel, false)
 		if p == "" {
 			t.Fatalf("blob for %s not found in live compiled dir", rel)
 		}
@@ -130,7 +131,7 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 	}
 	graphNameOf := func(rel string) string {
 		t.Helper()
-		p := findBlobKind(compiledLive, rel, false)
+		p := generation.FindBlobKind(compiledLive, rel, false)
 		if p == "" {
 			t.Fatalf("blob for %s not found", rel)
 		}

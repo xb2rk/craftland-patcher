@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"encoding/json"
 	"io"
 	"os"
@@ -102,7 +103,7 @@ func checkGraphSnapshot(t *testing.T, src, egen string) {
 	if err != nil || seal != m.GraphSeal {
 		t.Fatal("restored bytes differ", err)
 	}
-	old := registrationIDOf(live)
+	old := generation.RegistrationIDOf(live)
 	if len(old) > 0 {
 		newID := old[:len(old)-1] + "X"
 		if newID == old {
@@ -117,7 +118,7 @@ func checkGraphSnapshot(t *testing.T, src, egen string) {
 	}
 	path := filepath.Join(cache, compiledDirName, scriptManifestName)
 	// Simulate a full compiler output with dangling custom operands.
-	manifest, err := loadManifest(path)
+	manifest, err := generation.LoadManifest(path)
 	if err != nil {
 		t.Fatal(err)
 	}

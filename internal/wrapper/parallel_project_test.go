@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
@@ -29,7 +30,7 @@ func TestProjectParallelAB(t *testing.T) {
 	if !ok {
 		t.Fatal("hash inputs")
 	}
-	meta := Meta{Cwd: dir, Key: "bench", RegHash: regFingerprint(dir, egen), CompilerHash: compilerHashOf(compiler), GenerationToken: generationTokenOfEgen(egen)}
+	meta := Meta{Cwd: dir, Key: "bench", RegHash: generation.RegFingerprint(dir, egen), CompilerHash: generation.CompilerHashOf(compiler), GenerationToken: generation.GenerationTokenOfEgen(egen)}
 	if !storeSnapshot(prev, meta, hashes, clean, egen, nil, nil, normalizedContractHashes(dir)) {
 		t.Fatal("snapshot")
 	}
@@ -52,11 +53,11 @@ func TestProjectParallelAB(t *testing.T) {
 	var reference map[string]string
 	var refManifest map[string]any
 	refRaw := map[string][]byte{}
-	baselineProps := propNameIndex(clean)
+	baselineProps := generation.PropNameIndex(clean)
 	for _, mode := range []string{"0", "1", "1", "0", "0", "1"} {
 		t.Setenv(envParallelIso, mode)
 		start := time.Now()
-		merged, _, _, v, d := tryMergeServe(processGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, now)
+		merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, now)
 		t.Logf("parallel=%s wall=%v verdict=%s shards=%v used=%v fallback=%v", mode, time.Since(start), v, d["parallelIsoShards"], d["parallelIso"], d["parallelIsoFallback"])
 		t.Logf("stub=%v iso=%v shardWallMs=%v compilersSec=%v indexMs=%v mergeMs=%v unionMs=%v oracleMs=%v cleanupMs=%v", d["stubSec"], d["isoSec"], d["shardWallMs"], d["shardCompilerSec"], d["shardIndexMs"], d["shardMergeMs"], d["shardUnionMs"], d["shardOracleMs"], d["shardCleanupMs"])
 		if v != verdictPass || (mode == "1" && d["parallelIso"] != true) {
@@ -65,19 +66,19 @@ func TestProjectParallelAB(t *testing.T) {
 		if err := validateReplication(merged); err != nil {
 			t.Fatal(err)
 		}
-		m, err := loadManifest(filepath.Join(merged, scriptManifestName))
+		m, err := generation.LoadManifest(filepath.Join(merged, scriptManifestName))
 		if err != nil {
 			t.Fatal(err)
 		}
-		props := propNameIndex(merged)
-		maps, events := genMaps(merged), eventIndexByID(merged)
+		props := generation.PropNameIndex(merged)
+		maps, events := generation.BuildGenMaps(merged), generation.EventIndexByID(merged)
 		if refManifest == nil {
 			refManifest = m
 		} else if canonicalManifestString(m) != canonicalManifestString(refManifest) {
 			t.Error("canonical manifest drift")
 		}
 		actual := map[string]string{}
-		for gid, rel := range graphID2Path(m) {
+		for gid, rel := range generation.GraphID2Path(m) {
 			if filepath.Ext(rel) != ".fcg" {
 				continue
 			}
@@ -90,11 +91,11 @@ func TestProjectParallelAB(t *testing.T) {
 				actual[rel] = "unchanged"
 				continue
 			}
-			if !sameReplication(processGeneration.Load(), compwire.DecodeMsg(data, "Graph"), compwire.DecodeMsg(before, "Graph"), props, baselineProps) {
+			if !sameReplication(generation.ProcessGeneration.Load(), compwire.DecodeMsg(data, "Graph"), compwire.DecodeMsg(before, "Graph"), props, baselineProps) {
 				t.Fatalf("replication mismatch %s", rel)
 			}
 
-			actual[rel] = canonGraphStr(processGeneration.Load(), compwire.DecodeMsg(data, "Graph"), maps, props, events)
+			actual[rel] = canonGraphStr(generation.ProcessGeneration.Load(), compwire.DecodeMsg(data, "Graph"), maps, props, events)
 			if raw, ok := refRaw[rel]; !ok {
 				refRaw[rel] = data
 			} else if !bytes.Equal(raw, data) {

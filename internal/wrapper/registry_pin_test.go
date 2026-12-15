@@ -1,5 +1,7 @@
 package wrapper
 
+import "craftland/internal/generation"
+
 import "craftland/internal/compwire"
 
 import "testing"
@@ -9,12 +11,12 @@ import "testing"
 // protectedID protects everything. With the reviewed profile pinned,
 // the same helpers resolve the stable builtin domain.
 func TestUnpinnedRegistryFailsClosed(t *testing.T) {
-	var nilCtx *generationContext
-	if cur := processGeneration.Load(); cur != nil {
-		if !processGeneration.CompareAndSwap(cur, nil) {
+	var nilCtx *generation.Context
+	if cur := generation.ProcessGeneration.Load(); cur != nil {
+		if !generation.ProcessGeneration.CompareAndSwap(cur, nil) {
 			t.Fatal("could not clear pin")
 		}
-		defer processGeneration.CompareAndSwap(nil, cur)
+		defer generation.ProcessGeneration.CompareAndSwap(nil, cur)
 	}
 	if len(nilCtx.ScalarNames()) != 0 {
 		t.Fatal("unpinned scalarNames must be empty")
@@ -44,7 +46,7 @@ func TestUnpinnedRegistryFailsClosed(t *testing.T) {
 
 func TestPinnedRegistrySemantics(t *testing.T) {
 	pinLegacyProfile(t)
-	ctx := processGeneration.Load()
+	ctx := generation.ProcessGeneration.Load()
 	if ctx.ScalarNames()[5] != "string" {
 		t.Fatalf("scalarNames[5] = %q, want string", ctx.ScalarNames()[5])
 	}

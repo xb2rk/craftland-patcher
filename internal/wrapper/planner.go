@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"archive/zip"
+	"craftland/internal/generation"
 	"path/filepath"
 	"strings"
 )
@@ -86,7 +87,7 @@ func classifyPreflight(inv Invocation, in *GateInput, decision Decision, prevDir
 // expanding a compact snapshot: directory snapshots are searched on
 // disk, compact ones via the graphs.zip central directory.
 func prevBlobPresent(prevDir, prevCompiled, rel string) bool {
-	if findBlobKind(prevCompiled, rel, false) != "" {
+	if generation.FindBlobKind(prevCompiled, rel, false) != "" {
 		return true
 	}
 	z, err := zip.OpenReader(filepath.Join(prevDir, blobArchive))
@@ -95,7 +96,7 @@ func prevBlobPresent(prevDir, prevCompiled, rel string) bool {
 	}
 	defer z.Close()
 	for _, f := range z.File {
-		ds := blobSourcePath(f.Name)
+		ds := generation.BlobSourcePath(f.Name)
 		if ds == "./"+rel || ds == rel {
 			return true
 		}
@@ -122,11 +123,11 @@ func predictLateFailure(inv Invocation, in *GateInput, prevDir string) (string, 
 	}
 	modified, added = keep(modified), keep(added)
 	resolveEgen, _, _ := compileEgenForMerge(prevDir, inv.Cwd, inv.EgenAbs)
-	if _, _, _, blocked := registrationRemapPair(filepath.Join(prevDir, editorGenDirName), resolveEgen); blocked {
+	if _, _, _, blocked := generation.RegistrationRemapPair(filepath.Join(prevDir, editorGenDirName), resolveEgen); blocked {
 		return verdictFallbackRegistrationIDLength, modified, added
 	}
 	prevCompiled := filepath.Join(prevDir, compiledDirName)
-	if _, ok := enumIndexByName(genMaps(prevCompiled)); !ok {
+	if _, ok := generation.EnumIndexByName(generation.BuildGenMaps(prevCompiled)); !ok {
 		return verdictFallbackEnumIndex, modified, added
 	}
 	for _, rel := range modified {

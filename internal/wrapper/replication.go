@@ -58,10 +58,10 @@ func saveProof(dir string, p *replicationProof) {
 		_ = os.Rename(f.Name(), filepath.Join(dir, proofFile))
 	}
 }
-func verifyReplication(ctx *generationContext, dir string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
+func verifyReplication(ctx *generation.Context, dir string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
 	start := time.Now()
 	defer func() { stats.Ms = time.Since(start).Milliseconds() }()
-	manifest, err := loadManifest(filepath.Join(dir, scriptManifestName))
+	manifest, err := generation.LoadManifest(filepath.Join(dir, scriptManifestName))
 	if err != nil {
 		return nil, stats, err
 	}
@@ -83,7 +83,7 @@ func verifyReplication(ctx *generationContext, dir string, prior *replicationPro
 	}
 	proof := &replicationProof{fmt.Sprintf("%x", h.Sum(nil)), map[string]string{}}
 	var props, types map[uint64]string
-	for gid, rel := range graphID2Path(manifest) {
+	for gid, rel := range generation.GraphID2Path(manifest) {
 		if !strings.HasSuffix(rel, ".fcg") {
 			continue
 		}
@@ -94,7 +94,7 @@ func verifyReplication(ctx *generationContext, dir string, prior *replicationPro
 		if err != nil {
 			return nil, stats, err
 		}
-		if !hasPropertyCall(ctx, b) {
+		if !generation.HasPropertyCall(ctx, b) {
 			continue
 		}
 		entry, _ := deps[gid].(map[string]any)
@@ -110,10 +110,10 @@ func verifyReplication(ctx *generationContext, dir string, prior *replicationPro
 		}
 		stats.Checked++
 		if props == nil {
-			props = propNameIndex(dir)
-			types = genMaps(dir).TypeByID
+			props = generation.PropNameIndex(dir)
+			types = generation.BuildGenMaps(dir).TypeByID
 		}
-		if err := validateGraphProps(ctx, rel, b, entry, props, types); err != nil {
+		if err := generation.ValidateGraphProps(ctx, rel, b, entry, props, types); err != nil {
 			return nil, stats, err
 		}
 	}

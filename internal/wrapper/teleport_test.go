@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
@@ -21,17 +22,17 @@ func TestTeleportReplay(t *testing.T) {
 		t.Fatal(changed, add, del)
 	}
 	cwd := os.Getenv("FC_TP_PROJECT")
-	ctx, err := newGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(a, editorGenDirName))
+	ctx, err := generation.NewGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(a, editorGenDirName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !processGeneration.CompareAndSwap(nil, ctx) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
 		t.Fatal("active generation")
 	}
-	defer processGeneration.CompareAndSwap(ctx, nil)
+	defer generation.ProcessGeneration.CompareAndSwap(ctx, nil)
 	q := filepath.Join(b, compiledDirName)
 	read := func(dir string) *compwire.Msg {
-		return compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(dir, rel, false))), "Graph")
+		return compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(generation.FindBlobKind(dir, rel, false))), "Graph")
 	}
 	want := read(q)
 	if meta, ok := loadMeta(a); !ok || !compilerHashGateOK(meta, os.Getenv("FC_TEST_COMPILER")) {
@@ -68,7 +69,7 @@ func TestTeleportReplay(t *testing.T) {
 		t.Fatal("hash")
 	}
 	t.Log("exact source", reflect.DeepEqual(after, loadHashes(b)))
-	merged, _, _, v, d := tryMergeServe(processGeneration.Load(), project, nil, map[string]bool{"-g": true, "-d": true}, q, filepath.Join(project, "Temp/UGCLanguage/editorGen"), base, os.Getenv("FC_TEST_COMPILER"), before, after)
+	merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), project, nil, map[string]bool{"-g": true, "-d": true}, q, filepath.Join(project, "Temp/UGCLanguage/editorGen"), base, os.Getenv("FC_TEST_COMPILER"), before, after)
 	t.Log(v, d["bodyGroupVerified"], d["stagedGraphs"], d["stubSec"])
 	if v != verdictPass || merged == "" {
 		t.Fatal(v, d)
@@ -77,7 +78,7 @@ func TestTeleportReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	canon := func(g *compwire.Msg, dir string) string {
-		return canonGraphStr(processGeneration.Load(), g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
+		return canonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(dir), generation.PropNameIndex(dir), generation.EventIndexByID(dir))
 	}
 	if canon(read(merged), merged) != canon(want, q) {
 		x, y := canon(read(merged), merged), canon(want, q)

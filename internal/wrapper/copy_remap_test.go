@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/generation"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,7 +15,7 @@ func TestSnapshotCopyParity(t *testing.T) {
 	if src == "" {
 		t.Skip("no local snapshot")
 	}
-	old := registrationIDOf(filepath.Join(src, editorGenDirName))
+	old := generation.RegistrationIDOf(filepath.Join(src, editorGenDirName))
 	if old == "" {
 		t.Fatal("missing registration ID")
 	}

@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/generation"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -69,7 +70,7 @@ func baseRunFixture(t *testing.T, withSnapshot bool) runFixture {
 	if !complete {
 		t.Fatal("fixture hashing incomplete")
 	}
-	key := computeKey(cwd, inv.Args, hashes)
+	key := generation.ComputeKey(cwd, inv.Args, hashes)
 
 	if withSnapshot {
 		// Compact-format fixture: pack the compiled tree into
@@ -89,9 +90,9 @@ func baseRunFixture(t *testing.T, withSnapshot bool) runFixture {
 			Key: key, Cwd: cwd, Exit: 3, Time: "2026-01-01T00:00:00Z",
 			Version:         currentMetaVersion,
 			ArchiveSHA:      digest,
-			RegHash:         regFingerprint(cwd, egenAbs),
-			CompilerHash:    compilerHashOf(inv.RealExe),
-			GenerationToken: generationTokenOfEgen(egenAbs),
+			RegHash:         generation.RegFingerprint(cwd, egenAbs),
+			CompilerHash:    generation.CompilerHashOf(inv.RealExe),
+			GenerationToken: generation.GenerationTokenOfEgen(egenAbs),
 		}
 		b, _ := json.MarshalIndent(meta, "", "  ")
 		writeTestFile(t, filepath.Join(cacheDir, snapshotMetaName), string(b))
@@ -236,16 +237,16 @@ func TestRunServeFullFallbackStores(t *testing.T) {
 	if meta.Key != f.key || meta.Cwd != f.inv.Cwd || meta.SymbolBad {
 		t.Fatalf("stored meta = %+v", meta)
 	}
-	if meta.RegHash != regFingerprint(f.inv.Cwd, f.inv.EgenAbs) {
-		t.Fatal("stored RegHash must equal current regFingerprint")
+	if meta.RegHash != generation.RegFingerprint(f.inv.Cwd, f.inv.EgenAbs) {
+		t.Fatal("stored RegHash must equal current generation.RegFingerprint")
 	}
-	if meta.CompilerHash != compilerHashOf(f.inv.RealExe) {
+	if meta.CompilerHash != generation.CompilerHashOf(f.inv.RealExe) {
 		t.Fatal("stored CompilerHash must equal current compiler hash")
 	}
-	if meta.GenerationToken == "" || meta.GenerationToken != generationTokenOfEgen(f.inv.EgenAbs) {
+	if meta.GenerationToken == "" || meta.GenerationToken != generation.GenerationTokenOfEgen(f.inv.EgenAbs) {
 		t.Fatalf("stored GenerationToken = %q, want token of stored symbol copy", meta.GenerationToken)
 	}
-	if meta.GenerationToken != generationTokenOfEgen(filepath.Join(cacheDir, editorGenDirName)) {
+	if meta.GenerationToken != generation.GenerationTokenOfEgen(filepath.Join(cacheDir, editorGenDirName)) {
 		t.Fatal("stored GenerationToken must equal token of snapshot editorGen copy")
 	}
 	// No previous snapshot existed => baseline-stored verdict.

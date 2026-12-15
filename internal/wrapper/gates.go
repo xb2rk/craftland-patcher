@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"path/filepath"
 )
 
@@ -78,7 +79,7 @@ var hitGateDefs = []gateDef{
 		return in.regTokenRestoreEligible()
 	}},
 	{"hit.manifest-load", "hit:manifest-load", func(in *GateInput) bool {
-		_, err := loadManifest(filepath.Join(in.SnapCompiled, scriptManifestName))
+		_, err := generation.LoadManifest(filepath.Join(in.SnapCompiled, scriptManifestName))
 		return err == nil
 	}},
 }

@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"fmt"
 	"os"
@@ -137,7 +138,7 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 			}
 			blobBytes := func(rel string) []byte {
 				t.Helper()
-				pp := findBlobKind(compiledLive, rel, false)
+				pp := generation.FindBlobKind(compiledLive, rel, false)
 				if pp == "" {
 					t.Fatalf("%s: blob for %s missing", sc.name, rel)
 				}
@@ -149,12 +150,12 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 			}
 			canonOf := func(rel string) string {
 				t.Helper()
-				pp := findBlobKind(compiledLive, rel, false)
+				pp := generation.FindBlobKind(compiledLive, rel, false)
 				if pp == "" {
 					t.Fatalf("%s: blob for %s missing (canon)", sc.name, rel)
 				}
 				g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
-				return canonGraphStr(processGeneration.Load(), g, genMaps(compiledLive), propNameIndex(compiledLive), eventIndexByID(compiledLive))
+				return canonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(compiledLive), generation.PropNameIndex(compiledLive), generation.EventIndexByID(compiledLive))
 			}
 
 			run("baseline", baseEnv)

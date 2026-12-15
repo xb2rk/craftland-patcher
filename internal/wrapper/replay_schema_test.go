@@ -159,7 +159,7 @@ func TestReplayCompilerSchema(t *testing.T) {
 	digest := fmt.Sprintf("%x", sha256.Sum256(data))
 	// Reviewed contract (not an executable allow-list). Also catches
 	// same-wire changes, e.g. int64 -> int32 or optional -> repeated.
-	tc, _, _, err := readToolchain(exe)
+	tc, _, _, err := generation.ReadToolchain(exe)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestReplayCompilerSchema(t *testing.T) {
 		}
 	}
 	if !verified {
-		t.Error("schema or toolchain unreviewed, run the profile probe and review the ABI")
+		t.Error("schema or generation.Toolchain unreviewed, run the profile probe and review the ABI")
 	}
 	t.Logf("%d messages %d fields, digest %s", len(visited), count, digest)
 }
@@ -195,7 +195,7 @@ func TestReplayToolchain(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		h, err := hashFileHex(path)
+		h, err := generation.HashFileHex(path)
 		if err != nil {
 			return err
 		}
@@ -211,11 +211,11 @@ func TestReplayToolchain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mirror, err := hashFileHex(filepath.Join(root, "BuiltinSymbol.json"))
+	mirror, err := generation.HashFileHex(filepath.Join(root, "BuiltinSymbol.json"))
 	if os.IsNotExist(err) {
 		mirror = "absent"
 	} else if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("compiler=%s libraries=%d digest=%x mirror=%s", compilerHashOf(exe), len(files), sha256.Sum256(data), mirror)
+	t.Logf("compiler=%s libraries=%d digest=%x mirror=%s", generation.CompilerHashOf(exe), len(files), sha256.Sum256(data), mirror)
 }

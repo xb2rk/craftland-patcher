@@ -1,13 +1,14 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
 // Unit tests for manifest helpers that had 0% in-process coverage:
-// importedGIDs (import-path resolution) and setsEqualAny (JSON set compare).
+// generation.ImportedGIDs (import-path resolution) and generation.SetsEqualAny (JSON set compare).
 
 func TestImportedGIDsResolvesRelativeImports(t *testing.T) {
 	dir := t.TempDir()
@@ -24,15 +25,15 @@ func TestImportedGIDsResolvesRelativeImports(t *testing.T) {
 		"./Assets/Top.fcg":       "gid-top",
 		"./Sub/Other.fcg":        "gid-wrong",
 	}
-	got := importedGIDs(dir, "Assets/Sub/Main.fcg", path2gid)
+	got := generation.ImportedGIDs(dir, "Assets/Sub/Main.fcg", path2gid)
 	if len(got) != 2 || got[0] != "gid-other" || got[1] != "gid-top" {
-		t.Errorf("importedGIDs = %v, want [gid-other gid-top]", got)
+		t.Errorf("generation.ImportedGIDs = %v, want [gid-other gid-top]", got)
 	}
 }
 
 func TestImportedGIDsMissingFileAndPlainKeys(t *testing.T) {
 	dir := t.TempDir()
-	if got := importedGIDs(dir, "Nope.fcg", map[string]string{}); got != nil {
+	if got := generation.ImportedGIDs(dir, "Nope.fcg", map[string]string{}); got != nil {
 		t.Errorf("missing file = %v, want nil", got)
 	}
 	// Import at project root resolves against the plain (no ./) key too.
@@ -40,7 +41,7 @@ func TestImportedGIDsMissingFileAndPlainKeys(t *testing.T) {
 		[]byte("import \"Lib.fcg\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := importedGIDs(dir, "Root.fcg", map[string]string{"Lib.fcg": "gid-lib"})
+	got := generation.ImportedGIDs(dir, "Root.fcg", map[string]string{"Lib.fcg": "gid-lib"})
 	if len(got) != 1 || got[0] != "gid-lib" {
 		t.Errorf("root import = %v, want [gid-lib]", got)
 	}
@@ -69,8 +70,8 @@ func TestSetsEqualAny(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := setsEqualAny(tc.a, tc.b); got != tc.want {
-				t.Errorf("setsEqualAny(%v,%v) = %v, want %v", tc.a, tc.b, got, tc.want)
+			if got := generation.SetsEqualAny(tc.a, tc.b); got != tc.want {
+				t.Errorf("generation.SetsEqualAny(%v,%v) = %v, want %v", tc.a, tc.b, got, tc.want)
 			}
 		})
 	}

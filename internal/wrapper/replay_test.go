@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"fmt"
 	"os"
@@ -16,7 +17,7 @@ import (
 // Test-only projection. Keep occurrence counts and ordered packed parameter
 // types, which are not part of the production graph string.
 type replayIndex struct {
-	types         GenMaps
+	types         generation.GenMaps
 	props, events map[uint64]string
 	// dropResNames holds canonical "name:EResKey*" forms the compiler
 	// filters out of dependency rows on the served (paired prev)
@@ -43,12 +44,12 @@ func (r replayIndex) graph(g *compwire.Msg) string {
 	// only for repeated, otherwise unresolved return IDs.
 	anchors := map[uint64][]string{}
 	for _, f := range compwire.MsgList(g, compwire.GraphFieldFunctions) {
-		if id, ok := compwire.MsgVar(f, compwire.FuncCallerFieldReturnType); ok && int64(id) > 0 && r.types.TypeByID[id] == "" && builtinScalarTypeNames[id] == "" {
+		if id, ok := compwire.MsgVar(f, compwire.FuncCallerFieldReturnType); ok && int64(id) > 0 && r.types.TypeByID[id] == "" && generation.BuiltinScalarTypeNames[id] == "" {
 			anchors[id] = append(anchors[id], compwire.MsgStr(f, compwire.FuncCallerFieldID)+"|"+compwire.MsgStr(f, compwire.FuncCallerFieldName))
 		}
 	}
 	if len(anchors) > 0 {
-		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+		generation.ScanGraphIDs(generation.ProcessGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
 			id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldReturnType)
 			if _, ok := anchors[id]; ok {
 				anchors[id] = append(anchors[id], "use:"+compwire.MsgStr(f, compwire.FuncCallerFieldID)+"|"+compwire.MsgStr(f, compwire.FuncCallerFieldName))
@@ -67,14 +68,14 @@ func (r replayIndex) graph(g *compwire.Msg) string {
 		for _, node := range compwire.MsgList(g, field) {
 			one := &compwire.Msg{V: map[int][]any{field: {node}}}
 			var extra strings.Builder
-			scanGraphIDs(processGeneration.Load(), one, nil, nil, nil, func(f *compwire.Msg) {
+			generation.ScanGraphIDs(generation.ProcessGeneration.Load(), one, nil, nil, nil, func(f *compwire.Msg) {
 				fmt.Fprintf(&extra, "%q(", compwire.MsgStr(f, compwire.FuncCallerFieldName))
 				for _, id := range compwire.MsgPacked(f, compwire.FuncCallerFieldParamTypes) {
 					fmt.Fprintf(&extra, "%q,", replayName(r.types.TypeByID, id))
 				}
 				extra.WriteByte(')')
 			})
-			lines = append(lines, fmt.Sprintf("%d %s %s", field, canonGraphStr(processGeneration.Load(), one, r.types, r.props, r.events), extra.String()))
+			lines = append(lines, fmt.Sprintf("%d %s %s", field, canonGraphStr(generation.ProcessGeneration.Load(), one, r.types, r.props, r.events), extra.String()))
 		}
 	}
 	sort.Strings(lines)
@@ -84,7 +85,7 @@ func (r replayIndex) graph(g *compwire.Msg) string {
 // Normalize dependency lists only. Keep the owner of each partial property.
 func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string {
 	out := map[string]string{}
-	if manifestSD(m) == nil {
+	if generation.ManifestSD(m) == nil {
 		t.Fatal("missing ScriptDepend")
 	}
 	resolve := func(raw any, index map[uint64]string, drop func(string) bool) []any {
@@ -109,7 +110,7 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 		}
 		return names
 	}
-	for gid, raw := range manifestSD(m) {
+	for gid, raw := range generation.ManifestSD(m) {
 		entry, ok := raw.(map[string]any)
 		if !ok {
 			t.Fatal("invalid script row")
@@ -154,15 +155,15 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 }
 
 func replayRead(t *testing.T, d, editorGen string, dropResNames map[string]bool) map[string]string {
-	m, err := loadManifest(filepath.Join(d, scriptManifestName))
+	m, err := generation.LoadManifest(filepath.Join(d, scriptManifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	idx := replayIndex{types: genMaps(d), props: propNameIndex(d), events: eventIndexByID(d)}
+	idx := replayIndex{types: generation.BuildGenMaps(d), props: generation.PropNameIndex(d), events: generation.EventIndexByID(d)}
 	if editorGen != "" {
 		// Resource key names resolve both manifest entries and graph
 		// type positions (for example GetPrefabKey return types).
-		for id, name := range resourceKeyIDs(editorGen) {
+		for id, name := range generation.ResourceKeyIDs(editorGen) {
 			if declared := idx.types.TypeByID[id]; declared != "" && declared != name {
 				t.Fatalf("resource key %s conflicts with type %s at ID %d", name, declared, id)
 			}
@@ -172,7 +173,7 @@ func replayRead(t *testing.T, d, editorGen string, dropResNames map[string]bool)
 	idx.dropResNames = dropResNames
 	out := idx.manifest(t, m)
 	graphs := 0
-	for gid, rel := range graphID2Path(m) {
+	for gid, rel := range generation.GraphID2Path(m) {
 		if !strings.HasSuffix(rel, ".fcg") {
 			continue
 		}
@@ -184,7 +185,7 @@ func replayRead(t *testing.T, d, editorGen string, dropResNames map[string]bool)
 			t.Fatal(err)
 		}
 		g := compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph")
-		if _, ok := out[rel]; ok || g == nil || len(g.V) == 0 || hasUnknownFields(g) {
+		if _, ok := out[rel]; ok || g == nil || len(g.V) == 0 || generation.HasUnknownFields(g) {
 			t.Fatal("invalid graph", rel)
 		}
 		out[rel] = idx.graph(g)
@@ -209,14 +210,14 @@ func replayCompareWithSymbols(t *testing.T, a, aSymbol, b, bSymbol string) {
 	var dropNames map[string]bool
 	if aSymbol != "" {
 		seed := uint64(0)
-		if idn, err := readIdentity(aSymbol); err == nil {
+		if idn, err := generation.ReadIdentity(aSymbol); err == nil {
 			seed = idn.Seed
 		}
-		if ctx := processGeneration.Load(); ctx != nil && ctx.Profile.Floor > seed {
+		if ctx := generation.ProcessGeneration.Load(); ctx != nil && ctx.Profile.Floor > seed {
 			seed = ctx.Profile.Floor
 		}
 		dropNames = map[string]bool{}
-		for id, name := range resourceKeyIDs(aSymbol) {
+		for id, name := range generation.ResourceKeyIDs(aSymbol) {
 			if id < seed {
 				dropNames["name:"+name] = true
 			}
@@ -252,13 +253,13 @@ func replayCompareWithSymbols(t *testing.T, a, aSymbol, b, bSymbol string) {
 // Corrupt an actual decoded operand, never a user file. Each mutation
 // must independently change the projection before the next one runs.
 func replayMutations(t *testing.T, d string) {
-	m, err := loadManifest(filepath.Join(d, scriptManifestName))
+	m, err := generation.LoadManifest(filepath.Join(d, scriptManifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := replayIndex{types: genMaps(d), props: propNameIndex(d), events: eventIndexByID(d)}
+	r := replayIndex{types: generation.BuildGenMaps(d), props: generation.PropNameIndex(d), events: generation.EventIndexByID(d)}
 	owners := map[uint64]string{}
-	for _, raw := range manifestSD(m) {
+	for _, raw := range generation.ManifestSD(m) {
 		entry := raw.(map[string]any)
 		rows, _ := entry["PartialPropItems"].(map[string]any)
 		for owner, rawIDs := range rows {
@@ -273,7 +274,7 @@ func replayMutations(t *testing.T, d string) {
 	}
 	seen := map[string]bool{}
 	calls := map[string]map[uint64]int{}
-	for gid, rel := range graphID2Path(m) {
+	for gid, rel := range generation.GraphID2Path(m) {
 		if !strings.HasSuffix(rel, ".fcg") {
 			continue
 		}
@@ -319,7 +320,7 @@ func replayMutations(t *testing.T, d string) {
 		for _, v := range compwire.MsgList(g, compwire.GraphFieldRules) {
 			change("event", v, compwire.RuleFieldEventType, nil)
 		}
-		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+		generation.ScanGraphIDs(generation.ProcessGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
 			name := compwire.MsgStr(f, compwire.FuncCallerFieldName)
 			id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
 			if calls[name] == nil {
@@ -365,7 +366,7 @@ func replayMutations(t *testing.T, d string) {
 }
 
 func TestReplayOracle(t *testing.T) {
-	r := replayIndex{types: GenMaps{TypeByID: map[uint64]string{}}, props: map[uint64]string{41: "One.Arg0", 42: "Two.Arg0"}, events: map[uint64]string{7: "Spawn", 8: "Stop"}}
+	r := replayIndex{types: generation.GenMaps{TypeByID: map[uint64]string{}}, props: map[uint64]string{41: "One.Arg0", 42: "Two.Arg0"}, events: map[uint64]string{7: "Spawn", 8: "Stop"}}
 	msg := func(v map[int][]any) *compwire.Msg { return &compwire.Msg{V: v} }
 	call := func(id uint64) *compwire.Msg {
 		return msg(map[int][]any{compwire.FuncCallerFieldName: {"Invoke SetReplicationData"}, compwire.FuncCallerFieldType: {uint64(2000)}, compwire.FuncCallerFieldParams: {msg(nil), msg(map[int][]any{compwire.VarValueFieldInt64Value: {id}})}})
@@ -390,7 +391,7 @@ func TestReplayOracle(t *testing.T) {
 		t.Fatal("duplicate lost")
 	}
 	// A fresh compiler can give an anonymous return a different ID.
-	// Only accept a consistent change across declaration and all uses.
+	// Only accept a consistent change across generation.Declaration and all uses.
 	local := func(decl, use uint64) *compwire.Msg {
 		fn := msg(map[int][]any{compwire.FuncCallerFieldName: {"Local"}, compwire.FuncCallerFieldReturnType: {decl}})
 		invoke := msg(map[int][]any{compwire.FuncCallerFieldName: {"Call"}, compwire.FuncCallerFieldReturnType: {use}})
@@ -403,7 +404,7 @@ func TestReplayOracle(t *testing.T) {
 }
 
 func TestReplayEnumAndPartial(t *testing.T) {
-	r := replayIndex{types: GenMaps{TypeByID: map[uint64]string{12: "Weather", 21: "One", 22: "Two"}, EnumByTID: map[uint64]EnumInfo{12: {Name: "Weather", Rev: map[uint64]string{1: "Sunny", 2: "Rain"}}}}, props: map[uint64]string{51: "One.Arg0", 52: "Two.Arg0"}}
+	r := replayIndex{types: generation.GenMaps{TypeByID: map[uint64]string{12: "Weather", 21: "One", 22: "Two"}, EnumByTID: map[uint64]generation.EnumInfo{12: {Name: "Weather", Rev: map[uint64]string{1: "Sunny", 2: "Rain"}}}}, props: map[uint64]string{51: "One.Arg0", 52: "Two.Arg0"}}
 	val := &compwire.Msg{V: map[int][]any{compwire.VarValueFieldIntValue: {uint64(1)}}}
 	variable := &compwire.Msg{V: map[int][]any{compwire.VarDefFieldTypeID: {uint64(12)}, compwire.VarDefFieldName: {"today"}, compwire.VarDefFieldValue: {val}}}
 	g := &compwire.Msg{V: map[int][]any{compwire.GraphFieldVariables: {variable}}}
@@ -417,6 +418,6 @@ func TestReplayEnumAndPartial(t *testing.T) {
 		return r.manifest(t, map[string]any{"ScriptDepend": map[string]any{"id": entry}})["dep/id"]
 	}
 	if manifest("21", 51) == manifest("22", 51) || manifest("21", 51) == manifest("21", 52) {
-		t.Fatal("partial owner or declaration lost")
+		t.Fatal("partial owner or generation.Declaration lost")
 	}
 }

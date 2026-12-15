@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/merge"
 	"craftland/internal/pathutil"
 	"fmt"
@@ -23,7 +24,7 @@ import (
 // changed graphs against signature-only stubs for every dependency and
 // records timing plus a canonical equivalence verdict in detail. It never
 // influences the served output and never updates the iso cost stats.
-func runStubShadow(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail map[string]any) {
+func runStubShadow(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail map[string]any) {
 	defer func() {
 		if r := recover(); r != nil {
 			detail["stubErr"] = fmt.Sprintf("panic %v", r)
@@ -38,16 +39,16 @@ func runStubShadow(ctx *generationContext, cwd string, vals map[string]string, h
 		return
 	}
 	detail["stubExit"] = 0
-	mapsI := genMaps(isoCompiledDir)
-	mapsS := genMaps(stubCompiled)
-	propI := propNameIndex(isoCompiledDir)
-	propS := propNameIndex(stubCompiled)
-	evI := eventIndexByID(isoCompiledDir)
-	evS := eventIndexByID(stubCompiled)
+	mapsI := generation.BuildGenMaps(isoCompiledDir)
+	mapsS := generation.BuildGenMaps(stubCompiled)
+	propI := generation.PropNameIndex(isoCompiledDir)
+	propS := generation.PropNameIndex(stubCompiled)
+	evI := generation.EventIndexByID(isoCompiledDir)
+	evS := generation.EventIndexByID(stubCompiled)
 	allEqual := true
 	for _, rel := range append(append([]string{}, modified...), added...) {
-		pi := findBlobKind(isoCompiledDir, rel, false)
-		ps := findBlobKind(stubCompiled, rel, false)
+		pi := generation.FindBlobKind(isoCompiledDir, rel, false)
+		ps := generation.FindBlobKind(stubCompiled, rel, false)
 		if pi == "" || ps == "" {
 			allEqual = false
 			detail["stubDiff"] = rel + " blob missing"
@@ -70,7 +71,7 @@ func runStubShadow(ctx *generationContext, cwd string, vals map[string]string, h
 // source and feeds its output through the same merge gates as the full
 // iso path. Any failure returns ok=false and the caller falls back to the
 // full isolated compile. Stub samples never update the iso cost stats.
-func tryStubServeAttempt(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
+func tryStubServeAttempt(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			detail["stubServeErr"] = fmt.Sprintf("panic %v", r)
@@ -84,7 +85,7 @@ func tryStubServeAttempt(ctx *generationContext, cwd string, vals map[string]str
 		detail["stubServeErr"] = truncateStr(string(errBuf)+string(outBuf), 200)
 		return "", nil, nil, "", regRemapIDs{}, false
 	}
-	isoManifestS, err2 := loadManifest(filepath.Join(stubCompiled, scriptManifestName))
+	isoManifestS, err2 := generation.LoadManifest(filepath.Join(stubCompiled, scriptManifestName))
 	if err2 != nil {
 		detail["stubServeErr"] = "stub manifest load failed"
 		return "", nil, nil, "", regRemapIDs{}, false

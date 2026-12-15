@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"encoding/json"
 	"io"
@@ -91,9 +92,9 @@ func TestLegacyFullKeySnapshotMisses(t *testing.T) {
 	writeTestFile(t, filepath.Join(legacy, snapshotStderrName), "snap-err")
 	meta := Meta{
 		Key: f.key, Cwd: f.inv.Cwd, Exit: 3, Time: "2026-01-01T00:00:00Z",
-		RegHash:         regFingerprint(f.inv.Cwd, f.inv.EgenAbs),
-		CompilerHash:    compilerHashOf(f.inv.RealExe),
-		GenerationToken: generationTokenOfEgen(f.inv.EgenAbs),
+		RegHash:         generation.RegFingerprint(f.inv.Cwd, f.inv.EgenAbs),
+		CompilerHash:    generation.CompilerHashOf(f.inv.RealExe),
+		GenerationToken: generation.GenerationTokenOfEgen(f.inv.EgenAbs),
 	}
 	b, err := json.Marshal(meta)
 	if err != nil {

@@ -212,7 +212,7 @@ func TestMakeStubGenKeepsSignatureAndLine(t *testing.T) {
 	if found != 2 {
 		t.Errorf("Foo at output line index %d, want 2 (original line 3):\n%s", found, out)
 	}
-	// No graph declaration: only the import block survives.
+	// No graph generation.Declaration: only the import block survives.
 	if got := makeStubGen("import \"B.fcg\"\ntext = 1;\n", nil); !strings.Contains(got, "import") {
 		t.Errorf("makeStubGen no-graph = %q, want import kept", got)
 	}

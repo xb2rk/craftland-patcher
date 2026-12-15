@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"encoding/json"
 	"os"
@@ -19,12 +20,12 @@ func TestAccountReplay(t *testing.T) {
 	rel := "Assets/Scripts/Systems/Account/Server_AccountManager.fcg"
 	read := func(root string) *compwire.Msg {
 		dir := filepath.Join(root, compiledDirName)
-		g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(dir, rel, false))), "Graph")
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(generation.FindBlobKind(dir, rel, false))), "Graph")
 		if g == nil {
 			t.Fatal("missing graph")
 		}
 		s := map[string]int{}
-		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+		generation.ScanGraphIDs(generation.ProcessGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
 			if id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType); id == 1050 {
 				s[compwire.MsgStr(f, compwire.FuncCallerFieldName)]++
 			}
@@ -54,7 +55,7 @@ func TestAccountReplay(t *testing.T) {
 	if err := copyTreeDir(prev, base); err != nil {
 		t.Fatal(err)
 	}
-	merged, _, _, v, d := tryMergeServe(processGeneration.Load(), cwd, nil, map[string]bool{"-d": true, "-g": true}, filepath.Join(full, compiledDirName), filepath.Join(full, editorGenDirName), base, os.Getenv("FC_TEST_COMPILER"), load(prev), hashes)
+	merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), cwd, nil, map[string]bool{"-d": true, "-g": true}, filepath.Join(full, compiledDirName), filepath.Join(full, editorGenDirName), base, os.Getenv("FC_TEST_COMPILER"), load(prev), hashes)
 	t.Log("merge verdict", v, "staged", d["stagedGraphs"], "stubSec", d["stubSec"])
 	if v != verdictPass || d["transformed"] != 1 {
 		t.Fatal(v, d)
@@ -62,9 +63,9 @@ func TestAccountReplay(t *testing.T) {
 	if err := validateReplication(merged); err != nil {
 		t.Fatal(err)
 	}
-	got := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(merged, rel, false))), "Graph")
+	got := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(generation.FindBlobKind(merged, rel, false))), "Graph")
 	canon := func(g *compwire.Msg, dir string) string {
-		return canonGraphStr(processGeneration.Load(), g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
+		return canonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(dir), generation.PropNameIndex(dir), generation.EventIndexByID(dir))
 	}
 	a, b := canon(got, merged), canon(want, filepath.Join(full, compiledDirName))
 	if a != b {

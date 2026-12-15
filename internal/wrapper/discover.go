@@ -107,7 +107,7 @@ func resolveRealExe(exeDir string) (string, bool) {
 // findSiblingCompiler resolves the genuine compiler beside the wrapper:
 // the classic primary name, then a hash-suffixed sibling
 // (fccompile_external_<sha256[0:8]>.exe) whose content hash is a
-// reviewed profile toolchain, then the legacy fallback name.
+// reviewed profile generation.Toolchain, then the legacy fallback name.
 func findSiblingCompiler(exeDir string) (string, bool) {
 	primary := filepath.Join(exeDir, realExePrimaryName)
 	if _, err := os.Stat(primary); err == nil {
@@ -133,7 +133,7 @@ var shaSuffixedExeRe = regexp.MustCompile(`^fccompile_external_([0-9a-f]{8})\.ex
 
 // profiledSiblingCompiler finds a hash-suffixed compiler sibling whose
 // content hash carries the suffix as its first 8 hex digests and, when
-// accepted is non-empty, is a reviewed profile toolchain hash.
+// accepted is non-empty, is a reviewed profile generation.Toolchain hash.
 func profiledSiblingCompiler(exeDir string, accepted map[string]bool) (string, bool) {
 	entries, err := os.ReadDir(exeDir)
 	if err != nil {
@@ -148,7 +148,7 @@ func profiledSiblingCompiler(exeDir string, accepted map[string]bool) (string, b
 	sort.Strings(names)
 	for _, name := range names {
 		path := filepath.Join(exeDir, name)
-		sha := compilerHashOf(path)
+		sha := generation.CompilerHashOf(path)
 		if sha == "" {
 			continue
 		}
@@ -165,7 +165,7 @@ func profiledSiblingCompiler(exeDir string, accepted map[string]bool) (string, b
 }
 
 // realExePath locates the real compiler beside this wrapper executable
-// (v1 serve.go signature, kept for call-site compatibility).
+// (v1 serve.go signature, kept for call-site generation.Compatibility).
 func realExePath() string {
 	exePath, _ := os.Executable()
 	return siblingCompilerPath(filepath.Dir(exePath))

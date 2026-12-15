@@ -3,13 +3,14 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"reflect"
 	"testing"
 )
 
 // Wire codec smoke tests for the ported v1 protocol layer: graph
 // encode/decode round-trips and unknown-field preservation (the
-// hasUnknownFields gate depends on the latter).
+// generation.HasUnknownFields gate depends on the latter).
 
 func TestWireGraphRoundTrip(t *testing.T) {
 	g := &compwire.Msg{V: map[int][]any{
@@ -37,7 +38,7 @@ func TestWireGraphRoundTrip(t *testing.T) {
 	if id, ok := compwire.MsgVar(vars[0], compwire.VarDefFieldTypeID); !ok || id != 5 {
 		t.Fatalf("var TypeID = %d ok=%v, want 5", id, ok)
 	}
-	if hasUnknownFields(g2) {
+	if generation.HasUnknownFields(g2) {
 		t.Fatal("round-tripped schema graph must have no unknown fields")
 	}
 }
@@ -46,8 +47,8 @@ func TestWireUnknownFieldPreservedAndDetected(t *testing.T) {
 	g := &compwire.Msg{V: map[int][]any{1: {"./x.fcg"}, 5: {"X"}}}
 	raw := append(compwire.EncodeMsg(g, "Graph"), compwire.EncodeFields([]compwire.RawField{{Num: 99, Wire: 0, Var: 7}})...)
 	g2 := compwire.DecodeMsg(raw, "Graph")
-	if !hasUnknownFields(g2) {
-		t.Fatal("field 99 must land in compwire.Msg.U (hasUnknownFields)")
+	if !generation.HasUnknownFields(g2) {
+		t.Fatal("field 99 must land in compwire.Msg.U (generation.HasUnknownFields)")
 	}
 	if len(g2.U) != 1 || g2.U[0].Num != 99 || g2.U[0].Var != 7 {
 		t.Fatalf("unknown field not preserved verbatim: %+v", g2.U)

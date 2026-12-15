@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/generation"
 	"encoding/json"
 	"errors"
 	"os"
@@ -86,7 +87,7 @@ func TestServeHitTokenMismatchRestoresPreservedWithRemap(t *testing.T) {
 	}
 	// Its token now equals the stored token (modulo suffix
 	// normalization, which the token already ignores).
-	if tok := generationTokenOfEgen(f.egenAbs); tok != f.meta.GenerationToken {
+	if tok := generation.GenerationTokenOfEgen(f.egenAbs); tok != f.meta.GenerationToken {
 		t.Fatalf("restored live token = %q, want stored %q", tok, f.meta.GenerationToken)
 	}
 	// Compiled blob was copied out and remapped too.
@@ -240,8 +241,8 @@ func TestRunServeTokenRestoreFailureGateDetail(t *testing.T) {
 	if !ok {
 		t.Fatal("setup: snapshot meta must load")
 	}
-	meta.RegHash = regFingerprint(f.inv.Cwd, f.inv.EgenAbs)
-	meta.GenerationToken = generationTokenOfEgen(f.inv.EgenAbs)
+	meta.RegHash = generation.RegFingerprint(f.inv.Cwd, f.inv.EgenAbs)
+	meta.GenerationToken = generation.GenerationTokenOfEgen(f.inv.EgenAbs)
 	meta.SymbolBad = false
 	mb, _ := json.MarshalIndent(meta, "", "  ")
 	writeTestFile(t, filepath.Join(cacheDir, snapshotMetaName), string(mb))

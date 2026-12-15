@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"os"
 	"path/filepath"
 	"testing"
@@ -49,22 +50,22 @@ func TestBuiltinCallSignature(t *testing.T) {
 	pinLegacyProfile(t)
 	// The pinned legacy registry has no API harvest; declare the one
 	// builtin this test exercises (Length returns builtin type 7).
-	processGeneration.Load().Registry.APIs = map[string]apiEntry{
-		apiKey(1050, "Length"): {ID: 1050, Name: "Length", Signatures: []declaration{{Name: "Length", Return: "Number"}}},
+	generation.ProcessGeneration.Load().Registry.APIs = map[string]generation.APIEntry{
+		generation.APIKey(1050, "Length"): {ID: 1050, Name: "Length", Signatures: []generation.Declaration{{Name: "Length", Return: "Number"}}},
 	}
 	makeCall := func(id, ret uint64, name string) *compwire.Msg {
 		return msgOf(map[int][]any{compwire.FuncCallerFieldType: {id}, compwire.FuncCallerFieldName: {name}, compwire.FuncCallerFieldReturnType: {ret}})
 	}
-	id, s := builtinCall(processGeneration.Load(), makeCall(1050, 7, "Invoke Length"))
+	id, s := generation.BuiltinCall(generation.ProcessGeneration.Load(), makeCall(1050, 7, "Invoke Length"))
 	if id != 1050 || s == "" {
 		t.Fatal("missing built-in")
 	}
 	for _, c := range []*compwire.Msg{makeCall(100001, 7, "Invoke Length"), makeCall(1050, 100001, "Invoke Length"), makeCall(1050, 7, "User Length"), makeCall(1050, 7, "Invoke GetReplicationData")} {
-		if k, _ := builtinCall(processGeneration.Load(), c); k != 0 {
+		if k, _ := generation.BuiltinCall(generation.ProcessGeneration.Load(), c); k != 0 {
 			t.Fatal("unsafe signature admitted")
 		}
 	}
-	if _, s2 := builtinCall(processGeneration.Load(), makeCall(1050, 8, "Invoke Length")); s2 == s {
+	if _, s2 := generation.BuiltinCall(generation.ProcessGeneration.Load(), makeCall(1050, 8, "Invoke Length")); s2 == s {
 		t.Fatal("return type ignored")
 	}
 }

@@ -36,7 +36,7 @@ func stageTestCompilers(t *testing.T) (stage, wrapperExe string) {
 		t.Fatal(err)
 	}
 	writeTestFile(t, filepath.Join(bin, "BuiltinSymbol.json"), `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object"},{"ID":3,"Name":"int"},{"ID":5,"Name":"string"}],"Events":[{"ID":1,"Name":"StageStart"}],"APIs":[{"ID":1,"Name":"StageCall"}]}}]}`)
-	tc, _, _, err := readToolchain(fake)
+	tc, _, _, err := generation.ReadToolchain(fake)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func makeStagedEgen(t *testing.T, dir, suffix string) {
 // must have already established that serving is safe (gates passed);
 // serveHit still applies its own defenses (bad snapshot symbol,
 // non-restorable token mismatch when a stored token is supplied) and
-// the remap-length logic via registrationRemapPair.
+// the remap-length logic via generation.RegistrationRemapPair.
 func serveHitDirs(cacheDir, outAbs, egenAbs string, meta Meta, stdout, stderr io.Writer) ServeResult {
 	in := &GateInput{
 		CacheDir:     cacheDir,
@@ -81,50 +81,50 @@ func serveHitDirs(cacheDir, outAbs, egenAbs string, meta Meta, stdout, stderr io
 }
 
 func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
-	cands, complete := collectInputFiles(cwd, inDirs)
-	hashes, _, hashOK := hashCandidatesParallel(cands, defaultWorkers())
+	cands, complete := generation.CollectInputFiles(cwd, inDirs)
+	hashes, _, hashOK := generation.HashCandidatesParallel(cands, generation.DefaultWorkers())
 	return hashes, complete && hashOK
 }
 
 // pinLegacyProfile pins a generation context built from the reviewed
 // profile[0] data for tests that exercise role/scalar resolution without
-// a full toolchain fixture. It fails the test if a generation is already
+// a full generation.Toolchain fixture. It fails the test if a generation is already
 // pinned, so accidental double-pins surface immediately.
 // Optional integration tests must exercise the same registry-backed
 // validators as the real wrapper.
-func pinIntegrationGeneration(t *testing.T, editorGen string) *generationContext {
+func pinIntegrationGeneration(t *testing.T, editorGen string) *generation.Context {
 	t.Helper()
-	ctx, err := newGeneration(os.Getenv("FC_TEST_COMPILER"), editorGen)
+	ctx, err := generation.NewGeneration(os.Getenv("FC_TEST_COMPILER"), editorGen)
 	if err != nil {
 		t.Fatalf("pin integration compiler (set FC_TEST_COMPILER): %v", err)
 	}
-	if !processGeneration.CompareAndSwap(nil, ctx) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
 		t.Fatal("generation already pinned")
 	}
-	t.Cleanup(func() { processGeneration.CompareAndSwap(ctx, nil) })
+	t.Cleanup(func() { generation.ProcessGeneration.CompareAndSwap(ctx, nil) })
 	return ctx
 }
 
 func pinLegacyProfile(t *testing.T) {
 	t.Helper()
-	prof := compatibility{Floor: 100000}
+	prof := generation.Compatibility{Floor: 100000}
 	if len(generation.Profiles) > 0 {
 		prof = generation.Profiles[0]
 	}
-	aliases := make(map[uint64][]string, len(builtinScalarTypeNames))
-	for id, name := range builtinScalarTypeNames {
+	aliases := make(map[uint64][]string, len(generation.BuiltinScalarTypeNames))
+	for id, name := range generation.BuiltinScalarTypeNames {
 		aliases[id] = []string{name}
 	}
-	ctx := &generationContext{
+	ctx := &generation.Context{
 		Profile: prof,
-		Registry: semanticRegistry{
-			Types:       builtinScalarTypeNames,
+		Registry: generation.Registry{
+			Types:       generation.BuiltinScalarTypeNames,
 			TypeAliases: aliases,
 			Roles:       prof.Roles,
 		},
 	}
-	if !processGeneration.CompareAndSwap(nil, ctx) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
 		t.Fatal("generation already active")
 	}
-	t.Cleanup(func() { processGeneration.CompareAndSwap(ctx, nil) })
+	t.Cleanup(func() { generation.ProcessGeneration.CompareAndSwap(ctx, nil) })
 }

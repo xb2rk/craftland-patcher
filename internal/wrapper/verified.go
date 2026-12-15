@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"path/filepath"
 
 	"craftland/internal/store"
@@ -42,7 +43,7 @@ type verifiedPair struct {
 	graphOnly        bool
 	graphOnlyBase    string // checkGraphOnly base dir when graphOnly
 	prior            *replicationProof
-	ctx              *generationContext // pinned generation for replication checks; nil = writer fallback (see publishVerifiedPair)
+	ctx              *generation.Context // pinned generation for replication checks; nil = writer fallback (see publishVerifiedPair)
 }
 
 // compiledOr returns the staged compiled tree, or live for a
@@ -83,7 +84,7 @@ func publishVerifiedPair(p verifiedPair, outAbs, egenAbs string) (pairStage, *re
 		// writer entry here instead of in each replication callee.
 		// Production HIT (serveHit pair build) and merge (servePhase)
 		// paths always set p.ctx.
-		ctx = processGeneration.Load()
+		ctx = generation.ProcessGeneration.Load()
 	}
 	if p.restoreSymbol {
 		if err := restoreEgenFn(p.symbolDir, egenAbs, p.regRemap); err != nil {
@@ -103,7 +104,7 @@ func publishVerifiedPair(p verifiedPair, outAbs, egenAbs string) (pairStage, *re
 		}
 	}
 	if p.checkManifest {
-		if _, err := loadManifest(filepath.Join(outAbs, scriptManifestName)); err != nil {
+		if _, err := generation.LoadManifest(filepath.Join(outAbs, scriptManifestName)); err != nil {
 			return pairManifestLoad, proof, stats, err
 		}
 	}

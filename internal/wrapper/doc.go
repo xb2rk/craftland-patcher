@@ -2,7 +2,7 @@
 // Studio in place of the real compiler. It fingerprints project inputs,
 // serves byte-identical snapshot generations on exact HIT, and otherwise
 // attempts an incremental merge: an isolated compile of the changed
-// closure is remapped into the snapshot generation by declaration name
+// closure is remapped into the snapshot generation by generation.Declaration name
 // and structural evidence (remap_plan.go), validated as a whole
 // generation (generation_validate.go), and only then committed.
 // Unreviewed toolchains pass through to the real compiler untouched.

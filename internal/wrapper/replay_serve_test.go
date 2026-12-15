@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"encoding/json"
 	"io"
@@ -34,7 +35,7 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 		CacheRoot: cache, RealExe: compiler, CompilerExe: compiler,
 	}
 	resourceID := func(dir string) uint64 {
-		for id, name := range resourceKeyIDs(dir) {
+		for id, name := range generation.ResourceKeyIDs(dir) {
 			if name == "EResKeyPrefab" {
 				return id
 			}
@@ -76,16 +77,16 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 		if liveID, cachedID := resourceID(editorGen), resourceID(filepath.Join(snap, editorGenDirName)); liveID != prevID || cachedID != prevID {
 			t.Fatalf("EditorGen bindings differ: live=%d cache=%d expected=%d", liveID, cachedID, prevID)
 		}
-		if err := validateGenerationBindings(inv.OutAbs, editorGen, processGeneration.Load()); err != nil {
+		if err := generation.ValidateGenerationBindings(inv.OutAbs, editorGen, generation.ProcessGeneration.Load()); err != nil {
 			t.Fatal(err)
 		}
-		manifest, err := loadManifest(filepath.Join(inv.OutAbs, scriptManifestName))
+		manifest, err := generation.LoadManifest(filepath.Join(inv.OutAbs, scriptManifestName))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for gid, rel := range graphID2Path(manifest) {
+		for gid, rel := range generation.GraphID2Path(manifest) {
 			if strings.HasSuffix(rel, "/Server_PlayerTeleport.fcg") {
-				row, _ := manifestSD(manifest)[gid].(map[string]any)
+				row, _ := generation.ManifestSD(manifest)[gid].(map[string]any)
 				for _, field := range []string{"ComponentItems", "EnumItems"} {
 					ids, _ := row[field].([]any)
 					if !slices.Contains(ids, any(float64(prevID))) || slices.Contains(ids, any(float64(regenID))) {
@@ -104,7 +105,7 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 	if !ok || !maps.Equal(current, hashes) {
 		t.Fatal("compile changed source inputs")
 	}
-	oldReg := registrationIDOf(editorGen)
+	oldReg := generation.RegistrationIDOf(editorGen)
 	before, err := graphSeal(rec.Key, inv.OutAbs, editorGen)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +120,7 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 	// Rebinding may update the registration suffix. Undo only that
 	// change in scratch copies and compare the entire served pair.
 	rebound := t.TempDir()
-	newReg := registrationIDOf(editorGen)
+	newReg := generation.RegistrationIDOf(editorGen)
 	var undo *copyRemap
 	if oldReg != "" && newReg != "" && oldReg != newReg {
 		undo = &copyRemap{OldID: newReg, NewID: oldReg}

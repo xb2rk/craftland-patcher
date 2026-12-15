@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"fmt"
 	"os"
@@ -97,9 +98,9 @@ func TestPVZCleanReplication(t *testing.T) {
 	dir := compileProjectCopy(t, cwd)
 	eg := "Temp/UGCLanguage/editorGen"
 	clean := filepath.Join(dir, "compiled")
-	if processGeneration.Load() == nil {
-		if ctx, err := newGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(dir, eg)); err == nil && processGeneration.CompareAndSwap(nil, ctx) {
-			defer processGeneration.CompareAndSwap(ctx, nil)
+	if generation.ProcessGeneration.Load() == nil {
+		if ctx, err := generation.NewGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(dir, eg)); err == nil && generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
+			defer generation.ProcessGeneration.CompareAndSwap(ctx, nil)
 		}
 	}
 	if err := validateReplication(clean); err != nil {
@@ -108,19 +109,19 @@ func TestPVZCleanReplication(t *testing.T) {
 	t.Run("proof", func(t *testing.T) { checkReplicationProof(t, clean) })
 	// Compare in name space because compiler IDs are generation-local.
 	names := func(d string) string {
-		m, err := loadManifest(filepath.Join(d, scriptManifestName))
+		m, err := generation.LoadManifest(filepath.Join(d, scriptManifestName))
 		if err != nil {
 			t.Fatal(err)
 		}
 		var rows []string
-		props := propNameIndex(d)
-		for gid, rel := range graphID2Path(m) {
+		props := generation.PropNameIndex(d)
+		for gid, rel := range generation.GraphID2Path(m) {
 			if !strings.HasSuffix(rel, ".fcg") {
 				continue
 			}
 			g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(filepath.Join(d, gid))), "Graph")
-			scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
-				if processGeneration.Load().RoleOf(f).Space != "prop" {
+			generation.ScanGraphIDs(generation.ProcessGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+				if generation.ProcessGeneration.Load().RoleOf(f).Space != "prop" {
 					return
 				}
 				args := compwire.MsgList(f, compwire.FuncCallerFieldParams)
@@ -157,7 +158,7 @@ func TestPVZCleanReplication(t *testing.T) {
 			if !complete {
 				t.Fatal("hashes incomplete")
 			}
-			meta := Meta{Cwd: dir, Key: "baseline", RegHash: regFingerprint(dir, egen), CompilerHash: compilerHashOf(compiler), GenerationToken: generationTokenOfEgen(egen)}
+			meta := Meta{Cwd: dir, Key: "baseline", RegHash: generation.RegFingerprint(dir, egen), CompilerHash: generation.CompilerHashOf(compiler), GenerationToken: generation.GenerationTokenOfEgen(egen)}
 			if err := storeWithRetry(prev, meta, hashes, clean, egen, nil, nil, normalizedContractHashes(dir)); err != nil {
 				t.Fatal("store baseline", err)
 			}
@@ -186,7 +187,7 @@ func TestPVZCleanReplication(t *testing.T) {
 			if !complete {
 				t.Fatal("rehash incomplete")
 			}
-			merged, _, _, verdict, detail := tryMergeServe(processGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, current)
+			merged, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, current)
 			if verdict != verdictPass || (detail["contractReuse"] == true) != tc.contract || (!tc.contract && detail["transformed"] != 1) {
 				t.Fatal(verdict, detail)
 			}
@@ -200,12 +201,12 @@ func TestPVZCleanReplication(t *testing.T) {
 					t.Fatal(err)
 				}
 				canonical := func(base string) string {
-					path := findBlobKind(base, "Assets/Scripts/"+tc.file, false)
+					path := generation.FindBlobKind(base, "Assets/Scripts/"+tc.file, false)
 					if path == "" {
 						t.Fatal("missing graph", tc.file)
 					}
 					graph := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(path)), "Graph")
-					return canonGraphStr(processGeneration.Load(), graph, genMaps(base), propNameIndex(base), eventIndexByID(base))
+					return canonGraphStr(generation.ProcessGeneration.Load(), graph, generation.BuildGenMaps(base), generation.PropNameIndex(base), generation.EventIndexByID(base))
 				}
 				want := canonical(expected)
 				if want == canonical(clean) {

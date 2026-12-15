@@ -2,13 +2,14 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// Characterization for the observation walkers (scanGraphIDs family and
-// validateGraphSignatures) before they were unified behind graphwalk.go.
+// Characterization for the observation walkers (generation.ScanGraphIDs family and
+// generation.ValidateGraphSignatures) before they were unified behind graphwalk.go.
 // These tests lock traversal order, per-space collection gating, and the
 // declared-function signature exemption.
 
@@ -70,12 +71,12 @@ func scanFixtureGraph() *compwire.Msg {
 
 func TestScanGraphIDsCharacterization(t *testing.T) {
 	pinLegacyProfile(t)
-	ctx := processGeneration.Load()
+	ctx := generation.ProcessGeneration.Load()
 	g := scanFixtureGraph()
 	isoPropByID := map[uint64]string{700001: "T._p1", 700002: "T._p2", 700004: "T._p4"}
 	sets := map[string]map[uint64]bool{}
 	var order []string
-	scanGraphIDs(ctx, g, sets, isoPropByID, map[uint64]string{800001: "Ev"}, func(f *compwire.Msg) {
+	generation.ScanGraphIDs(ctx, g, sets, isoPropByID, map[uint64]string{800001: "Ev"}, func(f *compwire.Msg) {
 		order = append(order, compwire.MsgStr(f, compwire.FuncCallerFieldName))
 	})
 	// Entry order: rules, variables, functions; pre-order within a
@@ -111,14 +112,14 @@ func TestScanGraphIDsCharacterization(t *testing.T) {
 }
 
 func TestValidateSignaturesDeclaredSkipsTypeCheck(t *testing.T) {
-	ctx := &generationContext{Profile: compatibility{Floor: 100000}, Registry: semanticRegistry{
+	ctx := &generation.Context{Profile: generation.Compatibility{Floor: 100000}, Registry: generation.Registry{
 		Types:  map[uint64]string{5: "string"},
 		APIIDs: map[uint64]bool{12: true},
 	}}
-	if !processGeneration.CompareAndSwap(nil, ctx) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
 		t.Fatal("generation already active")
 	}
-	defer processGeneration.CompareAndSwap(ctx, nil)
+	defer generation.ProcessGeneration.CompareAndSwap(ctx, nil)
 	// A declared (top-level) function never takes the call-site Type
 	// check: anonymous func-point types have no name to resolve.
 	decl := msgOf(map[int][]any{
@@ -126,7 +127,7 @@ func TestValidateSignaturesDeclaredSkipsTypeCheck(t *testing.T) {
 		compwire.FuncCallerFieldReturnType: {uint64(5)},
 	})
 	g := msgOf(map[int][]any{compwire.GraphFieldFunctions: {decl}})
-	if err := validateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g, "Graph")), GenMaps{}, ctx); err != nil {
+	if err := generation.ValidateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g, "Graph")), generation.GenMaps{}, ctx); err != nil {
 		t.Fatalf("declared function must skip Type check: %v", err)
 	}
 	// The same shape as a nested FuncValue in a param is a call site
@@ -134,20 +135,20 @@ func TestValidateSignaturesDeclaredSkipsTypeCheck(t *testing.T) {
 	param := msgOf(map[int][]any{compwire.VarValueFieldFuncValue: {decl}})
 	root := msgOf(map[int][]any{compwire.FuncCallerFieldParams: {param}})
 	g2 := msgOf(map[int][]any{compwire.GraphFieldFunctions: {root}})
-	if err := validateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g2, "Graph")), GenMaps{}, ctx); err == nil {
+	if err := generation.ValidateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g2, "Graph")), generation.GenMaps{}, ctx); err == nil {
 		t.Fatal("nested FuncValue with unresolved Type accepted")
 	}
 }
 
 func TestValidateSignaturesChecksEveryFuncValue(t *testing.T) {
-	ctx := &generationContext{Profile: compatibility{Floor: 100000}, Registry: semanticRegistry{
+	ctx := &generation.Context{Profile: generation.Compatibility{Floor: 100000}, Registry: generation.Registry{
 		Types:  map[uint64]string{5: "string"},
 		APIIDs: map[uint64]bool{12: true},
 	}}
-	if !processGeneration.CompareAndSwap(nil, ctx) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
 		t.Fatal("generation already active")
 	}
-	defer processGeneration.CompareAndSwap(ctx, nil)
+	defer generation.ProcessGeneration.CompareAndSwap(ctx, nil)
 	good := msgOf(map[int][]any{
 		compwire.FuncCallerFieldType:       {uint64(12)},
 		compwire.FuncCallerFieldReturnType: {uint64(5)},
@@ -160,7 +161,7 @@ func TestValidateSignaturesChecksEveryFuncValue(t *testing.T) {
 	param := msgOf(map[int][]any{compwire.VarValueFieldFuncValue: {good, bad}})
 	root := msgOf(map[int][]any{compwire.FuncCallerFieldParams: {param}})
 	g := msgOf(map[int][]any{compwire.GraphFieldFunctions: {root}})
-	err := validateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g, "Graph")), GenMaps{}, ctx)
+	err := generation.ValidateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g, "Graph")), generation.GenMaps{}, ctx)
 	if err == nil || !strings.Contains(err.Error(), "9999") {
 		t.Fatalf("second FuncValue entry must be validated too, err = %v", err)
 	}

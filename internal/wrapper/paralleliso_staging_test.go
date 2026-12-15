@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"encoding/json"
 	"os"
@@ -163,7 +164,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 		}
 		blobBytes := func(rel string) []byte {
 			t.Helper()
-			pp := findBlobKind(compiledLive, rel, false)
+			pp := generation.FindBlobKind(compiledLive, rel, false)
 			if pp == "" {
 				t.Fatalf("%s: blob for %s not found in live compiled dir", name, rel)
 			}
@@ -196,21 +197,21 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 		}
 		rec := records[len(records)-1]
 
-		manifest, err := loadManifest(filepath.Join(compiledLive, scriptManifestName))
+		manifest, err := generation.LoadManifest(filepath.Join(compiledLive, scriptManifestName))
 		if err != nil {
 			t.Fatalf("%s: load live manifest: %v", name, err)
 		}
 		canonByRel := map[string]string{}
-		mapsNow := genMaps(compiledLive)
-		propNow := propNameIndex(compiledLive)
-		evNow := eventIndexByID(compiledLive)
+		mapsNow := generation.BuildGenMaps(compiledLive)
+		propNow := generation.PropNameIndex(compiledLive)
+		evNow := generation.EventIndexByID(compiledLive)
 		for _, rel := range append(append([]string{}, graphRels...), keepRel) {
-			pp := findBlobKind(compiledLive, rel, false)
+			pp := generation.FindBlobKind(compiledLive, rel, false)
 			if pp == "" {
 				t.Fatalf("%s: blob for %s missing after merge", name, rel)
 			}
 			g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
-			canonByRel[rel] = canonGraphStr(processGeneration.Load(), g, mapsNow, propNow, evNow)
+			canonByRel[rel] = canonGraphStr(generation.ProcessGeneration.Load(), g, mapsNow, propNow, evNow)
 		}
 		// Untouched graph blob must stay byte-identical to baseline;
 		// changed graph blobs must differ from baseline.
@@ -321,15 +322,15 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 			// itself performs internally.
 			parCompiled := filepath.Join(stageRoot, "parallel", "proj", "Temp", "UGCLanguage", "compiled")
 			seqCompiled := filepath.Join(stageRoot, "sequential", "proj", "Temp", "UGCLanguage", "compiled")
-			pp := findBlobKind(parCompiled, rel, false)
-			sp := findBlobKind(seqCompiled, rel, false)
+			pp := generation.FindBlobKind(parCompiled, rel, false)
+			sp := generation.FindBlobKind(seqCompiled, rel, false)
 			if pp != "" && sp != "" {
 				parG := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
 				seqG := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(sp)), "Graph")
-				mapsPar := genMaps(parCompiled)
-				propPar := propNameIndex(parCompiled)
-				evPar := eventIndexByID(parCompiled)
-				pairs, _, _ := collectPairs(processGeneration.Load(), parG, seqG, mapsPar, propPar, evPar)
+				mapsPar := generation.BuildGenMaps(parCompiled)
+				propPar := generation.PropNameIndex(parCompiled)
+				evPar := generation.EventIndexByID(parCompiled)
+				pairs, _, _ := collectPairs(generation.ProcessGeneration.Load(), parG, seqG, mapsPar, propPar, evPar)
 				tr := map[uint64]uint64{}
 				for _, spn := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
 					for iv, fvs := range pairs[spn] {
@@ -340,7 +341,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 						}
 					}
 				}
-				got = canonGraphStrTr(processGeneration.Load(), parG, mapsPar, propPar, evPar, tr)
+				got = canonGraphStrTr(generation.ProcessGeneration.Load(), parG, mapsPar, propPar, evPar, tr)
 			}
 		}
 		if got != want {

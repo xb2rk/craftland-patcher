@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"os"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func TestAgentIsolation(t *testing.T) {
 }
 func TestInvalidPartialMetadata(t *testing.T) {
 	for _, data := range []any{"bad", map[string]any{"41": "bad"}, map[string]any{"41": []any{100001.5}}, map[string]any{"41": []any{float64(100001)}, "165": []any{float64(100001)}}} {
-		if err := validateBindings(nil, "invalid", nil, map[string]any{"PartialPropItems": data}, nil, nil, true); err == nil || !strings.Contains(err.Error(), "partial property") {
+		if err := generation.ValidateBindings(nil, "invalid", nil, map[string]any{"PartialPropItems": data}, nil, nil, true); err == nil || !strings.Contains(err.Error(), "partial property") {
 			t.Fatal(err)
 		}
 	}

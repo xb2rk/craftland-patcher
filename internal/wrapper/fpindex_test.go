@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -27,7 +28,7 @@ func fpIndexProject(t *testing.T) (cwd, cacheRoot string, files []string) {
 
 func hashOf(t *testing.T, cwd, rel string) string {
 	t.Helper()
-	h, err := hashFileHex(filepath.Join(cwd, filepath.FromSlash(rel)))
+	h, err := generation.HashFileHex(filepath.Join(cwd, filepath.FromSlash(rel)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestFpIndexMissThenSaveLoad(t *testing.T) {
 	cwd, cacheRoot, files := fpIndexProject(t)
 
 	// Cold: no index file.
-	fp := NewFingerprinter(cacheRoot, cwd)
+	fp := generation.NewFingerprinter(cacheRoot, cwd)
 	if fp.Loaded {
 		t.Fatal("cold fingerprinter must report Loaded=false")
 	}
@@ -60,18 +61,18 @@ func TestFpIndexMissThenSaveLoad(t *testing.T) {
 	if err := fp.Save(); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	idx, ok := loadFpIndex(cacheRoot, cwd)
+	idx, ok := generation.LoadFpIndex(cacheRoot, cwd)
 	if !ok {
 		t.Fatal("saved index must load valid")
 	}
-	if idx.Checksum != fingerprintChecksum(idx.Entries) {
+	if idx.Checksum != generation.FingerprintChecksum(idx.Entries) {
 		t.Fatal("saved checksum must verify")
 	}
-	if _, err := os.Stat(fpIndexPath(cacheRoot, cwd)); err != nil {
+	if _, err := os.Stat(generation.FpIndexPath(cacheRoot, cwd)); err != nil {
 		t.Fatalf("index file missing: %v", err)
 	}
 	// Warm: second fingerprinter loads and agrees.
-	fp2 := NewFingerprinter(cacheRoot, cwd)
+	fp2 := generation.NewFingerprinter(cacheRoot, cwd)
 	if !fp2.Loaded {
 		t.Fatal("warm fingerprinter must report Loaded=true")
 	}
@@ -91,7 +92,7 @@ func TestFpIndexHitUsesCachedHash(t *testing.T) {
 	rel := "Assets/G1.fcg"
 	abs := filepath.Join(cwd, filepath.FromSlash(rel))
 
-	fp := NewFingerprinter(cacheRoot, cwd)
+	fp := generation.NewFingerprinter(cacheRoot, cwd)
 	first, _ := fp.FileHashes([]string{"Assets"})
 	oldHash := first[rel]
 	if err := fp.Save(); err != nil {
@@ -114,7 +115,7 @@ func TestFpIndexHitUsesCachedHash(t *testing.T) {
 		t.Skip("filesystem did not preserve mtime exactly; cannot test index hit reliably")
 	}
 
-	fp2 := NewFingerprinter(cacheRoot, cwd)
+	fp2 := generation.NewFingerprinter(cacheRoot, cwd)
 	second, _ := fp2.FileHashes([]string{"Assets"})
 	if second[rel] != oldHash {
 		t.Fatalf("index hit expected cached hash %s, got %s (real hash %s)",
@@ -130,7 +131,7 @@ func TestFpIndexMissOnMtimeAndSizeChange(t *testing.T) {
 	rel := "Assets/G2.fcg"
 	abs := filepath.Join(cwd, filepath.FromSlash(rel))
 
-	fp := NewFingerprinter(cacheRoot, cwd)
+	fp := generation.NewFingerprinter(cacheRoot, cwd)
 	first, _ := fp.FileHashes([]string{"Assets"})
 	if err := fp.Save(); err != nil {
 		t.Fatal(err)
@@ -142,7 +143,7 @@ func TestFpIndexMissOnMtimeAndSizeChange(t *testing.T) {
 	if err := os.Chtimes(abs, later, later); err != nil {
 		t.Fatal(err)
 	}
-	fp2 := NewFingerprinter(cacheRoot, cwd)
+	fp2 := generation.NewFingerprinter(cacheRoot, cwd)
 	second, _ := fp2.FileHashes([]string{"Assets"})
 	if second[rel] != hashOf(t, cwd, rel) || second[rel] == first[rel] {
 		t.Fatalf("mtime-change miss failed: got %s want real %s (old %s)",
@@ -151,7 +152,7 @@ func TestFpIndexMissOnMtimeAndSizeChange(t *testing.T) {
 
 	// Size change => miss.
 	writeTestFile(t, abs, "content-X-but-longer")
-	fp3 := NewFingerprinter(cacheRoot, cwd)
+	fp3 := generation.NewFingerprinter(cacheRoot, cwd)
 	// Note: fp3 loads the index saved before the mtime test; entries
 	// for G2 carry the original stat, so size mismatch forces rehash.
 	third, _ := fp3.FileHashes([]string{"Assets"})
@@ -162,7 +163,7 @@ func TestFpIndexMissOnMtimeAndSizeChange(t *testing.T) {
 
 func TestFpIndexDeletedFileDropsOut(t *testing.T) {
 	cwd, cacheRoot, files := fpIndexProject(t)
-	fp := NewFingerprinter(cacheRoot, cwd)
+	fp := generation.NewFingerprinter(cacheRoot, cwd)
 	if _, complete := fp.FileHashes([]string{"Assets"}); !complete {
 		t.Fatal("expected complete")
 	}
@@ -172,7 +173,7 @@ func TestFpIndexDeletedFileDropsOut(t *testing.T) {
 	if err := os.Remove(filepath.Join(cwd, "Assets", "G0.fcg.meta")); err != nil {
 		t.Fatal(err)
 	}
-	fp2 := NewFingerprinter(cacheRoot, cwd)
+	fp2 := generation.NewFingerprinter(cacheRoot, cwd)
 	hashes, _ := fp2.FileHashes([]string{"Assets"})
 	if _, present := hashes["Assets/G0.fcg.meta"]; present {
 		t.Fatal("deleted file must not appear in hashes")
@@ -191,15 +192,15 @@ func TestFpIndexCorruptFallback(t *testing.T) {
 		corrupt func(t *testing.T, cacheRoot, cwd string)
 	}{
 		{"garbage bytes", func(t *testing.T, cacheRoot, cwd string) {
-			writeTestFile(t, fpIndexPath(cacheRoot, cwd), "not json at all {{{")
+			writeTestFile(t, generation.FpIndexPath(cacheRoot, cwd), "not json at all {{{")
 		}},
 		{"checksum mismatch", func(t *testing.T, cacheRoot, cwd string) {
-			p := fpIndexPath(cacheRoot, cwd)
+			p := generation.FpIndexPath(cacheRoot, cwd)
 			data, err := os.ReadFile(p)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var idx FpIndex
+			var idx generation.FpIndex
 			if err := json.Unmarshal(data, &idx); err != nil {
 				t.Fatal(err)
 			}
@@ -212,23 +213,23 @@ func TestFpIndexCorruptFallback(t *testing.T) {
 			writeTestFile(t, p, string(b))
 		}},
 		{"wrong cwd", func(t *testing.T, cacheRoot, cwd string) {
-			idx := emptyFpIndex("/some/other/project")
-			idx.Checksum = fingerprintChecksum(idx.Entries)
+			idx := generation.EmptyFpIndex("/some/other/project")
+			idx.Checksum = generation.FingerprintChecksum(idx.Entries)
 			b, _ := json.Marshal(idx)
-			writeTestFile(t, fpIndexPath(cacheRoot, cwd), string(b))
+			writeTestFile(t, generation.FpIndexPath(cacheRoot, cwd), string(b))
 		}},
 		{"unknown version", func(t *testing.T, cacheRoot, cwd string) {
-			idx := emptyFpIndex(cwd)
+			idx := generation.EmptyFpIndex(cwd)
 			idx.Version = 99
-			idx.Checksum = fingerprintChecksum(idx.Entries)
+			idx.Checksum = generation.FingerprintChecksum(idx.Entries)
 			b, _ := json.Marshal(idx)
-			writeTestFile(t, fpIndexPath(cacheRoot, cwd), string(b))
+			writeTestFile(t, generation.FpIndexPath(cacheRoot, cwd), string(b))
 		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cwd, cacheRoot, files := fpIndexProject(t)
-			fp := NewFingerprinter(cacheRoot, cwd)
+			fp := generation.NewFingerprinter(cacheRoot, cwd)
 			if _, complete := fp.FileHashes([]string{"Assets"}); !complete {
 				t.Fatal("seed hashing incomplete")
 			}
@@ -237,10 +238,10 @@ func TestFpIndexCorruptFallback(t *testing.T) {
 			}
 			tc.corrupt(t, cacheRoot, cwd)
 
-			if _, ok := loadFpIndex(cacheRoot, cwd); ok {
+			if _, ok := generation.LoadFpIndex(cacheRoot, cwd); ok {
 				t.Fatal("corrupt index must not load as valid")
 			}
-			fp2 := NewFingerprinter(cacheRoot, cwd)
+			fp2 := generation.NewFingerprinter(cacheRoot, cwd)
 			if fp2.Loaded {
 				t.Fatal("corrupt index must yields Loaded=false")
 			}
@@ -258,7 +259,7 @@ func TestFpIndexCorruptFallback(t *testing.T) {
 			if err := fp2.Save(); err != nil {
 				t.Fatal(err)
 			}
-			if _, ok := loadFpIndex(cacheRoot, cwd); !ok {
+			if _, ok := generation.LoadFpIndex(cacheRoot, cwd); !ok {
 				t.Fatal("rewritten index after corruption must be valid")
 			}
 		})
@@ -273,7 +274,7 @@ func TestFpIndexParallelMatchesPlain(t *testing.T) {
 		rel := fmt.Sprintf("Assets/G%02d.fcg", i)
 		body := fmt.Sprintf("graph-body-%d-%s", i, string(make([]byte, i*37)))
 		writeTestFile(t, filepath.Join(cwd, filepath.FromSlash(rel)), body)
-		h, err := hashFileHex(filepath.Join(cwd, filepath.FromSlash(rel)))
+		h, err := generation.HashFileHex(filepath.Join(cwd, filepath.FromSlash(rel)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -288,7 +289,7 @@ func TestFpIndexParallelMatchesPlain(t *testing.T) {
 			t.Fatalf("parallel hash mismatch %s", rel)
 		}
 	}
-	fp := NewFingerprinter(cacheRoot, cwd)
+	fp := generation.NewFingerprinter(cacheRoot, cwd)
 	fp.Workers = 1 // also exercise the single-worker path
 	indexed, complete := fp.FileHashes([]string{"Assets"})
 	if !complete || len(indexed) != len(want) {
@@ -299,8 +300,8 @@ func TestFpIndexParallelMatchesPlain(t *testing.T) {
 			t.Fatalf("indexed hash mismatch %s", rel)
 		}
 	}
-	if got := defaultWorkers(); got < 1 || got > 8 {
-		t.Fatalf("defaultWorkers = %d, want 1..8", got)
+	if got := generation.DefaultWorkers(); got < 1 || got > 8 {
+		t.Fatalf("generation.DefaultWorkers = %d, want 1..8", got)
 	}
 }
 

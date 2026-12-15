@@ -18,16 +18,16 @@ import (
 
 // sealContext pins the sealed generation record into m and writes
 // registry.json into the staged snapshot. It was the
-// generationContext.seal method before the core moved to
+// generation.Context.seal method before the core moved to
 // internal/generation; it stays here because its *Meta parameter is
 // wrapper store policy, which the generation package must not import.
 func sealContext(c *generation.Context, stage string, m *Meta) error {
 	eg := filepath.Join(stage, editorGenDirName)
-	s, err := readIdentity(eg)
+	s, err := generation.ReadIdentity(eg)
 	if err != nil || s.Stable != c.Symbol.Stable || s.Seed != c.Symbol.Seed || s.Volatile != m.GenerationToken || m.CompilerHash != c.Profile.Toolchain.Compiler || !c.Unchanged() {
 		return fmt.Errorf("generation changed during build")
 	}
-	manifest, err := hashFileHex(filepath.Join(stage, compiledDirName, scriptManifestName))
+	manifest, err := generation.HashFileHex(filepath.Join(stage, compiledDirName, scriptManifestName))
 	if err != nil {
 		return err
 	}
@@ -35,9 +35,9 @@ func sealContext(c *generation.Context, stage string, m *Meta) error {
 	if _, err = rand.Read(nonce[:]); err != nil {
 		return err
 	}
-	m.Generation = &generationRecord{ID: fmt.Sprintf("%x", nonce), Parent: m.parent, Input: m.Key, Profile: c.ProfileHash, Registry: c.RegistryHash, Seed: s.Seed, EffectiveSeed: max(s.Seed, c.Profile.Floor), Stable: s.Stable, Volatile: s.Volatile, Manifest: manifest}
+	m.Generation = &generation.Record{ID: fmt.Sprintf("%x", nonce), Parent: m.parent, Input: m.Key, Profile: c.ProfileHash, Registry: c.RegistryHash, Seed: s.Seed, EffectiveSeed: max(s.Seed, c.Profile.Floor), Stable: s.Stable, Volatile: s.Volatile, Manifest: manifest}
 	m.Version = currentMetaVersion
-	return os.WriteFile(filepath.Join(stage, registryFile), c.Encoded, 0600)
+	return os.WriteFile(filepath.Join(stage, generation.RegistryFile), c.Encoded, 0600)
 }
 
 // Earlier full generations remain valid. Merge snapshots written before

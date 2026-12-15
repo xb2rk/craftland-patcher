@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/generation"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,7 +25,7 @@ import (
 // realExePath() re-resolution.
 
 // makeStubGen ports the sig-ret-noinitpad stub generator: keeps imports,
-// graph declaration and member signatures with synthesized bodies, drops
+// graph generation.Declaration and member signatures with synthesized bodies, drops
 // variable initializers (except typeless vars whose type is inferred from
 // the initializer), and pads blank lines so every member starts on its
 // original source line (member IDs embed path:line:col).
@@ -149,7 +150,7 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 			data = []byte(stub)
 		}
 		if slim {
-			queue = append(queue, sourceImportGIDs(stripComments(string(data)), cleanRel, paths)...)
+			queue = append(queue, generation.SourceImportGIDs(stripComments(string(data)), cleanRel, paths)...)
 		}
 		_ = os.WriteFile(dst, data, 0o644)
 	}
@@ -278,7 +279,7 @@ func findGraphDecl(clean string) (string, int, int) {
 }
 
 // stubGraphPrefix extracts the [platform_X] attribute and the static
-// modifier from the text before the graph declaration.
+// modifier from the text before the graph generation.Declaration.
 func stubGraphPrefix(clean string, gmStart int) (string, bool) {
 	prefix := clean[:gmStart]
 	attr := ""
@@ -330,7 +331,7 @@ func assembleStub(imports []string, importLines []int, attr, gname string, isSta
 }
 
 // parseStubMember parses one graph member (function signature with a
-// synthesized body, or a variable declaration) starting at i.
+// synthesized body, or a variable generation.Declaration) starting at i.
 // It returns the stub member text, its original line, and the index
 // to continue scanning from. next == bodyEnd stops the caller loop.
 func parseStubMember(clean string, i, bodyEnd int, lineOf func(int) int, enumTypes map[string]bool) (string, int, int, bool) {

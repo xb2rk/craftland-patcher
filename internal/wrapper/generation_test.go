@@ -21,7 +21,7 @@ func TestInstalledGeneration(t *testing.T) {
 		if root == "" {
 			t.Skip("set " + key)
 		}
-		c, err := newGeneration(exe, filepath.Join(root, "Temp/UGCLanguage/editorGen"))
+		c, err := generation.NewGeneration(exe, filepath.Join(root, "Temp/UGCLanguage/editorGen"))
 		if err != nil {
 			t.Fatal(key, err)
 		}
@@ -46,25 +46,25 @@ func generationFixture(t *testing.T) runFixture {
 	writeTestFile(t, filepath.Join(root, "StdLibrary.fcc"), "func Announce(value EventID, data Map<int, List<object>>)\nfunc Display(s object) string\n")
 	writeTestFile(t, filepath.Join(root, "BuiltinSymbol.json"), `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object"},{"ID":8,"Name":"string"},{"ID":10,"Name":"Alias"},{"ID":10,"Name":"Alias2"}],"APIs":[{"Name":"Announce","ID":16},{"Name":"Display","ID":16}]}}]}`)
 	writeTestFile(t, filepath.Join(f.inv.EgenAbs, editorGenSymbolName), strings.Replace(goodSymbolJSON("AAA111"), `"Name":"NS"`, `"Name":"NS","UIDSeed":825`, 1))
-	tc, _, _, err := readToolchain(f.inv.CompilerExe)
+	tc, _, _, err := generation.ReadToolchain(f.inv.CompilerExe)
 	if err != nil {
 		t.Fatal(err)
 	}
 	old := generation.Profiles
-	generation.Profiles = append(generation.Profiles, compatibility{Toolchain: tc, Floor: 800, Adapter: "fcc-v1", Schema: "fixture", Roles: map[string]operandRole{"Announce": {Space: "event", Position: 0}}})
+	generation.Profiles = append(generation.Profiles, generation.Compatibility{Toolchain: tc, Floor: 800, Adapter: "fcc-v1", Schema: "fixture", Roles: map[string]generation.OperandRole{"Announce": {Space: "event", Position: 0}}})
 	t.Cleanup(func() { generation.Profiles = old })
 	return f
 }
 func TestGenerationIdentity(t *testing.T) {
 	f := generationFixture(t)
-	c, err := newGeneration(f.inv.CompilerExe, f.inv.EgenAbs)
+	c, err := generation.NewGeneration(f.inv.CompilerExe, f.inv.EgenAbs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !processGeneration.CompareAndSwap(nil, c) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, c) {
 		t.Fatal("busy")
 	}
-	defer processGeneration.CompareAndSwap(c, nil)
+	defer generation.ProcessGeneration.CompareAndSwap(c, nil)
 	if !c.ProtectedID(824) || c.ProtectedID(825) || c.ReservedID(824) || !c.ReservedID(799) || c.StableOperand("event", 16) {
 		t.Fatal("seed or namespace confusion")
 	}
@@ -77,16 +77,16 @@ func TestGenerationIdentity(t *testing.T) {
 	call := func(name string) *compwire.Msg {
 		return msgOf(map[int][]any{compwire.FuncCallerFieldName: {"Invoke " + name}, compwire.FuncCallerFieldType: {uint64(16)}, compwire.FuncCallerFieldReturnType: {uint64(8)}, compwire.FuncCallerFieldParams: {&compwire.Msg{}}})
 	}
-	if id, _ := builtinCall(processGeneration.Load(), call("Display")); id != 16 {
+	if id, _ := generation.BuiltinCall(generation.ProcessGeneration.Load(), call("Display")); id != 16 {
 		t.Fatal("signature not resolved")
 	}
-	if id, _ := builtinCall(processGeneration.Load(), call("Announce")); id != 0 {
+	if id, _ := generation.BuiltinCall(generation.ProcessGeneration.Load(), call("Announce")); id != 0 {
 		t.Fatal("operand call used as scalar")
 	}
 	if c.OperandSpace(call("Announce"), 0) != "event" || c.OperandSpace(call("Announce"), 1) != "" || c.OperandSpace(call("AnnounceOther"), 0) != "" {
 		t.Fatal("bad role")
 	}
-	if sigs := c.Registry.APIs[apiKey(16, "Announce")].Signatures; len(sigs) != 1 || len(sigs[0].Params) != 2 || sigs[0].Params[1] != "Map<int,List<object>>" {
+	if sigs := c.Registry.APIs[generation.APIKey(16, "Announce")].Signatures; len(sigs) != 1 || len(sigs[0].Params) != 2 || sigs[0].Params[1] != "Map<int,List<object>>" {
 		t.Fatal("generic parameter split", sigs)
 	}
 	changed := *c
@@ -112,7 +112,7 @@ func TestGenerationGate(t *testing.T) {
 	if !ok || m.Generation == nil || m.Generation.ID == "" || m.Generation.EffectiveSeed != 825 {
 		t.Fatal("missing record", m)
 	}
-	writeTestFile(t, filepath.Join(dir, registryFile), "tampered")
+	writeTestFile(t, filepath.Join(dir, generation.RegistryFile), "tampered")
 	run()
 	if runner.captureCalls != 2 {
 		t.Fatal("served modified registry", runner)
@@ -123,14 +123,14 @@ func TestGenerationGate(t *testing.T) {
 	}
 }
 func latestProfileFixture(t *testing.T, f runFixture) (string, Meta, bool) {
-	c, err := newGeneration(f.inv.CompilerExe, f.inv.EgenAbs)
+	c, err := generation.NewGeneration(f.inv.CompilerExe, f.inv.EgenAbs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !processGeneration.CompareAndSwap(nil, c) {
+	if !generation.ProcessGeneration.CompareAndSwap(nil, c) {
 		t.Fatal("busy")
 	}
-	defer processGeneration.CompareAndSwap(c, nil)
+	defer generation.ProcessGeneration.CompareAndSwap(c, nil)
 	return latestPrevSnapshot(f.inv.CacheRoot, f.inv.Cwd, "")
 }
 func TestGenerationDrift(t *testing.T) {
@@ -155,23 +155,23 @@ func TestGenerationDrift(t *testing.T) {
 			}
 			runner := &fakeRunner{directCode: 17}
 			if status := runProfiled(f.inv, modeServe, runner, io.Discard, io.Discard); status != 17 || runner.directCalls != 1 || runner.captureCalls != 0 {
-				t.Fatal("unknown toolchain was cached", runner)
+				t.Fatal("unknown generation.Toolchain was cached", runner)
 			}
 		})
 	}
 }
 
-// Inventory only. Never promote a new toolchain just because it parsed.
+// Inventory only. Never promote a new generation.Toolchain just because it parsed.
 func TestProfileCandidates(t *testing.T) {
 	exe := os.Getenv("FC_TEST_COMPILER")
 	if exe == "" {
 		t.Skip("set FC_TEST_COMPILER")
 	}
-	tc, files, mirror, err := readToolchain(exe)
+	tc, files, mirror, err := generation.ReadToolchain(exe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := harvestRegistry(files, mirror, compatibility{})
+	r, err := generation.HarvestRegistry(files, mirror, generation.Compatibility{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestProfileCandidates(t *testing.T) {
 		for _, d := range a.Signatures {
 			for i, p := range d.Params {
 				if p == "EventID" {
-					roles = append(roles, a.Owner+"."+d.Name+"["+u64s(uint64(i))+"]")
+					roles = append(roles, a.Owner+"."+d.Name+"["+generation.U64s(uint64(i))+"]")
 				}
 			}
 		}
@@ -217,12 +217,12 @@ func TestGenerationChangedWhileCompiling(t *testing.T) {
 func TestGenerationUntrustedRole(t *testing.T) {
 	f := generationFixture(t)
 	p := generation.Profiles[len(generation.Profiles)-1]
-	_, files, mirror, err := readToolchain(f.inv.CompilerExe)
+	_, files, mirror, err := generation.ReadToolchain(f.inv.CompilerExe)
 	if err != nil {
 		t.Fatal(err)
 	}
 	files["StdLibrary.fcc"] = []byte("func Announce(value int, data EventID)")
-	if _, err = harvestRegistry(files, mirror, p); err == nil {
+	if _, err = generation.HarvestRegistry(files, mirror, p); err == nil {
 		t.Fatal("accepted changed role position")
 	}
 }

@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
@@ -32,9 +33,9 @@ func TestEventRoleProbe(t *testing.T) {
 		}
 	})
 	out := filepath.Join(dir, "compiled")
-	g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(out, rel, false))), "Graph")
-	events := eventIndexByID(out)
-	ctx, err := newGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(dir, "Temp/UGCLanguage/editorGen"))
+	g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(generation.FindBlobKind(out, rel, false))), "Graph")
+	events := generation.EventIndexByID(out)
+	ctx, err := generation.NewGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(dir, "Temp/UGCLanguage/editorGen"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,14 +48,14 @@ func TestEventRoleProbe(t *testing.T) {
 	if len(expected) == 0 {
 		t.Fatal("no event dispatch roles")
 	}
-	scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+	generation.ScanGraphIDs(generation.ProcessGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
 		name := compwire.MsgStr(f, compwire.FuncCallerFieldName)
 		if expected[name] {
 			id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
 			args := compwire.MsgList(f, compwire.FuncCallerFieldParams)
 			for i, arg := range args {
 				if n, ok := compwire.MsgVar(arg, compwire.VarValueFieldInt64Value); ok && events[n] == "Notify_PlayerDataReady" {
-					a := ctx.Registry.APIs[apiKey(id, strings.TrimPrefix(name, "Invoke "))]
+					a := ctx.Registry.APIs[generation.APIKey(id, strings.TrimPrefix(name, "Invoke "))]
 					if a.Name == "" || ctx.Registry.Roles[a.Name].Position != i {
 						t.Fatal("unexpected role", name, id, i)
 					}

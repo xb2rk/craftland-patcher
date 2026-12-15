@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"path/filepath"
 	"testing"
 )
@@ -14,8 +15,8 @@ func richRegFixture(t *testing.T) hitFixture {
 	sym := richSymbolJSON(baseRichOpts())
 	writeTestFile(t, filepath.Join(f.egenAbs, editorGenSymbolName), sym)
 	writeTestFile(t, filepath.Join(f.snapEgen, editorGenSymbolName), sym)
-	f.meta.RegHash = regFingerprint(f.cwd, f.egenAbs)
-	f.meta.GenerationToken = generationTokenOfEgen(f.egenAbs)
+	f.meta.RegHash = generation.RegFingerprint(f.cwd, f.egenAbs)
+	f.meta.GenerationToken = generation.GenerationTokenOfEgen(f.egenAbs)
 	return f
 }
 
@@ -37,8 +38,8 @@ func TestRegGateTokenMismatchPassesViaRestoreEligibility(t *testing.T) {
 	writeTestFile(t, filepath.Join(f.egenAbs, editorGenSymbolName),
 		richSymbolJSON(richOptsMut(func(o *richSymbolOpts) { o.eresID = -987654; o.eresKeyID = 4321 })))
 
-	baseStable, baseToken := symbolFingerprintParts([]byte(richSymbolJSON(baseRichOpts())))
-	liveStable, liveToken := symbolPartsOfEgen(f.egenAbs)
+	baseStable, baseToken := generation.SymbolFingerprintParts([]byte(richSymbolJSON(baseRichOpts())))
+	liveStable, liveToken := generation.SymbolPartsOfEgen(f.egenAbs)
 	if liveStable != baseStable {
 		t.Fatalf("setup: stable must be unchanged under ERes permutation (%q vs %q)", liveStable, baseStable)
 	}
@@ -62,7 +63,7 @@ func TestRegGateTokenMismatchPassesViaRestoreEligibility(t *testing.T) {
 	}
 	// Pure gates must not have mutated the live symbol: the restore
 	// is serveHit's side-effectful step, not the gate pipeline's.
-	_, liveAfterToken := symbolPartsOfEgen(f.egenAbs)
+	_, liveAfterToken := generation.SymbolPartsOfEgen(f.egenAbs)
 	if liveAfterToken != liveToken {
 		t.Fatal("gate evaluation must not restore/mutate the live symbol")
 	}

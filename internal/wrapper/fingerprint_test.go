@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -35,14 +36,14 @@ func makeGoodEgen(t *testing.T, dir, suffix string) {
 func TestNormalizeSymbolBytes(t *testing.T) {
 	in := []byte(`{"a":"` + registrationIDPrefix + `abc123XYZ","b":"` + registrationIDPrefix + `zzz"}`)
 	want := `{"a":"` + registrationIDPrefix + `X","b":"` + registrationIDPrefix + `X"}`
-	if got := string(normalizeSymbolBytes(in)); got != want {
+	if got := string(generation.NormalizeSymbolBytes(in)); got != want {
 		t.Fatalf("normalize = %q\nwant      %q", got, want)
 	}
 	// Cross-session invariance: symbols differing only in the minted
 	// suffix normalize equal (the property caches rely on).
 	a := []byte(`x` + registrationIDPrefix + `111AAA` + `y`)
 	b := []byte(`x` + registrationIDPrefix + `222BBB` + `y`)
-	if string(normalizeSymbolBytes(a)) != string(normalizeSymbolBytes(b)) {
+	if string(generation.NormalizeSymbolBytes(a)) != string(generation.NormalizeSymbolBytes(b)) {
 		t.Fatal("suffix-only difference must normalize away")
 	}
 	if normalizedSymbolHash(a) != normalizedSymbolHash(b) {
@@ -51,18 +52,18 @@ func TestNormalizeSymbolBytes(t *testing.T) {
 	// Suffix consumption stops at non-alphanumerics (v1: '_' stops).
 	in2 := []byte(registrationIDPrefix + "ab12_cd")
 	want2 := registrationIDPrefix + "X_cd"
-	if got := string(normalizeSymbolBytes(in2)); got != want2 {
+	if got := string(generation.NormalizeSymbolBytes(in2)); got != want2 {
 		t.Fatalf("underscore boundary: got %q want %q", got, want2)
 	}
 	// No prefix: unchanged.
 	plain := []byte("hello world")
-	if string(normalizeSymbolBytes(plain)) != "hello world" {
+	if string(generation.NormalizeSymbolBytes(plain)) != "hello world" {
 		t.Fatal("no-prefix input must be unchanged")
 	}
 	// Prefix with empty suffix still canonicalizes to prefix+X.
 	in3 := []byte(registrationIDPrefix + `":"v"`)
 	want3 := registrationIDPrefix + `X":"v"`
-	if got := string(normalizeSymbolBytes(in3)); got != want3 {
+	if got := string(generation.NormalizeSymbolBytes(in3)); got != want3 {
 		t.Fatalf("empty suffix: got %q want %q", got, want3)
 	}
 }
@@ -73,25 +74,25 @@ func TestEgenFingerprintFCCOnly(t *testing.T) {
 	writeTestFile(t, filepath.Join(dir, "a.fcc"), "one")
 	writeTestFile(t, filepath.Join(dir, "note.txt"), "ignored")
 	writeTestFile(t, filepath.Join(dir, editorGenSymbolName), "ignored too")
-	fp1 := egenFingerprint(dir)
+	fp1 := generation.EgenFingerprint(dir)
 	if fp1 == "" {
-		t.Fatal("egenFingerprint of populated dir must be non-empty")
+		t.Fatal("generation.EgenFingerprint of populated dir must be non-empty")
 	}
-	if fp1 != egenFingerprint(dir) {
-		t.Fatal("egenFingerprint must be deterministic")
+	if fp1 != generation.EgenFingerprint(dir) {
+		t.Fatal("generation.EgenFingerprint must be deterministic")
 	}
 	// Non-.fcc changes do not affect it.
 	writeTestFile(t, filepath.Join(dir, "note.txt"), "changed")
 	writeTestFile(t, filepath.Join(dir, editorGenSymbolName), "changed symbol")
-	if got := egenFingerprint(dir); got != fp1 {
-		t.Fatal(".txt/symbol changes must not affect egenFingerprint (.fcc only)")
+	if got := generation.EgenFingerprint(dir); got != fp1 {
+		t.Fatal(".txt/symbol changes must not affect generation.EgenFingerprint (.fcc only)")
 	}
 	// .fcc content change does, name matters too.
 	writeTestFile(t, filepath.Join(dir, "a.fcc"), "one!")
-	if got := egenFingerprint(dir); got == fp1 {
-		t.Fatal(".fcc content change must change egenFingerprint")
+	if got := generation.EgenFingerprint(dir); got == fp1 {
+		t.Fatal(".fcc content change must change generation.EgenFingerprint")
 	}
-	if got := egenFingerprint(filepath.Join(dir, "missing")); got != "" {
+	if got := generation.EgenFingerprint(filepath.Join(dir, "missing")); got != "" {
 		t.Fatalf("missing dir fingerprint = %q, want empty", got)
 	}
 }
@@ -104,31 +105,31 @@ func TestRegFingerprintPathSetAndSymbol(t *testing.T) {
 	writeTestFile(t, filepath.Join(cwd, "Assets", "sub", "B.ui"), "u")
 	writeTestFile(t, filepath.Join(cwd, "Assets", "C.txt"), "not registrable")
 
-	base := regFingerprint(cwd, egen)
-	if base == "" || base != regFingerprint(cwd, egen) {
-		t.Fatal("regFingerprint must be non-empty and deterministic")
+	base := generation.RegFingerprint(cwd, egen)
+	if base == "" || base != generation.RegFingerprint(cwd, egen) {
+		t.Fatal("generation.RegFingerprint must be non-empty and deterministic")
 	}
 	// Suffix-only change (new editor session): stable hash unchanged.
 	writeTestFile(t, filepath.Join(egen, editorGenSymbolName), goodSymbolJSON("BBB222"))
-	if got := regFingerprint(cwd, egen); got != base {
-		t.Fatal("registration suffix change (same stable hash) must not change regFingerprint")
+	if got := generation.RegFingerprint(cwd, egen); got != base {
+		t.Fatal("registration suffix change (same stable hash) must not change generation.RegFingerprint")
 	}
 	// Content change of a registrable file does NOT change it (path-set
 	// semantics): rename/add does.
 	writeTestFile(t, filepath.Join(cwd, "Assets", "A.prefab"), "p-modified")
-	if got := regFingerprint(cwd, egen); got != base {
-		t.Fatal("registrable content change must not change regFingerprint (path-set only)")
+	if got := generation.RegFingerprint(cwd, egen); got != base {
+		t.Fatal("registrable content change must not change generation.RegFingerprint (path-set only)")
 	}
 	writeTestFile(t, filepath.Join(cwd, "Assets", "D.scene"), "s")
-	if got := regFingerprint(cwd, egen); got == base {
-		t.Fatal("adding a registrable file must change regFingerprint")
+	if got := generation.RegFingerprint(cwd, egen); got == base {
+		t.Fatal("adding a registrable file must change generation.RegFingerprint")
 	}
 	// Non-registrable files are irrelevant.
 	writeTestFile(t, filepath.Join(cwd, "Assets", "E.txt"), "t")
-	before := regFingerprint(cwd, egen)
+	before := generation.RegFingerprint(cwd, egen)
 	writeTestFile(t, filepath.Join(cwd, "Assets", "E.txt"), "t-modified")
-	if got := regFingerprint(cwd, egen); got != before {
-		t.Fatal("non-registrable file changes must not affect regFingerprint")
+	if got := generation.RegFingerprint(cwd, egen); got != before {
+		t.Fatal("non-registrable file changes must not affect generation.RegFingerprint")
 	}
 }
 
@@ -136,42 +137,42 @@ func TestComputeKeyDeterminism(t *testing.T) {
 	cwd := t.TempDir()
 	hashes := map[string]string{"Assets/A.fcg": "h1", "Assets/B.fcg": "h2"}
 	args := []string{"-i", "Assets", "-o", "compiled"}
-	k1 := computeKey(cwd, args, hashes)
-	k2 := computeKey(cwd, args, map[string]string{"Assets/B.fcg": "h2", "Assets/A.fcg": "h1"})
+	k1 := generation.ComputeKey(cwd, args, hashes)
+	k2 := generation.ComputeKey(cwd, args, map[string]string{"Assets/B.fcg": "h2", "Assets/A.fcg": "h1"})
 	if k1 != k2 {
-		t.Fatal("computeKey must not depend on map iteration order")
+		t.Fatal("generation.ComputeKey must not depend on map iteration order")
 	}
-	if k := computeKey(cwd, args, map[string]string{"Assets/A.fcg": "h1", "Assets/B.fcg": "CHANGED"}); k == k1 {
-		t.Fatal("computeKey must change when an input hash changes")
+	if k := generation.ComputeKey(cwd, args, map[string]string{"Assets/A.fcg": "h1", "Assets/B.fcg": "CHANGED"}); k == k1 {
+		t.Fatal("generation.ComputeKey must change when an input hash changes")
 	}
-	if k := computeKey(cwd, []string{"-i", "Assets", "-o", "other"}, hashes); k == k1 {
-		t.Fatal("computeKey must change when args change")
+	if k := generation.ComputeKey(cwd, []string{"-i", "Assets", "-o", "other"}, hashes); k == k1 {
+		t.Fatal("generation.ComputeKey must change when args change")
 	}
 	// NUL-joined args: ["ab"] vs ["a","b"] must differ.
-	if computeKey(cwd, []string{"ab"}, hashes) == computeKey(cwd, []string{"a", "b"}, hashes) {
-		t.Fatal("computeKey args join must be unambiguous (NUL separator)")
+	if generation.ComputeKey(cwd, []string{"ab"}, hashes) == generation.ComputeKey(cwd, []string{"a", "b"}, hashes) {
+		t.Fatal("generation.ComputeKey args join must be unambiguous (NUL separator)")
 	}
 	if len(k1) != 64 {
-		t.Fatalf("computeKey hex length = %d, want 64", len(k1))
+		t.Fatalf("generation.ComputeKey hex length = %d, want 64", len(k1))
 	}
 }
 
 func TestCompilerHashOf(t *testing.T) {
-	if got := compilerHashOf(""); got != "" {
+	if got := generation.CompilerHashOf(""); got != "" {
 		t.Fatalf("empty path hash = %q, want empty", got)
 	}
 	p := filepath.Join(t.TempDir(), "fake.exe")
-	if got := compilerHashOf(p); got != "" {
+	if got := generation.CompilerHashOf(p); got != "" {
 		t.Fatalf("missing file hash = %q, want empty", got)
 	}
 	writeTestFile(t, p, "compiler-v1")
-	h1 := compilerHashOf(p)
-	if h1 == "" || h1 != compilerHashOf(p) {
-		t.Fatal("compilerHashOf must be stable for unchanged file")
+	h1 := generation.CompilerHashOf(p)
+	if h1 == "" || h1 != generation.CompilerHashOf(p) {
+		t.Fatal("generation.CompilerHashOf must be stable for unchanged file")
 	}
 	writeTestFile(t, p, "compiler-v2-longer")
-	if h2 := compilerHashOf(p); h2 == "" || h2 == h1 {
-		t.Fatal("compilerHashOf must change when the binary changes")
+	if h2 := generation.CompilerHashOf(p); h2 == "" || h2 == h1 {
+		t.Fatal("generation.CompilerHashOf must change when the binary changes")
 	}
 }
 
@@ -199,7 +200,7 @@ func TestRegistrationRemapPairTable(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, remap, blocked := registrationRemapPair(tc.old, tc.new)
+			_, _, remap, blocked := generation.RegistrationRemapPair(tc.old, tc.new)
 			if remap != tc.wantRemap || blocked != tc.wantBlocked {
 				t.Fatalf("remap=%v blocked=%v, want remap=%v blocked=%v",
 					remap, blocked, tc.wantRemap, tc.wantBlocked)
@@ -210,11 +211,11 @@ func TestRegistrationRemapPairTable(t *testing.T) {
 		})
 	}
 	// suffix extraction sanity
-	if s := registrationSuffix(mk("ox", "AbC-1_2")); s != "AbC-1_2" {
-		t.Fatalf("registrationSuffix = %q, want AbC-1_2", s)
+	if s := generation.RegistrationSuffix(mk("ox", "AbC-1_2")); s != "AbC-1_2" {
+		t.Fatalf("generation.RegistrationSuffix = %q, want AbC-1_2", s)
 	}
-	if !strings.HasPrefix(registrationIDOf(mk("oy", "ZZ")), registrationIDPrefix) {
-		t.Fatal("registrationIDOf must carry the prefix")
+	if !strings.HasPrefix(generation.RegistrationIDOf(mk("oy", "ZZ")), registrationIDPrefix) {
+		t.Fatal("generation.RegistrationIDOf must carry the prefix")
 	}
 }
 
@@ -222,11 +223,11 @@ func TestRegistrationRemapPairTable(t *testing.T) {
 // exercised them now pin the successor APIs directly, but these two
 // helpers remain the clearest expression of the invariant under test.
 func normalizedSymbolHash(data []byte) string {
-	sh := sha256.Sum256(normalizeSymbolBytes(data))
+	sh := sha256.Sum256(generation.NormalizeSymbolBytes(data))
 	return hex.EncodeToString(sh[:])
 }
 
 func registrationRemapBlocked(oldEgenDir, newEgenDir string) bool {
-	_, _, _, blocked := registrationRemapPair(oldEgenDir, newEgenDir)
+	_, _, _, blocked := generation.RegistrationRemapPair(oldEgenDir, newEgenDir)
 	return blocked
 }

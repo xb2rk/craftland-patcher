@@ -55,7 +55,7 @@ func tryMergeServeTyped(ctx *generation.Context, cwd string, vals map[string]str
 			_ = os.RemoveAll(dir)
 			return "", nil, nil, verdictFallbackMergeCopy, detail, regRemapIDs{}
 		}
-		if err := validateCandidate(dir, pre.prevCompiled, filepath.Join(prevDir, generation.EditorGenDirName), nil, "", "", ctx); err != nil {
+		if err := generation.ValidateCandidate(dir, pre.prevCompiled, filepath.Join(prevDir, generation.EditorGenDirName), nil, "", "", ctx); err != nil {
 			_ = os.RemoveAll(dir)
 			detail["validationError"] = strutil.TruncateStr(err.Error(), 300)
 			return "", nil, nil, verdictFallbackGenerationValidation, detail, regRemapIDs{}

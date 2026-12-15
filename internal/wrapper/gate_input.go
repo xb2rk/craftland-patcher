@@ -1,11 +1,12 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"path/filepath"
 )
 
 // GateInput carries everything HIT gates need, memoized once per
-// spawn (regFingerprint / egenFingerprint / remap pair / snapBad are
+// spawn (generation.RegFingerprint / generation.EgenFingerprint / remap pair / snapBad are
 // computed at most once across gates, live and shadow alike).
 type GateInput struct {
 	Cwd            string
@@ -48,14 +49,14 @@ type GateInput struct {
 
 func (in *GateInput) regHash() string {
 	if in.regHashCurrent == "" {
-		in.regHashCurrent = regFingerprint(in.Cwd, in.EgenAbs)
+		in.regHashCurrent = generation.RegFingerprint(in.Cwd, in.EgenAbs)
 	}
 	return in.regHashCurrent
 }
 
 func (in *GateInput) symbolPartsNow() (string, string) {
 	if !in.symPartsDone {
-		in.symStable, in.symToken = symbolPartsOfEgen(in.EgenAbs)
+		in.symStable, in.symToken = generation.SymbolPartsOfEgen(in.EgenAbs)
 		in.symPartsDone = true
 	}
 	return in.symStable, in.symToken
@@ -63,7 +64,7 @@ func (in *GateInput) symbolPartsNow() (string, string) {
 
 func (in *GateInput) snapSymbolPartsNow() (string, string) {
 	if !in.snapPartsDone {
-		in.snapStable, in.snapToken = symbolPartsOfEgen(in.SnapEgen)
+		in.snapStable, in.snapToken = generation.SymbolPartsOfEgen(in.SnapEgen)
 		in.snapPartsDone = true
 	}
 	return in.snapStable, in.snapToken
@@ -100,7 +101,7 @@ func (in *GateInput) regTokenRestoreEligible() bool {
 		return false
 	}
 	liveStable, liveToken := in.symbolPartsNow()
-	if !symbolPartsParseable(liveStable, liveToken) {
+	if !generation.SymbolPartsParseable(liveStable, liveToken) {
 		return false
 	}
 	// Note: a matching live token used to short-circuit false here
@@ -109,7 +110,7 @@ func (in *GateInput) regTokenRestoreEligible() bool {
 	// longer decides; non-bad token-equal still returns false at
 	// the end because the cure branch requires in.Bad.
 	snapStable, snapToken := in.snapSymbolPartsNow()
-	if !symbolPartsParseable(snapStable, snapToken) {
+	if !generation.SymbolPartsParseable(snapStable, snapToken) {
 		return false
 	}
 	if snapToken != in.Meta.GenerationToken {
@@ -126,8 +127,8 @@ func (in *GateInput) regTokenRestoreEligible() bool {
 	// consistent. Requires the live file itself to verify bad, not
 	// just the in.Bad flag, so synthetic flag-only states stay blocked.
 	if in.Bad && symbolBad(in.EgenAbs) {
-		liveCore, lok := symbolCoreOfEgen(in.EgenAbs)
-		snapCore, sok := symbolCoreOfEgen(in.SnapEgen)
+		liveCore, lok := generation.SymbolCoreOfEgen(in.EgenAbs)
+		snapCore, sok := generation.SymbolCoreOfEgen(in.SnapEgen)
 		return lok && sok && liveCore == snapCore
 	}
 	return false
@@ -136,7 +137,7 @@ func (in *GateInput) regTokenRestoreEligible() bool {
 // regGateOKNow is the hit.reggate predicate (REA two-part guard,
 // docs/audits/regid-permutation.md section 5): it passes iff the
 // registrable path-set AND the stable symbol hash both match
-// (encoded in Meta.RegHash vs the current regFingerprint) AND either
+// (encoded in Meta.RegHash vs the current generation.RegFingerprint) AND either
 // the current symbol's generation token equals the token stored in
 // the snapshot meta at store time, or the mismatch is token-only and
 // the preserved snapshot copy is eligible for restore
@@ -159,7 +160,7 @@ func (in *GateInput) regGateOKNow() bool {
 		return false
 	}
 	stable, token := in.symbolPartsNow()
-	if !symbolPartsParseable(stable, token) {
+	if !generation.SymbolPartsParseable(stable, token) {
 		return false
 	}
 	if in.Meta.RegHash != in.regHash() {
@@ -176,7 +177,7 @@ func (in *GateInput) regGateOKNow() bool {
 
 func (in *GateInput) currentEgenFP() string {
 	if !in.egenFPComputed {
-		in.egenFPCurrent = egenFingerprint(in.EgenAbs)
+		in.egenFPCurrent = generation.EgenFingerprint(in.EgenAbs)
 		in.egenFPComputed = true
 	}
 	return in.egenFPCurrent
@@ -192,7 +193,7 @@ func (in *GateInput) snapBadNow() bool {
 
 func (in *GateInput) sameGenNow() bool {
 	if !in.sameGenDone {
-		in.sameGen = egenFingerprint(in.SnapEgen) == in.currentEgenFP()
+		in.sameGen = generation.EgenFingerprint(in.SnapEgen) == in.currentEgenFP()
 		in.sameGenDone = true
 	}
 	return in.sameGen
@@ -200,7 +201,7 @@ func (in *GateInput) sameGenNow() bool {
 
 func (in *GateInput) remapPair() (string, string, bool, bool) {
 	if !in.remapDone {
-		in.oldID, in.newID, in.doRemap, in.remapBlocked = registrationRemapPair(in.SnapEgen, in.EgenAbs)
+		in.oldID, in.newID, in.doRemap, in.remapBlocked = generation.RegistrationRemapPair(in.SnapEgen, in.EgenAbs)
 		in.remapDone = true
 	}
 	return in.oldID, in.newID, in.doRemap, in.remapBlocked
@@ -237,7 +238,7 @@ func buildGateInput(inv Invocation, key string, hashes map[string]string, hashes
 // never passes: the wrapper then falls back to a full compile, which
 // re-establishes the hash. Gate name: compilerHash ("hit.compiler-hash").
 func compilerHashGateOK(meta Meta, realExe string) bool {
-	cur := compilerHashOf(realExe)
+	cur := generation.CompilerHashOf(realExe)
 	return cur != "" && meta.CompilerHash != "" && meta.CompilerHash == cur
 }
 
@@ -253,7 +254,7 @@ func compilerHashOKForDir(prevDir, realExe string) bool {
 
 // regInputOK checks the registrable-input fingerprint, REA two-part
 // STRICT form (docs/audits/regid-permutation.md section 5): it passes
-// iff Meta.RegHash equals the current regFingerprint (sorted
+// iff Meta.RegHash equals the current generation.RegFingerprint (sorted
 // registrable path-set + stable symbol hash) AND the current
 // symbol's generation token equals Meta.GenerationToken, the token
 // stored at store time from the snapshot's preserved symbol copy. An
@@ -278,9 +279,9 @@ func regInputOKMeta(meta Meta, cwd, egenAbs string) bool {
 	if meta.RegHash == "" || meta.GenerationToken == "" {
 		return false
 	}
-	stable, token := symbolPartsOfEgen(egenAbs)
-	if !symbolPartsParseable(stable, token) || token != meta.GenerationToken {
+	stable, token := generation.SymbolPartsOfEgen(egenAbs)
+	if !generation.SymbolPartsParseable(stable, token) || token != meta.GenerationToken {
 		return false
 	}
-	return meta.RegHash == regFingerprint(cwd, egenAbs)
+	return meta.RegHash == generation.RegFingerprint(cwd, egenAbs)
 }

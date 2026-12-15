@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -160,9 +161,9 @@ func TestStoreSnapshotGenerationToken(t *testing.T) {
 	if !ok {
 		t.Fatal("loadMeta must round-trip")
 	}
-	wantFromSource := generationTokenOfEgen(egenAbs)
-	wantFromStored := generationTokenOfEgen(filepath.Join(cacheDir, editorGenDirName))
-	if loaded.GenerationToken == "" || loaded.GenerationToken == symbolGenerationUnparseable {
+	wantFromSource := generation.GenerationTokenOfEgen(egenAbs)
+	wantFromStored := generation.GenerationTokenOfEgen(filepath.Join(cacheDir, editorGenDirName))
+	if loaded.GenerationToken == "" || loaded.GenerationToken == generation.SymbolGenerationUnparseable {
 		t.Fatalf("stored GenerationToken = %q, want a valid token", loaded.GenerationToken)
 	}
 	if loaded.GenerationToken != wantFromSource || loaded.GenerationToken != wantFromStored {

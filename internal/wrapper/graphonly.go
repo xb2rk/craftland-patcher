@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -68,14 +69,14 @@ func graphSeal(key, compiled, egen string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func checkGraphOnly(ctx *generationContext, dir, original string, remap *copyRemap) (replicationStats, error) {
+func checkGraphOnly(ctx *generation.Context, dir, original string, remap *copyRemap) (replicationStats, error) {
 	var stats replicationStats
-	m, err := loadManifest(filepath.Join(dir, scriptManifestName))
+	m, err := generation.LoadManifest(filepath.Join(dir, scriptManifestName))
 	if err != nil {
 		return stats, err
 	}
 	deps, _ := m["ScriptDepend"].(map[string]any)
-	paths := graphID2Path(m)
+	paths := generation.GraphID2Path(m)
 	if len(paths) == 0 || deps == nil {
 		return stats, fmt.Errorf("missing graph bindings")
 	}
@@ -112,20 +113,20 @@ func checkGraphOnly(ctx *generationContext, dir, original string, remap *copyRem
 			if !bytes.Equal(expected, b) {
 				return stats, fmt.Errorf("%s: unexpected graph bytes", rel)
 			}
-			if !bytes.Equal(src, b) && (hasPropertyCall(ctx, src) || hasPropertyCall(ctx, b)) {
+			if !bytes.Equal(src, b) && (generation.HasPropertyCall(ctx, src) || generation.HasPropertyCall(ctx, b)) {
 				before, after := compwire.DecodeMsg(compwire.UnwrapBlob(src), "Graph"), compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph")
 				if before == nil || after == nil || !sameReplication(ctx, before, after, nil, nil) {
 					return stats, fmt.Errorf("%s: registration changed replication", rel)
 				}
 			}
 		}
-		if !hasPropertyCall(ctx, b) {
+		if !generation.HasPropertyCall(ctx, b) {
 			continue
 		}
 		entry, _ := deps[gid].(map[string]any)
 		// Built-in-only calls may have no dependency row. An empty
 		// allowlist still rejects every custom operand.
-		if err := validateBindings(ctx, rel, b, entry, nil, nil, true); err != nil {
+		if err := generation.ValidateBindings(ctx, rel, b, entry, nil, nil, true); err != nil {
 			return stats, err
 		}
 		stats.Checked++

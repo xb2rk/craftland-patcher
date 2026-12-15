@@ -173,11 +173,11 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 		return preGateResult{verdict: verdictFallbackSpecialMode}
 	}
 	prevCompiled := filepath.Join(prevDir, generation.CompiledDirName)
-	prevManifest, err := loadManifest(filepath.Join(prevCompiled, scriptManifestName))
+	prevManifest, err := generation.LoadManifest(filepath.Join(prevCompiled, scriptManifestName))
 	if err != nil {
 		return preGateResult{verdict: verdictFallbackManifestLoad}
 	}
-	g2p := graphID2Path(prevManifest)
+	g2p := generation.GraphID2Path(prevManifest)
 	path2gid := map[string]string{}
 	for gid, p := range g2p {
 		path2gid[p] = gid
@@ -203,9 +203,9 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 	}
 	seeds := append([]string{}, changedGIDs...)
 	for _, rel := range added {
-		seeds = append(seeds, importedGIDs(cwd, rel, path2gid)...)
+		seeds = append(seeds, generation.ImportedGIDs(cwd, rel, path2gid)...)
 	}
-	closure := closureBFS(prevManifest, seeds)
+	closure := generation.ClosureBFS(prevManifest, seeds)
 	detail["closureGraphs"] = len(closure)
 	if rel := changedLiteralFile(cwd, prevCompiled, modified); rel != "" {
 		detail["literalChanged"] = rel

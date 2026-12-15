@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -36,9 +37,9 @@ func baseHitFixture(t *testing.T) hitFixture {
 
 	meta := Meta{
 		Key: key, Cwd: cwd, Exit: 0, Time: "2026-01-01T00:00:00Z",
-		RegHash:         regFingerprint(cwd, egenAbs),
-		CompilerHash:    compilerHashOf(realExe),
-		GenerationToken: generationTokenOfEgen(egenAbs),
+		RegHash:         generation.RegFingerprint(cwd, egenAbs),
+		CompilerHash:    generation.CompilerHashOf(realExe),
+		GenerationToken: generation.GenerationTokenOfEgen(egenAbs),
 	}
 	// Hand-built unpacked fixture dir: a short temp name (not the
 	// 64-char full key, which loadMeta now rejects as the legacy
@@ -145,7 +146,7 @@ func TestHitGateFirstFailureStopsWithExactReason(t *testing.T) {
 		{
 			name: "reggate mismatch",
 			mutate: func(t *testing.T, f *hitFixture, in *GateInput) {
-				// New registrable file changes regFingerprint.
+				// New registrable file changes generation.RegFingerprint.
 				writeTestFile(t, filepath.Join(f.cwd, "Assets", "New.scene"), "s")
 			},
 			wantIndex: 4, wantReason: "hit:reggate",
@@ -224,7 +225,7 @@ func TestHitGateSnapshotBadAlwaysBlocks(t *testing.T) {
 	f := baseHitFixture(t)
 	// Snapshot symbol is bad, meta was stored flagged bad, the
 	// current symbol is good, generations match (.fcc unchanged --
-	// the symbol file is not part of egenFingerprint), no remap:
+	// the symbol file is not part of generation.EgenFingerprint), no remap:
 	// every condition of the pre-1.0.20 allowance holds, yet the HIT
 	// must still block at hit:symbol-bad-snapshot (v1.0.20 safety
 	// revert, measurement section 52: bad snapshots are never served).

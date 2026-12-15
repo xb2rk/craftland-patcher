@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,13 +22,13 @@ func checkReplicationProof(t *testing.T, full string) {
 	if err := copyTreeDir(full, dir); err != nil {
 		t.Fatal(err)
 	}
-	proof, cold, err := verifyReplication(processGeneration.Load(), dir, nil)
+	proof, cold, err := verifyReplication(generation.ProcessGeneration.Load(), dir, nil)
 	if err != nil || cold.Checked == 0 {
 		t.Fatal(cold, err)
 	}
 	saveProof(filepath.Dir(dir), proof)
 	proof = readProof(filepath.Dir(dir))
-	_, warm, err := verifyReplication(processGeneration.Load(), dir, proof)
+	_, warm, err := verifyReplication(generation.ProcessGeneration.Load(), dir, proof)
 	t.Log("cold", cold, "warm", warm)
 	if err != nil || warm.Checked != 0 || warm.Reused != cold.Checked {
 		t.Fatal(warm, err)
@@ -42,7 +43,7 @@ func checkReplicationProof(t *testing.T, full string) {
 		if err = os.WriteFile(path, append(data, 0x78, 0x01), 0644); err != nil {
 			t.Fatal(err)
 		}
-		_, s, err := verifyReplication(processGeneration.Load(), dir, proof)
+		_, s, err := verifyReplication(generation.ProcessGeneration.Load(), dir, proof)
 		if err != nil || s.Checked != 1 || s.Reused != cold.Checked-1 {
 			t.Fatal(s, err)
 		}
@@ -50,7 +51,7 @@ func checkReplicationProof(t *testing.T, full string) {
 		break
 	}
 	if bad := os.Getenv("FC_TEST_BAD"); bad != "" {
-		_, s, err := verifyReplication(processGeneration.Load(), bad, proof)
+		_, s, err := verifyReplication(generation.ProcessGeneration.Load(), bad, proof)
 		if err == nil {
 			t.Fatal("stale ID accepted")
 		}
@@ -59,7 +60,7 @@ func checkReplicationProof(t *testing.T, full string) {
 	if err := os.WriteFile(filepath.Join(dir, "extra.fccb"), []byte{0x12, 0}, 0644); err != nil {
 		t.Fatal(err)
 	}
-	_, s, err := verifyReplication(processGeneration.Load(), dir, proof)
+	_, s, err := verifyReplication(generation.ProcessGeneration.Load(), dir, proof)
 	if err != nil || s.Reused != 0 || s.Checked != cold.Checked {
 		t.Fatal(s, err)
 	}
