@@ -28,7 +28,7 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.4",
-  "built_at": "2026-12-15T08:39:41.570105Z",
+  "built_at": "2026-12-15T09:05:05.887051Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
@@ -37,11 +37,11 @@
     },
     "app_asar_candidate": {
       "file": "out/asar/app.candidate.asar",
-      "sha256": "5f7609358a6530340c2efd9fc18a4df42d041e663cfc6fb46ee4a46cd32e3759"
+      "sha256": "8fa0a0ef3db3a8251ff028ba4b0e802e656152ab78caab01e79b02e1bb8eb08b"
     },
     "app_asar_loader": {
       "file": "out/loader/app.loader-dedupe.asar",
-      "sha256": "24386303514e89ae28e950e0f72594d1e0f436989e62c1b37a6aefcba798f72f"
+      "sha256": "ed9004273a7e102c8d3ff899f2ee1184b748dc406c53a1f99dffe4c348e4604a"
     }
   },
   "stock": {
@@ -49,8 +49,8 @@
       "file": "app.asar.stock-d3105967",
       "sha256": "d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc"
     },
-    "fccompile_real_live": {
-      "file": "fccompile_external.exe",
+    "fccompile_real": {
+      "file": "fccompile_external.real.exe",
       "sha256": "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
     }
   },
