@@ -2,12 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"craftland/internal/asar"
+	"craftland/internal/asarbuild"
 	"craftland/internal/release"
 )
 
@@ -85,12 +87,22 @@ func TestBuildCandidateRenamedChunkHashes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	staging, err := stageCombinedSpecs(root, work)
+	staging, err := asarbuild.StageCombined(root, work)
 	if err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(work, "app.candidate.asar")
-	if err := buildCandidateInternal(root, renamedStock, staging, out, []string{"cache-server-v2"}, true); err != nil {
+	if _, err := asarbuild.Build(asarbuild.Options{
+		Root:         root,
+		BasePath:     renamedStock,
+		SpecsDir:     staging,
+		OutPath:      out,
+		Exclude:      []string{"cache-server-v2"},
+		SyntaxCheck:  true,
+		EnforceGates: true,
+		NodeCheck:    nodeCheck,
+		Log:          func(s string) { fmt.Println(s) },
+	}); err != nil {
 		t.Fatalf("renamed-hash build failed: %v", err)
 	}
 	candRaw, err := os.ReadFile(out)

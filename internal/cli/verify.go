@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"craftland/internal/asar"
+	"craftland/internal/asarbuild"
 	"craftland/internal/gen"
 	"craftland/internal/loader"
 	"craftland/internal/specs"
@@ -222,7 +223,7 @@ func runVerify(args []string) int {
 				r.execStep("harness "+filepath.Base(h), root, "node", h)
 			}
 			r.step("synthetic stock candidate build + presence", func() error {
-				staging, err := stageCombinedSpecs(root, r.work)
+				staging, err := asarbuild.StageCombined(root, r.work)
 				if err != nil {
 					return err
 				}
@@ -235,7 +236,18 @@ func runVerify(args []string) int {
 					return err
 				}
 				synthOut := filepath.Join(r.work, "app.synthetic.asar")
-				if err := buildCandidateInternalMode(root, synthPath, staging, synthOut, []string{"cache-server-v2"}, false, true); err != nil {
+				synthResult, err := asarbuild.Build(asarbuild.Options{
+					Root:         root,
+					BasePath:     synthPath,
+					SpecsDir:     staging,
+					OutPath:      synthOut,
+					Exclude:      []string{"cache-server-v2"},
+					SyntaxCheck:  false,
+					Synthetic:    true,
+					EnforceGates: true,
+					Log:          func(s string) { fmt.Println(s) },
+				})
+				if err != nil {
 					return err
 				}
 				all, err := specs.LoadSpecs(staging)
@@ -264,7 +276,10 @@ func runVerify(args []string) int {
 					return fmt.Errorf("synthetic stock extract: %w", err)
 				}
 				chunks, _ := specs.ChunkMap(sBlobs)
-				extractedRoot := filepath.Join(r.work, "extracted")
+				extractedRoot := synthResult.ExtractedDir
+				if extractedRoot == "" {
+					extractedRoot = filepath.Join(r.work, "extracted")
+				}
 				// Presence by replay: apply the selected replacements to
 				// the synthetic stock in builder order and require the
 				// result to equal the extracted leaf byte-for-byte. A

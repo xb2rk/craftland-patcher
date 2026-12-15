@@ -2,22 +2,18 @@ package cli
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
-	"craftland/internal/asar"
+	"craftland/internal/asarbuild"
 	"craftland/internal/loader"
 	"craftland/internal/release"
-	"craftland/internal/specs"
 )
 
 type manifestArtifact struct {
@@ -35,7 +31,8 @@ type manifestDoc struct {
 		Candidate *manifestArtifact `json:"app_asar_candidate,omitempty"`
 		Loader    *manifestArtifact `json:"app_asar_loader,omitempty"`
 	} `json:"artifacts"`
-	Stock struct {
+	Runtime []release.ManifestRuntimeFile `json:"runtime,omitempty"`
+	Stock   struct {
 		AppAsar           *manifestArtifact `json:"app_asar,omitempty"`
 		FCCompileReal     *manifestArtifact `json:"fccompile_real,omitempty"`
 		FCCompileRealLive *manifestArtifact `json:"fccompile_real_live,omitempty"`
@@ -57,75 +54,6 @@ func runCmdPrint(dir string, name string, args ...string) error {
 		return fmt.Errorf("command failed: %s %s: %w", name, strings.Join(args, " "), err)
 	}
 	return nil
-}
-
-// Explicitly promote the tested build pipeline without enabling unrelated trials.
-var buildFeatures = []string{"merge-wait", "trial-export", "trial-prefab", "trial-r16", "trial-resource", "trial-timing", "trial-warm"}
-
-func releaseFeatures() []string {
-	return append([]string{"no-throttle", "atlas-skip", "editorgen-trace"}, buildFeatures...)
-}
-
-func checkFeatures(staging string) error {
-	all, err := specs.LoadSpecs(staging)
-	if err != nil {
-		return err
-	}
-	for _, id := range releaseFeatures() {
-		found := 0
-		for _, sp := range all {
-			if sp.ID == id && len(sp.Files) > 0 {
-				found++
-			}
-		}
-		if found != 1 {
-			return fmt.Errorf("required patch %s: expected once, found %d", id, found)
-		}
-	}
-	return nil
-}
-
-func stageCombinedSpecs(root, work string) (string, error) {
-	staging := filepath.Join(work, "_specs")
-	if err := os.RemoveAll(staging); err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(staging, 0o755); err != nil {
-		return "", err
-	}
-	entries, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "*.json"))
-	if err != nil {
-		return "", err
-	}
-	sort.Strings(entries)
-	for _, src := range entries {
-		if err := copyFile(src, filepath.Join(staging, filepath.Base(src))); err != nil {
-			return "", err
-		}
-	}
-	loaderSpec := filepath.Join(root, "asar-loader", "specs", "loader.spec.json")
-	if _, err := os.Stat(loaderSpec); err != nil {
-		return "", fmt.Errorf("loader spec not found: %s (run crafttool loader gen-spec)", loaderSpec)
-	}
-	if err := copyFile(loaderSpec, filepath.Join(staging, "loader.spec.json")); err != nil {
-		return "", err
-	}
-	for _, id := range buildFeatures {
-		name := id + ".spec.json"
-		src := filepath.Join(root, "asar-patches", "specs", "trials", name)
-		if err := copyFile(src, filepath.Join(staging, name)); err != nil {
-			return "", err
-		}
-	}
-	return staging, checkFeatures(staging)
-}
-
-func copyFile(src, dst string) error {
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(dst, data, 0o644)
 }
 
 func runBuild(args []string) int {
@@ -212,23 +140,28 @@ func runBuild(args []string) int {
 		stockName = filepath.Base(stock)
 
 		// Combined production candidate (static specs + loader spec).
-		staging, err := stageCombinedSpecs(root, filepath.Join(root, "out", "staging"))
+		staging, err := asarbuild.StageCombined(root, filepath.Join(root, "out", "staging"))
 		if err != nil {
 			return fail("%v", err)
 		}
 		combinedOut := filepath.Join(root, "out", "asar", "app.candidate.asar")
-		if err := buildCandidateInternal(root, stock, staging, combinedOut, []string{"cache-server-v2"}, true); err != nil {
-			return fail("%v", err)
-		}
-		combinedSHA, err := release.SHA256File(combinedOut)
+		result, err := asarbuild.Build(asarbuild.Options{
+			Root:         root,
+			BasePath:     stock,
+			SpecsDir:     staging,
+			OutPath:      combinedOut,
+			Exclude:      []string{"cache-server-v2"},
+			SyntaxCheck:  true,
+			EnforceGates: true,
+			NodeCheck:    nodeCheck,
+			Log:          func(s string) { fmt.Println(s) },
+		})
 		if err != nil {
 			return fail("%v", err)
 		}
-		selIDs, err := selectedSpecIDs(staging)
-		if err != nil {
-			return fail("%v", err)
-		}
-		doc.Features = selIDs
+		combinedSHA := result.CandidateSHA256
+		doc.Features = result.SpecIDs
+		doc.Runtime = result.Runtime
 		doc.Artifacts.Candidate = &manifestArtifact{File: "out/asar/app.candidate.asar", SHA256: combinedSHA}
 		fmt.Println("asar candidate (loader+specs):", combinedSHA)
 
@@ -299,176 +232,4 @@ func runBuild(args []string) int {
 func fileExists(p string) bool {
 	info, err := os.Stat(p)
 	return err == nil && !info.IsDir()
-}
-
-// buildCandidateInternal builds one candidate asar from a specs dir
-// using the internal libs (selection + apply + atomic write), sharing
-// the atomic writer with the asar build subcommand.
-func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []string, syntaxCheck bool) error {
-	return buildCandidateInternalMode(root, basePath, specsDir, outPath, exclude, syntaxCheck, false)
-}
-
-// buildCandidateInternalMode is buildCandidateInternal with an explicit
-// input-kind flag. Synthetic inputs (generated fixture stocks) skip
-// the signature/dupscan gates, which require real stock module spans;
-// the anchor lint (spec-text only) always runs. The production
-// candidate path passes synthetic=false and runs every gate.
-func buildCandidateInternalMode(root, basePath, specsDir, outPath string, exclude []string, syntaxCheck, synthetic bool) error {
-	all, err := specs.LoadSpecs(specsDir)
-	if err != nil {
-		return err
-	}
-	// An explicit active.json selection wins over glob+exclude; the
-	// exclude list is legacy fallback for directories without one
-	// (rollback = delete active.json). Deny-list enforcement below is
-	// unconditional in both modes.
-	selected, err := selectSpecs(specsDir, all, exclude)
-	if err != nil {
-		return err
-	}
-	if denied := specs.DeniedSelected(selected); len(denied) > 0 {
-		return fmt.Errorf("refusing to build: deny-listed spec(s) would be applied: %s (ADR-004)", strings.Join(denied, ", "))
-	}
-	raw, err := os.ReadFile(basePath)
-	if err != nil {
-		return err
-	}
-	parsed, err := asar.Parse(raw)
-	if err != nil {
-		return err
-	}
-	blobs, err := parsed.ExtractBlobs(raw)
-	if err != nil {
-		return err
-	}
-	unchanged, err := asar.Build(parsed.Header, parsed.Order, blobs, nil)
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(unchanged, raw) {
-		return fmt.Errorf("repacker does not reproduce stock byte-for-byte; aborting")
-	}
-	gateChunks, err := enforceAuxSpecGates(specsDir, selected, blobs, synthetic)
-	if err != nil {
-		return err
-	}
-	repls, patchedPaths, _, err := specs.ApplyWithChunks(selected, blobs, gateChunks, root, func(s string) { fmt.Println(s) })
-	if err != nil {
-		return err
-	}
-	outBytes, err := asar.Build(parsed.Header, parsed.Order, blobs, repls)
-	if err != nil {
-		return err
-	}
-	sum := sha256.Sum256(outBytes)
-	fmt.Printf("out sha256: %s\n", hex.EncodeToString(sum[:]))
-	if err := atomicWriteAndVerify(outPath, outBytes, repls, blobs, len(parsed.Leaves), syntaxCheck); err != nil {
-		return err
-	}
-	// Extract patched leaves next to the output, like the Python builder.
-	return extractPatched(root, outPath, patchedPaths, repls, "")
-}
-
-// enforceAuxSpecGates runs the P5 builder gates that live beside the
-// specs: B7 anchor lint (when anchor-allowlist.json is present), B1
-// fingerprint dispositions (when signatures.json is present), and
-// the strict-dupes literal gate (when dupscan-allowlist.json is
-// present). Production staging copies the aux files through, so the
-// release candidate path is strict; ad-hoc spec dirs without them
-// keep the legacy warn-free behavior and rely on Apply's exact-count
-// checks. Runs on stock blobs before any replacement is applied.
-func enforceAuxSpecGates(specsDir string, selected []*specs.Spec, blobs map[string][]byte, synthetic bool) (map[string]string, error) {
-	if allow, present, err := specs.LoadAnchorAllowlist(specsDir); err != nil {
-		return nil, err
-	} else if present {
-		if n := specs.PrintAnchorLintReport(os.Stdout, selected, allow, specs.AnchorLintMinLen); n > 0 {
-			return nil, fmt.Errorf("anchor lint (B7): %d short find(s) (< %d chars) have no anchor-allowlist entry", n, specs.AnchorLintMinLen)
-		}
-	}
-	reg, regPresent, err := specs.LoadSignatureRegistry(specsDir)
-	if err != nil {
-		return nil, err
-	}
-	dupAllow, dupPresent, err := specs.LoadDupAllowlist(specsDir)
-	if err != nil {
-		return nil, err
-	}
-	if synthetic {
-		// Synthetic fixture stocks carry find strings only, no real
-		// module spans: signature/dupscan evaluation there is
-		// meaningless (every disposition would read stale). The
-		// production candidate still runs both gates on real stock.
-		if regPresent || dupPresent {
-			fmt.Println("synthetic input: signature/dupscan gates skipped (require real stock module spans)")
-		}
-		return nil, nil
-	}
-	if !regPresent && !dupPresent {
-		return nil, nil
-	}
-	chunks, cerr := specs.ChunkMap(blobs)
-	if cerr != nil {
-		if regPresent {
-			return nil, fmt.Errorf("signature dispositions (B1): %v", cerr)
-		}
-		fmt.Printf("WARNING: dupscan gate skipped: %v\n", cerr)
-		return nil, nil
-	}
-	if regPresent {
-		rep := specs.EvaluateSignatures(selected, blobs, chunks, reg)
-		nBad := specs.PrintSignatureReport(os.Stdout, rep)
-		if nBad > 0 {
-			return chunks, fmt.Errorf("signature dispositions (B1): %d problem(s) (%d missing, %d stale)", nBad, len(rep.Missing), len(rep.Stale))
-		}
-	}
-	if dupPresent {
-		results, _ := specs.ScanDuplicates(selected, specs.WindowTexts(blobs), specs.DefaultMinLitLen, specs.DefaultDupMaxChunks, specs.PathResolver(blobs, chunks))
-		if n := specs.PrintDuplicateGateReport(os.Stdout, results, dupAllow, chunks); n > 0 {
-			return chunks, fmt.Errorf("dupscan gate (strict-dupes): %d uncovered duplicate candidate(s) have no dupscan-allowlist entry", n)
-		}
-	}
-	return chunks, nil
-}
-
-// selectSpecs resolves the active spec set for one directory: the
-// explicit active.json selection when present, otherwise the legacy
-// glob order minus exclude. Exclude entries naming specs that no
-// longer exist in the directory (moved to superseded/) are dropped in
-// legacy mode so rollback by deleting active.json keeps working.
-func selectSpecs(dir string, all []*specs.Spec, exclude []string) ([]*specs.Spec, error) {
-	ids, present, err := specs.ActiveSelection(dir)
-	if err != nil {
-		return nil, err
-	}
-	if present {
-		selected, _, err := specs.SelectActive(all, ids)
-		return selected, err
-	}
-	known := map[string]bool{}
-	for _, s := range all {
-		known[s.ID] = true
-	}
-	kept := exclude[:0]
-	for _, id := range exclude {
-		if known[id] {
-			kept = append(kept, id)
-		}
-	}
-	selected, _, err := specs.Select(all, nil, kept)
-	return selected, err
-}
-
-// selectedSpecIDs returns the ids a build from dir would apply, in
-// apply order. It is the manifest's features list: the full selected
-// set, not only the historically required subset.
-func selectedSpecIDs(dir string) ([]string, error) {
-	all, err := specs.LoadSpecs(dir)
-	if err != nil {
-		return nil, err
-	}
-	selected, err := selectSpecs(dir, all, nil)
-	if err != nil {
-		return nil, err
-	}
-	return specs.IDs(selected), nil
 }

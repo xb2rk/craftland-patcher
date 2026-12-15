@@ -1,16 +1,14 @@
 package cli
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"craftland/internal/asar"
+	"craftland/internal/asarbuild"
 	"craftland/internal/specs"
 )
 
@@ -69,67 +67,9 @@ func asarBuild(args []string) int {
 			return fail("%v", err)
 		}
 		defer os.RemoveAll(work)
-		selectionDir, err = stageCombinedSpecs(root, work)
+		selectionDir, err = asarbuild.StageCombined(root, work)
 		if err != nil {
 			return fail("%v", err)
-		}
-	}
-	all, err := specs.LoadSpecs(selectionDir)
-	if err != nil {
-		return fail("%v", err)
-	}
-	var selected []*specs.Spec
-	var skipped []string
-	if ids, present, aerr := specs.ActiveSelection(selectionDir); aerr != nil {
-		return fail("%v", aerr)
-	} else if present && len(only) == 0 && len(exclude) == 0 {
-		selected, skipped, err = specs.SelectActive(all, ids)
-	} else {
-		selected, skipped, err = specs.Select(all, only, exclude)
-	}
-	if err != nil {
-		return fail("%v", err)
-	}
-	dryMark := ""
-	if *dryRun {
-		dryMark = " [DRY-RUN]"
-	}
-	fmt.Printf("active spec set: %d spec(s) selected%s\n", len(selected), dryMark)
-	for _, s := range selected {
-		mark := ""
-		if specs.DenyList[s.ID] {
-			mark = " DENY-LISTED"
-		}
-		fmt.Printf("  ACTIVE %s%s\n", s.ID, mark)
-	}
-	if len(skipped) > 0 {
-		fmt.Println("specs skipped/inactive:", strings.Join(skipped, ", "))
-	}
-	denied := specs.DeniedSelected(selected)
-	if len(denied) > 0 && !*allowRejected {
-		return fail("refusing to build: deny-listed spec(s) would be applied: %s "+
-			"(ADR-004 rejected cache-server variants). Exclude them, e.g. "+
-			"--exclude cache-server-v2 (production set), or pass "+
-			"--allow-rejected to override deliberately.", strings.Join(denied, ", "))
-	}
-	if len(denied) > 0 {
-		fmt.Printf("WARNING: --allow-rejected: applying deny-listed spec(s) %s despite ADR-004 rejection\n", strings.Join(denied, ", "))
-	}
-
-	// B7 anchor lint (spec-text only; runs before any stock read).
-	allow, allowPresent, aerr := specs.LoadAnchorAllowlist(*specsDir)
-	if aerr != nil {
-		return fail("%v", aerr)
-	}
-	nShort := specs.PrintAnchorLintReport(os.Stdout, selected, allow, specs.AnchorLintMinLen)
-	if *strictAnchors {
-		if !allowPresent {
-			fmt.Fprintf(os.Stderr, "ERROR: --strict-anchors set but no anchor-allowlist.json in %s\n", *specsDir)
-			return 2
-		}
-		if nShort > 0 {
-			fmt.Fprintf(os.Stderr, "ERROR: --strict-anchors: %d short find(s) lack an allowlist entry (see report above); refusing to build\n", nShort)
-			return 2
 		}
 	}
 
@@ -161,115 +101,54 @@ func asarBuild(args []string) int {
 	fmt.Println("base asar:", basePath)
 	fmt.Println("output asar:", outPath)
 
-	raw, err := os.ReadFile(basePath)
+	result, err := asarbuild.Build(asarbuild.Options{
+		Root:             root,
+		BasePath:         basePath,
+		SpecsDir:         selectionDir,
+		OutPath:          outPath,
+		Exclude:          []string(exclude),
+		Only:             []string(only),
+		SyntaxCheck:      !*noSyntaxCheck,
+		DryRun:           *dryRun,
+		StrictDupes:      *strictDupes,
+		StrictAnchors:    *strictAnchors,
+		StrictSignatures: *strictSigs,
+		MinLitLen:        *minLitLen,
+		DupMaxChunks:     *dupMaxChunks,
+		AllowRejected:    *allowRejected,
+		EnforceGates:     false,
+		ExtractedDir:     *extractedDir,
+		NoExtract:        *noExtract,
+		NodeCheck:        nodeCheck,
+		Log:              func(s string) { fmt.Println(s) },
+	})
 	if err != nil {
-		return fail("%v", err)
-	}
-	parsed, err := asar.Parse(raw)
-	if err != nil {
-		return fail("%v", err)
-	}
-	blobs, err := parsed.ExtractBlobs(raw)
-	if err != nil {
-		return fail("%v", err)
-	}
-	fmt.Printf("stock leaves: %d data_base: %d\n", len(parsed.Leaves), parsed.DataBase)
-
-	unchanged, err := asar.Build(parsed.Header, parsed.Order, blobs, nil)
-	if err != nil {
-		return fail("%v", err)
-	}
-	fmt.Printf("unchanged repack == stock: %v %d vs %d\n", bytes.Equal(unchanged, raw), len(unchanged), len(raw))
-	if !bytes.Equal(unchanged, raw) {
-		return fail("repacker does not reproduce stock byte-for-byte; aborting")
-	}
-
-	// Semantic-duplicate scan on STOCK texts, before any replacement.
-	windowTexts := specs.WindowTexts(blobs)
-	chunks, chunksErr := specs.ChunkMap(blobs)
-	dupResults, rfRecords := specs.ScanDuplicates(selected, windowTexts, *minLitLen, *dupMaxChunks, specs.PathResolver(blobs, chunks))
-	specs.PrintDuplicateReport(os.Stdout, dupResults, rfRecords, len(windowTexts), *minLitLen, *dupMaxChunks)
-	dupAllow, _, derr := specs.LoadDupAllowlist(*specsDir)
-	if derr != nil {
-		return fail("%v", derr)
-	}
-	nBadDup := specs.PrintDuplicateGateReport(os.Stdout, dupResults, dupAllow, chunks)
-	if *strictDupes && chunksErr != nil {
-		return fail("dupscan gate: %v", chunksErr)
-	}
-	if *strictDupes && nBadDup > 0 {
-		fmt.Fprintf(os.Stderr, "ERROR: --strict-dupes: %d uncovered duplicate candidate(s) lack a dupscan-allowlist entry (see report above); refusing to build\n", nBadDup)
-		return 2
-	}
-
-	// B1 fingerprint dispositions on STOCK texts, before replacement.
-	reg, regPresent, rerr := specs.LoadSignatureRegistry(*specsDir)
-	if rerr != nil {
-		return fail("%v", rerr)
-	}
-	if *strictSigs && !regPresent {
-		fmt.Fprintf(os.Stderr, "ERROR: --strict-signatures set but no signatures.json in %s\n", *specsDir)
-		return 2
-	}
-	if regPresent {
-		cerr := chunksErr
-		if cerr != nil {
-			if *strictSigs {
-				return fail("signature dispositions: %v", cerr)
+		if errors.Is(err, asarbuild.ErrStrictDupes) || errors.Is(err, asarbuild.ErrStrictAnchors) || errors.Is(err, asarbuild.ErrStrictSignatures) {
+			// Strip the sentinel prefix so stderr keeps the
+			// historical "ERROR: --strict-..." line shape.
+			msg := err.Error()
+			for _, p := range []string{"strict-dupes: ", "strict-anchors: ", "strict-signatures: "} {
+				msg = strings.TrimPrefix(msg, p)
 			}
-			fmt.Printf("WARNING: signature dispositions skipped: %v\n", cerr)
-		} else {
-			rep := specs.EvaluateSignatures(selected, blobs, chunks, reg)
-			nBad := specs.PrintSignatureReport(os.Stdout, rep)
-			if *strictSigs && nBad > 0 {
-				fmt.Fprintf(os.Stderr, "ERROR: --strict-signatures: %d signature disposition problem(s) (see report above); refusing to build\n", nBad)
-				return 2
-			}
+			fmt.Fprintf(os.Stderr, "ERROR: %s\n", msg)
+			return 2
 		}
-	}
-
-	log := func(s string) { fmt.Println(s) }
-	repls, patchedPaths, perSpec, err := specs.ApplyWithChunks(selected, blobs, chunks, root, log)
-	if err != nil {
 		return fail("%v", err)
-	}
-	fmt.Println("per-spec replacement counts:")
-	for _, ps := range perSpec {
-		fmt.Printf("  %s: files=%d replacement_entries=%d expected_occurrences=%d\n", ps.ID, ps.Files, ps.Entries, ps.Expected)
-	}
-	fmt.Printf("patched leaves (%d):\n", len(patchedPaths))
-	for _, p := range patchedPaths {
-		fmt.Println(" ", p)
 	}
 
 	if *dryRun {
-		if !*noSyntaxCheck {
-			if err := nodeCheck(repls, "dry-run (in-memory)"); err != nil {
-				return fail("%v", err)
-			}
-		}
 		fmt.Printf("DRY-RUN OK: no output written (--out %s untouched)\n", outPath)
 		return 0
 	}
-
-	outBytes, err := asar.Build(parsed.Header, parsed.Order, blobs, repls)
+	outInfo, err := os.Stat(result.CandidatePath)
 	if err != nil {
 		return fail("%v", err)
 	}
-	outSum := sha256.Sum256(outBytes)
-	stockSum := sha256.Sum256(raw)
-	fmt.Printf("out sha256: %s\n", hex.EncodeToString(outSum[:]))
-	fmt.Printf("stock sha256: %s\n", hex.EncodeToString(stockSum[:]))
-	if err := atomicWriteAndVerify(outPath, outBytes, repls, blobs, len(parsed.Leaves), !*noSyntaxCheck); err != nil {
+	stockInfo, err := os.Stat(basePath)
+	if err != nil {
 		return fail("%v", err)
 	}
-	fmt.Printf("wrote %s size %d delta %d\n", outPath, len(outBytes), len(outBytes)-len(raw))
-
-	if !*noExtract {
-		if err := extractPatched(root, outPath, patchedPaths, repls, *extractedDir); err != nil {
-			return fail("%v", err)
-		}
-	}
+	fmt.Printf("wrote %s size %d delta %d\n", outPath, outInfo.Size(), outInfo.Size()-stockInfo.Size())
 	fmt.Println("PATCH BUILD OK")
 	return 0
 }

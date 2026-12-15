@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"craftland/internal/accept"
+	"craftland/internal/asarbuild"
 	"craftland/internal/loader"
 	"craftland/internal/release"
 )
@@ -49,12 +50,13 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		return loader.VerifyAnchors(loader.AnchorsOptions{StockPath: stock, SpecPath: specPath, Out: os.Stdout})
 	})
 
-	staging, stageErr := stageCombinedSpecs(root, r.work)
+	staging, stageErr := asarbuild.StageCombined(root, r.work)
 	versionBytes, _ := os.ReadFile(filepath.Join(root, "VERSION"))
 	version := strings.TrimSpace(string(versionBytes))
 	adir := filepath.Join(root, "asar-patches")
 	candidate := filepath.Join(r.work, verifyName)
 	var expected string
+	var pinRuntime []release.ManifestRuntimeFile
 	if man, err := release.LoadManifest(filepath.Join(root, "releases", "v"+version+".json")); err != nil {
 		r.step("release manifest", func() error { return err })
 	} else {
@@ -62,7 +64,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			if man.Version != version || man.Artifacts["app_asar_candidate"].SHA256 == "" {
 				return fmt.Errorf("missing or mismatched release ASAR pin")
 			}
-			want, err := selectedSpecIDs(staging)
+			want, err := asarbuild.SelectedIDs(staging)
 			if err != nil {
 				return err
 			}
@@ -74,20 +76,38 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		if art, ok := man.Artifacts["app_asar_candidate"]; ok {
 			expected = art.SHA256
 		}
+		pinRuntime = man.Runtime
 	}
+	var prodResult asarbuild.BuildResult
 	ok := false
 	if stageErr != nil {
 		ok = r.step("build asar (verify)", func() error { return stageErr })
 	} else {
 		ok = r.step("build asar (verify)", func() error {
-			return buildCandidateInternal(root, stock, staging, candidate, []string{"cache-server-v2"}, true)
+			res, err := asarbuild.Build(asarbuild.Options{
+				Root:         root,
+				BasePath:     stock,
+				SpecsDir:     staging,
+				OutPath:      candidate,
+				Exclude:      []string{"cache-server-v2"},
+				SyntaxCheck:  true,
+				EnforceGates: true,
+				NodeCheck:    nodeCheck,
+				Log:          func(s string) { fmt.Println(s) },
+			})
+			prodResult = res
+			return err
 		})
 	}
 	if ok && expected != "" {
 		r.step("release ASAR hash", func() error {
-			got, err := release.SHA256File(candidate)
-			if err != nil {
-				return err
+			got := prodResult.CandidateSHA256
+			if got == "" {
+				var err error
+				got, err = release.SHA256File(candidate)
+				if err != nil {
+					return err
+				}
 			}
 			if !strings.EqualFold(got, expected) {
 				return fmt.Errorf("ASAR hash %s differs from pin %s", got, expected)
@@ -95,10 +115,39 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			return nil
 		})
 	}
+	// Combined-set pin: the staged runtime tree must match the
+	// build result inventory exactly, and the inventory must match
+	// the release pin when the manifest carries one (plan 5.3:
+	// a one-byte module change with an unchanged ASAR must fail).
+	if ok && len(prodResult.Runtime) > 0 {
+		r.step("runtime inventory (combined pin)", func() error {
+			if prodResult.RuntimeDir == "" {
+				return fmt.Errorf("runtime staging missing from build result")
+			}
+			if err := release.VerifyRuntimeInventory(prodResult.RuntimeDir, prodResult.Runtime); err != nil {
+				return err
+			}
+			if len(pinRuntime) > 0 {
+				if len(pinRuntime) != len(prodResult.Runtime) {
+					return fmt.Errorf("runtime inventory %d file(s) differs from pin %d file(s)", len(prodResult.Runtime), len(pinRuntime))
+				}
+				for i, f := range prodResult.Runtime {
+					if f != pinRuntime[i] {
+						return fmt.Errorf("runtime inventory entry %s differs from pin (sha256 %s size %d)", f.Path, pinRuntime[i].SHA256, pinRuntime[i].Size)
+					}
+				}
+			}
+			return nil
+		})
+	}
+	prodExtracted := filepath.Join(r.work, "extracted")
+	if prodResult.ExtractedDir != "" {
+		prodExtracted = prodResult.ExtractedDir
+	}
 	// COW test: generate from the production extracted chunk, then run.
 	r.step("gen cow test", func() error {
 		return accept.GenerateCowTest(
-			filepath.Join(r.work, "extracted", "js", "common~E.09b29c2c.js"),
+			filepath.Join(prodExtracted, "js", "common~E.09b29c2c.js"),
 			filepath.Join(r.work, "cow-test.mjs"),
 			os.Stdout)
 	})
@@ -122,7 +171,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	}
 	// node --check on the production extracted leaves, before the
 	// trial build overwrites the extracted directory.
-	extractedRoot := filepath.Join(r.work, "extracted")
+	extractedRoot := prodExtracted
 	var jsFiles []string
 	_ = filepath.WalkDir(extractedRoot, func(path string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".js") {
@@ -138,7 +187,8 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	// its own trial/ subdir so its extracted leaves never overwrite the
 	// production extracted tree validated above.
 	trialDir := filepath.Join(r.work, "trial")
-	trialStaging, trialStageErr := stageTrialSpecs(root, staging)
+	trialStaging, trialStageErr := asarbuild.StageTrial(root, staging)
+	var trialResult asarbuild.BuildResult
 	trialOK := false
 	if trialStageErr != nil {
 		r.step("build asar (verify trials)", func() error { return trialStageErr })
@@ -147,10 +197,24 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			if err := os.MkdirAll(trialDir, 0o755); err != nil {
 				return err
 			}
-			return buildCandidateInternal(root, stock, trialStaging,
-				filepath.Join(trialDir, "app.verify-trial.asar"),
-				[]string{"cache-server-v2"}, true)
+			res, err := asarbuild.Build(asarbuild.Options{
+				Root:         root,
+				BasePath:     stock,
+				SpecsDir:     trialStaging,
+				OutPath:      filepath.Join(trialDir, "app.verify-trial.asar"),
+				Exclude:      []string{"cache-server-v2"},
+				SyntaxCheck:  true,
+				EnforceGates: true,
+				NodeCheck:    nodeCheck,
+				Log:          func(s string) { fmt.Println(s) },
+			})
+			trialResult = res
+			return err
 		})
+	}
+	trialWork := trialDir
+	if trialResult.ExtractedDir != "" {
+		trialWork = filepath.Dir(trialResult.ExtractedDir)
 	}
 	for _, h := range trialHarnesses {
 		if !trialOK {
@@ -159,52 +223,8 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			})
 			continue
 		}
-		r.execStepWork("harness "+filepath.Base(h), root, trialDir, "node", h)
+		r.execStepWork("harness "+filepath.Base(h), root, trialWork, "node", h)
 	}
-}
-
-// stageTrialSpecs stages production specs plus every trial spec into
-// the run directory/_specs-trial for the trial-extended candidate build.
-func stageTrialSpecs(root, prodStaging string) (string, error) {
-	trialStaging := filepath.Join(filepath.Dir(prodStaging), "_specs-trial")
-	if err := os.RemoveAll(trialStaging); err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(trialStaging, 0o755); err != nil {
-		return "", err
-	}
-	prodFiles, err := filepath.Glob(filepath.Join(prodStaging, "*.json"))
-	if err != nil {
-		return "", err
-	}
-	for _, src := range prodFiles {
-		if err := copyFile(src, filepath.Join(trialStaging, filepath.Base(src))); err != nil {
-			return "", err
-		}
-	}
-	// The trial candidate intentionally applies production specs plus
-	// every trial spec; the production active.json selection must not
-	// restrict it to the promoted subset.
-	_ = os.Remove(filepath.Join(trialStaging, "active.json"))
-	trialFiles, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "trials", "*.json"))
-	if err != nil {
-		return "", err
-	}
-	for _, src := range trialFiles {
-		dst := filepath.Join(trialStaging, filepath.Base(src))
-		if _, err := os.Stat(dst); err == nil {
-			a, e := os.ReadFile(src)
-			b, f := os.ReadFile(dst)
-			if e == nil && f == nil && bytes.Equal(a, b) {
-				continue
-			}
-			return "", fmt.Errorf("trial spec %s collides with a production spec of the same name", filepath.Base(src))
-		}
-		if err := copyFile(src, dst); err != nil {
-			return "", err
-		}
-	}
-	return trialStaging, nil
 }
 
 // classifyHarnesses splits harness files into embedded guards
