@@ -3,6 +3,7 @@ package wrapper
 import (
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,7 +38,7 @@ func TestReplicationPayload(t *testing.T) {
 	f := &compwire.Msg{V: map[int][]any{compwire.FuncCallerFieldName: {"Invoke SetReplicationData"}, compwire.FuncCallerFieldParams: {&compwire.Msg{}, value(100873), value(100873)}}}
 	g := &compwire.Msg{V: map[int][]any{compwire.GraphFieldFunctions: {f}}}
 	iso := map[uint64]string{100873: "ZombieStateComp._Owner"}
-	out, missing := transformGraph(generation.ProcessGeneration.Load(), g, flatMaps{"prop": {100873: 100604}}, generation.GenMaps{}, iso, nil)
+	out, missing := merge.TransformGraph(generation.ProcessGeneration.Load(), g, merge.FlatMaps{"prop": {100873: 100604}}, generation.GenMaps{}, iso, nil)
 	if len(missing) != 0 || !sameReplication(generation.ProcessGeneration.Load(), g, out, iso, map[uint64]string{100604: iso[100873]}) || sameReplication(generation.ProcessGeneration.Load(), g, out, iso, map[uint64]string{100604: "ZombieStateComp.ZombieEID"}) {
 		t.Fatal("property remap")
 	}

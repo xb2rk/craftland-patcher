@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/merge"
 	"io"
 	"path/filepath"
 	"testing"
@@ -27,15 +28,15 @@ func TestReleaseNeverServes(t *testing.T) {
 	}
 }
 func TestAdaptiveCooldown(t *testing.T) {
-	h := adaptiveHistory{Buckets: map[string]sample{}}
-	k := bucket(187, false)
+	h := merge.AdaptiveHistory{Buckets: map[string]merge.Sample{}}
+	k := merge.Bucket(187, false)
 	h.Observe("", 30000, false, 10)
 	h.Observe(k, 1000, true, 20)
 	if h.Avoid(k, 21) {
 		t.Fatal("one failure")
 	}
 	h.Observe(k, 1500, true, 30)
-	if !h.Avoid(k, 31) || h.Avoid(k, 631) || h.Avoid(bucket(2, false), 31) || h.Avoid(bucket(187, true), 31) {
+	if !h.Avoid(k, 31) || h.Avoid(k, 631) || h.Avoid(merge.Bucket(2, false), 31) || h.Avoid(merge.Bucket(187, true), 31) {
 		t.Fatal(h)
 	}
 	h.Observe(k, 100, false, 632)

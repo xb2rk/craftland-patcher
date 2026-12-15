@@ -3,6 +3,7 @@ package wrapper
 import (
 	"archive/zip"
 	"bytes"
+	"craftland/internal/store"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -41,7 +42,7 @@ func TestCompactHostileArchive(t *testing.T) {
 		}
 		zipBytes = buf.Bytes()
 		src = t.TempDir()
-		if err := os.WriteFile(filepath.Join(src, blobArchive), zipBytes, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(src, store.BlobArchive), zipBytes, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		h := sha256.New()
@@ -75,7 +76,7 @@ func TestCompactHostileArchive(t *testing.T) {
 	t.Run("truncated with recomputed checksum", func(t *testing.T) {
 		src, meta, zipBytes := build(t, []zipMember{manifest, {"a.fccb", zip.Store, "payload"}})
 		truncated := zipBytes[:len(zipBytes)/2]
-		if err := os.WriteFile(filepath.Join(src, blobArchive), truncated, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(src, store.BlobArchive), truncated, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		h := sha256.New()

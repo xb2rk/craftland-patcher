@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
 	"path/filepath"
 	"strings"
@@ -86,7 +87,7 @@ type preGateResult struct {
 // StringCollection gate. detail is populated exactly as inline.
 func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string, detail map[string]any) preGateResult {
 	cacheRoot := filepath.Dir(prevDir)
-	modified, added, deleted := diffHashes(hashes, prevHashes)
+	modified, added, deleted := merge.DiffHashes(hashes, prevHashes)
 	// Script .meta sidecars do not affect compiler output; ignore them
 	// for merge eligibility (a .meta-only change falls back below).
 	keepNonMeta := func(list []string) []string {
@@ -131,7 +132,7 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 		detail["compileEgenSnapshot"] = true
 	}
 	if !eligible {
-		return preGateResult{verdict: verdictFallbackRegistrationChanged}
+		return preGateResult{verdict: merge.VerdictFallbackRegistrationChanged}
 	}
 	if len(deleted) > 0 {
 		return preGateResult{verdict: verdictFallbackAddedDeleted}
@@ -158,13 +159,13 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 	// compile because contract defaults are embedded into consumer
 	// graphs at compile time.
 	{
-		prevNorm := loadContractNorm(prevDir)
+		prevNorm := merge.LoadContractNorm(prevDir)
 		for _, rel := range modified {
 			if strings.HasSuffix(rel, ".fcc") || strings.HasSuffix(rel, ".fcgt") {
-				curHash := normalizedContractHash(cwd, rel)
+				curHash := merge.NormalizedContractHash(cwd, rel)
 				if curHash == "" || prevNorm[rel] != curHash {
 					detail["contractFile"] = rel
-					return preGateResult{verdict: verdictFallbackAssemblyChanged}
+					return preGateResult{verdict: merge.VerdictFallbackAssemblyChanged}
 				}
 			}
 		}
@@ -207,9 +208,9 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 	}
 	closure := generation.ClosureBFS(prevManifest, seeds)
 	detail["closureGraphs"] = len(closure)
-	if rel := changedLiteralFile(cwd, prevCompiled, modified); rel != "" {
+	if rel := merge.ChangedLiteralFile(cwd, prevCompiled, modified); rel != "" {
 		detail["literalChanged"] = rel
-		return preGateResult{verdict: verdictFallbackStringCollection}
+		return preGateResult{verdict: merge.VerdictFallbackStringCollection}
 	}
 	return preGateResult{modified: modified, added: added, compileEgen: compileEgen, prevCompiled: prevCompiled, prevManifest: prevManifest, g2p: g2p, changedGIDs: changedGIDs, changedGIDSet: changedGIDSet, closure: closure, cacheRoot: cacheRoot}
 }

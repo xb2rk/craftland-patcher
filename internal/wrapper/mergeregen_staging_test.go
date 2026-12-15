@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/merge"
 	"fmt"
 	"os"
 	"os/exec"
@@ -111,7 +112,7 @@ func TestMergeRegenTokenStagingWithFakeCompiler(t *testing.T) {
 				t.Fatalf("%s: no shadow-v2 records", sc.name)
 			}
 			rec := recordsV2[len(recordsV2)-1]
-			gotPass := rec["verdict"] == verdictPass
+			gotPass := rec["verdict"] == merge.VerdictPass
 			if gotPass != sc.wantPass {
 				t.Fatalf("%s: verdict=%v wantPass=%v record=%v v1=%v", sc.name, rec["verdict"], sc.wantPass, rec, readJSONLines(t, filepath.Join(cacheRoot, shadowLogName)))
 			}

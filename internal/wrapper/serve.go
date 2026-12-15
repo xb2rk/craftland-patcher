@@ -46,10 +46,6 @@ import (
 // mirroring the lockHeartbeatInterval test seam in config.go.
 var restoreEgenFn = restoreEgenWithRemap
 
-// remapIDInDir is kept for wrapper tests/callers; the implementation
-// lives in internal/store (see store.RemapIDInDir).
-var remapIDInDir = store.RemapIDInDir
-
 // ServeResult is the outcome of one serveHit attempt.
 type ServeResult struct {
 	Replication replicationStats
@@ -125,9 +121,9 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 			return res
 		}
 	}
-	var remap *copyRemap
+	var remap *store.CopyRemap
 	if doRemap {
-		remap = &copyRemap{OldID: oldID, NewID: newID}
+		remap = &store.CopyRemap{OldID: oldID, NewID: newID}
 	}
 	// Publish through the shared verified-pair writer, which runs
 	// the mechanical restore/copy/manifest/replication sequence in

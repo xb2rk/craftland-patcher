@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/merge"
 	"craftland/internal/scunion"
 	"encoding/json"
 	"os"
@@ -21,11 +22,11 @@ func TestCollectionOrder(t *testing.T) {
 		{list(a + "," + b + `,{"Input":"Y","Position":"./Assets/B.fcg:4:4"}`), "different"},
 		{[]byte(`{"Collection":[],"V":2}`), "different"}, {[]byte("{"), "different"},
 	} {
-		if got := sameCollection(old, v.data); got != v.want {
+		if got := merge.SameCollection(old, v.data); got != v.want {
 			t.Fatal(got, v.want)
 		}
 	}
-	if !skipLargeRetry(187, "stringcollection mismatch") || skipLargeRetry(2, "stringcollection mismatch") || skipLargeRetry(187, "missing method") {
+	if !merge.SkipLargeRetry(187, "stringcollection mismatch") || merge.SkipLargeRetry(2, "stringcollection mismatch") || merge.SkipLargeRetry(187, "missing method") {
 		t.Fatal("retry gate")
 	}
 }
@@ -41,11 +42,11 @@ func TestPreflightCollection(t *testing.T) {
 	}
 	b, _ := json.Marshal(map[string]any{"Collection": entries})
 	writeTestFile(t, filepath.Join(d, stringCollectionName), string(b))
-	if changedLiteralFile(d, d, []string{rel}) != "" {
+	if merge.ChangedLiteralFile(d, d, []string{rel}) != "" {
 		t.Fatal("same text rejected")
 	}
 	writeTestFile(t, p, "\n"+src)
-	if changedLiteralFile(d, d, []string{rel}) != rel {
+	if merge.ChangedLiteralFile(d, d, []string{rel}) != rel {
 		t.Fatal("missed moved literal")
 	}
 }
@@ -62,7 +63,7 @@ func TestCollectionPairLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mode := sameCollection(p, q)
+	mode := merge.SameCollection(p, q)
 	t.Log(mode)
 	if mode != "reordered" {
 		t.Fatal(mode)

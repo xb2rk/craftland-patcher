@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/merge"
+	"craftland/internal/store"
 	"encoding/json"
 	"io"
 	"os"
@@ -110,7 +112,7 @@ func TestReplayCorpus(t *testing.T) {
 				prev := compactPath(cache, k)
 				m := Meta{Key: k, Cwd: a, fullCompile: dir == clean || graphOnlyOutput(dir, h), RegHash: generation.RegFingerprint(a, eg), CompilerHash: generation.CompilerHashOf(compiler), GenerationToken: generation.GenerationTokenOfEgen(eg)}
 				m.parent = parent
-				if err := storeSnapshotOnce(prev, m, h, dir, eg, nil, nil, normalizedContractHashes(a)); err != nil {
+				if err := storeSnapshotOnce(prev, m, h, dir, eg, nil, nil, merge.NormalizedContractHashes(a)); err != nil {
 					t.Fatal(err)
 				}
 				meta, ok := loadMeta(snapshotPath(cache, k))
@@ -118,7 +120,7 @@ func TestReplayCorpus(t *testing.T) {
 					t.Fatal("cache lookup failed")
 				}
 				live, out := t.TempDir(), t.TempDir()
-				if err := copyTreeDir(eg, live); err != nil {
+				if err := store.CopyTreeDir(eg, live); err != nil {
 					t.Fatal(err)
 				}
 				if result := serveHitDirs(prev, out, live, meta, io.Discard, io.Discard); !result.Served {
@@ -181,7 +183,7 @@ func TestReplayCorpus(t *testing.T) {
 						t.Fatal(err)
 					}
 					after := hashes(t, a)
-					modified, added, removed := diffHashes(after, before)
+					modified, added, removed := merge.DiffHashes(after, before)
 					if len(modified) != 1 || modified[0] != tc.File || len(added)+len(removed) != 0 {
 						t.Fatal("edit did not isolate source", modified)
 					}
@@ -203,7 +205,7 @@ func TestReplayCorpus(t *testing.T) {
 						return
 					}
 					merged, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), a, nil, nil, clean, eg, base, compiler, before, after)
-					if verdict != verdictPass || merged == "" || detail["transformed"] != 1 {
+					if verdict != merge.VerdictPass || merged == "" || detail["transformed"] != 1 {
 						t.Fatalf("expected merge, got %s reasons=%v validation=%v pairMismatch=%v conflicts=%v", verdict, detail["reasons"], detail["validationError"], detail["pairMismatch"], detail["conflicts"])
 					}
 					if err := validateReplication(merged); err != nil {

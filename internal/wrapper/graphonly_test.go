@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/store"
 	"encoding/json"
 	"io"
 	"os"
@@ -78,7 +79,7 @@ func checkGraphSnapshot(t *testing.T, src, egen string) {
 	t.Log("bindings", stats.Checked)
 	tmp := t.TempDir()
 	cache, out, live := filepath.Join(tmp, "cache"), filepath.Join(tmp, "out"), filepath.Join(tmp, "live")
-	if err := copyTreeDir(egen, live); err != nil {
+	if err := store.CopyTreeDir(egen, live); err != nil {
 		t.Fatal(err)
 	}
 	meta := Meta{Key: "fixture", Cwd: tmp, fullCompile: true, CompilerHash: ctx.Profile.Toolchain.Compiler}
@@ -109,7 +110,7 @@ func checkGraphSnapshot(t *testing.T, src, egen string) {
 		if newID == old {
 			newID = old[:len(old)-1] + "Y"
 		}
-		remapIDInDir(live, old, newID)
+		store.RemapIDInDir(live, old, newID)
 		r := hit()
 		if !r.Served || !r.DoRemap || r.RemapFiles == 0 {
 			t.Fatal("registration", r)

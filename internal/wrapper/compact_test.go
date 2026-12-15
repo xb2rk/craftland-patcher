@@ -3,6 +3,7 @@ package wrapper
 import (
 	"craftland/internal/generation"
 	"craftland/internal/pathutil"
+	"craftland/internal/store"
 	"encoding/json"
 	"io"
 	"os"
@@ -49,7 +50,7 @@ func TestCompactCollision(t *testing.T) {
 	if got := snapshotPath(root2, fullKey); got == fullKeyDir {
 		t.Fatal("legacy full-key snapshot resolved")
 	} else if want := filepath.Join(root2, "s-"+fullKey[:24]); got != want {
-		t.Fatalf("snapshotPath = %q, want first free compact slot %q", got, want)
+		t.Fatalf("store.SnapshotPath = %q, want first free compact slot %q", got, want)
 	}
 	if _, ok := loadMeta(fullKeyDir); ok {
 		t.Fatal("loadMeta accepted 64-char full-key dir")
@@ -62,7 +63,7 @@ func TestCompactRoundTrip(t *testing.T) {
 	for _, n := range []string{scriptManifestName, name} {
 		writeTestFile(t, filepath.Join(dir, compiledDirName, n), n)
 	}
-	sum, err := packCompiled(dir, key)
+	sum, err := store.PackCompiled(dir, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func TestCompactRoundTrip(t *testing.T) {
 	if string(pathutil.ReadFileBytes(filepath.Join(dst, name))) != name {
 		t.Fatal("graph drift")
 	}
-	if err = os.WriteFile(filepath.Join(dir, blobArchive), []byte("bad"), 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(dir, store.BlobArchive), []byte("bad"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if unpackCompiled(dir, t.TempDir(), meta, nil) == nil {

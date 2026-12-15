@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
 	"os"
 	"os/exec"
@@ -181,7 +182,7 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 	}
 	recs = records()
 	passRec := recs[len(recs)-1]
-	if passRec["verdict"] != verdictPass {
+	if passRec["verdict"] != merge.VerdictPass {
 		t.Fatalf("logic-edit verdict = %v, want PASS (recs=%v)", passRec["verdict"], recs)
 	}
 	if passRec["stubServe"] != true {
@@ -239,8 +240,8 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 	}
 	fb := recs[len(recs)-2]
 	last := recs[len(recs)-1]
-	if fb["verdict"] != verdictFallbackInterfaceChanged {
-		t.Fatalf("second-last verdict = %v, want %s (recs=%v)", fb["verdict"], verdictFallbackInterfaceChanged, recs)
+	if fb["verdict"] != merge.VerdictFallbackInterfaceChanged {
+		t.Fatalf("second-last verdict = %v, want %s (recs=%v)", fb["verdict"], merge.VerdictFallbackInterfaceChanged, recs)
 	}
 	if fb["stubSkipFullIso"] != true {
 		t.Fatalf("interface fallback must skip the full iso (semantic): %v", fb)

@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/generation"
+	"craftland/internal/store"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -82,7 +83,7 @@ func baseRunFixture(t *testing.T, withSnapshot bool) runFixture {
 		makeGoodEgen(t, filepath.Join(cacheDir, editorGenDirName), "AAA111")
 		writeTestFile(t, filepath.Join(cacheDir, snapshotStdoutName), "snap-out")
 		writeTestFile(t, filepath.Join(cacheDir, snapshotStderrName), "snap-err")
-		digest, err := packCompiled(cacheDir, key)
+		digest, err := store.PackCompiled(cacheDir, key)
 		if err != nil {
 			t.Fatal(err)
 		}

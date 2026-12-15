@@ -3,6 +3,8 @@ package wrapper
 import (
 	"archive/zip"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
+	"craftland/internal/store"
 	"path/filepath"
 	"strings"
 )
@@ -90,7 +92,7 @@ func prevBlobPresent(prevDir, prevCompiled, rel string) bool {
 	if generation.FindBlobKind(prevCompiled, rel, false) != "" {
 		return true
 	}
-	z, err := zip.OpenReader(filepath.Join(prevDir, blobArchive))
+	z, err := zip.OpenReader(filepath.Join(prevDir, store.BlobArchive))
 	if err != nil {
 		return false
 	}
@@ -111,7 +113,7 @@ func prevBlobPresent(prevDir, prevCompiled, rel string) bool {
 // isolated compile output (interface delta, pair conflicts, manifest
 // items) is deliberately not predicted in this phase.
 func predictLateFailure(inv Invocation, in *GateInput, prevDir string) (string, []string, []string) {
-	modified, added, _ := diffHashes(in.Hashes, loadHashes(prevDir))
+	modified, added, _ := merge.DiffHashes(in.Hashes, loadHashes(prevDir))
 	keep := func(list []string) []string {
 		out := make([]string, 0, len(list))
 		for _, rel := range list {
@@ -124,15 +126,15 @@ func predictLateFailure(inv Invocation, in *GateInput, prevDir string) (string, 
 	modified, added = keep(modified), keep(added)
 	resolveEgen, _, _ := compileEgenForMerge(prevDir, inv.Cwd, inv.EgenAbs)
 	if _, _, _, blocked := generation.RegistrationRemapPair(filepath.Join(prevDir, editorGenDirName), resolveEgen); blocked {
-		return verdictFallbackRegistrationIDLength, modified, added
+		return merge.VerdictFallbackRegistrationIDLength, modified, added
 	}
 	prevCompiled := filepath.Join(prevDir, compiledDirName)
 	if _, ok := generation.EnumIndexByName(generation.BuildGenMaps(prevCompiled)); !ok {
-		return verdictFallbackEnumIndex, modified, added
+		return merge.VerdictFallbackEnumIndex, modified, added
 	}
 	for _, rel := range modified {
 		if strings.HasSuffix(strings.ToLower(rel), ".fcg") && !prevBlobPresent(prevDir, prevCompiled, rel) {
-			return verdictFallbackBlobMissing, modified, added
+			return merge.VerdictFallbackBlobMissing, modified, added
 		}
 	}
 	return "", modified, added

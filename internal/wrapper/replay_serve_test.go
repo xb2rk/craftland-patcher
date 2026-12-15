@@ -2,7 +2,9 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
+	"craftland/internal/store"
 	"encoding/json"
 	"io"
 	"maps"
@@ -22,7 +24,7 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 	t.Setenv(envStubServe, "1")
 	cache := t.TempDir()
 	base := filepath.Join(cache, filepath.Base(baseline))
-	if err := copyTreeDir(baseline, base); err != nil {
+	if err := store.CopyTreeDir(baseline, base); err != nil {
 		t.Fatal(err)
 	}
 	baseMeta, ok := loadMeta(base)
@@ -66,7 +68,7 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 		}
 		return rec
 	}
-	rec := run("merge", verdictPass)
+	rec := run("merge", merge.VerdictPass)
 	snap := snapshotPath(cache, rec.Key)
 	m, ok := loadMeta(snap)
 	if !ok || m.Generation == nil || m.Generation.Parent != baseMeta.Generation.ID || !compatibleSnapshot(snap, m) {
@@ -121,15 +123,15 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 	// change in scratch copies and compare the entire served pair.
 	rebound := t.TempDir()
 	newReg := generation.RegistrationIDOf(editorGen)
-	var undo *copyRemap
+	var undo *store.CopyRemap
 	if oldReg != "" && newReg != "" && oldReg != newReg {
-		undo = &copyRemap{OldID: newReg, NewID: oldReg}
+		undo = &store.CopyRemap{OldID: newReg, NewID: oldReg}
 	}
 	outCopy, symbolCopy := filepath.Join(rebound, compiledDirName), filepath.Join(rebound, editorGenDirName)
-	if err := copyTreeWithRemap(inv.OutAbs, outCopy, undo); err != nil {
+	if err := store.CopyTreeWithRemap(inv.OutAbs, outCopy, undo); err != nil {
 		t.Fatal(err)
 	}
-	if err := copyTreeWithRemap(editorGen, symbolCopy, undo); err != nil {
+	if err := store.CopyTreeWithRemap(editorGen, symbolCopy, undo); err != nil {
 		t.Fatal(err)
 	}
 	if after, err := graphSeal(rec.Key, outCopy, symbolCopy); err != nil || after != before {

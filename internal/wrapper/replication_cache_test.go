@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/store"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,7 +20,7 @@ func TestReplicationProofPVZ(t *testing.T) {
 func checkReplicationProof(t *testing.T, full string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "compiled")
-	if err := copyTreeDir(full, dir); err != nil {
+	if err := store.CopyTreeDir(full, dir); err != nil {
 		t.Fatal(err)
 	}
 	proof, cold, err := verifyReplication(generation.ProcessGeneration.Load(), dir, nil)

@@ -3,7 +3,9 @@ package wrapper
 import (
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
+	"craftland/internal/store"
 	"fmt"
 	"os"
 	"os/exec"
@@ -53,7 +55,7 @@ func compileEditedCopy(t *testing.T, cwd string, edit func(string)) string {
 	}
 	for _, name := range []string{"Libraries", "Temp/UGCLanguage/editorGen"} {
 		if _, err := os.Stat(filepath.Join(cwd, name)); err == nil {
-			if err := copyTreeDir(filepath.Join(cwd, name), filepath.Join(dir, name)); err != nil {
+			if err := store.CopyTreeDir(filepath.Join(cwd, name), filepath.Join(dir, name)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -159,7 +161,7 @@ func TestPVZCleanReplication(t *testing.T) {
 				t.Fatal("hashes incomplete")
 			}
 			meta := Meta{Cwd: dir, Key: "baseline", RegHash: generation.RegFingerprint(dir, egen), CompilerHash: generation.CompilerHashOf(compiler), GenerationToken: generation.GenerationTokenOfEgen(egen)}
-			if err := storeWithRetry(prev, meta, hashes, clean, egen, nil, nil, normalizedContractHashes(dir)); err != nil {
+			if err := storeWithRetry(prev, meta, hashes, clean, egen, nil, nil, merge.NormalizedContractHashes(dir)); err != nil {
 				t.Fatal("store baseline", err)
 			}
 			cfg := filepath.Join(dir, "Assets", "Scripts", filepath.FromSlash(tc.file))
@@ -188,7 +190,7 @@ func TestPVZCleanReplication(t *testing.T) {
 				t.Fatal("rehash incomplete")
 			}
 			merged, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, current)
-			if verdict != verdictPass || (detail["contractReuse"] == true) != tc.contract || (!tc.contract && detail["transformed"] != 1) {
+			if verdict != merge.VerdictPass || (detail["contractReuse"] == true) != tc.contract || (!tc.contract && detail["transformed"] != 1) {
 				t.Fatal(verdict, detail)
 			}
 			if err := validateReplication(merged); err != nil {
@@ -206,7 +208,7 @@ func TestPVZCleanReplication(t *testing.T) {
 						t.Fatal("missing graph", tc.file)
 					}
 					graph := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(path)), "Graph")
-					return canonGraphStr(generation.ProcessGeneration.Load(), graph, generation.BuildGenMaps(base), generation.PropNameIndex(base), generation.EventIndexByID(base))
+					return merge.CanonGraphStr(generation.ProcessGeneration.Load(), graph, generation.BuildGenMaps(base), generation.PropNameIndex(base), generation.EventIndexByID(base))
 				}
 				want := canonical(expected)
 				if want == canonical(clean) {

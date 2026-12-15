@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -65,7 +66,7 @@ func baseMergeFixture(t *testing.T) *mergeFixture {
 	writeTestFile(t, filepath.Join(prevDir, snapshotMetaName), string(b))
 	hb, _ := json.Marshal(hashes)
 	writeTestFile(t, filepath.Join(prevDir, snapshotHashesName), string(hb))
-	cb, _ := json.Marshal(normalizedContractHashes(cwd))
+	cb, _ := json.Marshal(merge.NormalizedContractHashes(cwd))
 	writeTestFile(t, filepath.Join(prevDir, contractsNormalizedName), string(cb))
 	return &mergeFixture{
 		cwd: cwd, cacheRoot: cacheRoot, prevDir: prevDir, egenAbs: egenAbs,
@@ -123,7 +124,7 @@ func TestTryMergeServePreGates(t *testing.T) {
 				f.rewriteMeta(t, func(m *Meta) { m.RegHash = "badbad" })
 				return f.prevHashes, f.prevHashes, nil
 			},
-			want: verdictFallbackRegistrationChanged,
+			want: merge.VerdictFallbackRegistrationChanged,
 		},
 		{
 			name: "deleted file",
@@ -171,7 +172,7 @@ func TestTryMergeServePreGates(t *testing.T) {
 				}
 				return f.prevHashes, cur, nil
 			},
-			want:    verdictFallbackAssemblyChanged,
+			want:    merge.VerdictFallbackAssemblyChanged,
 			wantKey: "Assets/Contracts/K.fcc",
 		},
 		{
@@ -185,7 +186,7 @@ func TestTryMergeServePreGates(t *testing.T) {
 				return f.prevHashes, cur, nil
 			},
 			// No compiler streams were installed in this fixture.
-			want: verdictFallbackMergeCopy,
+			want: merge.VerdictFallbackMergeCopy,
 		},
 		{
 			name: "special mode -m",
@@ -248,7 +249,7 @@ func TestTryMergeServePreGates(t *testing.T) {
 }
 
 func TestDiffHashes(t *testing.T) {
-	modified, added, deleted := diffHashes(
+	modified, added, deleted := merge.DiffHashes(
 		map[string]string{"a": "1", "b": "2", "c": "3"},
 		map[string]string{"a": "1", "b": "9", "d": "4"})
 	if len(modified) != 1 || modified[0] != "b" {
@@ -267,33 +268,33 @@ func TestNormalizedContractHashGates(t *testing.T) {
 	rel := "Assets/Contracts/K.fcc"
 	path := filepath.Join(cwd, filepath.FromSlash(rel))
 	writeTestFile(t, path, "contract K {\n  int x = 1\n}\n")
-	h1 := normalizedContractHash(cwd, rel)
+	h1 := merge.NormalizedContractHash(cwd, rel)
 	if h1 == "" {
 		t.Fatal("hash of readable contract must be non-empty")
 	}
 	// Comment-only + whitespace-only edits hash identically (P7 pass).
 	writeTestFile(t, path, "contract   K { int x = 1 } // trailing\n/* block */\n")
-	if h2 := normalizedContractHash(cwd, rel); h2 != h1 {
+	if h2 := merge.NormalizedContractHash(cwd, rel); h2 != h1 {
 		t.Fatalf("comment/whitespace edit must keep normalized hash: %q vs %q", h2, h1)
 	}
 	// A real token edit changes the hash (P7 fail).
 	writeTestFile(t, path, "contract K {\n  int x = 2\n}\n")
-	if h3 := normalizedContractHash(cwd, rel); h3 == h1 || h3 == "" {
+	if h3 := merge.NormalizedContractHash(cwd, rel); h3 == h1 || h3 == "" {
 		t.Fatalf("real edit must change normalized hash: %q vs %q", h3, h1)
 	}
-	if got := normalizedContractHash(cwd, "Assets/Contracts/Missing.fcc"); got != "" {
+	if got := merge.NormalizedContractHash(cwd, "Assets/Contracts/Missing.fcc"); got != "" {
 		t.Fatalf("missing contract hash = %q, want empty (treated as changed)", got)
 	}
 }
 
 func TestLoadContractNorm(t *testing.T) {
 	f := baseMergeFixture(t)
-	m := loadContractNorm(f.prevDir)
-	want := normalizedContractHash(f.cwd, f.contractRel)
+	m := merge.LoadContractNorm(f.prevDir)
+	want := merge.NormalizedContractHash(f.cwd, f.contractRel)
 	if m[f.contractRel] != want {
-		t.Fatalf("loadContractNorm[%s] = %q, want %q (map=%v)", f.contractRel, m[f.contractRel], want, m)
+		t.Fatalf("merge.LoadContractNorm[%s] = %q, want %q (map=%v)", f.contractRel, m[f.contractRel], want, m)
 	}
-	if got := loadContractNorm(filepath.Join(t.TempDir(), "absent")); len(got) != 0 {
+	if got := merge.LoadContractNorm(filepath.Join(t.TempDir(), "absent")); len(got) != 0 {
 		t.Fatalf("absent contracts-normalized must load empty, got %v", got)
 	}
 }

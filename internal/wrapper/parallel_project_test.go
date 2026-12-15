@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
@@ -31,7 +32,7 @@ func TestProjectParallelAB(t *testing.T) {
 		t.Fatal("hash inputs")
 	}
 	meta := Meta{Cwd: dir, Key: "bench", RegHash: generation.RegFingerprint(dir, egen), CompilerHash: generation.CompilerHashOf(compiler), GenerationToken: generation.GenerationTokenOfEgen(egen)}
-	if !storeSnapshot(prev, meta, hashes, clean, egen, nil, nil, normalizedContractHashes(dir)) {
+	if !storeSnapshot(prev, meta, hashes, clean, egen, nil, nil, merge.NormalizedContractHashes(dir)) {
 		t.Fatal("snapshot")
 	}
 	for _, name := range []string{"UI/Client_PopupService.fcg", "UI/Server_UIInventory.fcg"} {
@@ -60,7 +61,7 @@ func TestProjectParallelAB(t *testing.T) {
 		merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, now)
 		t.Logf("parallel=%s wall=%v verdict=%s shards=%v used=%v fallback=%v", mode, time.Since(start), v, d["parallelIsoShards"], d["parallelIso"], d["parallelIsoFallback"])
 		t.Logf("stub=%v iso=%v shardWallMs=%v compilersSec=%v indexMs=%v mergeMs=%v unionMs=%v oracleMs=%v cleanupMs=%v", d["stubSec"], d["isoSec"], d["shardWallMs"], d["shardCompilerSec"], d["shardIndexMs"], d["shardMergeMs"], d["shardUnionMs"], d["shardOracleMs"], d["shardCleanupMs"])
-		if v != verdictPass || (mode == "1" && d["parallelIso"] != true) {
+		if v != merge.VerdictPass || (mode == "1" && d["parallelIso"] != true) {
 			t.Fatal(d)
 		}
 		if err := validateReplication(merged); err != nil {
@@ -74,7 +75,7 @@ func TestProjectParallelAB(t *testing.T) {
 		maps, events := generation.BuildGenMaps(merged), generation.EventIndexByID(merged)
 		if refManifest == nil {
 			refManifest = m
-		} else if canonicalManifestString(m) != canonicalManifestString(refManifest) {
+		} else if merge.CanonicalManifestString(m) != merge.CanonicalManifestString(refManifest) {
 			t.Error("canonical manifest drift")
 		}
 		actual := map[string]string{}
@@ -95,7 +96,7 @@ func TestProjectParallelAB(t *testing.T) {
 				t.Fatalf("replication mismatch %s", rel)
 			}
 
-			actual[rel] = canonGraphStr(generation.ProcessGeneration.Load(), compwire.DecodeMsg(data, "Graph"), maps, props, events)
+			actual[rel] = merge.CanonGraphStr(generation.ProcessGeneration.Load(), compwire.DecodeMsg(data, "Graph"), maps, props, events)
 			if raw, ok := refRaw[rel]; !ok {
 				refRaw[rel] = data
 			} else if !bytes.Equal(raw, data) {
@@ -105,7 +106,7 @@ func TestProjectParallelAB(t *testing.T) {
 					if i >= len(b) || !reflect.DeepEqual(f, b[i]) {
 						if !diff[f.Num] && f.Num == compwire.GraphFieldVariables && i < len(b) {
 							av, bv := compwire.DecodeMsg(f.Data, "VarDef"), compwire.DecodeMsg(b[i].Data, "VarDef")
-							t.Logf("variable %s vs %s, id %s vs %s, type %v vs %v", compwire.MsgStr(av, 2), compwire.MsgStr(bv, 2), compwire.MsgStr(av, 1), compwire.MsgStr(bv, 1), reprVarLocal(av, 3), reprVarLocal(bv, 3))
+							t.Logf("variable %s vs %s, id %s vs %s, type %v vs %v", compwire.MsgStr(av, 2), compwire.MsgStr(bv, 2), compwire.MsgStr(av, 1), compwire.MsgStr(bv, 1), merge.ReprVarLocal(av, 3), merge.ReprVarLocal(bv, 3))
 						}
 						diff[f.Num] = true
 					}

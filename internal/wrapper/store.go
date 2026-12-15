@@ -82,7 +82,7 @@ func loadMeta(cacheDir string) (Meta, bool) {
 		return m, false
 	}
 	if base := filepath.Base(cacheDir); len(base) == 26 && strings.HasPrefix(base, "s-") {
-		for _, slot := range compactSlots(m.Key) {
+		for _, slot := range store.CompactSlots(m.Key) {
 			if base == "s-"+slot {
 				return m, true
 			}
@@ -104,14 +104,9 @@ func loadHashes(dir string) map[string]string {
 	return out
 }
 
-// copyTreeDir recursively copies src to dst (dirs 0o755, files 0o644).
-// Tree copy primitives live in internal/store (compact archive seam);
-// these aliases keep the wrapper call sites unchanged.
-var (
-	copyTreeDir       = store.CopyTreeDir
-	copyTreeWithRemap = store.CopyTreeWithRemap
-	remapIDInBytes    = store.RemapIDInBytes
-)
+// Tree-copy primitives live in internal/store (compact archive seam);
+// call sites use store.CopyTreeDir / CopyTreeWithRemap / RemapIDInBytes
+// directly.
 
 // restoreEgen replaces the live editorGen directory with the snapshot
 // copy (registration-space consistency for remapped HIT serves).
@@ -119,14 +114,14 @@ func restoreEgen(src, dst string) error {
 	return restoreEgenWithRemap(src, dst, nil)
 }
 
-func restoreEgenWithRemap(src, dst string, remap *copyRemap) error {
+func restoreEgenWithRemap(src, dst string, remap *store.CopyRemap) error {
 	if err := os.RemoveAll(dst); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
-	return copyTreeWithRemap(src, dst, remap)
+	return store.CopyTreeWithRemap(src, dst, remap)
 }
 
 // latestPrevSnapshot finds the newest snapshot for cwd excluding the
@@ -199,10 +194,10 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		return err
 	}
 	defer os.RemoveAll(stageDir)
-	if err := copyTreeDir(outAbs, filepath.Join(stageDir, compiledDirName)); err != nil {
+	if err := store.CopyTreeDir(outAbs, filepath.Join(stageDir, compiledDirName)); err != nil {
 		return fmt.Errorf("copy compiled: %w", err)
 	}
-	if err := copyTreeDir(egenAbs, filepath.Join(stageDir, editorGenDirName)); err != nil {
+	if err := store.CopyTreeDir(egenAbs, filepath.Join(stageDir, editorGenDirName)); err != nil {
 		return fmt.Errorf("copy editorGen: %w", err)
 	}
 	dir := filepath.Join(stageDir, compiledDirName)
@@ -239,7 +234,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		if cacheDir != compactPath(parent, meta.Key) {
 			return fmt.Errorf("snapshot prefix collision")
 		}
-		digest, err := packCompiled(stageDir, meta.Key)
+		digest, err := store.PackCompiled(stageDir, meta.Key)
 		if err != nil {
 			return err
 		}

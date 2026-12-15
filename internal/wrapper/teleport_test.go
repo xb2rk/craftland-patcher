@@ -3,7 +3,9 @@ package wrapper
 import (
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
+	"craftland/internal/store"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,7 +19,7 @@ func TestTeleportReplay(t *testing.T) {
 		t.Skip("requires two adjacent PVZ preview snapshots")
 	}
 	rel := "Assets/Scripts/Player/Server_PlayerTeleport.fcg"
-	changed, add, del := diffHashes(loadHashes(b), loadHashes(a))
+	changed, add, del := merge.DiffHashes(loadHashes(b), loadHashes(a))
 	if len(changed) != 1 || changed[0] != rel || len(add)+len(del) != 0 {
 		t.Fatal(changed, add, del)
 	}
@@ -42,11 +44,11 @@ func TestTeleportReplay(t *testing.T) {
 	meta, _ := loadMeta(a)
 	meta.Generation = nil
 	meta.fullCompile = true
-	if err := storeSnapshotOnce(base, meta, loadHashes(a), filepath.Join(a, compiledDirName), filepath.Join(a, editorGenDirName), nil, nil, loadContractNorm(a)); err != nil {
+	if err := storeSnapshotOnce(base, meta, loadHashes(a), filepath.Join(a, compiledDirName), filepath.Join(a, editorGenDirName), nil, nil, merge.LoadContractNorm(a)); err != nil {
 		t.Fatal(err)
 	}
 	project := filepath.Join(t.TempDir(), "project")
-	if err := copyTreeDir(cwd, project); err != nil {
+	if err := store.CopyTreeDir(cwd, project); err != nil {
 		t.Fatal(err)
 	}
 	before, ok := fileHashes(project, []string{"Assets"})
@@ -71,14 +73,14 @@ func TestTeleportReplay(t *testing.T) {
 	t.Log("exact source", reflect.DeepEqual(after, loadHashes(b)))
 	merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), project, nil, map[string]bool{"-g": true, "-d": true}, q, filepath.Join(project, "Temp/UGCLanguage/editorGen"), base, os.Getenv("FC_TEST_COMPILER"), before, after)
 	t.Log(v, d["bodyGroupVerified"], d["stagedGraphs"], d["stubSec"])
-	if v != verdictPass || merged == "" {
+	if v != merge.VerdictPass || merged == "" {
 		t.Fatal(v, d)
 	}
 	if err := validateReplication(merged); err != nil {
 		t.Fatal(err)
 	}
 	canon := func(g *compwire.Msg, dir string) string {
-		return canonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(dir), generation.PropNameIndex(dir), generation.EventIndexByID(dir))
+		return merge.CanonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(dir), generation.PropNameIndex(dir), generation.EventIndexByID(dir))
 	}
 	if canon(read(merged), merged) != canon(want, q) {
 		x, y := canon(read(merged), merged), canon(want, q)

@@ -3,6 +3,7 @@ package wrapper
 import (
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
 	"fmt"
 	"os"
@@ -75,11 +76,11 @@ func (r replayIndex) graph(g *compwire.Msg) string {
 				}
 				extra.WriteByte(')')
 			})
-			lines = append(lines, fmt.Sprintf("%d %s %s", field, canonGraphStr(generation.ProcessGeneration.Load(), one, r.types, r.props, r.events), extra.String()))
+			lines = append(lines, fmt.Sprintf("%d %s %s", field, merge.CanonGraphStr(generation.ProcessGeneration.Load(), one, r.types, r.props, r.events), extra.String()))
 		}
 	}
 	sort.Strings(lines)
-	return fmt.Sprintf("%q %q %s\n%s", compwire.MsgStr(g, 1), compwire.MsgStr(g, 5), reprVarLocal(g, 6), strings.Join(lines, "\n"))
+	return fmt.Sprintf("%q %q %s\n%s", compwire.MsgStr(g, 1), compwire.MsgStr(g, 5), merge.ReprVarLocal(g, 6), strings.Join(lines, "\n"))
 }
 
 // Normalize dependency lists only. Keep the owner of each partial property.
@@ -144,11 +145,11 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 				entry[k] = owners
 			}
 		}
-		out["dep/"+gid] = canonicalManifestString(entry)
+		out["dep/"+gid] = merge.CanonicalManifestString(entry)
 	}
 	for k, v := range m {
 		if k != "ScriptDepend" {
-			out["manifest/"+k] = canonicalManifestString(v)
+			out["manifest/"+k] = merge.CanonicalManifestString(v)
 		}
 	}
 	return out

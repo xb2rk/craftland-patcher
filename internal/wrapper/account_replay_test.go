@@ -3,7 +3,9 @@ package wrapper
 import (
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
+	"craftland/internal/store"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -48,16 +50,16 @@ func TestAccountReplay(t *testing.T) {
 		return m
 	}
 	if !reflect.DeepEqual(hashes, load(full)) {
-		a, b, c := diffHashes(hashes, load(full))
+		a, b, c := merge.DiffHashes(hashes, load(full))
 		t.Fatalf("inputs changed %v %v %v", a, b, c)
 	}
 	base := filepath.Join(t.TempDir(), "prev")
-	if err := copyTreeDir(prev, base); err != nil {
+	if err := store.CopyTreeDir(prev, base); err != nil {
 		t.Fatal(err)
 	}
 	merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), cwd, nil, map[string]bool{"-d": true, "-g": true}, filepath.Join(full, compiledDirName), filepath.Join(full, editorGenDirName), base, os.Getenv("FC_TEST_COMPILER"), load(prev), hashes)
 	t.Log("merge verdict", v, "staged", d["stagedGraphs"], "stubSec", d["stubSec"])
-	if v != verdictPass || d["transformed"] != 1 {
+	if v != merge.VerdictPass || d["transformed"] != 1 {
 		t.Fatal(v, d)
 	}
 	if err := validateReplication(merged); err != nil {
@@ -65,7 +67,7 @@ func TestAccountReplay(t *testing.T) {
 	}
 	got := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(generation.FindBlobKind(merged, rel, false))), "Graph")
 	canon := func(g *compwire.Msg, dir string) string {
-		return canonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(dir), generation.PropNameIndex(dir), generation.EventIndexByID(dir))
+		return merge.CanonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(dir), generation.PropNameIndex(dir), generation.EventIndexByID(dir))
 	}
 	a, b := canon(got, merged), canon(want, filepath.Join(full, compiledDirName))
 	if a != b {

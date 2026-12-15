@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/store"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -69,7 +70,7 @@ func graphSeal(key, compiled, egen string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func checkGraphOnly(ctx *generation.Context, dir, original string, remap *copyRemap) (replicationStats, error) {
+func checkGraphOnly(ctx *generation.Context, dir, original string, remap *store.CopyRemap) (replicationStats, error) {
 	var stats replicationStats
 	m, err := generation.LoadManifest(filepath.Join(dir, scriptManifestName))
 	if err != nil {
@@ -108,7 +109,7 @@ func checkGraphOnly(ctx *generation.Context, dir, original string, remap *copyRe
 			}
 			expected := src
 			if remap != nil {
-				expected, _ = remapIDInBytes(src, remap.OldID, remap.NewID)
+				expected, _ = store.RemapIDInBytes(src, remap.OldID, remap.NewID)
 			}
 			if !bytes.Equal(expected, b) {
 				return stats, fmt.Errorf("%s: unexpected graph bytes", rel)

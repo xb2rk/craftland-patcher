@@ -71,11 +71,11 @@ func runStubShadow(ctx *generation.Context, cwd string, vals map[string]string, 
 // source and feeds its output through the same merge gates as the full
 // iso path. Any failure returns ok=false and the caller falls back to the
 // full isolated compile. Stub samples never update the iso cost stats.
-func tryStubServeAttempt(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
+func tryStubServeAttempt(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids merge.RegRemapIDs, ok bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			detail["stubServeErr"] = fmt.Sprintf("panic %v", r)
-			mergedDir, outB, errB, verdict, ids, ok = "", nil, nil, "", regRemapIDs{}, false
+			mergedDir, outB, errB, verdict, ids, ok = "", nil, nil, "", merge.RegRemapIDs{}, false
 		}
 	}()
 	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added, detail)
@@ -83,20 +83,20 @@ func tryStubServeAttempt(ctx *generation.Context, cwd string, vals map[string]st
 	detail["stubSec"] = round1(stubSec)
 	if runErr != nil {
 		detail["stubServeErr"] = truncateStr(string(errBuf)+string(outBuf), 200)
-		return "", nil, nil, "", regRemapIDs{}, false
+		return "", nil, nil, "", merge.RegRemapIDs{}, false
 	}
 	isoManifestS, err2 := generation.LoadManifest(filepath.Join(stubCompiled, scriptManifestName))
 	if err2 != nil {
 		detail["stubServeErr"] = "stub manifest load failed"
-		return "", nil, nil, "", regRemapIDs{}, false
+		return "", nil, nil, "", merge.RegRemapIDs{}, false
 	}
 	if pb, err3 := os.ReadFile(filepath.Join(prevDir, compiledDirName, stringCollectionName)); err3 == nil {
 		ib, err4 := os.ReadFile(filepath.Join(stubCompiled, stringCollectionName))
-		mode := sameCollection(pb, ib)
+		mode := merge.SameCollection(pb, ib)
 		detail["stubCollection"] = mode
 		if err4 != nil || mode == "different" {
 			detail["stubServeErr"] = "stringcollection mismatch"
-			return "", nil, nil, "", regRemapIDs{}, false
+			return "", nil, nil, "", merge.RegRemapIDs{}, false
 		}
 	}
 	detail2 := make(map[string]any, len(detail))
@@ -126,7 +126,7 @@ func tryStubServeAttempt(ctx *generation.Context, cwd string, vals map[string]st
 				detail[k] = v
 			}
 		}
-		return "", nil, nil, "", regRemapIDs{}, false
+		return "", nil, nil, "", merge.RegRemapIDs{}, false
 	}
 	for k, v := range detail2 {
 		detail[k] = v

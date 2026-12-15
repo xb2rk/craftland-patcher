@@ -280,7 +280,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	}
 	var verdict string
 	if code == 0 && !bad && !changedDuringWait {
-		recordCost(inv.CacheRoot, inv.Cwd, "", t0, false)
+		merge.RecordCost(inv.CacheRoot, inv.Cwd, "", t0, false)
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 			Time: time.Now().Format(time.RFC3339), Exit: code,
@@ -296,7 +296,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		meta.fullCompile = hashesComplete
 		// Full-compile candidate is the live pair (plan 4.2: full route enters the same VerifiedPair contract with empty staged dirs).
 		pair := verifiedPair{}
-		storeErr := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, pair.compiledOr(inv.OutAbs), pair.symbolOr(inv.EgenAbs), outBuf, errBuf, normalizedContractHashes(inv.Cwd))
+		storeErr := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, pair.compiledOr(inv.OutAbs), pair.symbolOr(inv.EgenAbs), outBuf, errBuf, merge.NormalizedContractHashes(inv.Cwd))
 		fullSec := round1(time.Since(t0).Seconds())
 		switch {
 		case storeErr != nil:
@@ -493,7 +493,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		var mergedDir string
 		var isoOut, isoErr []byte
 		var mVerdict string
-		var regIDs regRemapIDs
+		var regIDs merge.RegRemapIDs
 		var detail map[string]any
 		if plannerSuppressed(inp.pred, os.Getenv(plannerSuppressEnv)) {
 			// CERTAIN-class late failure predicted pre-spawn: skip the
@@ -537,7 +537,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			pair := verifiedPair{compiledDir: mergedDir, symbolDir: symbolDir, restoreSymbol: true, checkReplication: true, prior: verified, ctx: ctx}
 			if err != nil {
 				detail["validationError"] = err.Error()
-				obs.Emit(verdictFallbackGenerationValidation, mergeFields())
+				obs.Emit(merge.VerdictFallbackGenerationValidation, mergeFields())
 				_ = os.RemoveAll(mergedDir)
 			} else if stage, _, _, err := publishVerifiedPair(pair, inv.OutAbs, inv.EgenAbs); stage != pairOK {
 				switch stage {
@@ -579,9 +579,9 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				}
 				// Publish from the isolated candidate, never from a mutable editor directory.
 				if costKey != "" {
-					recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
+					merge.RecordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
 				}
-				if err := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, mergedDir, symbolDir, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
+				if err := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, mergedDir, symbolDir, isoOut, isoErr, merge.NormalizedContractHashes(inv.Cwd)); err != nil {
 					detail["storeError"] = err.Error()
 					gateReasons = append(gateReasons, "store-failed: "+err.Error())
 					mVerdict = verdictStoreFailed
@@ -601,7 +601,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			obs.Emit(mVerdict, mergeFields())
 		}
 		if costKey != "" {
-			recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, true)
+			merge.RecordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, true)
 		}
 	} else {
 		decision.Gates = append(decision.Gates, GateResult{Name: "merge.eligible", Pass: false, Reason: mReason})

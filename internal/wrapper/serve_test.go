@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/store"
 	"os"
 	"path/filepath"
 	"strings"
@@ -157,11 +158,11 @@ func TestServeHitCopyManifestLoadReason(t *testing.T) {
 
 func TestRemapIDInBytes(t *testing.T) {
 	in := []byte("a OLD b OLD c")
-	out, n := remapIDInBytes(in, "OLD", "NEW")
+	out, n := store.RemapIDInBytes(in, "OLD", "NEW")
 	if n != 2 || string(out) != "a NEW b NEW c" {
 		t.Fatalf("got %q n=%d", out, n)
 	}
-	out, n = remapIDInBytes(in, "absent", "NEW")
+	out, n = store.RemapIDInBytes(in, "absent", "NEW")
 	if n != 0 || string(out) != string(in) {
 		t.Fatalf("absent ID must be a no-op, got %q n=%d", out, n)
 	}

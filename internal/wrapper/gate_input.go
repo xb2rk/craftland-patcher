@@ -1,8 +1,9 @@
 package wrapper
 
 import (
-	"craftland/internal/generation"
 	"path/filepath"
+
+	"craftland/internal/generation"
 )
 
 // GateInput carries everything HIT gates need, memoized once per

@@ -36,7 +36,7 @@ type verifiedPair struct {
 	symbolDir        string // paired EditorGen to restore; "" = live egenAbs (full)
 	archiveDir       string // if set, unpack archive from here instead of copying compiledDir
 	archiveMeta      *Meta  // required when archiveDir set
-	regRemap         *copyRemap
+	regRemap         *store.CopyRemap
 	restoreSymbol    bool
 	checkManifest    bool
 	checkReplication bool
@@ -97,7 +97,7 @@ func publishVerifiedPair(p verifiedPair, outAbs, egenAbs string) (pairStage, *re
 		if p.archiveDir != "" {
 			err = unpackCompiled(p.archiveDir, outAbs, *p.archiveMeta, p.regRemap)
 		} else {
-			err = copyTreeWithRemap(p.compiledDir, outAbs, p.regRemap)
+			err = store.CopyTreeWithRemap(p.compiledDir, outAbs, p.regRemap)
 		}
 		if err != nil {
 			return pairCopyCompiled, proof, stats, err

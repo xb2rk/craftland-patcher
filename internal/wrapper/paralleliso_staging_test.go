@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
 	"encoding/json"
 	"os"
@@ -35,9 +36,9 @@ import (
 // sequential spacing; parallel record carries parallelIso detail and
 // no parallelIsoFallback; untouched graph blob byte-identical to
 // baseline in both; parallel output manifest canonically equals the
-// sequential baseline manifest (canonicalManifestString — sorted
+// sequential baseline manifest (merge.CanonicalManifestString — sorted
 // projection, never raw bytes) and per-graph canonical forms
-// (canonGraphStr) match. Wall times are logged, not asserted.
+// (merge.CanonGraphStr) match. Wall times are logged, not asserted.
 
 type parallelScenarioResult struct {
 	manifest   map[string]any
@@ -211,7 +212,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 				t.Fatalf("%s: blob for %s missing after merge", name, rel)
 			}
 			g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
-			canonByRel[rel] = canonGraphStr(generation.ProcessGeneration.Load(), g, mapsNow, propNow, evNow)
+			canonByRel[rel] = merge.CanonGraphStr(generation.ProcessGeneration.Load(), g, mapsNow, propNow, evNow)
 		}
 		// Untouched graph blob must stay byte-identical to baseline;
 		// changed graph blobs must differ from baseline.
@@ -263,7 +264,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 	t.Logf("parallel merge:   calls=%d wall=%v logSpan=%v verdict=%v shards=%v workers=%v parallelIsoSec=%v",
 		par.mergeCalls, par.mergeWall, par.logSpan, par.record["verdict"], par.record["parallelIsoShards"], par.record["parallelIsoWorkers"], par.record["parallelIsoSec"])
 
-	if seq.record["verdict"] != verdictPass {
+	if seq.record["verdict"] != merge.VerdictPass {
 		t.Fatalf("sequential verdict = %v, want PASS (%v)", seq.record["verdict"], seq.record)
 	}
 	if seq.mergeCalls != 1 {
@@ -273,7 +274,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 		t.Fatalf("sequential record must not carry parallelIso: %v", seq.record)
 	}
 
-	if par.record["verdict"] != verdictPass {
+	if par.record["verdict"] != merge.VerdictPass {
 		t.Fatalf("parallel verdict = %v, want PASS (%v)", par.record["verdict"], par.record)
 	}
 	if par.record["parallelIso"] != true {
@@ -304,9 +305,9 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 	}
 
 	// Oracle: parallel output canonically equals sequential output.
-	if canonicalManifestString(par.manifest) != canonicalManifestString(seq.manifest) {
+	if merge.CanonicalManifestString(par.manifest) != merge.CanonicalManifestString(seq.manifest) {
 		t.Fatalf("parallel manifest != sequential manifest canonically:\nparallel:  %s\nsequential: %s",
-			canonicalManifestString(par.manifest), canonicalManifestString(seq.manifest))
+			merge.CanonicalManifestString(par.manifest), merge.CanonicalManifestString(seq.manifest))
 	}
 	if len(par.canonByRel) != len(seq.canonByRel) {
 		t.Fatalf("canon rel counts differ: parallel %d sequential %d", len(par.canonByRel), len(seq.canonByRel))
@@ -317,7 +318,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 			// Cross-scenario generations allocate unnamed logic-type
 			// IDs independently, so plain canon numbers legitimately
 			// differ. Re-render the parallel graph through the
-			// collectPairs correspondence into sequential space —
+			// merge.CollectPairs correspondence into sequential space —
 			// the same generation-neutral comparison the oracle
 			// itself performs internally.
 			parCompiled := filepath.Join(stageRoot, "parallel", "proj", "Temp", "UGCLanguage", "compiled")
@@ -330,7 +331,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 				mapsPar := generation.BuildGenMaps(parCompiled)
 				propPar := generation.PropNameIndex(parCompiled)
 				evPar := generation.EventIndexByID(parCompiled)
-				pairs, _, _ := collectPairs(generation.ProcessGeneration.Load(), parG, seqG, mapsPar, propPar, evPar)
+				pairs, _, _ := merge.CollectPairs(generation.ProcessGeneration.Load(), parG, seqG, mapsPar, propPar, evPar)
 				tr := map[uint64]uint64{}
 				for _, spn := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
 					for iv, fvs := range pairs[spn] {
@@ -341,7 +342,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 						}
 					}
 				}
-				got = canonGraphStrTr(generation.ProcessGeneration.Load(), parG, mapsPar, propPar, evPar, tr)
+				got = merge.CanonGraphStrTr(generation.ProcessGeneration.Load(), parG, mapsPar, propPar, evPar, tr)
 			}
 		}
 		if got != want {

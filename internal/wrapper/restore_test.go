@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/generation"
+	"craftland/internal/store"
 	"encoding/json"
 	"errors"
 	"os"
@@ -204,7 +205,7 @@ func TestServeHitTokenRestoreFailureReason(t *testing.T) {
 		richSymbolJSON(richOptsMut(func(o *richSymbolOpts) { o.eresID = -987654; o.eresKeyID = 4321 })))
 
 	prev := restoreEgenFn
-	restoreEgenFn = func(src, dst string, _ *copyRemap) error { return errors.New("forced restore failure") }
+	restoreEgenFn = func(src, dst string, _ *store.CopyRemap) error { return errors.New("forced restore failure") }
 	defer func() { restoreEgenFn = prev }()
 
 	in := f.gateInput()
@@ -252,7 +253,7 @@ func TestRunServeTokenRestoreFailureGateDetail(t *testing.T) {
 		richSymbolJSON(richOptsMut(func(o *richSymbolOpts) { o.eresID = -987654; o.eresKeyID = 4321 })))
 
 	prev := restoreEgenFn
-	restoreEgenFn = func(src, dst string, _ *copyRemap) error { return errors.New("forced restore failure") }
+	restoreEgenFn = func(src, dst string, _ *store.CopyRemap) error { return errors.New("forced restore failure") }
 	defer func() { restoreEgenFn = prev }()
 
 	fr := &fakeRunner{captureCode: 0}

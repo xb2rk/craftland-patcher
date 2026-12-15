@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/generation"
+	"craftland/internal/store"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -180,13 +181,13 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 		}
 		return nil
 	})
-	_ = copyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(stubDir, librariesDirName))
+	_ = store.CopyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(stubDir, librariesDirName))
 	if data, err := os.ReadFile(filepath.Join(cwd, fcConfigName)); err == nil {
 		_ = os.WriteFile(filepath.Join(stubDir, fcConfigName), data, 0o644)
 	}
 	copyTempFCConfig(cwd, stubDir)
 	stubEgen := filepath.Join(stubDir, "Temp", "UGCLanguage", editorGenDirName)
-	_ = copyTreeDir(egenAbs, stubEgen)
+	_ = store.CopyTreeDir(egenAbs, stubEgen)
 	created := prepRoot(stubDir, stubEgen)
 	defer cleanRoot(created)
 	bnd := vals["-bnd"]

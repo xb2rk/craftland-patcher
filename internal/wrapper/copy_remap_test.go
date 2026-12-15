@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/generation"
+	"craftland/internal/store"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,16 +30,16 @@ func TestSnapshotCopyParity(t *testing.T) {
 		for j := 0; j < 2; j++ {
 			mode := (round + j) % 2
 			start := time.Now()
-			r := &copyRemap{OldID: old, NewID: string(next)}
+			r := &store.CopyRemap{OldID: old, NewID: string(next)}
 			for _, name := range []string{editorGenDirName, compiledDirName} {
 				from := filepath.Join(src, name)
 				if mode == 0 {
 					dst := filepath.Join(legacy, name)
-					if err := copyTreeDir(from, dst); err != nil {
+					if err := store.CopyTreeDir(from, dst); err != nil {
 						t.Fatal(err)
 					}
-					count[0] += remapIDInDir(dst, old, string(next))
-				} else if err := copyTreeWithRemap(from, filepath.Join(fused, name), r); err != nil {
+					count[0] += store.RemapIDInDir(dst, old, string(next))
+				} else if err := store.CopyTreeWithRemap(from, filepath.Join(fused, name), r); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -90,12 +91,12 @@ func TestCopyRemapParity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := copyTreeDir(src, legacy); err != nil {
+	if err := store.CopyTreeDir(src, legacy); err != nil {
 		t.Fatal(err)
 	}
-	want := remapIDInDir(legacy, "old", "new")
-	remap := &copyRemap{OldID: "old", NewID: "new"}
-	if err := copyTreeWithRemap(src, dst, remap); err != nil {
+	want := store.RemapIDInDir(legacy, "old", "new")
+	remap := &store.CopyRemap{OldID: "old", NewID: "new"}
+	if err := store.CopyTreeWithRemap(src, dst, remap); err != nil {
 		t.Fatal(err)
 	}
 	if remap.Count != want || want != 3 {

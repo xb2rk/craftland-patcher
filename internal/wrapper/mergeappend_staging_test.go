@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/pathutil"
 	"fmt"
 	"os"
@@ -155,7 +156,7 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 					t.Fatalf("%s: blob for %s missing (canon)", sc.name, rel)
 				}
 				g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
-				return canonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(compiledLive), generation.PropNameIndex(compiledLive), generation.EventIndexByID(compiledLive))
+				return merge.CanonGraphStr(generation.ProcessGeneration.Load(), g, generation.BuildGenMaps(compiledLive), generation.PropNameIndex(compiledLive), generation.EventIndexByID(compiledLive))
 			}
 
 			run("baseline", baseEnv)
@@ -180,7 +181,7 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 			if (sc.appendMode == "named" || sc.appendMode == "unnamed") && !sawAppendClass {
 				t.Fatalf("%s: expected interfaceAppendOnly classification in shadow detail: %v", sc.name, recordsV1)
 			}
-			gotPass := rec["verdict"] == verdictPass
+			gotPass := rec["verdict"] == merge.VerdictPass
 			if gotPass != sc.wantPass {
 				t.Fatalf("%s: verdict=%v wantPass=%v record=%v", sc.name, rec["verdict"], sc.wantPass, rec)
 			}
