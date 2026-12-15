@@ -27,13 +27,13 @@ func specJSON(id, find string) string {
 func catalogRoot(t *testing.T, active string) string {
 	t.Helper()
 	root := t.TempDir()
-	specsDir := filepath.Join(root, "asar-patches", "specs")
+	specsDir := filepath.Join(root, "asar", "specs")
 	writeFixtureFile(t, filepath.Join(specsDir, "active.json"), active)
 	writeFixtureFile(t, filepath.Join(specsDir, "demo.spec.json"), specJSON("demo", "demoMarkerToken"))
 	writeFixtureFile(t, filepath.Join(specsDir, "anchor-allowlist.json"), `{"entries":[]}`)
 	writeFixtureFile(t, filepath.Join(specsDir, "trials", "trial-thing.spec.json"), specJSON("trial-thing", "trialMarkerToken"))
 	writeFixtureFile(t, filepath.Join(specsDir, "trials", "extra-trial.spec.json"), specJSON("extra-trial", "extraMarkerToken"))
-	writeFixtureFile(t, filepath.Join(root, "asar-loader", "specs", "loader.spec.json"), specJSON("loader", "loaderMarkerToken"))
+	writeFixtureFile(t, filepath.Join(root, "asar", "specs", "loader.spec.json"), specJSON("loader", "loaderMarkerToken"))
 	return root
 }
 
@@ -101,7 +101,7 @@ func TestStageCombinedCatalogMissingID(t *testing.T) {
 
 func TestStageCombinedMissingLoaderSpec(t *testing.T) {
 	root := catalogRoot(t, `{"selected":["demo"]}`)
-	if err := os.Remove(filepath.Join(root, "asar-loader", "specs", "loader.spec.json")); err != nil {
+	if err := os.Remove(filepath.Join(root, "asar", "specs", "loader.spec.json")); err != nil {
 		t.Fatal(err)
 	}
 	_, err := asarbuild.StageCombined(root, t.TempDir())
@@ -112,9 +112,9 @@ func TestStageCombinedMissingLoaderSpec(t *testing.T) {
 
 func TestStageRuntimePatchmods(t *testing.T) {
 	root := t.TempDir()
-	writeFixtureFile(t, filepath.Join(root, "asar-loader", "manifest.json"), `{"version":1}`)
-	writeFixtureFile(t, filepath.Join(root, "asar-loader", "modules", "a.js"), "aaa")
-	writeFixtureFile(t, filepath.Join(root, "asar-loader", "modules", "sub", "b.js"), "bbbb")
+	writeFixtureFile(t, filepath.Join(root, "asar", "runtime", "manifest.json"), `{"version":1}`)
+	writeFixtureFile(t, filepath.Join(root, "asar", "runtime", "modules", "a.js"), "aaa")
+	writeFixtureFile(t, filepath.Join(root, "asar", "runtime", "modules", "sub", "b.js"), "bbbb")
 
 	outPath := filepath.Join(t.TempDir(), "out", "app.candidate.asar")
 	dir, inv, err := asarbuild.StageRuntimePatchmods(root, outPath)
@@ -141,7 +141,7 @@ func TestStageRuntimePatchmods(t *testing.T) {
 		}
 	}
 
-	// No asar-loader in root: silent skip, no inventory, no error.
+	// No asar/runtime in root: silent skip, no inventory, no error.
 	dir, inv, err = asarbuild.StageRuntimePatchmods(t.TempDir(), outPath)
 	if err != nil || dir != "" || inv != nil {
 		t.Fatalf("missing manifest must skip silently, got dir=%q inv=%v err=%v", dir, inv, err)

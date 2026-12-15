@@ -28,9 +28,9 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		r.skipped = append(r.skipped, "asar builds (no stock app.asar found)")
 		return
 	}
-	loaderDir := filepath.Join(root, "asar-loader")
+	loaderDir := filepath.Join(root, "asar", "runtime")
 	loaderOut := filepath.Join(r.work, "loader", "app.loader-dedupe.asar")
-	specPath := filepath.Join(loaderDir, "specs", "loader.spec.json")
+	specPath := filepath.Join(root, "asar", "specs", "loader.spec.json")
 	if r.step("build loader candidate", func() error {
 		return loader.BuildCandidate(loader.BuildOptions{
 			OutputDir: filepath.Join(r.work, "loader"),
@@ -53,7 +53,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	staging, stageErr := asarbuild.StageCombined(root, r.work)
 	versionBytes, _ := os.ReadFile(filepath.Join(root, "VERSION"))
 	version := strings.TrimSpace(string(versionBytes))
-	adir := filepath.Join(root, "asar-patches")
+	adir := filepath.Join(root, "asar")
 	candidate := filepath.Join(r.work, verifyName)
 	var expected string
 	var pinRuntime []release.ManifestRuntimeFile

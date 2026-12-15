@@ -235,7 +235,7 @@ func Publish(opts Options) error {
 			}
 			fmt.Fprintf(out, " _patchmods -> %s (crafttool loader sync --allow-live %s)\n", dest, applyMark)
 			err := loader.SyncPatchmods(loader.SyncOptions{
-				SourceRoot:  filepath.Join(root, "asar-loader"),
+				SourceRoot:  filepath.Join(root, "asar", "runtime"),
 				DestRoot:    dest,
 				LiveInstall: studio,
 				AllowLive:   true,

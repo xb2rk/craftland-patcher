@@ -16,8 +16,8 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const ROOT = path.resolve(__dirname, "..");
-const OUT = process.env.CRAFT_VERIFY_DIR || path.join(ROOT, "../out/loader");
+const ROOT = path.resolve(__dirname, "..", "..", "runtime");
+const OUT = process.env.CRAFT_VERIFY_DIR || path.join(ROOT, "..", "..", "out", "loader");
 const REAL_WARN_OFF = path.join(ROOT, "modules", "warn-off.js");
 const REAL_MANIFEST = path.join(ROOT, "manifest.json");
 const MAIN_SNIPPET = fs.readFileSync(path.join(ROOT, "snippets", "main-loader.js"), "utf8");

@@ -11,7 +11,7 @@ function finish() {
 
 // Behavioral test for cache-uptodate module (loader replacement for
 // cache-uptodate-fix + audio-skip static specs).
-const mod = require("../modules/cache-uptodate.js");
+const mod = require("../../runtime/modules/cache-uptodate.js");
 const BS = String.fromCharCode(92);
 let srcMtime = 1000;
 let infoMtime = 2000;

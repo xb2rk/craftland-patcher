@@ -29,7 +29,7 @@ const missing = path.join(tmp, "not-there.yet");
 const present = path.join(tmp, "here.txt");
 fs.writeFileSync(present, "x");
 
-const mod = require("../modules/freeze-guard.js");
+const mod = require("../../runtime/modules/freeze-guard.js");
 const api = makeApi("renderer", fs);
 mod(api);
 const wrapped = fs.existsSync;

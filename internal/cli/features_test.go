@@ -33,8 +33,8 @@ func TestReleaseFeatures(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := t.TempDir()
-	specsSrc := filepath.Join(root, "asar-patches", "specs")
-	specsDst := filepath.Join(fake, "asar-patches", "specs")
+	specsSrc := filepath.Join(root, "asar", "specs")
+	specsDst := filepath.Join(fake, "asar", "specs")
 	entries, err := filepath.Glob(filepath.Join(specsSrc, "*.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -53,8 +53,8 @@ func TestReleaseFeatures(t *testing.T) {
 		copyStagingFixture(t, src, filepath.Join(specsDst, "trials", filepath.Base(src)))
 	}
 	copyStagingFixture(t,
-		filepath.Join(root, "asar-loader", "specs", "loader.spec.json"),
-		filepath.Join(fake, "asar-loader", "specs", "loader.spec.json"))
+		filepath.Join(root, "asar", "specs", "loader.spec.json"),
+		filepath.Join(fake, "asar", "specs", "loader.spec.json"))
 	if _, err := asarbuild.StageCombined(fake, t.TempDir()); err == nil {
 		t.Fatal("missing automatic HUD guard (trial-r16) not rejected by staging")
 	}

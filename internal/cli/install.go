@@ -62,7 +62,7 @@ func runInstall(args []string) int {
 			})
 		},
 		Profile: func(appLower string) error {
-			script := filepath.Join(root, "asar-patches", "tools", fmt.Sprintf("profile_%s_wasm.js", appLower))
+			script := filepath.Join(root, "asar", "tools", fmt.Sprintf("profile_%s_wasm.js", appLower))
 			cmd := exec.Command("node", script)
 			cmd.Dir = root
 			cmd.Stdout = os.Stdout

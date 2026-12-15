@@ -121,7 +121,7 @@ func SyncPatchmods(opts SyncOptions) error {
 	if IsInside(destRoot, liveInstall) && !opts.AllowLive {
 		return usageErr("refusing destination inside the live Craftland Studio install: %s "+
 			"(pass --allow-live only for an explicit parent-approved live sync; "+
-			"the prototype default is a staging/throwaway dest such as staging/_patchmods (under asar-loader/))", destRoot)
+			"the prototype default is a staging/throwaway dest such as staging/_patchmods (under asar/runtime/))", destRoot)
 	}
 
 	manifestSrc := filepath.Join(sourceRoot, "manifest.json")

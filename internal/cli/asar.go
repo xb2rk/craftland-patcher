@@ -19,7 +19,7 @@ func (s *stringList) Set(v string) error {
 }
 
 func defaultSpecsDir(root string) string {
-	return filepath.Join(root, "asar-patches", "specs")
+	return filepath.Join(root, "asar", "specs")
 }
 
 func asarValidate(args []string) int {

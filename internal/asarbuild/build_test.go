@@ -99,7 +99,7 @@ func TestBuildSynthetic(t *testing.T) {
 	if !strings.Contains(string(extracted), "ALPHA") || !strings.Contains(string(extracted), "BETA") {
 		t.Fatalf("extracted leaf missing replacements: %q", extracted)
 	}
-	// Root fixture has no asar-loader: runtime staging skips silently.
+	// Root fixture has no asar/runtime: runtime staging skips silently.
 	if res.RuntimeDir != "" || len(res.Runtime) != 0 {
 		t.Fatalf("expected empty runtime inventory without asar-loader, got dir=%q inv=%v", res.RuntimeDir, res.Runtime)
 	}

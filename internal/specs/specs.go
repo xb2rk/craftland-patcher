@@ -1,5 +1,5 @@
 // Package specs loads, validates, selects and applies app.asar patch
-// specs (JSON). It is a Go port of asar-patches/tools/build_asar.py
+// specs (JSON). It is a Go port of the former Python builder asar-patches/tools/build_asar.py (now internal/asarbuild)
 // (load_specs + apply_specs) and validate_specs.py, preserving their
 // validation rules, selection semantics, ADR-004 deny-list, and error
 // contexts. Text replacement goes through internal/asar so both

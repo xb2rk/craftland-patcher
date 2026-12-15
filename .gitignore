@@ -5,7 +5,7 @@
 
 # --- Build output (crafttool build / verify / install; see README) ---
 /out/
-asar-patches/out*/
+asar/out*/
 *.exe
 *.asar
 
@@ -23,15 +23,15 @@ cover.out
 graphify-out/
 
 # --- Loader sync destinations (crafttool loader sync --dest ...) ---
-asar-loader/out/
-asar-loader/staging/
+asar/runtime/out/
+asar/runtime/staging/
 
 # --- Local research dumps and extracted stock JS ---
 # Preserved in git history up to v1.0.22; regenerable from the stock
 # app.asar via the asar-patches tools. Do not re-add.
 /archive/legacy-temp/
-asar-patches/v2/
-asar-patches/tier3/
+asar/v2/
+asar/tier3/
 
 # --- Editor and OS noise ---
 .vscode/

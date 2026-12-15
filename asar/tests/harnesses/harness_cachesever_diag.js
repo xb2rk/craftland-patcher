@@ -3,7 +3,7 @@
 // harness-set: production
 // cache-server diagnostic probe (superseded spec; diagnostic only, never production).
 // Harness: asserts patched bundle shape in the verification output.
-// Run after building the candidate (crafttool build); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar/README.md.
 const failures = [];
 const logs = [];
 const origLog = console.log;

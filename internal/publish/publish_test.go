@@ -62,7 +62,7 @@ func makeFixture(t *testing.T) fixture {
 	writeBytes(t, filepath.Join(fx.root, "releases", "v9.9.9-test.json"), manData)
 	writeBytes(t, filepath.Join(fx.root, "out", "bin", "fccompile_wrapper.exe"), fx.wrapperNew)
 	writeBytes(t, filepath.Join(fx.root, "out", "asar", "app.candidate.asar"), fx.candidate)
-	loaderRoot := filepath.Join(fx.root, "asar-loader")
+	loaderRoot := filepath.Join(fx.root, "asar", "runtime")
 	writeBytes(t, filepath.Join(loaderRoot, "manifest.json"), []byte(`{"version":1,"stockPackage":"x","modules":[{"id":"warn-off","file":"modules/warn-off.js"}]}`))
 	writeBytes(t, filepath.Join(loaderRoot, "modules", "warn-off.js"), []byte("warn-off-module"))
 	return fx

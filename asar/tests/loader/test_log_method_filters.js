@@ -11,7 +11,7 @@ function finish() {
 
 // Behavioral test for log-method-filters module (loader replacement
 // for the HandleLogMsg replacements of the log-noise static spec).
-const mod = require("../modules/log-method-filters.js");
+const mod = require("../../runtime/modules/log-method-filters.js");
 let calls = [];
 class Bridge {
   HandleLogMsg(e) { calls.push(e); return "ok"; }

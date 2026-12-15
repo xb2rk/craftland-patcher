@@ -3,7 +3,7 @@
 // harness-set: trial
 // trial-prefab spec: bounded concurrent prefab bounding requests.
 // Harness: asserts patched bundle shape in the verification output.
-// Run after building the candidate (crafttool build); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar/README.md.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");

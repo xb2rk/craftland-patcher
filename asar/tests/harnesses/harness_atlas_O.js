@@ -3,7 +3,7 @@
 // harness-set: production
 // O() atlas packaging guard (atlas-skip).
 // Harness: asserts patched bundle shape in the verification output.
-// Run after building the candidate (crafttool build); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar/README.md.
 const failures = [];
 let dcCount = 0,
   writeCount = 0;

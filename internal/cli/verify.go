@@ -121,7 +121,7 @@ func runVerify(args []string) int {
 	})
 	r.execStep("fake-compiler scenarios", root, "go", "test", "./cmd/fakefc/", "-run", "TestFakeScenarios", "-count=1", "-v")
 	r.step("validate specs", func() error {
-		errs := specs.ValidateDir(filepath.Join(root, "asar-patches", "specs"))
+		errs := specs.ValidateDir(filepath.Join(root, "asar", "specs"))
 		if len(errs) > 0 {
 			for _, e := range errs {
 				fmt.Fprintln(os.Stderr, "ERROR:", e)
@@ -163,12 +163,12 @@ func runVerify(args []string) int {
 		return nil
 	})
 	r.step("generated loader spec (crafttool loader gen-spec --check)", func() error {
-		loaderDir := filepath.Join(root, "asar-loader")
+		loaderDir := filepath.Join(root, "asar", "runtime")
 		rendered, err := loader.GenerateSpec(loaderDir, loader.DefaultAnchors, func(string) {})
 		if err != nil {
 			return err
 		}
-		current, err := os.ReadFile(filepath.Join(loaderDir, "specs", "loader.spec.json"))
+		current, err := os.ReadFile(filepath.Join(root, "asar", "specs", "loader.spec.json"))
 		if err != nil {
 			return err
 		}
@@ -194,7 +194,7 @@ func runVerify(args []string) int {
 		cmd.Stderr = os.Stderr
 		return cmd.Run()
 	})
-	loaderDir := filepath.Join(root, "asar-loader")
+	loaderDir := filepath.Join(root, "asar", "tests", "loader")
 	for _, tc := range []struct{ name, file string }{
 		{"loader tests (node)", "test_loader_proto.js"},
 		{"loader dedupe harness (node)", "test_compile_dedupe.js"},
@@ -204,7 +204,7 @@ func runVerify(args []string) int {
 		{"loader log-method-filters harness (node)", "test_log_method_filters.js"},
 		{"loader startup-cache harness (node)", "test_startup_cache.js"},
 	} {
-		r.execStep(tc.name, loaderDir, "node", "tools/"+tc.file)
+		r.execStep(tc.name, loaderDir, "node", tc.file)
 	}
 
 	// Embedded-guard harnesses are self-contained (embedded copies +
@@ -216,7 +216,7 @@ func runVerify(args []string) int {
 	// the full builder pipeline over the production spec set and
 	// asserts every replacement text lands in the extracted leaves.
 	{
-		hdir := filepath.Join(root, "asar-patches", "tests", "harnesses")
+		hdir := filepath.Join(root, "asar", "tests", "harnesses")
 		embedded, readers := classifyHarnesses(hdir)
 		if *skipAsar {
 			for _, h := range embedded {

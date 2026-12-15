@@ -1,6 +1,6 @@
 // Package loader holds the asar-loader bootstrap tooling logic:
 // generating specs/loader.spec.json from the readable snippet sources
-// in snippets/. It is a Go port of asar-loader/tools/
+// in snippets/. It is a Go port of the former
 // generate_loader_spec.py and must reproduce that file's output
 // byte-for-byte (JSON indent 2, ensure_ascii=False semantics).
 package loader
@@ -71,7 +71,7 @@ type loaderSpec struct {
 }
 
 // GenerateSpec renders specs/loader.spec.json content from the
-// snippet files under loaderDir (e.g. asar-loader/). Snippets are
+// snippet files under loaderDir (e.g. asar/runtime/). Snippets are
 // whitespace-stripped like the Python generator; each replacement
 // prepends the snippet and keeps the anchor verbatim.
 func GenerateSpec(loaderDir string, anchors []Anchor, log func(string)) ([]byte, error) {

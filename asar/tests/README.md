@@ -1,6 +1,6 @@
 # Tests / harnesses
 
-Chạy: node asar-patches/tests/harnesses/<file>.js (từ repo root). DONE = đạt.
+Chạy: node asar/tests/harnesses/<file>.js (từ repo root). DONE = đạt.
 Cổng đầy đủ: `go run ./cmd/crafttool verify` (build candidate + chạy toàn bộ harness; xem docs/TESTING.md).
 
 ## Hai nhóm harness

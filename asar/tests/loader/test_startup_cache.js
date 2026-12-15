@@ -3,7 +3,7 @@
 // for the startup-cache static spec). Uses the global Response from
 // Node >= 18 fetch API, mirroring Electron main.
 const pathMod = require("path");
-const mod = require("../modules/startup-cache.js");
+const mod = require("../../runtime/modules/startup-cache.js");
 const failures = [];
 function check(name, cond) {
   console.log(name + "=" + cond);

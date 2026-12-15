@@ -3,7 +3,7 @@
 // harness-set: production
 // Harness assertion.
 // Harness: asserts patched bundle shape in the verification output.
-// Run after building the candidate (crafttool build); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar/README.md.
 const fs = require("fs"),
   path = require("path"),
   assert = require("node:assert/strict");
@@ -13,7 +13,7 @@ const cut = (start, end) => cutFrom(src, start, end);
 const save = cut("async SaveOrDelete(e,t,i=!1)", "async Export(e,t,i,s,a)");
 const lookup = cut("function Ye(e,t,i){let n=Be.JoinPath", "const ze=");
 const disk = { existsSync: fs.existsSync };
-require("../../../asar-loader/modules/freeze-guard.js")({ ctx: "renderer", fs: disk });
+require("../../../asar/runtime/modules/freeze-guard.js")({ ctx: "renderer", fs: disk });
 const Be = {
   JoinPath: path.join,
   ExistsSync: (p) => disk.existsSync(p),

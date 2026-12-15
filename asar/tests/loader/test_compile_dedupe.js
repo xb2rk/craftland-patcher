@@ -43,7 +43,7 @@ const api = {
   },
   whenModule: () => false,
 };
-const mod = require("../modules/compile-dedupe.js");
+const mod = require("../../runtime/modules/compile-dedupe.js");
 mod(api);
 const h = new Host();
 (async () => {

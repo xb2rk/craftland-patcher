@@ -1,5 +1,5 @@
 // Package asar implements the app.asar parse/build helpers for the
-// patch toolchain. It is a Go port of asar-patches/tools/lib/asar_io.py
+// patch toolchain. It is a Go port of the former Python asar-patches/tools/lib/asar_io.py (now internal/asarbuild)
 // and must reproduce that builder's output byte-for-byte: header pickle
 // <IIII (4, 8+aligned, aligned+4, len)>, header JSON dumped with
 // separators (",", ":") and ensure_ascii=False semantics, 0x00 padding

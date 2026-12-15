@@ -27,10 +27,10 @@ func loaderBuild(args []string) int {
 	if err != nil {
 		return fail("%v", err)
 	}
-	loaderDir := filepath.Join(root, "asar-loader")
+	loaderDir := filepath.Join(root, "asar", "runtime")
 	fs := flag.NewFlagSet("loader build", flag.ContinueOnError)
 	base := fs.String("base", loader.DefaultStock(), "stock app.asar")
-	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON (only id=loader accepted)")
+	specPath := fs.String("spec", filepath.Join(root, "asar", "specs", "loader.spec.json"), "loader spec JSON (only id=loader accepted)")
 	outPath := fs.String("out", filepath.Join(root, "out", "loader", "app.loader-dedupe.asar"), "candidate asar output path")
 	extractedDir := fs.String("extracted-dir", "", "where patched leaves are extracted (default: out/loader/extracted)")
 	noExtract := fs.Bool("no-extract", false, "do not extract patched leaves")
@@ -58,11 +58,11 @@ func loaderVerify(args []string) int {
 	if err != nil {
 		return fail("%v", err)
 	}
-	loaderDir := filepath.Join(root, "asar-loader")
+	loaderDir := filepath.Join(root, "asar", "runtime")
 	fs := flag.NewFlagSet("loader verify", flag.ContinueOnError)
 	stock := fs.String("stock", loader.DefaultStock(), "stock app.asar")
 	candidate := fs.String("candidate", filepath.Join(root, "out", "loader", "app.loader-dedupe.asar"), "loader candidate asar")
-	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON")
+	specPath := fs.String("spec", filepath.Join(root, "asar", "specs", "loader.spec.json"), "loader spec JSON")
 	reportPath := fs.String("report", filepath.Join(root, "out", "loader", "verify-report.json"), "JSON report path")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -86,10 +86,9 @@ func loaderAnchors(args []string) int {
 	if err != nil {
 		return fail("%v", err)
 	}
-	loaderDir := filepath.Join(root, "asar-loader")
 	fs := flag.NewFlagSet("loader anchors", flag.ContinueOnError)
 	stock := fs.String("stock", loader.DefaultStock(), "stock app.asar to extract from")
-	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON")
+	specPath := fs.String("spec", filepath.Join(root, "asar", "specs", "loader.spec.json"), "loader spec JSON")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -105,8 +104,8 @@ func loaderSync(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("loader sync", flag.ContinueOnError)
-	dest := fs.String("dest", "", "destination _patchmods dir (required; test with staging/_patchmods under asar-loader/)")
-	source := fs.String("source", filepath.Join(root, "asar-loader"), "repo layout root holding manifest.json + modules/")
+	dest := fs.String("dest", "", "destination _patchmods dir (required; test with staging/_patchmods under asar/runtime/)")
+	source := fs.String("source", filepath.Join(root, "asar", "runtime"), "repo layout root holding manifest.json + modules/")
 	apply := fs.Bool("apply", false, "actually write files (without this flag: dry-run plan only)")
 	allowLive := fs.Bool("allow-live", false, "permit a destination inside the live Studio install (still dry-run unless --apply)")
 	if err := fs.Parse(args); err != nil {
@@ -136,14 +135,14 @@ func loaderGenSpec(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("loader gen-spec", flag.ContinueOnError)
-	loaderDir := fs.String("loader-dir", filepath.Join(root, "asar-loader"), "loader source dir")
-	outPath := fs.String("out", "", "output spec path (default: <loader-dir>/specs/loader.spec.json)")
+	loaderDir := fs.String("loader-dir", filepath.Join(root, "asar", "runtime"), "loader source dir")
+	outPath := fs.String("out", "", "output spec path (default: asar/specs/loader.spec.json)")
 	check := fs.Bool("check", false, "exit 1 if the committed spec is stale")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if *outPath == "" {
-		*outPath = filepath.Join(*loaderDir, "specs", "loader.spec.json")
+		*outPath = filepath.Join(root, "asar", "specs", "loader.spec.json")
 	}
 	rendered, err := loader.GenerateSpec(*loaderDir, loader.DefaultAnchors, func(s string) { fmt.Println(s) })
 	if err != nil {

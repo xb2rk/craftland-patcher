@@ -44,9 +44,9 @@ func copyCatalogFile(src, dst string) error {
 }
 
 // StageCombined stages the full production spec catalog into
-// <work>/_specs: every asar-patches/specs/*.json (specs, aux jsons and
-// active.json), every asar-patches/specs/trials/*.json, and the loader
-// spec (asar-loader/specs/loader.spec.json). Selection is NOT decided
+// <work>/_specs: every asar/specs/*.json (specs, aux jsons and
+// active.json), every asar/specs/trials/*.json, and the loader
+// spec (asar/specs/loader.spec.json). Selection is NOT decided
 // here; active.json travels with the catalog and Build resolves it.
 //
 // After copying, validateCatalog checks the guard spirit of the old
@@ -65,7 +65,7 @@ func StageCombined(root, work string) (string, error) {
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return "", err
 	}
-	entries, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "*.json"))
+	entries, err := filepath.Glob(filepath.Join(root, "asar", "specs", "*.json"))
 	if err != nil {
 		return "", err
 	}
@@ -75,7 +75,7 @@ func StageCombined(root, work string) (string, error) {
 			return "", err
 		}
 	}
-	trials, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "trials", "*.json"))
+	trials, err := filepath.Glob(filepath.Join(root, "asar", "specs", "trials", "*.json"))
 	if err != nil {
 		return "", err
 	}
@@ -85,7 +85,7 @@ func StageCombined(root, work string) (string, error) {
 			return "", err
 		}
 	}
-	loaderSpec := filepath.Join(root, "asar-loader", "specs", "loader.spec.json")
+	loaderSpec := filepath.Join(root, "asar", "specs", "loader.spec.json")
 	if _, err := os.Stat(loaderSpec); err != nil {
 		return "", fmt.Errorf("loader spec not found: %s (run crafttool loader gen-spec)", loaderSpec)
 	}
@@ -156,7 +156,7 @@ func StageTrial(root, prodStaging string) (string, error) {
 		}
 	}
 	_ = os.Remove(filepath.Join(trialStaging, "active.json"))
-	trialFiles, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "trials", "*.json"))
+	trialFiles, err := filepath.Glob(filepath.Join(root, "asar", "specs", "trials", "*.json"))
 	if err != nil {
 		return "", err
 	}
@@ -195,14 +195,14 @@ func SelectedIDs(dir string) ([]string, error) {
 
 type runtimeSourceFile struct {
 	src string
-	rel string // forward-slash path relative to asar-loader/
+	rel string // forward-slash path relative to asar/runtime/
 }
 
 // runtimeSourceFiles lists manifest.json + modules/** (files only)
-// under <root>/asar-loader. A missing manifest means no runtime
+// under <root>/asar/runtime. A missing manifest means no runtime
 // staging at all (custom/diagnostic roots): ok=false, nil error.
 func runtimeSourceFiles(root string) (files []runtimeSourceFile, ok bool, err error) {
-	srcDir := filepath.Join(root, "asar-loader")
+	srcDir := filepath.Join(root, "asar", "runtime")
 	manifest := filepath.Join(srcDir, "manifest.json")
 	if _, err := os.Stat(manifest); err != nil {
 		if os.IsNotExist(err) {
@@ -262,12 +262,12 @@ func runtimeInventory(root string) ([]release.ManifestRuntimeFile, error) {
 	return inv, nil
 }
 
-// StageRuntimePatchmods copies <root>/asar-loader/manifest.json and
+// StageRuntimePatchmods copies <root>/asar/runtime/manifest.json and
 // modules/** (files only, relative paths preserved) into
 // <dir-of-outPath>/staging/_patchmods and returns that dir plus the
 // sorted inventory (forward-slash paths, SHA256 via release.SHA256File,
 // Size from Stat). When manifest.json is missing it skips silently
-// ("", nil, nil) so custom/diagnostic fixtures without asar-loader
+// ("", nil, nil) so custom/diagnostic fixtures without asar/runtime
 // never break a build.
 func StageRuntimePatchmods(root, outPath string) (string, []release.ManifestRuntimeFile, error) {
 	files, ok, err := runtimeSourceFiles(root)

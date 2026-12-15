@@ -3,7 +3,7 @@
 // harness-set: production
 // sprite import path guard.
 // Harness: asserts patched bundle shape in the verification output.
-// Run after building the candidate (crafttool build); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar/README.md.
 const fs = require("fs"),
   path = require("path"),
   assert = require("node:assert/strict");
@@ -26,7 +26,7 @@ async function test(mode) {
     created = [],
     children = [];
   const disk = { existsSync: (p) => files.has(p) };
-  require("../../../asar-loader/modules/freeze-guard.js")({ ctx: "renderer", fs: disk });
+  require("../../../asar/runtime/modules/freeze-guard.js")({ ctx: "renderer", fs: disk });
   let saves = 0,
     released = 0,
     registered;

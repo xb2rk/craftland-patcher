@@ -1,6 +1,6 @@
 // Package accept implements the app.asar acceptance checkers,
-// ported from asar-patches/acceptance/check_logs.py and
-// check_packages.py. Both are read-only with respect to the project;
+// ported from the former Python acceptance checkers
+// (asar-patches/acceptance/, pre-move). Both are read-only with respect to the project;
 // the packages snapshot is the only file written (to a caller path).
 package accept
 

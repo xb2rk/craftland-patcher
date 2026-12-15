@@ -37,7 +37,7 @@ function makeApi(ctx, dir) {
     modulesDir: dir,
   };
 }
-const mod = require("../modules/read-probe.js");
+const mod = require("../../runtime/modules/read-probe.js");
 const origRead = fs.readFileSync;
 
 // P0: dormant without sentinel.

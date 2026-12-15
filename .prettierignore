@@ -3,9 +3,9 @@ node_modules/
 
 # Build outputs (gitignored; regenerate via crafttool)
 out/
-asar-patches/out*/
-asar-loader/out/
-asar-loader/staging/
+asar/out*/
+asar/runtime/out/
+asar/runtime/staging/
 
 # Generated at build time — never hand-format (see CONTRIBUTING.md)
 releases/
@@ -15,7 +15,7 @@ docs/SCHEMA-REFERENCE.md
 # mirroring the archive exclusion in pyproject.toml
 docs/history/
 docs/acceptance/
-asar-patches/reports/
-asar-patches/tier3/
+docs/history/asar-reports/
+asar/tier3/
 archive/
 graphify-out/

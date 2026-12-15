@@ -3,7 +3,7 @@
 // harness-set: trial
 // ui-tab-profile spec: .ui tab timings and renderer frame delays.
 // Harness: asserts patched bundle shape in the verification output.
-// Run after building the candidate (crafttool build); see asar-patches/README.md.
+// Run after building the candidate (crafttool build); see asar/README.md.
 const assert = require("node:assert/strict");
 const { files } = require("../../specs/trials/ui-tab-profile.spec.json");
 async function run(file) {

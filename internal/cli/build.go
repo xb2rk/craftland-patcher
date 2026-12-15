@@ -167,13 +167,13 @@ func runBuild(args []string) int {
 
 		// Loader-only candidate via the Go loader builder (ported
 		// from build_loader_proto.py; output is byte-identical).
-		loaderDir := filepath.Join(root, "asar-loader")
+		loaderDir := filepath.Join(root, "asar", "runtime")
 		loaderOut := filepath.Join(root, "out", "loader", "app.loader-dedupe.asar")
 		if err := loader.BuildCandidate(loader.BuildOptions{
 			OutputDir: filepath.Join(root, "out", "loader"),
 			LoaderDir: loaderDir,
 			BasePath:  stock,
-			SpecPath:  filepath.Join(loaderDir, "specs", "loader.spec.json"),
+			SpecPath:  filepath.Join(root, "asar", "specs", "loader.spec.json"),
 			OutPath:   loaderOut,
 			StudioDir: release.StudioDir(),
 			Out:       os.Stdout,

@@ -1,5 +1,5 @@
 "use strict";
-// Shared helpers for the asar-patches harnesses.
+// Shared helpers for the asar harnesses.
 //
 // Harnesses in this directory fall into two groups:
 //   - extracted readers: they cut functions out of the patched chunks
