@@ -111,7 +111,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	var prodHarnesses, trialHarnesses []string
 	for _, h := range matches {
 		data, _ := os.ReadFile(h)
-		if bytes.Contains(data, []byte("specs/trials/")) {
+		if harnessSetOf(data) == "trial" {
 			trialHarnesses = append(trialHarnesses, h)
 		} else {
 			prodHarnesses = append(prodHarnesses, h)
@@ -134,16 +134,21 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	for _, p := range jsFiles {
 		r.execStep("node --check "+filepath.Base(p), adir, "node", "--check", p)
 	}
-	// Trial-extended candidate (production specs + trials), extracted
-	// over the run directory/extracted for the trial harnesses.
+	// Trial-extended candidate (production specs + trials) builds into
+	// its own trial/ subdir so its extracted leaves never overwrite the
+	// production extracted tree validated above.
+	trialDir := filepath.Join(r.work, "trial")
 	trialStaging, trialStageErr := stageTrialSpecs(root, staging)
 	trialOK := false
 	if trialStageErr != nil {
 		r.step("build asar (verify trials)", func() error { return trialStageErr })
 	} else {
 		trialOK = r.step("build asar (verify trials)", func() error {
+			if err := os.MkdirAll(trialDir, 0o755); err != nil {
+				return err
+			}
 			return buildCandidateInternal(root, stock, trialStaging,
-				filepath.Join(r.work, "app.verify-trial.asar"),
+				filepath.Join(trialDir, "app.verify-trial.asar"),
 				[]string{"cache-server-v2"}, true)
 		})
 	}
@@ -154,7 +159,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			})
 			continue
 		}
-		r.execStep("harness "+filepath.Base(h), root, "node", h)
+		r.execStepWork("harness "+filepath.Base(h), root, trialDir, "node", h)
 	}
 }
 
@@ -205,15 +210,52 @@ func stageTrialSpecs(root, prodStaging string) (string, error) {
 // classifyHarnesses splits harness files into embedded guards
 // (self-contained, no extracted reads) and extracted readers
 // (use _lib's readExtracted against a built candidate).
+// harnessDecl reads a `// harness-<key>: <value>` declaration from
+// the head of a harness file. Declared inputs/set replace the legacy
+// content-sniffing heuristics (readExtracted / specs/trials/
+// substrings); undeclared harnesses keep legacy behavior so the
+// classification changes only where a harness declares itself.
+func harnessDecl(data []byte, key string) string {
+	head := data
+	if len(head) > 2048 {
+		head = head[:2048]
+	}
+	for _, ln := range strings.Split(string(head), "\n") {
+		t := strings.TrimSpace(ln)
+		if strings.HasPrefix(t, "// "+key+":") {
+			return strings.TrimSpace(strings.TrimPrefix(t, "// "+key+":"))
+		}
+	}
+	return ""
+}
+
+// harnessSetOf classifies a harness into the production or trial set.
+func harnessSetOf(data []byte) string {
+	if set := harnessDecl(data, "harness-set"); set == "production" || set == "trial" {
+		return set
+	}
+	if bytes.Contains(data, []byte("specs/trials/")) {
+		return "trial"
+	}
+	return "production"
+}
+
 func classifyHarnesses(hdir string) (embedded, readers []string) {
 	matches, _ := filepath.Glob(filepath.Join(hdir, "harness_*.js"))
 	sort.Strings(matches)
 	for _, h := range matches {
 		data, _ := os.ReadFile(h)
-		if bytes.Contains(data, []byte("readExtracted")) {
-			readers = append(readers, h)
-		} else {
+		switch harnessDecl(data, "harness-inputs") {
+		case "embedded":
 			embedded = append(embedded, h)
+		case "extracted", "stock":
+			readers = append(readers, h)
+		default:
+			if bytes.Contains(data, []byte("readExtracted")) {
+				readers = append(readers, h)
+			} else {
+				embedded = append(embedded, h)
+			}
 		}
 	}
 	return embedded, readers

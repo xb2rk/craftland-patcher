@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: extracted
+// harness-set: trial
 // ui-yield + merge-wait specs: tab-paint yield before Unity preview.
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

@@ -407,11 +407,18 @@ type PerSpec struct {
 // text replacements see the output of earlier specs on the same leaf.
 // log receives progress lines (may be nil).
 func Apply(selected []*Spec, blobs map[string][]byte, repoRoot string, log func(string)) (map[string][]byte, []string, []PerSpec, error) {
+	return ApplyWithChunks(selected, blobs, nil, repoRoot, log)
+}
+
+// ApplyWithChunks is Apply with a caller-computed chunk map (nil means
+// compute lazily as before), so a build that already resolved chunk
+// addresses for its gates does not pay a second full ChunkMap scan.
+func ApplyWithChunks(selected []*Spec, blobs map[string][]byte, chunksIn map[string]string, repoRoot string, log func(string)) (map[string][]byte, []string, []PerSpec, error) {
 	if log == nil {
 		log = func(string) {}
 	}
 	repls := map[string][]byte{}
-	var chunkMap map[string]string
+	chunkMap := chunksIn
 	var chunkErr error
 	resolvePath := func(p string) (string, error) {
 		if strings.HasPrefix(p, "chunk:") && chunkMap == nil && chunkErr == nil {

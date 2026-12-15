@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: extracted
+// harness-set: production
 // project-create-refresh spec: file list refresh on CREATE.
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

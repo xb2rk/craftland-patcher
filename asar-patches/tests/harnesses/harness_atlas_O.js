@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: embedded
+// harness-set: production
 // O() atlas packaging guard (atlas-skip).
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

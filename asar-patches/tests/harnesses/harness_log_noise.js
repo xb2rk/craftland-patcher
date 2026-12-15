@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: embedded
+// harness-set: production
 // log-noise: FE logger queue filter for Unity missing-script warnings.
 //
 // Finding (2026-12-15, traced on the installed candidate + FE logs):

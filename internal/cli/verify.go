@@ -8,7 +8,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"craftland/internal/asar"
 	"craftland/internal/gen"
 	"craftland/internal/loader"
 	"craftland/internal/specs"
@@ -24,22 +26,32 @@ type verifyRunner struct {
 
 func (r *verifyRunner) step(name string, run func() error) bool {
 	fmt.Printf("== %s ==\n", name)
+	start := time.Now()
 	err := run()
 	ok := err == nil
+	dur := time.Since(start).Round(time.Millisecond)
 	if ok {
-		fmt.Printf("PASS %s\n", name)
+		fmt.Printf("PASS %s (%s)\n", name, dur)
 	} else {
-		fmt.Printf("FAIL %s\n", name)
+		fmt.Printf("FAIL %s: %v (%s)\n", name, err, dur)
 		r.failures = append(r.failures, name)
 	}
 	return ok
 }
 
 func (r *verifyRunner) execStep(name, dir, exe string, args ...string) bool {
+	return r.execStepWork(name, dir, r.work, exe, args...)
+}
+
+// execStepWork is execStep with an explicit verify work dir (the
+// CRAFT_VERIFY_DIR handed to harnesses for extracted-leaf lookup), so
+// trial harnesses can read the trial extracted tree while production
+// checks keep theirs.
+func (r *verifyRunner) execStepWork(name, dir, work, exe string, args ...string) bool {
 	return r.step(name, func() error {
 		cmd := exec.Command(exe, args...)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "CRAFT_VERIFY_DIR="+r.work)
+		cmd.Env = append(os.Environ(), "CRAFT_VERIFY_DIR="+work)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.Stdin = os.Stdin
@@ -223,16 +235,50 @@ func runVerify(args []string) int {
 					return err
 				}
 				synthOut := filepath.Join(r.work, "app.synthetic.asar")
-				if err := buildCandidateInternal(root, synthPath, staging, synthOut, []string{"cache-server-v2"}, false); err != nil {
+				if err := buildCandidateInternalMode(root, synthPath, staging, synthOut, []string{"cache-server-v2"}, false, true); err != nil {
 					return err
 				}
 				all, err := specs.LoadSpecs(staging)
 				if err != nil {
 					return err
 				}
+				// Presence mirrors the builder: only the selected set
+				// (active.json order) was applied to the synthetic stock.
+				selected := all
+				if ids, present, aerr := specs.ActiveSelection(staging); aerr != nil {
+					return aerr
+				} else if present {
+					sel, _, serr := specs.SelectActive(all, ids)
+					if serr != nil {
+						return fmt.Errorf("synthetic presence selection: %w", serr)
+					}
+					selected = sel
+				}
+				fmt.Println("synthetic gates: anchor-lint, apply exact-count, repack, presence | stock-only gates not run here: signature dispositions, dupscan, node --check (production candidate)")
+				sParsed, err := asar.Parse(stockBytes)
+				if err != nil {
+					return fmt.Errorf("synthetic stock parse: %w", err)
+				}
+				sBlobs, err := sParsed.ExtractBlobs(stockBytes)
+				if err != nil {
+					return fmt.Errorf("synthetic stock extract: %w", err)
+				}
+				chunks, _ := specs.ChunkMap(sBlobs)
 				extractedRoot := filepath.Join(r.work, "extracted")
-				checked := 0
-				for _, spec := range all {
+				// Presence by replay: apply the selected replacements to
+				// the synthetic stock in builder order and require the
+				// result to equal the extracted leaf byte-for-byte. A
+				// substring check on the final leaf is wrong for chained
+				// specs (a later replace legitimately rewrites text an
+				// earlier replace inserted, e.g. loader head anchor then
+				// trial-timing on the same head).
+				type replaySeq struct {
+					specID, selector, find, replace string
+					count                           int
+				}
+				byLeaf := map[string][]replaySeq{}
+				var leafOrder []string
+				for _, spec := range selected {
 					if specs.DenyList[spec.ID] {
 						continue
 					}
@@ -240,20 +286,37 @@ func runVerify(args []string) int {
 						if entry.ReplaceFile != nil {
 							continue
 						}
-						data, err := os.ReadFile(filepath.Join(extractedRoot, filepath.FromSlash(entry.Path)))
-						if err != nil {
-							return fmt.Errorf("extracted leaf missing for %s: %w", entry.Path, err)
+						leaf, rerr := specs.ResolvePath(entry.Path, sBlobs, chunks)
+						if rerr != nil {
+							return fmt.Errorf("spec %s selector %s: %w", spec.ID, entry.Path, rerr)
 						}
-						text := string(data)
+						if _, ok := byLeaf[leaf]; !ok {
+							leafOrder = append(leafOrder, leaf)
+						}
 						for _, repl := range entry.Replacements {
-							if !strings.Contains(text, repl.Replace) {
-								return fmt.Errorf("replacement text missing in extracted %s (spec %s)", entry.Path, spec.ID)
-							}
-							checked++
+							byLeaf[leaf] = append(byLeaf[leaf], replaySeq{spec.ID, entry.Path, repl.Find, repl.Replace, repl.CountOrDefault()})
 						}
 					}
 				}
-				fmt.Printf("synthetic presence check: %d replacement(s) present\n", checked)
+				checked := 0
+				for _, leaf := range leafOrder {
+					data, err := os.ReadFile(filepath.Join(extractedRoot, filepath.FromSlash(leaf)))
+					if err != nil {
+						return fmt.Errorf("leaf %s: extracted leaf missing: %w", leaf, err)
+					}
+					text := string(sBlobs[leaf])
+					for _, sq := range byLeaf[leaf] {
+						if c := strings.Count(text, sq.find); c != sq.count {
+							return fmt.Errorf("spec %s selector %s (leaf %s): replay count %d (want %d) for find %q", sq.specID, sq.selector, leaf, c, sq.count, sq.find[:min(len(sq.find), 60)])
+						}
+						text = strings.Replace(text, sq.find, sq.replace, sq.count)
+						checked++
+					}
+					if text != string(data) {
+						return fmt.Errorf("leaf %s: extracted output diverges from replayed application of %d replacement(s)", leaf, len(byLeaf[leaf]))
+					}
+				}
+				fmt.Printf("synthetic presence check: %d replacement(s) replayed equal\n", checked)
 				return nil
 			})
 			if len(readers) > 0 {

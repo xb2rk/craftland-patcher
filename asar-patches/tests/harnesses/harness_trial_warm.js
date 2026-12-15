@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: extracted
+// harness-set: trial
 // trial-warm spec: Unity merge/fuse traversal profiling and cache validation.
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

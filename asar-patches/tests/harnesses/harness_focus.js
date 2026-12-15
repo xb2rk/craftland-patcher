@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: extracted
+// harness-set: production
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const { readExtracted, cut } = require("./_lib");

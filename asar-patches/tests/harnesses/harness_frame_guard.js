@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: embedded
+// harness-set: production
 // GIF frame-extraction guard (bisect artifact; see atlas-skip spec note).
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

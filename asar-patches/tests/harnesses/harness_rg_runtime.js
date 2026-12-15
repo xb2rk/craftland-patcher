@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: extracted
+// harness-set: trial
 // Harness assertion.
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

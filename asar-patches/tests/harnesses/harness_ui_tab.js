@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: embedded
+// harness-set: trial
 // ui-tab-profile spec: .ui tab timings and renderer frame delays.
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

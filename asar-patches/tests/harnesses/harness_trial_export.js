@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: embedded
+// harness-set: trial
 // trial-export spec: automatic compile trigger trace and progress limits.
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.

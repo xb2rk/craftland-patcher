@@ -229,7 +229,7 @@ func asarBuild(args []string) int {
 	}
 
 	log := func(s string) { fmt.Println(s) }
-	repls, patchedPaths, perSpec, err := specs.Apply(selected, blobs, root, log)
+	repls, patchedPaths, perSpec, err := specs.ApplyWithChunks(selected, blobs, chunks, root, log)
 	if err != nil {
 		return fail("%v", err)
 	}

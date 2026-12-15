@@ -305,6 +305,15 @@ func fileExists(p string) bool {
 // using the internal libs (selection + apply + atomic write), sharing
 // the atomic writer with the asar build subcommand.
 func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []string, syntaxCheck bool) error {
+	return buildCandidateInternalMode(root, basePath, specsDir, outPath, exclude, syntaxCheck, false)
+}
+
+// buildCandidateInternalMode is buildCandidateInternal with an explicit
+// input-kind flag. Synthetic inputs (generated fixture stocks) skip
+// the signature/dupscan gates, which require real stock module spans;
+// the anchor lint (spec-text only) always runs. The production
+// candidate path passes synthetic=false and runs every gate.
+func buildCandidateInternalMode(root, basePath, specsDir, outPath string, exclude []string, syntaxCheck, synthetic bool) error {
 	all, err := specs.LoadSpecs(specsDir)
 	if err != nil {
 		return err
@@ -339,10 +348,11 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 	if !bytes.Equal(unchanged, raw) {
 		return fmt.Errorf("repacker does not reproduce stock byte-for-byte; aborting")
 	}
-	if err := enforceAuxSpecGates(specsDir, selected, blobs); err != nil {
+	gateChunks, err := enforceAuxSpecGates(specsDir, selected, blobs, synthetic)
+	if err != nil {
 		return err
 	}
-	repls, patchedPaths, _, err := specs.Apply(selected, blobs, root, func(s string) { fmt.Println(s) })
+	repls, patchedPaths, _, err := specs.ApplyWithChunks(selected, blobs, gateChunks, root, func(s string) { fmt.Println(s) })
 	if err != nil {
 		return err
 	}
@@ -367,47 +377,57 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 // release candidate path is strict; ad-hoc spec dirs without them
 // keep the legacy warn-free behavior and rely on Apply's exact-count
 // checks. Runs on stock blobs before any replacement is applied.
-func enforceAuxSpecGates(specsDir string, selected []*specs.Spec, blobs map[string][]byte) error {
+func enforceAuxSpecGates(specsDir string, selected []*specs.Spec, blobs map[string][]byte, synthetic bool) (map[string]string, error) {
 	if allow, present, err := specs.LoadAnchorAllowlist(specsDir); err != nil {
-		return err
+		return nil, err
 	} else if present {
 		if n := specs.PrintAnchorLintReport(os.Stdout, selected, allow, specs.AnchorLintMinLen); n > 0 {
-			return fmt.Errorf("anchor lint (B7): %d short find(s) (< %d chars) have no anchor-allowlist entry", n, specs.AnchorLintMinLen)
+			return nil, fmt.Errorf("anchor lint (B7): %d short find(s) (< %d chars) have no anchor-allowlist entry", n, specs.AnchorLintMinLen)
 		}
 	}
 	reg, regPresent, err := specs.LoadSignatureRegistry(specsDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	dupAllow, dupPresent, err := specs.LoadDupAllowlist(specsDir)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	if synthetic {
+		// Synthetic fixture stocks carry find strings only, no real
+		// module spans: signature/dupscan evaluation there is
+		// meaningless (every disposition would read stale). The
+		// production candidate still runs both gates on real stock.
+		if regPresent || dupPresent {
+			fmt.Println("synthetic input: signature/dupscan gates skipped (require real stock module spans)")
+		}
+		return nil, nil
 	}
 	if !regPresent && !dupPresent {
-		return nil
+		return nil, nil
 	}
 	chunks, cerr := specs.ChunkMap(blobs)
 	if cerr != nil {
 		if regPresent {
-			return fmt.Errorf("signature dispositions (B1): %v", cerr)
+			return nil, fmt.Errorf("signature dispositions (B1): %v", cerr)
 		}
 		fmt.Printf("WARNING: dupscan gate skipped: %v\n", cerr)
-		return nil
+		return nil, nil
 	}
 	if regPresent {
 		rep := specs.EvaluateSignatures(selected, blobs, chunks, reg)
 		nBad := specs.PrintSignatureReport(os.Stdout, rep)
 		if nBad > 0 {
-			return fmt.Errorf("signature dispositions (B1): %d problem(s) (%d missing, %d stale)", nBad, len(rep.Missing), len(rep.Stale))
+			return chunks, fmt.Errorf("signature dispositions (B1): %d problem(s) (%d missing, %d stale)", nBad, len(rep.Missing), len(rep.Stale))
 		}
 	}
 	if dupPresent {
 		results, _ := specs.ScanDuplicates(selected, specs.WindowTexts(blobs), specs.DefaultMinLitLen, specs.DefaultDupMaxChunks, specs.PathResolver(blobs, chunks))
 		if n := specs.PrintDuplicateGateReport(os.Stdout, results, dupAllow, chunks); n > 0 {
-			return fmt.Errorf("dupscan gate (strict-dupes): %d uncovered duplicate candidate(s) have no dupscan-allowlist entry", n)
+			return chunks, fmt.Errorf("dupscan gate (strict-dupes): %d uncovered duplicate candidate(s) have no dupscan-allowlist entry", n)
 		}
 	}
-	return nil
+	return chunks, nil
 }
 
 // selectSpecs resolves the active spec set for one directory: the
