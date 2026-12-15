@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"craftland/internal/loader"
+	"craftland/internal/pathutil"
 	"craftland/internal/release"
 )
 
@@ -50,21 +51,6 @@ func defaultRunning(image string) bool {
 		return false
 	}
 	return strings.Contains(string(out), image)
-}
-
-func copyPreserve(src, dst string) error {
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(src)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
-		return err
-	}
-	return os.Chtimes(dst, info.ModTime(), info.ModTime())
 }
 
 // Publish runs the publish flow and returns the first fatal error.
@@ -172,7 +158,7 @@ func Publish(opts Options) error {
 			}
 			fmt.Fprintln(out, " wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe")
 			if opts.Execute {
-				if err := copyPreserve(target, realSibling); err != nil {
+				if err := pathutil.CopyPreserve(target, realSibling); err != nil {
 					return err
 				}
 				sibSHA, err := release.SHA256File(realSibling)
@@ -187,7 +173,7 @@ func Publish(opts Options) error {
 		}
 		fmt.Fprintf(out, " wrapper (mode=%s): %s -> %s (live parked as fccompile_external_%s.exe)\n", mode, old, want[:12], old)
 		if opts.Execute {
-			if err := copyPreserve(target, filepath.Join(releaseDir, fmt.Sprintf("fccompile_external_%s.exe", old))); err != nil {
+			if err := pathutil.CopyPreserve(target, filepath.Join(releaseDir, fmt.Sprintf("fccompile_external_%s.exe", old))); err != nil {
 				return err
 			}
 			if err := swapWrapperExe(src, target, want); err != nil {
@@ -225,11 +211,11 @@ func Publish(opts Options) error {
 		fmt.Fprintf(out, " %s: %s -> %s (live backed up as app.asar.pre-%s)\n", label, old, want[:12], old)
 		if opts.Execute {
 			if _, err := os.Stat(target); err == nil {
-				if err := copyPreserve(target, filepath.Join(studio, "resources", "app.asar.pre-"+old)); err != nil {
+				if err := pathutil.CopyPreserve(target, filepath.Join(studio, "resources", "app.asar.pre-"+old)); err != nil {
 					return err
 				}
 			}
-			if err := copyPreserve(candidateSrc, target); err != nil {
+			if err := pathutil.CopyPreserve(candidateSrc, target); err != nil {
 				return err
 			}
 			nowSHA, err := release.SHA256File(target)

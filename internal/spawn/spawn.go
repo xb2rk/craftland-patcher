@@ -78,26 +78,11 @@ func copyTree(src, dst string) error {
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
-		return copyPreserve(path, target)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		return pathutil.CopyPreserve(path, target)
 	})
-}
-
-func copyPreserve(src, dst string) error {
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(src)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
-		return err
-	}
-	return os.Chtimes(dst, info.ModTime(), info.ModTime())
 }
 
 func stageProject(src, stageRoot string, reuse bool, out io.Writer) (string, error) {
@@ -127,7 +112,11 @@ func stageProject(src, stageRoot string, reuse bool, out io.Writer) (string, err
 		}
 	}
 	if cfg := filepath.Join(src, "fcconfig.json"); fileExists(cfg) {
-		if err := copyPreserve(cfg, filepath.Join(proj, "fcconfig.json")); err != nil {
+		dst := filepath.Join(proj, "fcconfig.json")
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return "", err
+		}
+		if err := pathutil.CopyPreserve(cfg, dst); err != nil {
 			return "", err
 		}
 	}
@@ -140,7 +129,7 @@ func stageProject(src, stageRoot string, reuse bool, out io.Writer) (string, err
 		if err := os.MkdirAll(filepath.Dir(ugcDst), 0o755); err != nil {
 			return "", err
 		}
-		if err := copyPreserve(ugcCfg, ugcDst); err != nil {
+		if err := pathutil.CopyPreserve(ugcCfg, ugcDst); err != nil {
 			return "", err
 		}
 	}
@@ -250,7 +239,11 @@ func Run(opts Options) int {
 		if realSHA == wrapperSHA {
 			return fail("resolved 'real' compiler is the wrapper itself; park fccompile_external.real.exe first")
 		}
-		if err := copyPreserve(realSrc, filepath.Join(stageBin, "fccompile_external.real.exe")); err != nil {
+		realDst := filepath.Join(stageBin, "fccompile_external.real.exe")
+		if err := os.MkdirAll(filepath.Dir(realDst), 0o755); err != nil {
+			return fail("%v", err)
+		}
+		if err := pathutil.CopyPreserve(realSrc, realDst); err != nil {
 			return fail("%v", err)
 		}
 		fmt.Fprintf(out, "staged real compiler: %s sha256=%s...\n", filepath.Base(realSrc), realSHA[:12])
@@ -271,8 +264,11 @@ func Run(opts Options) int {
 				for _, name := range names {
 					ext := strings.ToLower(filepath.Ext(name))
 					if ext == ".fcc" || ext == ".json" || ext == ".bytes" {
-						if err := copyPreserve(filepath.Join(corePath, name), filepath.Join(stageBin, name)); err == nil {
-							copied++
+						dst := filepath.Join(stageBin, name)
+						if err := os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
+							if err := pathutil.CopyPreserve(filepath.Join(corePath, name), dst); err == nil {
+								copied++
+							}
 						}
 					}
 				}

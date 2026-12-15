@@ -186,21 +186,6 @@ func fileSize(path string) int64 {
 	return info.Size()
 }
 
-func copyPreserve(src, dst string) error {
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(src)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
-		return err
-	}
-	return os.Chtimes(dst, info.ModTime(), info.ModTime())
-}
-
 // ExecutePlan executes a collection plan produced by BuildPlan.
 func ExecutePlan(template, target string) (int, error) {
 	copied := 0
@@ -243,7 +228,7 @@ func ExecutePlan(template, target string) (int, error) {
 				if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 					return err
 				}
-				if err := copyPreserve(srcPath, dest); err != nil {
+				if err := pathutil.CopyPreserve(srcPath, dest); err != nil {
 					return err
 				}
 				copied++
@@ -258,7 +243,7 @@ func ExecutePlan(template, target string) (int, error) {
 		srcFile := filepath.Join(template, name)
 		if _, err := os.Stat(srcFile); err == nil {
 			dest := filepath.Join(target, name)
-			if err := copyPreserve(srcFile, dest); err != nil {
+			if err := pathutil.CopyPreserve(srcFile, dest); err != nil {
 				return copied, err
 			}
 			copied++
