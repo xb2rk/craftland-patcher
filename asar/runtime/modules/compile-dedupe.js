@@ -45,7 +45,12 @@ function findHostClass(exportsObj) {
 function isSuccessResult(res, successValues) {
   if (res instanceof Error) return false;
   if (Array.isArray(successValues) && successValues.length) return successValues.indexOf(res) >= 0;
-  return res === null || res !== undefined;
+  // Stock sentinel (REA: Ha.rW === null, module 89822): success
+  // resolves null; every failure path resolves an Error instance
+  // (Ha.zj spawn failure, Ha.eo nonzero exit). Undefined or any
+  // other shape is NOT success — memoizing it would pin a bogus
+  // result for the session.
+  return res === null;
 }
 function defaultKey(self, api) {
   try {

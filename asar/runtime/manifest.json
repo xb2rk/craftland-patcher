@@ -27,8 +27,7 @@
       "file": "modules/cache-uptodate.js",
       "contexts": ["renderer"],
       "options": {
-        "moduleId": 57706,
-        "dlog": true
+        "moduleId": 57706
       }
     },
     {

@@ -24,7 +24,8 @@ class Host {
       this.failNext = false;
       return new Error("spawn failed");
     }
-    return "OK";
+    // Stock sentinel shape: success resolves null (Ha.rW).
+    return null;
   }
 }
 let currentKey = "k1";
@@ -50,10 +51,10 @@ const h = new Host();
   // S1 concurrent same-key coalesce
   h.calls = 0;
   const rs = await Promise.all([h.CallCompiler(), h.CallCompiler(), h.CallCompiler()]);
-  check("S1 coalesce calls=1", h.calls === 1 && rs.every((r) => r === "OK"));
+  check("S1 coalesce calls=1", h.calls === 1 && rs.every((r) => r === null));
   // S2 sequential same-key memo hit
   const r2 = await h.CallCompiler();
-  check("S2 memo calls=1", h.calls === 1 && r2 === "OK");
+  check("S2 memo calls=1", h.calls === 1 && r2 === null);
   // S3 key change respawns
   currentKey = "k2";
   await h.CallCompiler();
@@ -74,7 +75,7 @@ const h = new Host();
   h.calls = 0;
   const rf = await h.CallCompiler();
   const rr = await h.CallCompiler();
-  check("S5 failure-retries calls=2", h.calls === 2 && rr === "OK" && rf instanceof Error);
+  check("S5 failure-retries calls=2", h.calls === 2 && rr === null && rf instanceof Error);
   // S6 no double-wrap on re-install
   mod(api);
   currentKey = "k5";
@@ -135,7 +136,7 @@ const h = new Host();
     async CallCompiler() {
       this.calls++;
       await new Promise((r) => setTimeout(r, 10));
-      return "OK";
+      return null; // stock success sentinel (Ha.rW)
     }
   }
   class HostDI2 {
@@ -145,13 +146,13 @@ const h = new Host();
     async CallCompiler() {
       this.calls++;
       await new Promise((r) => setTimeout(r, 10));
-      return "OK";
+      return null;
     }
   }
   async function diCoalesceCheck(name, h) {
     const rs = await Promise.all([h.CallCompiler(), h.CallCompiler()]);
     const r2 = await h.CallCompiler();
-    check(name, h.calls === 1 && rs.every((r) => r === "OK") && r2 === "OK");
+    check(name, h.calls === 1 && rs.every((r) => r === null) && r2 === null);
   }
   {
     const d = makeDiApi(HostDI1, "pre");
@@ -206,6 +207,48 @@ const h = new Host();
     const a1 = await hn.CallCompiler();
     const a2 = await hn.CallCompiler();
     check("S9 null-success memo calls=1", hn.calls === 1 && a1 === null && a2 === null);
+  }
+  // S10 non-sentinel non-Error results (undefined, arbitrary values)
+  // must NOT memoize: only the stock null sentinel counts as success
+  // unless options.successValues pins exact values.
+  class HostWeird {
+    constructor() {
+      this.calls = 0;
+      this.mode = "undefined";
+    }
+    async CallCompiler() {
+      this.calls++;
+      if (this.mode === "undefined") return undefined;
+      return "OK";
+    }
+  }
+  {
+    const marked4 = new Set();
+    const api4 = {
+      ctx: "renderer",
+      has: (id) => marked4.has(id),
+      mark: (id) => marked4.add(id),
+      log: () => {},
+      manifest: {
+        modules: [
+          { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "weird-key" } },
+        ],
+      },
+      requireModule: (id) => {
+        if (id !== 26194) throw new Error("bad id");
+        return { Host: HostWeird };
+      },
+      whenModule: () => false,
+    };
+    mod(api4);
+    const hw = new HostWeird();
+    await hw.CallCompiler();
+    await hw.CallCompiler();
+    check("S10 undefined-not-memoized calls=2", hw.calls === 2);
+    hw.mode = "string";
+    await hw.CallCompiler();
+    await hw.CallCompiler();
+    check("S10 arbitrary-value-not-memoized calls=4", hw.calls === 4);
   }
   if (failures.length) {
     console.error("HARNESS FAILURES: " + failures.join(", "));
