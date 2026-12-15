@@ -33,9 +33,13 @@ type DupCandidate struct {
 }
 
 // DupResult is the scan disposition for one replacement entry.
+// Path is the authored spec path (chunk:<id>, name:<prefix> or a
+// literal leaf); ResolvedPath is the stock leaf it resolves to
+// (equal to Path when no resolver is supplied).
 type DupResult struct {
 	SpecID              string
 	Path                string
+	ResolvedPath        string
 	Index               int
 	Find                string
 	ExpectedCount       int
@@ -176,8 +180,14 @@ type dupKey struct {
 
 // ScanDuplicates scans stock window texts for semantic-duplicate
 // candidates of the selected specs' replacements. windowTexts maps
-// chunk path -> decoded JS source.
-func ScanDuplicates(selected []*Spec, windowTexts map[string]string, minLen, maxChunks int) ([]DupResult, []DupReplaceFileRecord) {
+// chunk path -> decoded JS source. resolve maps an authored spec
+// path to its stock leaf (nil means identity, for literal paths);
+// coverage is computed on resolved leaves so chunk:/name: addressed
+// specs are compared like-for-like.
+func ScanDuplicates(selected []*Spec, windowTexts map[string]string, minLen, maxChunks int, resolve func(string) string) ([]DupResult, []DupReplaceFileRecord) {
+	if resolve == nil {
+		resolve = func(p string) string { return p }
+	}
 	type rawRecord struct {
 		result DupResult
 	}
@@ -193,6 +203,7 @@ func ScanDuplicates(selected []*Spec, windowTexts map[string]string, minLen, max
 				records = append(records, rawRecord{result: DupResult{
 					SpecID:        spec.ID,
 					Path:          entry.Path,
+					ResolvedPath:  resolve(entry.Path),
 					Index:         idx,
 					Find:          r.Find,
 					ExpectedCount: r.CountOrDefault(),
@@ -232,7 +243,7 @@ func ScanDuplicates(selected []*Spec, windowTexts map[string]string, minLen, max
 	litTargets := map[string]map[dupKey]bool{}
 	exactTargets := map[string]map[dupKey]bool{}
 	for _, rec := range records {
-		key := dupKey{rec.result.Path, rec.result.SpecID, rec.result.Index}
+		key := dupKey{rec.result.ResolvedPath, rec.result.SpecID, rec.result.Index}
 		for _, lit := range rec.result.DistinctiveLiterals {
 			if litTargets[lit] == nil {
 				litTargets[lit] = map[dupKey]bool{}
@@ -254,7 +265,7 @@ func ScanDuplicates(selected []*Spec, windowTexts map[string]string, minLen, max
 	var results []DupResult
 	for _, rec := range records {
 		r := rec.result
-		target := r.Path
+		target := r.ResolvedPath
 		var candidates []DupCandidate
 		for _, chunk := range chunks {
 			if chunk == target {

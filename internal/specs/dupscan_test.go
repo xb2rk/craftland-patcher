@@ -51,7 +51,7 @@ func TestScanDuplicatesDispositions(t *testing.T) {
 	find := "x('distinctive literal one');y('second literal here')"
 	spec := specWithFinds("s1", map[string][]string{"js/target.js": {find}})
 
-	results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6)
+	results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6, nil)
 	if len(results) != 1 || results[0].Disposition != "duplicate-found-unpatched" {
 		t.Fatalf("uncovered copy must be duplicate-found-unpatched: %+v", results)
 	}
@@ -62,14 +62,14 @@ func TestScanDuplicatesDispositions(t *testing.T) {
 	// A second spec targeting the copy chunk and sharing the literal
 	// covers it -> patched-target.
 	cover := specWithFinds("s2", map[string][]string{"js/copy.js": {"z('distinctive literal one');y('second literal here')"}})
-	results, _ = ScanDuplicates([]*Spec{spec, cover}, window, 8, 6)
+	results, _ = ScanDuplicates([]*Spec{spec, cover}, window, 8, 6, nil)
 	if results[0].Disposition != "patched-target" {
 		t.Fatalf("covered copy must be patched-target: %+v", results[0])
 	}
 
 	// Unique: no other chunk shares anything.
 	window2 := map[string]string{"js/target.js": window["js/target.js"], "js/lonely.js": "unrelated"}
-	results, _ = ScanDuplicates([]*Spec{spec}, window2, 8, 6)
+	results, _ = ScanDuplicates([]*Spec{spec}, window2, 8, 6, nil)
 	if results[0].Disposition != "unique" {
 		t.Fatalf("want unique, got %+v", results[0])
 	}
@@ -85,7 +85,7 @@ func TestScanDuplicatesGenericLiteral(t *testing.T) {
 		window["js/other"+string(rune('a'+i))+".js"] = "x 'common vocabulary token'"
 	}
 	spec := specWithFinds("s1", map[string][]string{"js/target.js": {"f('common vocabulary token')"}})
-	results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6)
+	results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6, nil)
 	if results[0].Disposition != "unique" || !strings.Contains(results[0].Reason, "generic") {
 		t.Fatalf("generic literal disposition = %+v", results[0])
 	}
@@ -98,7 +98,7 @@ func TestScanDuplicatesExactFind(t *testing.T) {
 		"js/b.js": "zz plainfindwithoutquotes ww",
 	}
 	spec := specWithFinds("s1", map[string][]string{"js/a.js": {find}})
-	results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6)
+	results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6, nil)
 	if results[0].Disposition != "duplicate-found-unpatched" {
 		t.Fatalf("exact find in other chunk must be a candidate: %+v", results[0])
 	}
@@ -109,7 +109,7 @@ func TestScanDuplicatesExactFind(t *testing.T) {
 
 func TestScanDuplicatesReplaceFileSkipped(t *testing.T) {
 	spec := &Spec{ID: "rf", Files: []FileEntry{{Path: "js/a.js", ReplaceFile: &ReplaceFile{Source: "s", SHA256: "h"}}}}
-	results, rf := ScanDuplicates([]*Spec{spec}, map[string]string{"js/a.js": "x"}, 8, 6)
+	results, rf := ScanDuplicates([]*Spec{spec}, map[string]string{"js/a.js": "x"}, 8, 6, nil)
 	if len(results) != 0 || len(rf) != 1 || rf[0].SpecID != "rf" {
 		t.Fatalf("results=%v rf=%v", results, rf)
 	}

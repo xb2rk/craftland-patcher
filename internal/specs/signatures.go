@@ -76,7 +76,7 @@ type SignatureRegistry struct {
 // these; staging copies them through like every other *.json.
 func IsAuxSpecFile(name string) bool {
 	switch name {
-	case "active.json", "signatures.json", "anchor-allowlist.json":
+	case "active.json", "signatures.json", "anchor-allowlist.json", "dupscan-allowlist.json":
 		return true
 	}
 	return false

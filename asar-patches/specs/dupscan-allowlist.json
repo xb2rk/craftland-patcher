@@ -1,0 +1,193 @@
+{
+  "entries": [
+    {
+      "specId": "atlas-skip",
+      "path": "chunk:4311",
+      "findSha256": "d15c9a9553c8183c6c148a83126e902fad6c17c802e7a17e5c866e45751c135d",
+      "candidateChunk": "name:editorview",
+      "reason": "D1: editorview dc (77677) definition copy uses the ${o}x${d} variant the GD-anchored guard cannot match; accepted-miss recorded at module level in signatures.json (perf-only redundant repack via the E-2581 editorview-window path)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:editorview",
+      "findSha256": "2f24f53d713d18058b359e2d0b04359b26af72ae33bf598a9d5652720cfe8e88",
+      "candidateChunk": "chunk:1370",
+      "reason": "1370 occurrence is the PVR crunch helper (async function p), a different code path sharing only the merged_image.pvr filename literal"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:editorview",
+      "findSha256": "2f24f53d713d18058b359e2d0b04359b26af72ae33bf598a9d5652720cfe8e88",
+      "candidateChunk": "chunk:4311",
+      "reason": "GD PVR getter (function G) early-returns the existing pvr without the mtime freshness check atlas-skip adds in editorview; perf-only difference, deliberately not ported"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:editorview",
+      "findSha256": "2f24f53d713d18058b359e2d0b04359b26af72ae33bf598a9d5652720cfe8e88",
+      "candidateChunk": "name:common~EGD",
+      "reason": "EGD packageAtlas PVR getter (async function f) has the same shape but is outside atlas-skip's editorview scope; missing the freshness skip costs at most a redundant PVR crunch (perf-only)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:editorview",
+      "findSha256": "a219b0b4d2f4266f149745eb5dd919a8cf9c1024d161188db5872e13a45fb0b4",
+      "candidateChunk": "chunk:1370",
+      "reason": "1370 copy is patched by atlas-skip's own chunk:1370 callsite guard (same image_info.json write + dc callsite, anchored on JSON.stringify(r) without repeating the literal, so literal-level coverage cannot see it)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:editorview",
+      "findSha256": "a219b0b4d2f4266f149745eb5dd919a8cf9c1024d161188db5872e13a45fb0b4",
+      "candidateChunk": "chunk:4311",
+      "reason": "GD copy is covered at definition level: atlas-skip chunk:4311#0 guards the dc (77677) definition in this chunk, which is the function this callsite invokes; no separate callsite anchor needed"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:editorview",
+      "findSha256": "a219b0b4d2f4266f149745eb5dd919a8cf9c1024d161188db5872e13a45fb0b4",
+      "candidateChunk": "chunk:6867",
+      "reason": "common~E (module 2581) buildAtlas callsite is deliberately unguarded: it calls dc unconditionally; worst case is a redundant atlas repack (perf-only, D1 family in v2-asar-loader section 2.1)"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "name:common~EGD",
+      "findSha256": "3d53f6c9cac0a1fb5ac9e5fb8f7d02085e9118b9dc8edcc44e428499f670ce71",
+      "candidateChunk": "chunk:1370",
+      "reason": "D8: saveResoucePackage await-propagation is EGD-only by the same accepted-miss (signatures.json package-saveordelete, chunk:1370)"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "name:common~EGD",
+      "findSha256": "5635c166fc3da2cdf0ab37e5783fe1da1a32117e541f0d011155a1d98ce4c942",
+      "candidateChunk": "background.js",
+      "reason": "the 'Package ' hit sits inside background.js help/documentation text, not executable packaging code"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "name:common~EGD",
+      "findSha256": "5635c166fc3da2cdf0ab37e5783fe1da1a32117e541f0d011155a1d98ce4c942",
+      "candidateChunk": "chunk:1370",
+      "reason": "D8: the 1370 (21370) packagePckLet loop is the same packaging copy tier3 deliberately does not async-propagate (signatures.json package-saveordelete accepted-miss)"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "name:common~EGD",
+      "findSha256": "5635c166fc3da2cdf0ab37e5783fe1da1a32117e541f0d011155a1d98ce4c942",
+      "candidateChunk": "chunk:6867",
+      "reason": "'Package ' here is the ImportPackage failure log string in common~E, unrelated to tier3's packagePckLet loop"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "name:common~EGD",
+      "findSha256": "5635c166fc3da2cdf0ab37e5783fe1da1a32117e541f0d011155a1d98ce4c942",
+      "candidateChunk": "name:editorview",
+      "reason": "'Package ' here is the SavePackage failure AddLog string in editorview, unrelated to tier3's packagePckLet loop"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "name:common~EGD",
+      "findSha256": "ca45d78949f26f4b0d6d15634a33cd0c27a4aa65788e2c5f466409ef1f4f9e16",
+      "candidateChunk": "chunk:1370",
+      "reason": "D8: tier3 await-propagation over the SaveOrDelete(package) calls is intentionally EGD-only; the 1370 (21370) packaging copy keeps its stock synchronous contract (signatures.json package-saveordelete accepted-miss)"
+    },
+    {
+      "specId": "merge-wait",
+      "path": "name:editorview",
+      "findSha256": "6132c9c0c003b19762ddab8bdefcfbfb45d50ca3a7721967861035fbc078836a",
+      "candidateChunk": "chunk:1393",
+      "reason": "'MergeModel' here is GetMergeModelResId call vocabulary in an unrelated collector chunk, not the exporter-registration site (prototype, \"MergeModel\") merge-wait patches"
+    },
+    {
+      "specId": "merge-wait",
+      "path": "name:editorview",
+      "findSha256": "6132c9c0c003b19762ddab8bdefcfbfb45d50ca3a7721967861035fbc078836a",
+      "candidateChunk": "chunk:4311",
+      "reason": "'MergeModel' here is GetMergeModelResId usage in GD resource collection, not the exporter-registration site merge-wait patches"
+    },
+    {
+      "specId": "merge-wait",
+      "path": "name:editorview",
+      "findSha256": "6132c9c0c003b19762ddab8bdefcfbfb45d50ca3a7721967861035fbc078836a",
+      "candidateChunk": "name:common~EGD",
+      "reason": "'MergeModel' here is the startMergeModel -> s.MergeModel(e) callsite in the EGD export flow; merge-wait patches the editorview exporter registration, not this caller"
+    },
+    {
+      "specId": "merge-wait",
+      "path": "name:editorview",
+      "findSha256": "6132c9c0c003b19762ddab8bdefcfbfb45d50ca3a7721967861035fbc078836a",
+      "candidateChunk": "name:common~LP",
+      "reason": "'MergeModel' here is the GetMergeModelResId definition in LP, not the exporter-registration site merge-wait patches"
+    },
+    {
+      "specId": "sprite-import",
+      "path": "chunk:8349",
+      "findSha256": "f0729c2e5cbba995adc3476e65aea0ef0028e3cd8e2c9e96d551b68ab1be7e53",
+      "candidateChunk": "name:editorview",
+      "reason": "editorview occurrence is the downstream OnGfileChanged consumer gate (\"importSource\"==a -> OnGfileChanged), not the ED import implementation sprite-import patches; it must keep recognizing importSource to propagate reimports"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "name:common~EGD",
+      "findSha256": "843bb31e994cb23fdde6420ef28bbc6381e8a2ec591d753af1f1bec3a7707972",
+      "candidateChunk": "name:editorview",
+      "reason": "'RequestBoundingBox' here is editorview's own bounds-sync request in a different feature; trial-prefab#9 anchors the EGD prefab-export bounding-box request"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "name:common~EGD",
+      "findSha256": "afa3be062dc45ce1f7663e31ff6c80a56b038518a09824755ca276baefbd3372",
+      "candidateChunk": "chunk:1370",
+      "reason": "exact method header also exists verbatim in the 1370 (21370) BatchUploadStoreExt packaging copy; trial-prefab instruments the EGD editor-export copies only (D8 module family, signatures.json package-saveordelete)"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "name:common~EGD",
+      "findSha256": "d2c380d1f700a1f393ef6f6db1f6387525a923b2f25769cb7368f9959ee722d3",
+      "candidateChunk": "chunk:1370",
+      "reason": "exact method header also exists verbatim in the 1370 (21370) BatchUploadStoreExt packaging copy; trial-prefab instruments the EGD editor-export copies only (D8 module family, signatures.json package-saveordelete)"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "name:common~EGD",
+      "findSha256": "1dd347896559c42a94a64945a6d066f194d98436095c54231a50b280454c846e",
+      "candidateChunk": "chunk:1370",
+      "reason": "exact method header also exists verbatim in the 1370 (21370) packaging copy; trial-resource instruments the EGD pacTexture copy, the BUS-flow copy is deliberately not ported (D8 family)"
+    },
+    {
+      "specId": "trial-timing",
+      "path": "name:common~EGD",
+      "findSha256": "d97c340f1371411c0e949304c9255cbdb43b16fa9cb99838aeeabde0180f80da",
+      "candidateChunk": "name:common~LUP",
+      "reason": "WrapSpan is a vendored Sentry helper shipped verbatim in two chunks; trial-timing instruments only the EGD copy it profiles and the common~LUP copy needs no timing patch (instrumentation-only spec)"
+    },
+    {
+      "specId": "trial-warm",
+      "path": "name:editorview",
+      "findSha256": "ba6c3ab6fb8344a43e7e161c0ca9216771f6821bae080d9bffcf5f21aff685f7",
+      "candidateChunk": "chunk:6907",
+      "reason": "'RequestLoadScene' here is 6907's loadProject (BUS preview) caller; trial-warm anchors the editorview scene-load path, a different caller of the same Unity request"
+    },
+    {
+      "specId": "zz-release-route",
+      "path": "chunk:6867",
+      "findSha256": "c24bcdc91c47c388d326499dd35fda529237e0e469207b2d08198b0a6a6d8496",
+      "candidateChunk": "chunk:4311",
+      "reason": "'ExportPackage' here is ExportPackageRegisteration in GD; only a shared identifier substring with the E release-route progress callsite"
+    },
+    {
+      "specId": "zz-release-route",
+      "path": "chunk:6867",
+      "findSha256": "c24bcdc91c47c388d326499dd35fda529237e0e469207b2d08198b0a6a6d8496",
+      "candidateChunk": "name:common~EGD",
+      "reason": "'ExportPackage' here is ExportPackageRegisteration (registration collection) in EGD; zz-release-route#2 anchors the E-chunk ExportPackage progress callsite of the release route"
+    },
+    {
+      "specId": "zz-release-route",
+      "path": "chunk:6867",
+      "findSha256": "c24bcdc91c47c388d326499dd35fda529237e0e469207b2d08198b0a6a6d8496",
+      "candidateChunk": "name:editorview",
+      "reason": "'ExportPackage' here is the editorview Init deps-collector call (N.ExportPackage(this.gfiles)); a different feature from the E release-route progress callsite"
+    }
+  ]
+}

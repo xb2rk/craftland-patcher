@@ -45,7 +45,7 @@ func asarBuild(args []string) int {
 	dryRun := fs.Bool("dry-run", false, "apply in memory + counts; writes no output asar")
 	allowRejected := fs.Bool("allow-rejected", false, "override the ADR-004 deny-list (NOT recommended)")
 	noSyntaxCheck := fs.Bool("no-syntax-check", false, "skip node --check on patched leaves")
-	strictDupes := fs.Bool("strict-dupes", false, "fail (exit 2) if any duplicate-found-unpatched candidate exists")
+	strictDupes := fs.Bool("strict-dupes", false, "fail (exit 2) if any duplicate-found-unpatched candidate lacks a dupscan-allowlist entry")
 	strictAnchors := fs.Bool("strict-anchors", false, "fail (exit 2) if any find < 40 chars lacks an anchor-allowlist entry (B7)")
 	strictSigs := fs.Bool("strict-signatures", false, "fail (exit 2) if any signature hit lacks a valid disposition or a disposition is stale (B1)")
 	minLitLen := fs.Int("min-lit-len", specs.DefaultMinLitLen, "minimum quoted-literal length for the duplicate scan")
@@ -171,16 +171,20 @@ func asarBuild(args []string) int {
 	}
 
 	// Semantic-duplicate scan on STOCK texts, before any replacement.
-	windowTexts := map[string]string{}
-	for p, b := range blobs {
-		if specs.IsWindowJS(p) {
-			windowTexts[p] = string(b)
-		}
+	windowTexts := specs.WindowTexts(blobs)
+	chunks, chunksErr := specs.ChunkMap(blobs)
+	dupResults, rfRecords := specs.ScanDuplicates(selected, windowTexts, *minLitLen, *dupMaxChunks, specs.PathResolver(blobs, chunks))
+	specs.PrintDuplicateReport(os.Stdout, dupResults, rfRecords, len(windowTexts), *minLitLen, *dupMaxChunks)
+	dupAllow, _, derr := specs.LoadDupAllowlist(*specsDir)
+	if derr != nil {
+		return fail("%v", derr)
 	}
-	dupResults, rfRecords := specs.ScanDuplicates(selected, windowTexts, *minLitLen, *dupMaxChunks)
-	nUnpatched := specs.PrintDuplicateReport(os.Stdout, dupResults, rfRecords, len(windowTexts), *minLitLen, *dupMaxChunks)
-	if *strictDupes && nUnpatched > 0 {
-		fmt.Fprintf(os.Stderr, "ERROR: --strict-dupes: %d replacement(s) have duplicate-found-unpatched candidates (see report above); refusing to build\n", nUnpatched)
+	nBadDup := specs.PrintDuplicateGateReport(os.Stdout, dupResults, dupAllow, chunks)
+	if *strictDupes && chunksErr != nil {
+		return fail("dupscan gate: %v", chunksErr)
+	}
+	if *strictDupes && nBadDup > 0 {
+		fmt.Fprintf(os.Stderr, "ERROR: --strict-dupes: %d uncovered duplicate candidate(s) lack a dupscan-allowlist entry (see report above); refusing to build\n", nBadDup)
 		return 2
 	}
 
@@ -194,7 +198,7 @@ func asarBuild(args []string) int {
 		return 2
 	}
 	if regPresent {
-		chunks, cerr := specs.ChunkMap(blobs)
+		cerr := chunksErr
 		if cerr != nil {
 			if *strictSigs {
 				return fail("signature dispositions: %v", cerr)

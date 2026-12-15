@@ -199,6 +199,9 @@ func ValidateDir(dir string) []string {
 	if _, _, err := LoadAnchorAllowlist(dir); err != nil {
 		errors = append(errors, err.Error())
 	}
+	if _, _, err := LoadDupAllowlist(dir); err != nil {
+		errors = append(errors, err.Error())
+	}
 	return errors
 }
 

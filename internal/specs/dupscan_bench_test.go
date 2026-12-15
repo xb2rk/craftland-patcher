@@ -20,7 +20,7 @@ func BenchmarkScanDuplicatesSynthetic(b *testing.B) {
 	}}}
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6)
+		results, _ := ScanDuplicates([]*Spec{spec}, window, 8, 6, nil)
 		if len(results) != 1 {
 			b.Fatal("expected one result")
 		}

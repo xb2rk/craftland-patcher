@@ -92,6 +92,7 @@ func TestLoadSpecsSkipsAuxFiles(t *testing.T) {
 	writeAuxFile(t, dir, "x.spec.json", `{"id":"x","title":"t","risk":"low","files":[{"path":"js/a.js","replacements":[{"find":"abc","replace":"d","count":1}]}]}`)
 	writeAuxFile(t, dir, "signatures.json", `{"signatures":[{"id":"s","moduleIds":[1],"markers":["m"]}],"dispositions":[]}`)
 	writeAuxFile(t, dir, "anchor-allowlist.json", `{"entries":[]}`)
+	writeAuxFile(t, dir, "dupscan-allowlist.json", `{"entries":[]}`)
 	writeAuxFile(t, dir, "active.json", `{"selected":["x"]}`)
 	all, err := LoadSpecs(dir)
 	if err != nil {

@@ -360,9 +360,10 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 }
 
 // enforceAuxSpecGates runs the P5 builder gates that live beside the
-// specs: B7 anchor lint (when anchor-allowlist.json is present in the
-// specs dir) and B1 fingerprint dispositions (when signatures.json is
-// present). Production staging copies both aux files through, so the
+// specs: B7 anchor lint (when anchor-allowlist.json is present), B1
+// fingerprint dispositions (when signatures.json is present), and
+// the strict-dupes literal gate (when dupscan-allowlist.json is
+// present). Production staging copies the aux files through, so the
 // release candidate path is strict; ad-hoc spec dirs without them
 // keep the legacy warn-free behavior and rely on Apply's exact-count
 // checks. Runs on stock blobs before any replacement is applied.
@@ -374,17 +375,36 @@ func enforceAuxSpecGates(specsDir string, selected []*specs.Spec, blobs map[stri
 			return fmt.Errorf("anchor lint (B7): %d short find(s) (< %d chars) have no anchor-allowlist entry", n, specs.AnchorLintMinLen)
 		}
 	}
-	if reg, present, err := specs.LoadSignatureRegistry(specsDir); err != nil {
+	reg, regPresent, err := specs.LoadSignatureRegistry(specsDir)
+	if err != nil {
 		return err
-	} else if present {
-		chunks, cerr := specs.ChunkMap(blobs)
-		if cerr != nil {
+	}
+	dupAllow, dupPresent, err := specs.LoadDupAllowlist(specsDir)
+	if err != nil {
+		return err
+	}
+	if !regPresent && !dupPresent {
+		return nil
+	}
+	chunks, cerr := specs.ChunkMap(blobs)
+	if cerr != nil {
+		if regPresent {
 			return fmt.Errorf("signature dispositions (B1): %v", cerr)
 		}
+		fmt.Printf("WARNING: dupscan gate skipped: %v\n", cerr)
+		return nil
+	}
+	if regPresent {
 		rep := specs.EvaluateSignatures(selected, blobs, chunks, reg)
 		nBad := specs.PrintSignatureReport(os.Stdout, rep)
 		if nBad > 0 {
 			return fmt.Errorf("signature dispositions (B1): %d problem(s) (%d missing, %d stale)", nBad, len(rep.Missing), len(rep.Stale))
+		}
+	}
+	if dupPresent {
+		results, _ := specs.ScanDuplicates(selected, specs.WindowTexts(blobs), specs.DefaultMinLitLen, specs.DefaultDupMaxChunks, specs.PathResolver(blobs, chunks))
+		if n := specs.PrintDuplicateGateReport(os.Stdout, results, dupAllow, chunks); n > 0 {
+			return fmt.Errorf("dupscan gate (strict-dupes): %d uncovered duplicate candidate(s) have no dupscan-allowlist entry", n)
 		}
 	}
 	return nil
