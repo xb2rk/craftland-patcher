@@ -15,30 +15,30 @@ import (
 // Baseline measured 2026-12-15 (refactor P0, base 45c7e09,
 // `go test ./... -coverprofile`, no FC_TEST_* env): wrapper 71.8,
 // merge 40.6, compwire 72.0, store 50.0. Floors below sit ~2-3 points
-// under those numbers. internal/generation has no floor yet: it has
-// no in-package tests (its coverage arrives when the wrapper-side
-// characterization tests move into the package, refactor P2), and
-// the coverprofile only instruments each package's own test binary,
-// so a floor now would read a permanent 0%. internal/cli (18.9% at
-// baseline) likewise stays unfloored until the verify split.
+// under those numbers. After P2 moved the fingerprint/fpindex
+// characterization tests into internal/generation, that package
+// measures 25.0% in its own test binary (2026-12-15); floor 22 guards
+// the ratchet. internal/cli (18.9% at baseline) stays unfloored
+// until the verify split.
 var coverageFloors = map[string]float64{
-	"internal/asar":     75,
-	"internal/specs":    73,
-	"internal/gen":      74,
-	"internal/loader":   75,
-	"internal/accept":   67,
-	"internal/audit":    40,
-	"internal/release":  70,
-	"internal/ops":      52,
-	"internal/fixture":  74,
-	"internal/publish":  68,
-	"internal/install":  73,
-	"internal/analyze":  57,
-	"internal/scunion":  84,
-	"internal/wrapper":  69,
-	"internal/merge":    38,
-	"internal/compwire": 70,
-	"internal/store":    47,
+	"internal/asar":       75,
+	"internal/specs":      73,
+	"internal/gen":        74,
+	"internal/loader":     75,
+	"internal/accept":     67,
+	"internal/audit":      40,
+	"internal/release":    70,
+	"internal/ops":        52,
+	"internal/fixture":    74,
+	"internal/publish":    68,
+	"internal/install":    73,
+	"internal/analyze":    57,
+	"internal/scunion":    84,
+	"internal/wrapper":    69,
+	"internal/merge":      38,
+	"internal/compwire":   70,
+	"internal/store":      47,
+	"internal/generation": 22,
 }
 
 // checkCoverageFloors parses the coverprofile from the go test step
