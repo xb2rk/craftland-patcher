@@ -28,7 +28,7 @@ func TestSnapshotCopyParity(t *testing.T) {
 		for j := 0; j < 2; j++ {
 			mode := (round + j) % 2
 			start := time.Now()
-			r := &copyRemap{oldID: old, newID: string(next)}
+			r := &copyRemap{OldID: old, NewID: string(next)}
 			for _, name := range []string{editorGenDirName, compiledDirName} {
 				from := filepath.Join(src, name)
 				if mode == 0 {
@@ -43,7 +43,7 @@ func TestSnapshotCopyParity(t *testing.T) {
 			}
 			elapsed[mode] = time.Since(start)
 			if mode == 1 {
-				count[1] = r.count
+				count[1] = r.Count
 			}
 		}
 		if count[0] == 0 || count[0] != count[1] {
@@ -93,12 +93,12 @@ func TestCopyRemapParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := remapIDInDir(legacy, "old", "new")
-	remap := &copyRemap{oldID: "old", newID: "new"}
+	remap := &copyRemap{OldID: "old", NewID: "new"}
 	if err := copyTreeWithRemap(src, dst, remap); err != nil {
 		t.Fatal(err)
 	}
-	if remap.count != want || want != 3 {
-		t.Fatal(remap.count, want)
+	if remap.Count != want || want != 3 {
+		t.Fatal(remap.Count, want)
 	}
 	read := func(dir, name string) []byte {
 		b, err := os.ReadFile(filepath.Join(dir, name))

@@ -107,7 +107,7 @@ func checkGraphOnly(dir, original string, remap *copyRemap) (replicationStats, e
 			}
 			expected := src
 			if remap != nil {
-				expected, _ = remapIDInBytes(src, remap.oldID, remap.newID)
+				expected, _ = remapIDInBytes(src, remap.OldID, remap.NewID)
 			}
 			if !bytes.Equal(expected, b) {
 				return stats, fmt.Errorf("%s: unexpected graph bytes", rel)

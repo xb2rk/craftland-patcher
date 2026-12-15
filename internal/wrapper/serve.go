@@ -138,7 +138,7 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	}
 	var remap *copyRemap
 	if doRemap {
-		remap = &copyRemap{oldID: oldID, newID: newID}
+		remap = &copyRemap{OldID: oldID, NewID: newID}
 	}
 	if tokenRestore || doRemap {
 		if err := restoreEgenFn(in.SnapEgen, in.EgenAbs, remap); err != nil {
@@ -161,7 +161,7 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 		err = copyTreeWithRemap(in.SnapCompiled, in.OutAbs, remap)
 	}
 	if remap != nil {
-		res.RemapFiles = remap.count
+		res.RemapFiles = remap.Count
 	}
 	if err != nil {
 		res.Reasons = append(res.Reasons, "hit:copy-failed")

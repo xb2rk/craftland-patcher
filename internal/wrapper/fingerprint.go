@@ -1,7 +1,6 @@
 package wrapper
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -234,13 +233,4 @@ func regFingerprint(cwd, egenAbs string) string {
 		fmt.Fprintln(h, "symbol:missing")
 	}
 	return hex.EncodeToString(h.Sum(nil))
-}
-
-// remapIDInBytes replaces all occurrences of oldID with newID in b.
-func remapIDInBytes(b []byte, oldID, newID string) ([]byte, int) {
-	n := bytes.Count(b, []byte(oldID))
-	if n == 0 {
-		return b, 0
-	}
-	return bytes.ReplaceAll(b, []byte(oldID), []byte(newID)), n
 }

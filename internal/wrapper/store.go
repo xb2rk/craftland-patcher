@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/store"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -93,47 +94,13 @@ func loadHashes(dir string) map[string]string {
 }
 
 // copyTreeDir recursively copies src to dst (dirs 0o755, files 0o644).
-func copyTreeDir(src, dst string) error {
-	return copyTreeWithRemap(src, dst, nil)
-}
-
-// Only the destination receives substitutions. Never mutate a cached snapshot.
-type copyRemap struct {
-	oldID, newID string
-	count        int
-}
-
-func copyTreeWithRemap(src, dst string, remap *copyRemap) error {
-	return filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, p)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dst, rel)
-		if d.IsDir() {
-			return os.MkdirAll(target, 0o755)
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		// WalkDir has already created the parent before visiting this file.
-		var count int
-		if remap != nil {
-			data, count = remapIDInBytes(data, remap.oldID, remap.newID)
-		}
-		if err := os.WriteFile(target, data, 0o644); err != nil {
-			return err
-		}
-		if remap != nil {
-			remap.count += count
-		}
-		return nil
-	})
-}
+// Tree copy primitives live in internal/store (compact archive seam);
+// these aliases keep the wrapper call sites unchanged.
+var (
+	copyTreeDir       = store.CopyTreeDir
+	copyTreeWithRemap = store.CopyTreeWithRemap
+	remapIDInBytes    = store.RemapIDInBytes
+)
 
 // restoreEgen replaces the live editorGen directory with the snapshot
 // copy (registration-space consistency for remapped HIT serves).
