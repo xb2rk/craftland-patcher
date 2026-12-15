@@ -86,45 +86,5 @@ func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
 	return hashes, complete && hashOK
 }
 
-// pinLegacyProfile pins a generation context built from the reviewed
-// profile[0] data for tests that exercise role/scalar resolution without
-// a full generation.Toolchain fixture. It fails the test if a generation is already
-// pinned, so accidental double-pins surface immediately.
-// Optional integration tests must exercise the same registry-backed
-// validators as the real wrapper.
-func pinIntegrationGeneration(t *testing.T, editorGen string) *generation.Context {
-	t.Helper()
-	ctx, err := generation.NewGeneration(os.Getenv("FC_TEST_COMPILER"), editorGen)
-	if err != nil {
-		t.Fatalf("pin integration compiler (set FC_TEST_COMPILER): %v", err)
-	}
-	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
-		t.Fatal("generation already pinned")
-	}
-	t.Cleanup(func() { generation.ProcessGeneration.CompareAndSwap(ctx, nil) })
-	return ctx
-}
-
-func pinLegacyProfile(t *testing.T) {
-	t.Helper()
-	prof := generation.Compatibility{Floor: 100000}
-	if len(generation.Profiles) > 0 {
-		prof = generation.Profiles[0]
-	}
-	aliases := make(map[uint64][]string, len(generation.BuiltinScalarTypeNames))
-	for id, name := range generation.BuiltinScalarTypeNames {
-		aliases[id] = []string{name}
-	}
-	ctx := &generation.Context{
-		Profile: prof,
-		Registry: generation.Registry{
-			Types:       generation.BuiltinScalarTypeNames,
-			TypeAliases: aliases,
-			Roles:       prof.Roles,
-		},
-	}
-	if !generation.ProcessGeneration.CompareAndSwap(nil, ctx) {
-		t.Fatal("generation already active")
-	}
-	t.Cleanup(func() { generation.ProcessGeneration.CompareAndSwap(ctx, nil) })
-}
+// pinLegacyProfile and pinIntegrationGeneration live in
+// testhelpers_test.go (re-exported from internal/testsupport).
