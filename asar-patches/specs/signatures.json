@@ -95,6 +95,43 @@
         "log-noise"
       ],
       "note": "handleUnityLogs in EGD 31083; log-noise filters missing-script lines at this source. REA range 31083."
+    },
+    {
+      "id": "gif-20612",
+      "moduleIds": [
+        20612
+      ],
+      "markers": [
+        "\"Cache\",\"Gif\""
+      ],
+      "specs": [
+        "atlas-skip"
+      ],
+      "note": "GIF frame-extraction module 20612 embedded in GD (chunk:4311) and editorview; both copies were patched in the audit baseline (v2-asar-loader section 2.2) but the __fh frame guards were later removed from atlas-skip pending GIF-UI regression isolation (spec NOTE-bisect)."
+    },
+    {
+      "id": "bus-preview-66907",
+      "moduleIds": [
+        66907
+      ],
+      "markers": [
+        "BUSPreviewModule_Slave"
+      ],
+      "specs": [
+        "bus-else-parallel"
+      ],
+      "note": "BUSPreviewModule_Slave exists only in chunk:6907 module 66907 (v2-asar-loader section 2); bus-else-parallel patches its loadData else-branch in place."
+    },
+    {
+      "id": "org-fffub-15128",
+      "moduleIds": [
+        15128
+      ],
+      "markers": [
+        "OrgExtName||\".~@FFFUB\""
+      ],
+      "specs": [],
+      "note": "Negative control (v2-asar-loader B1 seed list / section 2.3): 15128 is a CacheServerUrl path fallback sharing the .~@FFFUB literal with mesh LOD path construction in 14635/21370 — same marker, different logic; every hit needs an explicit disposition so a future real copy cannot hide behind the literal."
     }
   ],
   "dispositions": [
@@ -180,6 +217,54 @@
       "chunk": "name:common~EGD",
       "moduleId": 31083,
       "disposition": "patched"
+    },
+    {
+      "signature": "gif-20612",
+      "chunk": "chunk:4311",
+      "moduleId": 20612,
+      "disposition": "accepted-miss",
+      "reason": "GIF frame-extraction guards (__fh) were removed from atlas-skip pending GIF-UI regression isolation (atlas-skip spec NOTE-bisect); this 20612 copy currently runs stock frame extraction. Perf-only accepted-miss until the bisect decides reinstatement (the editorview copy additionally hosts the atlas-skip callsite guards, which do not guard frame extraction)."
+    },
+    {
+      "signature": "gif-20612",
+      "chunk": "name:editorview",
+      "moduleId": 20612,
+      "disposition": "accepted-miss",
+      "reason": "GIF frame-extraction guards (__fh) were removed from atlas-skip pending GIF-UI regression isolation (atlas-skip spec NOTE-bisect); this 20612 copy currently runs stock frame extraction. Perf-only accepted-miss until the bisect decides reinstatement (the editorview copy additionally hosts the atlas-skip callsite guards, which do not guard frame extraction)."
+    },
+    {
+      "signature": "bus-preview-66907",
+      "chunk": "chunk:6907",
+      "moduleId": 66907,
+      "disposition": "patched"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "chunk:1370",
+      "moduleId": 21370,
+      "disposition": "accepted-miss",
+      "reason": "marker-only hit (negative control): mesh LOD path construction in 21370 shares the .~@FFFUB fallback literal; it is not the 15128 CacheServerUrl fallback this signature tracks, and no patch targets the literal"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "chunk:8349",
+      "moduleId": 15128,
+      "disposition": "accepted-miss",
+      "reason": "negative control: the ED 15128 occurrence is a CacheServerUrl path fallback (OrgExtName||'.~@FFFUB'), not a conversion loop (v2-asar-loader section 2.3); nothing to patch"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "name:common~EGD",
+      "moduleId": 14635,
+      "disposition": "accepted-miss",
+      "reason": "marker-only hit (negative control): mesh LOD path construction in 14635 shares the .~@FFFUB fallback literal; it is not the 15128 CacheServerUrl fallback this signature tracks, and no patch targets the literal"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "name:index",
+      "moduleId": 15128,
+      "disposition": "accepted-miss",
+      "reason": "negative control: the index-entry 15128 copy is the same CacheServerUrl path fallback as the ED copy (v2-asar-loader section 2.3); nothing to patch"
     }
   ]
 }
