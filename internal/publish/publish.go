@@ -10,9 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"craftland/internal/loader"
@@ -43,16 +41,7 @@ type Options struct {
 // DefaultRunning reports whether a Windows image is currently running.
 func DefaultRunning(image string) bool { return defaultRunning(image) }
 
-func defaultRunning(image string) bool {
-	if runtime.GOOS != "windows" {
-		return false
-	}
-	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq "+image, "/NH").Output()
-	if err != nil {
-		return false
-	}
-	return strings.Contains(string(out), image)
-}
+func defaultRunning(image string) bool { return release.ImageRunning(image) }
 
 // Publish runs the publish flow and returns the first fatal error.
 func Publish(opts Options) error {

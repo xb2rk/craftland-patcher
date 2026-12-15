@@ -1,4 +1,4 @@
-package ops
+package diag
 
 import (
 	"crypto/sha256"

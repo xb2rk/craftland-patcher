@@ -4,8 +4,8 @@ import (
 	"flag"
 	"os"
 
-	"craftland/internal/analyze"
-	"craftland/internal/ops"
+	"craftland/internal/diag"
+	"craftland/internal/release"
 )
 
 func analyzeParity(args []string) int {
@@ -17,9 +17,9 @@ func analyzeParity(args []string) int {
 	}
 	root := *cacheRoot
 	if root == "" {
-		root = ops.DefaultCacheRoot()
+		root = release.DefaultCacheRoot()
 	}
-	return analyze.ParityReport(root, *since, os.Stdout)
+	return diag.ParityReport(root, *since, os.Stdout)
 }
 
 func analyzeFocus(args []string) int {
@@ -29,7 +29,7 @@ func analyzeFocus(args []string) int {
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return 2
 	}
-	if err := analyze.FocusReport(*dir, *limit, os.Stdout); err != nil {
+	if err := diag.FocusReport(*dir, *limit, os.Stdout); err != nil {
 		return fail("%v", err)
 	}
 	return 0
@@ -41,7 +41,7 @@ func analyzeBuildLog(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	return analyze.AnalyzeBuildLogs(fs.Args(), *jsonOut, os.Stdout, os.Stderr)
+	return diag.AnalyzeBuildLogs(fs.Args(), *jsonOut, os.Stdout, os.Stderr)
 }
 
 func analyzeGifHud(args []string) int {
@@ -52,7 +52,7 @@ func analyzeGifHud(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	return analyze.VerifyGIFHUD(analyze.GifHUDOptions{
+	return diag.VerifyGIFHUD(diag.GifHUDOptions{
 		Since:      *since,
 		Project:    *project,
 		ProjectDir: *projectDir,

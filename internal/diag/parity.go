@@ -1,8 +1,8 @@
-// Package analyze holds the ported tools/ diagnostic reporters
+// Package diag holds the ported tools/ diagnostic reporters
 // (shadow parity, FE build-log timing, GIF/HUD verification). These
 // are read-only analysis tools; report text is for humans (Go %q
 // quoting, no Python-repr emulation).
-package analyze
+package diag
 
 import (
 	"encoding/json"

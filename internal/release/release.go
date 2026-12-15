@@ -12,7 +12,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -28,6 +30,43 @@ func StudioDir() string {
 		return env
 	}
 	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio")
+}
+
+// DefaultCacheRoot mirrors the wrapper's cache-root resolution for
+// the common case: $FCC_CACHE_DIR (absolute, or joined to cwd when
+// relative), else UserCacheDir/craftland-fccompile-cache. Diagnostic
+// tools (status/explain/parity) use it; it lives here with StudioDir
+// because the cache location is a release-domain fact, not a doctor
+// UI concern. (Moved from internal/ops in refactor P4.)
+func DefaultCacheRoot() string {
+	if env := os.Getenv("FCC_CACHE_DIR"); env != "" {
+		if filepath.IsAbs(env) {
+			return env
+		}
+		if cwd, err := os.Getwd(); err == nil {
+			return filepath.Join(cwd, env)
+		}
+		return env
+	}
+	if dir, err := os.UserCacheDir(); err == nil && dir != "" {
+		return filepath.Join(dir, "craftland-fccompile-cache")
+	}
+	return ""
+}
+
+// ImageRunning reports whether a Windows process image is currently
+// running (tasklist). Non-Windows always reports false. Shared by
+// publish (refusal gate) and diag doctor (advisory check) since P4;
+// previously duplicated in both packages.
+func ImageRunning(image string) bool {
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq "+image, "/NH").Output()
+	if err != nil {
+		return false
+	}
+	return strings.Contains(string(out), image)
 }
 
 // SHA256File streams a file through SHA-256 and returns hex.

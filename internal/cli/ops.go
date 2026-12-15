@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"craftland/internal/ops"
+	"craftland/internal/diag"
 	"craftland/internal/release"
 )
 
@@ -46,9 +46,9 @@ func runStatus(args []string) int {
 	}
 	cacheRoot := *cacheFlag
 	if cacheRoot == "" {
-		cacheRoot = ops.DefaultCacheRoot()
+		cacheRoot = release.DefaultCacheRoot()
 	}
-	rep, err := ops.CollectStatus(root, studioDir, cacheRoot)
+	rep, err := diag.CollectStatus(root, studioDir, cacheRoot)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -86,14 +86,14 @@ func runExplain(args []string) int {
 	}
 	cacheRoot := *cacheFlag
 	if cacheRoot == "" {
-		cacheRoot = ops.DefaultCacheRoot()
+		cacheRoot = release.DefaultCacheRoot()
 	}
 	path := filepath.Join(cacheRoot, "shadow-v2.jsonl")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return fail("read shadow log: %v", err)
 	}
-	records := ops.ParseShadowTail(data, *key12, *n)
+	records := diag.ParseShadowTail(data, *key12, *n)
 	if len(records) == 0 {
 		fmt.Printf("no shadow-v2 records matching (file: %s)\n", path)
 		return 0
@@ -137,7 +137,7 @@ func runDoctor(args []string) int {
 		return 2
 	}
 	failed := false
-	for _, c := range ops.CollectDoctor(root) {
+	for _, c := range diag.CollectDoctor(root) {
 		fmt.Printf("[%s] %-18s %s\n", c.Status, c.Name, c.Detail)
 		if c.Status == "fail" {
 			failed = true

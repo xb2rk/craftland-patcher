@@ -1,8 +1,9 @@
-// Package ops implements read-only operational inspection of the
-// live install versus the pinned release manifest: `crafttool
-// status` and `crafttool doctor`. Nothing here writes to the Studio
-// install or the cache; it only reads and hashes files.
-package ops
+// Package diag holds the read-only diagnostic reporters (FE build-log
+// timing, shadow parity, GIF/HUD verification, focus correlation,
+// status/doctor/explain). Read-only: nothing here gates a release
+// (parity and buildlog always exit 0); the acceptance gates live in
+// internal/accept and the release audit in internal/audit.
+package diag
 
 import (
 	"encoding/json"
@@ -185,24 +186,6 @@ func cacheSizes(root string) (int64, []CacheEntry) {
 	return total, entries
 }
 
-// DefaultCacheRoot mirrors the wrapper's cache-root resolution for
-// the common case: $FCC_CACHE_DIR, else UserCacheDir/craftland-fccompile-cache.
-func DefaultCacheRoot() string {
-	if env := os.Getenv("FCC_CACHE_DIR"); env != "" {
-		if filepath.IsAbs(env) {
-			return env
-		}
-		if cwd, err := os.Getwd(); err == nil {
-			return filepath.Join(cwd, env)
-		}
-		return env
-	}
-	if dir, err := os.UserCacheDir(); err == nil && dir != "" {
-		return filepath.Join(dir, "craftland-fccompile-cache")
-	}
-	return ""
-}
-
 // Check is one doctor result line.
 type Check struct {
 	Name   string
@@ -329,11 +312,7 @@ func editorRunningCheck() Check {
 	if runtime.GOOS != "windows" {
 		return Check{Name: "editor running", Status: "warn", Detail: "check only implemented on Windows"}
 	}
-	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq Craftland Studio.exe", "/NH").Output()
-	if err != nil {
-		return Check{Name: "editor running", Status: "warn", Detail: "tasklist unavailable"}
-	}
-	if strings.Contains(string(out), "Craftland Studio.exe") {
+	if release.ImageRunning("Craftland Studio.exe") {
 		return Check{Name: "editor running", Status: "warn", Detail: "RUNNING (close the editor before publish/install)"}
 	}
 	return Check{Name: "editor running", Status: "ok", Detail: "not running"}

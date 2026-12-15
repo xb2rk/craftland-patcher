@@ -1,4 +1,4 @@
-package analyze
+package diag
 
 import (
 	"crypto/sha256"
