@@ -208,6 +208,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 
 	gateRes := gatePhase(inv, mode, key, hashes, hashesComplete)
 	in, decision, prevDir, hasPrev, bad, entry, gateMs := gateRes.in, gateRes.decision, gateRes.prevDir, gateRes.hasPrev, gateRes.bad, gateRes.entry, gateRes.gateMs
+	pred := classifyPreflight(inv, in, decision, prevDir, hasPrev, bad)
 	serveStart := time.Now()
 
 	if mode == modeShadow {
@@ -216,7 +217,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		decision.Verdict = would
 		logShadowV2(inv.CacheRoot, ShadowV2Record{
 			Key: key, Mode: mode, Verdict: would, WouldVerdict: would,
-			Path: decision.Path, Exit: -1,
+			Path: decision.Path, Exit: -1, PlannerRoute: pred.Route, PlannerReason: pred.Reason,
 			HashMs: hashMs, LockMs: lockMs, GateMs: gateMs, ServeMs: 0,
 			Reasons: decision.Reasons, Gates: decision.Gates,
 		})
@@ -231,7 +232,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		inv: inv, mode: mode, in: in, decision: &decision,
 		prevDir: prevDir, hasPrev: hasPrev, bad: bad,
 		key: key, hashes: hashes, hashMs: hashMs, lockMs: lockMs, gateMs: gateMs, serveStart: serveStart,
-		obs: obs, stdout: stdout, stderr: stderr,
+		obs: obs, pred: pred, stdout: stdout, stderr: stderr,
 	}); handled {
 		return code
 	}
@@ -318,7 +319,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	}
 	logShadowV2(inv.CacheRoot, ShadowV2Record{
 		Key: key, Mode: mode, Verdict: verdict, WouldVerdict: verdict,
-		Path: "full", Exit: code,
+		Path: "full", Exit: code, PlannerRoute: pred.Route, PlannerReason: pred.Reason,
 		HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 		ServeMs: time.Since(serveStart).Milliseconds(),
 		Reasons: decision.Reasons, Gates: decision.Gates,
@@ -404,6 +405,7 @@ type servePhaseInput struct {
 	gateMs     int64
 	serveStart time.Time
 	obs        observer
+	pred       preflightPrediction
 	stdout     io.Writer
 	stderr     io.Writer
 }
@@ -443,7 +445,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 				ServeMs: time.Since(serveStart).Milliseconds(),
 				Reasons: decision.Reasons, Gates: decision.Gates,
-				RegTokenRestored: res.RegTokenRestored,
+				RegTokenRestored: res.RegTokenRestored, PlannerRoute: inp.pred.Route, PlannerReason: inp.pred.Reason,
 			})
 			obs.Emit(verdictHit, map[string]any{
 				"replication": res.Replication,
@@ -544,7 +546,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				_ = os.RemoveAll(mergedDir)
 				logShadowV2(inv.CacheRoot, ShadowV2Record{
 					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,
-					Path: "merge", Exit: 0,
+					Path: "merge", Exit: 0, PlannerRoute: inp.pred.Route, PlannerReason: inp.pred.Reason,
 					HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 					ServeMs: time.Since(serveStart).Milliseconds(),
 					Reasons: gateReasons, Gates: decision.Gates,

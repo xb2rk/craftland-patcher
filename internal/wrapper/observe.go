@@ -146,6 +146,11 @@ type ShadowV2Record struct {
 	// generation-token mismatch (omitted otherwise; shadow mode never
 	// restores, so it never sets this).
 	RegTokenRestored bool `json:"regTokenRestored,omitempty"`
+	// PlannerRoute/PlannerReason carry the observational preflight
+	// prediction (planner.go); empty on paths computed before the
+	// gate phase (delegate-direct, release-direct, profile-passthrough).
+	PlannerRoute  string `json:"plannerRoute,omitempty"`
+	PlannerReason string `json:"plannerReason,omitempty"`
 }
 
 // appendShadowV2 fills default fields (ts, wrapper, key12) and appends
