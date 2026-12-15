@@ -131,53 +131,55 @@ func harvestRegistry(files map[string][]byte, mirror []byte, p compatibility) (s
 	return r, nil
 }
 
-// scalarNames/currentRoles/reserved/stableOperand fail closed when no
-// generation is pinned: production always pins via runProfiled (or
-// passthroughs), so an unpinned caller gets no identity evidence rather
-// than the reviewed profile's baked-in fallback tables. Tests that need
-// registry semantics pin a fixture context explicitly (staging_test.go
-// pinLegacyProfile, generation_test.go generationFixture).
-func scalarNames() map[uint64]string {
-	if c := processGeneration.Load(); c != nil {
-		return c.registry.Types
+// The registry accessors below are the pin boundary: production pins
+// exactly one immutable generation context per invocation
+// (runProfiled, CAS before any worker starts), so helpers that already
+// hold the context use its methods, while deep callers without one
+// (canon/transform/walk visitors) go through the delegating package
+// functions. A nil context fails closed everywhere except protectedID,
+// where unpinned means "protect everything".
+func (c *generationContext) scalarNames() map[uint64]string {
+	if c == nil {
+		return map[uint64]string{}
 	}
-	return map[uint64]string{}
+	return c.registry.Types
 }
-func currentRoles() map[string]operandRole {
-	if c := processGeneration.Load(); c != nil {
-		return c.registry.Roles
+
+func (c *generationContext) roles() map[string]operandRole {
+	if c == nil {
+		return map[string]operandRole{}
 	}
-	return map[string]operandRole{}
+	return c.registry.Roles
 }
-func roleOf(f *Msg) operandRole {
+
+func (c *generationContext) roleOf(f *Msg) operandRole {
 	name := strings.TrimPrefix(msgStr(f, funcCallerFieldName), "Invoke ")
 	name = strings.TrimPrefix(name, "Entity.")
-	return currentRoles()[name]
+	return c.roles()[name]
 }
-func operandSpace(f *Msg, i int) string {
-	role := roleOf(f)
+
+func (c *generationContext) operandSpace(f *Msg, i int) string {
+	role := c.roleOf(f)
 	if role.Position == i {
 		return role.Space
 	}
 	return ""
 }
-func replSpaceOfFunc(f *Msg) string { return roleOf(f).Space }
 
 // A registered compiler has a reserved domain below the allocator floor.
 // The interval from the floor to UIDSeed may contain editor-owned partials
 // that still require owner and manifest checks, never blanket identity.
-func reserved(id uint64) bool {
-	c := processGeneration.Load()
+func (c *generationContext) reservedID(id uint64) bool {
 	if c == nil {
 		return false
 	}
 	return id < c.profile.Floor
 }
-func stableOperand(space string, id uint64) bool {
+
+func (c *generationContext) stableOperand(space string, id uint64) bool {
 	if int64(id) < 0 || id == 0 {
 		return true
 	}
-	c := processGeneration.Load()
 	if c == nil {
 		return false
 	}
@@ -196,23 +198,40 @@ func stableOperand(space string, id uint64) bool {
 
 // Editor symbols below the staged effective seed must not be translated
 // between two different numbers by positional pairing.
-func protectedID(id uint64) bool {
-	if c := processGeneration.Load(); c != nil {
-		return id < max(c.symbol.Seed, c.profile.Floor)
+func (c *generationContext) protectedID(id uint64) bool {
+	if c == nil {
+		return true
 	}
-	// Unpinned: protect everything (fail closed — positional pairs in
-	// the stable range must not translate between different numbers).
-	return true
+	return id < max(c.symbol.Seed, c.profile.Floor)
 }
 
 // A declaration on both sides supplies the alias. A bare ID is never
 // sufficient to pick one of multiple names for an owner.
-func ownerMatches(owner uint64, name string) bool {
-	if name == "" {
+func (c *generationContext) ownerMatches(owner uint64, name string) bool {
+	if name == "" || c == nil {
 		return false
 	}
-	if c := processGeneration.Load(); c != nil {
-		return slices.Contains(c.registry.TypeAliases[owner], name)
-	}
-	return scalarNames()[owner] == name
+	return slices.Contains(c.registry.TypeAliases[owner], name)
+}
+
+func scalarNames() map[uint64]string { return processGeneration.Load().scalarNames() }
+
+func currentRoles() map[string]operandRole { return processGeneration.Load().roles() }
+
+func roleOf(f *Msg) operandRole { return processGeneration.Load().roleOf(f) }
+
+func operandSpace(f *Msg, i int) string { return processGeneration.Load().operandSpace(f, i) }
+
+func replSpaceOfFunc(f *Msg) string { return roleOf(f).Space }
+
+func reserved(id uint64) bool { return processGeneration.Load().reservedID(id) }
+
+func stableOperand(space string, id uint64) bool {
+	return processGeneration.Load().stableOperand(space, id)
+}
+
+func protectedID(id uint64) bool { return processGeneration.Load().protectedID(id) }
+
+func ownerMatches(owner uint64, name string) bool {
+	return processGeneration.Load().ownerMatches(owner, name)
 }

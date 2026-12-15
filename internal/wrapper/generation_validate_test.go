@@ -84,11 +84,11 @@ func TestGenerationValidatorRejectsCandidate(t *testing.T) {
 	types := GenMaps{TypeByID: map[uint64]string{100000: "ZombieStateComp", 100001: "Other"}}
 	props := map[uint64]string{100002: "ZombieStateComp._Owner"}
 	entry := map[string]any{"PartialPropItems": map[string]any{"100000": []any{float64(100002)}}}
-	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil); err != nil {
+	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	entry["PartialPropItems"] = map[string]any{"100001": []any{float64(100002)}}
-	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil); err == nil {
+	if err := validateDependencyRow(entry, nil, dir, types, nil, nil, props, nil, nil, nil); err == nil {
 		t.Fatal("existing property under the wrong owner accepted")
 	}
 }

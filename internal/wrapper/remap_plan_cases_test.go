@@ -144,11 +144,11 @@ func TestValidateDependencyRowComponentEnumResolution(t *testing.T) {
 		EnumByTID: map[uint64]EnumInfo{241141: {Name: "EResKeyPrefab", Rev: map[uint64]string{}}},
 	}
 	entry := map[string]any{"ComponentItems": []any{float64(241141)}}
-	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil); err != nil {
+	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatalf("enum-typed component item rejected: %v", err)
 	}
 	entry["ComponentItems"] = []any{float64(241142)}
-	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil); err == nil || !contains(err.Error(), "no declaration") {
+	if err := validateDependencyRow(entry, map[string]string{}, t.TempDir(), types, nil, nil, nil, nil, nil, nil); err == nil || !contains(err.Error(), "no declaration") {
 		t.Fatalf("unresolved component item accepted: %v", err)
 	}
 }

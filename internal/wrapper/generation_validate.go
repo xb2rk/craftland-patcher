@@ -72,6 +72,7 @@ func validateGenerationBindings(dir, editorGen string, volatileNew map[uint64]bo
 	if len(paths) == 0 || deps == nil {
 		return fmt.Errorf("missing graph inventory")
 	}
+	ctx := processGeneration.Load()
 	types := genMaps(dir)
 	events, props := eventIndexByID(dir), propNameIndex(dir)
 	keys, partial := resourceKeyIDs(editorGen), readPartialFields(editorGen)
@@ -92,13 +93,13 @@ func validateGenerationBindings(dir, editorGen string, volatileNew map[uint64]bo
 		if deps[gid] != nil && entry == nil {
 			return fmt.Errorf("%s: invalid dependency row", rel)
 		}
-		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, volatileNew); err != nil {
+		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, volatileNew, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
-		if err := validateGraphEvents(data, events); err != nil {
+		if err := validateGraphEvents(data, events, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
-		if err := validateGraphSignatures(data, types); err != nil {
+		if err := validateGraphSignatures(data, types, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
 		if hasPropertyCall(data) {
@@ -115,7 +116,7 @@ func validateGenerationBindings(dir, editorGen string, volatileNew map[uint64]bo
 		if !valid || !fileForScript(dir, gid) {
 			return fmt.Errorf("orphan dependency row %q", gid)
 		}
-		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, volatileNew); err != nil {
+		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, volatileNew, ctx); err != nil {
 			return err
 		}
 	}
@@ -151,8 +152,7 @@ func callerKindTag(id uint64) bool {
 // func-point types have no name to resolve and are covered by the remap
 // plan. Unpinned contexts (unit tests without a generation) skip the
 // check entirely, matching the legacy validator behavior.
-func validateGraphSignatures(data []byte, types GenMaps) error {
-	ctx := processGeneration.Load()
+func validateGraphSignatures(data []byte, types GenMaps, ctx *generationContext) error {
 	if ctx == nil {
 		return nil
 	}
@@ -164,7 +164,7 @@ func validateGraphSignatures(data []byte, types GenMaps) error {
 		if id == ^uint64(1) || id == ^uint64(0) {
 			return true
 		}
-		if _, ok := typeNameOf(types, id); ok {
+		if types.TypeByID[id] != "" || ctx.scalarNames()[id] != "" {
 			return true
 		}
 		// Aliased builtin types are deleted from the single-name table
@@ -182,7 +182,7 @@ func validateGraphSignatures(data []byte, types GenMaps) error {
 		if _, ok := ctx.registry.Enums[id]; ok {
 			return true
 		}
-		return !reserved(id)
+		return !ctx.reservedID(id)
 	}
 	var walkValue func(v *Msg) error
 	var walkCall func(f *Msg, declared bool) error
@@ -267,10 +267,10 @@ func validateGraphSignatures(data []byte, types GenMaps) error {
 	}
 	return nil
 }
-func validateGraphEvents(data []byte, events map[uint64]string) error {
+func validateGraphEvents(data []byte, events map[uint64]string, ctx *generationContext) error {
 	g := decodeMsg(unwrapBlob(data), "Graph")
 	check := func(id uint64) error {
-		if events[id] == "" && !stableOperand("event", id) {
+		if events[id] == "" && !ctx.stableOperand("event", id) {
 			return fmt.Errorf("unresolved event %d", id)
 		}
 		return nil
@@ -284,7 +284,7 @@ func validateGraphEvents(data []byte, events map[uint64]string) error {
 	}
 	var err error
 	scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
-		role := roleOf(f)
+		role := ctx.roleOf(f)
 		args := msgList(f, funcCallerFieldParams)
 		if err == nil && role.Space == "event" && role.Position < len(args) {
 			if id, ok := msgVar(args[role.Position], varValueFieldInt64Value); ok {
@@ -295,7 +295,7 @@ func validateGraphEvents(data []byte, events map[uint64]string) error {
 	return err
 }
 
-func validateDependencyRow(entry map[string]any, paths map[string]string, dir string, types GenMaps, events, keys, props map[uint64]string, partial partialFields, volatileNew map[uint64]bool) error {
+func validateDependencyRow(entry map[string]any, paths map[string]string, dir string, types GenMaps, events, keys, props map[uint64]string, partial partialFields, volatileNew map[uint64]bool, ctx *generationContext) error {
 	scripts, ok := entry["Scripts"].([]any)
 	if !ok && entry["Scripts"] != nil {
 		return fmt.Errorf("invalid Scripts")
@@ -323,7 +323,7 @@ func validateDependencyRow(entry map[string]any, paths map[string]string, dir st
 			// prev generation by unique enum name (volatileRemapDir);
 			// they resolve by that proof even though neither the prev
 			// symbol key table nor the candidate TypeMap contains them.
-			resolved := stableOperand(role.space, id) || volatileNew[id]
+			resolved := ctx.stableOperand(role.space, id) || volatileNew[id]
 			_, isEnum := types.EnumByTID[id]
 			switch role.space {
 			case "event":
@@ -354,7 +354,7 @@ func validateDependencyRow(entry map[string]any, paths map[string]string, dir st
 		}
 		for _, raw := range ids {
 			pid, valid := manifestID(raw)
-			if !valid || !propertyOwnedBy(cid, pid, types.TypeByID, props, partial) {
+			if !valid || !propertyOwnedBy(cid, pid, types.TypeByID, props, partial, ctx) {
 				return fmt.Errorf("partial property %v does not belong to %d", raw, cid)
 			}
 		}
@@ -362,18 +362,18 @@ func validateDependencyRow(entry map[string]any, paths map[string]string, dir st
 	return nil
 }
 
-func propertyOwnedBy(owner, id uint64, types, props map[uint64]string, partial partialFields) bool {
+func propertyOwnedBy(owner, id uint64, types, props map[uint64]string, partial partialFields, ctx *generationContext) bool {
 	if p, ok := partial[id]; ok {
-		return p.owner == owner && (p.component == types[owner] || ownerMatches(owner, p.component))
+		return p.owner == owner && (p.component == types[owner] || ctx.ownerMatches(owner, p.component))
 	}
 	if p := props[id]; p != "" && types[owner] != "" {
 		dot := strings.LastIndexByte(p, '.')
 		return dot > 0 && p[:dot] == types[owner]
 	}
-	if ctx := processGeneration.Load(); ctx != nil {
+	if ctx != nil {
 		for _, p := range ctx.registry.Properties[int64(id)] {
 			dot := strings.LastIndexByte(p, '.')
-			if dot > 0 && ownerMatches(owner, p[:dot]) {
+			if dot > 0 && ctx.ownerMatches(owner, p[:dot]) {
 				return true
 			}
 		}

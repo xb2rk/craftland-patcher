@@ -52,7 +52,7 @@ func TestValidateGraphSignatures(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateGraphSignatures(tc.data, types)
+			err := validateGraphSignatures(tc.data, types, ctx)
 			if tc.ok && err != nil {
 				t.Fatalf("rejected valid graph: %v", err)
 			}
