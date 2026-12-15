@@ -25,7 +25,7 @@ suy ra từ log (proxy) thay vì chuỗi UI thật đều ghi rõ.
 ## Warning & lỗi thường gặp
 
 - **Preview-state warning**: `Warning: The content of the preview state
-  is not stable: …` in ra stdout của compiler khi dùng các API trạng
+is not stable: …` in ra stdout của compiler khi dùng các API trạng
   thái xem trước (vd DrivingStatus). Vô hại với output cuối nhưng
   từng gây spam ~2.200 dòng/đêm trước khi warn-off patchmod chặn.
 - **`Send UpdateResourceByData`**: cảnh báo phía Unity/engine mà patch
@@ -70,7 +70,7 @@ suy ra từ log (proxy) thay vì chuỗi UI thật đều ghi rõ.
   `docs/SCHEMA-REFERENCE.md`.
 - **Seed snapshot / seed-stable**: ID đã có trong snapshot đầu vào được
   compiler giữ nguyên; ID mới append theo bộ đếm/mức seed.
-  `GenPreCompileAssembly` chỉ lặp map để *lọc và sắp xếp*, không cấp ID.
+  `GenPreCompileAssembly` chỉ lặp map để _lọc và sắp xếp_, không cấp ID.
 - **Pair space**: không gian ID riêng theo ngữ cảnh (sigtype, rtype,
   vartype, defparam, prop, event, enum:…) — cùng một con số ở các space
   khác nhau là các định danh khác nhau.

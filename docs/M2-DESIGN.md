@@ -41,8 +41,8 @@ remain out of scope — see Non-goals).
 2. **Pre-existing numeric IDs are seed-stable.** IDs present in the seed
    snapshot are read back unchanged; only `>= seedSnapshot` entries are
    append-allocated (`GenPreCompileAssembly` @0x8967A0 filters
-   `>= seedSnapshot` and appends in map-iteration order — entry *order*
-   varies, ID *values* of pre-existing entries do not).
+   `>= seedSnapshot` and appends in map-iteration order — entry _order_
+   varies, ID _values_ of pre-existing entries do not).
 3. **Map iteration only reorders.** Three map-iteration sites in
    `GenPreCompileAssembly` reference no counter and call no
    `GenCustomUID`: values are stable, `.fccb` entry order is not. All
@@ -50,7 +50,7 @@ remain out of scope — see Non-goals).
    (already the house rule).
 
 Conclusion from REA: append serving is feasible because identity is
-positional + old IDs are seed-stable — *not* because the compiler hashes
+positional + old IDs are seed-stable — _not_ because the compiler hashes
 paths into numbers (it does not; numeric IDs are counter + seed-map).
 
 ## Proposed serving path (when enabled)
@@ -62,7 +62,7 @@ Gate change in `mergeFromIso`'s paired-walk phase: replace the binary
 2. **Append-only** (`interfaceAppendOnly(prev, iso) == true`): proceed
    through the existing pair/transform machinery with the additions below.
 3. **Anything else** (deletion, rename, retype, graph ID/name change):
-   fallback, unchanged. Deletions/renames are explicitly *not* enabled
+   fallback, unchanged. Deletions/renames are explicitly _not_ enabled
    by this design (REA condition 4: they need a reference index).
 
 Append-specific rules:
@@ -89,7 +89,7 @@ Append-specific rules:
   including appends); the next append-merge allocates from
   `max(uidNext, prevTypeByID max) + 1` and updates it. Until this lands,
   each append-serve is a one-shot that still stores a fresh snapshot —
-  consecutive appends then pair against the *new* snapshot, which is
+  consecutive appends then pair against the _new_ snapshot, which is
   safe but must be verified by test (see Test plan).
 - **Oracle**: extend the existing canonical checks — transformed graph's
   pre-existing members must canon-equal prev's (today's implicit

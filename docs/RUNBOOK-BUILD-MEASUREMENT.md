@@ -53,13 +53,13 @@ bỏ qua khi đọc.
 
 ## Số nền tham chiếu (máy dev Ryzen 7 8745H, 2026-12-12)
 
-| Đo | Giá trị |
-|---|---|
-| Cold headless (PVZ) | wall 71,1s — hash 0,18s, gate 0,02s, compiler 70,3s |
-| HIT trong editor (FE log) | 0,8–1,0s |
-| Full spawn trong editor | 55–86s (lần đầu sau idle cao nhất) |
-| exit→Runtime (sàn) | ~16,6s |
-| Runtime→`/packages/` | ~20–25s nhất quán |
+| Đo                            | Giá trị                                                      |
+| ----------------------------- | ------------------------------------------------------------ |
+| Cold headless (PVZ)           | wall 71,1s — hash 0,18s, gate 0,02s, compiler 70,3s          |
+| HIT trong editor (FE log)     | 0,8–1,0s                                                     |
+| Full spawn trong editor       | 55–86s (lần đầu sau idle cao nhất)                           |
+| exit→Runtime (sàn)            | ~16,6s                                                       |
+| Runtime→`/packages/`          | ~20–25s nhất quán                                            |
 | Freeze UI trong build (trace) | 2 đợt đồng bộ: existsSync/polling 5,3s + writeSync/read 3,9s |
 
 ## Nếu cold biến thiên lớn giữa các máy

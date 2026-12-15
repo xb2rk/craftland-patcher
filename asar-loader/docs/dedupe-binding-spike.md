@@ -70,7 +70,7 @@ tail ends with top-level bootstrap side effects and no exports assignment
 
 Webpack require creates `exports:{}` before calling the factory
 (`var n=t[r]={id:r,loaded:!1,exports:{}};return e[r].call(...)`, entry
-runtime tail). Since 26194 never defines properties on `t`, 
+runtime tail). Since 26194 never defines properties on `t`,
 `requireModule(26194)` returns `{}` in real stock. The old
 `findHostClass(requireModule(26194))` therefore returns `null` always:
 the prototype was a silent no-op in the real editor (and, worse,
@@ -204,14 +204,14 @@ pushes precede editorview's deferred execution.
 
 Module locations among editor-loaded chunks (verified per leaf):
 
-| module | defining leaf (editor window) | role |
-|---|---|---|
-| 26194 | editorview entry only | entry module, host class AV |
-| 26322 | editorview entry only | disposable base `IH` (DI container base) |
-| 95228 | editorview entry only | token `j_` |
-| 32492 | common~EGD only | DI container `V` |
-| 71727 | common~EGD only | token factory `f`, base `$` |
-| 78142, 88797, 7365 | common~EGD only | project token `B`, event `Q`, `fz` base `m` |
+| module             | defining leaf (editor window) | role                                        |
+| ------------------ | ----------------------------- | ------------------------------------------- |
+| 26194              | editorview entry only         | entry module, host class AV                 |
+| 26322              | editorview entry only         | disposable base `IH` (DI container base)    |
+| 95228              | editorview entry only         | token `j_`                                  |
+| 32492              | common~EGD only               | DI container `V`                            |
+| 71727              | common~EGD only               | token factory `f`, base `$`                 |
+| 78142, 88797, 7365 | common~EGD only               | project token `B`, event `Q`, `fz` base `m` |
 
 Deps of the small modules are likewise present: 32492 needs 26322
 (entry) + 88797 (EGD); 95228 needs 82224 (EGD) + 71727 (EGD); 71727
@@ -236,12 +236,12 @@ been merged and after `a.m=e`, but **before any entry module executes**.
 
 ### 4.3 State at capture time, per module
 
-| question | 26194 | 32492 / 71727 | 95228 |
-|---|---|---|---|
-| factory in `wr.m` | yes (entry object) | yes (common~EGD merged) | yes (entry object) |
-| executed / cached | no | no (unless a common chunk already required it) | no |
-| `requireModule(id)` succeeds mechanically | yes, but **executes the entry module early**, during chunk merging, before 21096, and returns `{}` | yes, tiny factory | yes, tiny factory |
-| useful for host binding | no (empty exports) | yes: container singleton | yes: token singleton |
+| question                                  | 26194                                                                                              | 32492 / 71727                                  | 95228                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------- |
+| factory in `wr.m`                         | yes (entry object)                                                                                 | yes (common~EGD merged)                        | yes (entry object)   |
+| executed / cached                         | no                                                                                                 | no (unless a common chunk already required it) | no                   |
+| `requireModule(id)` succeeds mechanically | yes, but **executes the entry module early**, during chunk merging, before 21096, and returns `{}` | yes, tiny factory                              | yes, tiny factory    |
+| useful for host binding                   | no (empty exports)                                                                                 | yes: container singleton                       | yes: token singleton |
 
 Two loader-contract consequences:
 

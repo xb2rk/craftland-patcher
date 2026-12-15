@@ -53,7 +53,11 @@ interface PatchmodApi {
   /** Absolute _patchmods directory, or null before resolution. */
   modulesDir: string | null;
   /** Original console functions captured before warn-off patching. */
-  origConsole?: { warn: (...args: any[]) => void; log: (...args: any[]) => void; error: (...args: any[]) => void };
+  origConsole?: {
+    warn: (...args: any[]) => void;
+    log: (...args: any[]) => void;
+    error: (...args: any[]) => void;
+  };
   /** Log routing helper: log(moduleId, message). */
   log?: (id: string, msg: string) => void;
   /** True when the module id is already loaded. */

@@ -18,17 +18,17 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 
 ## Cấu trúc repo
 
-| Thư mục | Trách nhiệm |
-| --- | --- |
-| `cmd/crafttool`, `internal/cli` | Điểm chạy, tham số và điều phối lệnh. Xem `go run ./cmd/crafttool help`. |
-| `cmd/fcwrap`, `internal/wrapper`, `internal/scunion` | Wrapper, cache, incremental compile và hợp nhất StringCollection. |
-| `cmd/fakefc`, `internal/fixture` | Compiler giả lập, kịch bản kiểm thử và project mẫu. |
-| `internal/asar`, `internal/specs`, `internal/loader` | Đọc, sửa, đóng gói và kiểm tra ASAR bằng Go. |
-| `internal/release`, `internal/install`, `internal/publish` | Manifest, cài đặt và đồng bộ artifact. |
-| `internal/analyze`, `internal/accept`, `internal/audit` | Phân tích log và kiểm tra package. |
-| `asar-loader/`, `asar-patches/` | Module JavaScript, snippet, spec JSON, công cụ WASM và test Node. |
-| `lab/` | Thử nghiệm và đo hiệu năng bằng Python. |
-| `docs/`, `releases/` | Tài liệu và manifest phát hành. |
+| Thư mục                                                    | Trách nhiệm                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `cmd/crafttool`, `internal/cli`                            | Điểm chạy, tham số và điều phối lệnh. Xem `go run ./cmd/crafttool help`. |
+| `cmd/fcwrap`, `internal/wrapper`, `internal/scunion`       | Wrapper, cache, incremental compile và hợp nhất StringCollection.        |
+| `cmd/fakefc`, `internal/fixture`                           | Compiler giả lập, kịch bản kiểm thử và project mẫu.                      |
+| `internal/asar`, `internal/specs`, `internal/loader`       | Đọc, sửa, đóng gói và kiểm tra ASAR bằng Go.                             |
+| `internal/release`, `internal/install`, `internal/publish` | Manifest, cài đặt và đồng bộ artifact.                                   |
+| `internal/analyze`, `internal/accept`, `internal/audit`    | Phân tích log và kiểm tra package.                                       |
+| `asar-loader/`, `asar-patches/`                            | Module JavaScript, snippet, spec JSON, công cụ WASM và test Node.        |
+| `lab/`                                                     | Thử nghiệm và đo hiệu năng bằng Python.                                  |
+| `docs/`, `releases/`                                       | Tài liệu và manifest phát hành.                                          |
 
 ## Yêu cầu tiên quyết
 

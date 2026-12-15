@@ -12,9 +12,5 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["node"]
   },
-  "include": [
-    "asar-loader/types/*.d.ts",
-    "asar-loader/snippets/*.js",
-    "asar-loader/modules/*.js"
-  ]
+  "include": ["asar-loader/types/*.d.ts", "asar-loader/snippets/*.js", "asar-loader/modules/*.js"]
 }

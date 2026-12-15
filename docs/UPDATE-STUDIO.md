@@ -25,12 +25,12 @@ python tools\build_asar.py --base "<resources>\app.asar.stock-<newprefix>" --onl
 
 Các lỗi neo thường gặp và cách xử lý (spec-builder mục 4):
 
-| Lỗi builder báo | Nguyên nhân thường gặp | Xử lý |
-|---|---|---|
-| `path not in stock asar` | Chunk được đổi tên có hash mới (vd `common~E.<newhash>.js`) | Cập nhật `path` trong spec sau khi xác định chunk tương ứng **bằng nội dung**, không chỉ theo tên |
-| `expected 1 occurrence(s), got 0` | Minifier đổi biến/phrasing | Trích file stock mới, tìm đoạn tương đương theo ngữ nghĩa rồi viết lại cả `find` lẫn `replace` theo tên biến mới, giữ nguyên logic và giữ tên biến tự đặt (`__cc`, `__gd`, `__chunkArr`, `_gzPrebuild`) để khỏi dựng tên mới. Với `scene-gzip-stash-p2` kiểm tra thêm tay rằng `GetPackageInfo()` vẫn đứng trước điểm P2b |
-| `expected 1, got >1` | Neo chưa đủ đặc trưng | Mở rộng `find` thêm ngữ cảnh hai phía |
-| Self-test `unchanged == stock` thất bại | Giả định layout cũ vỡ (leaf không liên tục/unpacked) | Dừng ngay, **không được tắt self-test để ép build** |
+| Lỗi builder báo                         | Nguyên nhân thường gặp                                      | Xử lý                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path not in stock asar`                | Chunk được đổi tên có hash mới (vd `common~E.<newhash>.js`) | Cập nhật `path` trong spec sau khi xác định chunk tương ứng **bằng nội dung**, không chỉ theo tên                                                                                                                                                                                                                         |
+| `expected 1 occurrence(s), got 0`       | Minifier đổi biến/phrasing                                  | Trích file stock mới, tìm đoạn tương đương theo ngữ nghĩa rồi viết lại cả `find` lẫn `replace` theo tên biến mới, giữ nguyên logic và giữ tên biến tự đặt (`__cc`, `__gd`, `__chunkArr`, `_gzPrebuild`) để khỏi dựng tên mới. Với `scene-gzip-stash-p2` kiểm tra thêm tay rằng `GetPackageInfo()` vẫn đứng trước điểm P2b |
+| `expected 1, got >1`                    | Neo chưa đủ đặc trưng                                       | Mở rộng `find` thêm ngữ cảnh hai phía                                                                                                                                                                                                                                                                                     |
+| Self-test `unchanged == stock` thất bại | Giả định layout cũ vỡ (leaf không liên tục/unpacked)        | Dừng ngay, **không được tắt self-test để ép build**                                                                                                                                                                                                                                                                       |
 
 ### Định vị lại vùng code khi neo lệch
 
@@ -60,17 +60,17 @@ Sha256 pin trong `replace_file` lấy bằng hash thật, tuyệt đối không 
 
 Đây là quy trình đã dùng để kết luận vụ sprite hỏng (đo lường mục 20–21). Mỗi lần chỉ đổi **một biến**, mở lại editor và Run QA trên bản copy sau mỗi lần thay asar, rồi mới kết luận:
 
-| Bản thử | Sprite | Ghi chú (ma trận mục 21) |
-|---|---|---|
-| stock | OK | — |
-| Tier3-only (`64f3faf1...`) | OK | Sidecar `.fp.json` sinh đúng lúc 11:38 |
-| combined (`8e1d6f3a...`) | HONG | Bản gộp đầu tiên (cache-server + scene + Tier-3 + warn + mesh) |
-| no-tier3 (`d494d69b...`) | HONG | cache+scene+warn+mesh — loại Tier-3 khỏi diện nghi ngờ |
-| access-only (`5b11d1a5...`) | HONG | Chỉ cache RAM+header |
-| headers-only (`3be1c955...`, profile sạch) | OK | Immutable đơn độc sạch khi profile sạch |
-| ram-only TTL (`55d19f1e...`) | HONG | RAM TTL là thủ phạm |
-| final2 cache-v2 stat-validated (`53218ebf...`) | HONG | Kể cả stat-validation vẫn hỏng |
-| final3 không-cache (`baee1c59...`) | OK (người dùng xác nhận) | Tier3+scene+warn+mesh+no-throttle |
+| Bản thử                                        | Sprite                   | Ghi chú (ma trận mục 21)                                       |
+| ---------------------------------------------- | ------------------------ | -------------------------------------------------------------- |
+| stock                                          | OK                       | —                                                              |
+| Tier3-only (`64f3faf1...`)                     | OK                       | Sidecar `.fp.json` sinh đúng lúc 11:38                         |
+| combined (`8e1d6f3a...`)                       | HONG                     | Bản gộp đầu tiên (cache-server + scene + Tier-3 + warn + mesh) |
+| no-tier3 (`d494d69b...`)                       | HONG                     | cache+scene+warn+mesh — loại Tier-3 khỏi diện nghi ngờ         |
+| access-only (`5b11d1a5...`)                    | HONG                     | Chỉ cache RAM+header                                           |
+| headers-only (`3be1c955...`, profile sạch)     | OK                       | Immutable đơn độc sạch khi profile sạch                        |
+| ram-only TTL (`55d19f1e...`)                   | HONG                     | RAM TTL là thủ phạm                                            |
+| final2 cache-v2 stat-validated (`53218ebf...`) | HONG                     | Kể cả stat-validation vẫn hỏng                                 |
+| final3 không-cache (`baee1c59...`)             | OK (người dùng xác nhận) | Tier3+scene+warn+mesh+no-throttle                              |
 
 Kết luận rút ra (xem [ADR-004](decisions/ADR-004-reject-cache-server.md)): mọi dạng RAM cache đều không an toàn trong editor này (file cache bị import/export ghi đè ngay trong lúc load; kể cả validate bằng size+mtime vẫn hỏng do mtime/size trùng lặp khi ghi đè nhanh). Với bản Studio mới, lặp lại đúng ma trận thu gọn này: stock → từng spec bằng `--only`/`--exclude` → bản đủ, và chỉ khi một spec đơn độc tái hiện lỗi mới buộc tội spec đó; nếu mọi spec đơn độc đều sạch mà bản đủ hỏng thì nghi ngờ **tương tác** giữa các patch, tiếp tục tách đôi tập patch.
 

@@ -1,6 +1,21 @@
-archive/
-asar-patches/out-spec2/
-asar-patches/tier3/
-asar-loader/out/
-graphify-out/
+# Dependencies and tool caches
 node_modules/
+
+# Build outputs (gitignored; regenerate via crafttool)
+out/
+asar-patches/out*/
+asar-loader/out/
+asar-loader/staging/
+
+# Generated at build time — never hand-format (see CONTRIBUTING.md)
+releases/
+docs/SCHEMA-REFERENCE.md
+
+# Frozen records — evidence and history, never reformatted,
+# mirroring the archive exclusion in pyproject.toml
+docs/history/
+docs/acceptance/
+asar-patches/reports/
+asar-patches/tier3/
+archive/
+graphify-out/

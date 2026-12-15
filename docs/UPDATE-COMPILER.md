@@ -21,17 +21,17 @@ Lưu ý hash của wrapper đang cài và mốc lịch sử trong [README gốc]
 
 Phương pháp đã dùng (mục 1 đo lường): lấy **cùng một trạng thái nguồn** của bản sao sandbox (280 graphs), chạy full compile bằng compiler mới **ba lần liên tiếp** (genC/genD/genE), rồi so sánh từng cặp C–D, C–E, D–E cho từng graph (840 cặp graph) theo từng vị trí/tính chất:
 
-| Vị trí cần đo lại | Cách đo | Mốc đợt trước (compiler cũ) |
-|---|---|---|
-| `VarDef.TypeID` theo tên biến | So theo tên biến giữa các thế hệ | 8124/8124 (100%), registry nhỏ 1..379 |
-| `Func.Type` định nghĩa theo tên hàm; call site toàn bộ | Đa tập/graph | 12606/12606 và 840/840 (100%); user funcs phần lớn là 1011 |
-| Thứ tự `SubCallerData` (name+id) theo từng hàm | Ghép cặp lai theo thứ tự | 12606/12606 (100%) — cơ sở cho paired-walk theo thứ tự |
-| Thứ tự `Functions` (tên hàm) | Theo tên hàm | 840/840 (100%) |
-| `ReturnType` registry nhỏ (< 100000) | Theo tên hàm | 6783/6783 (100%) |
-| `ReturnType` custom (≥ 100000) | Theo tên hàm | 5805/5823 (99,69%) — trôi đúng 6 hàm thuộc 3 kiểu logic do compiler sinh |
-| `Rule.EventType` đa tập/graph | Theo caller | 729/840 (86,79%) — trôi ở custom events; ghép rule theo khoá chuẩn hoá, không theo thứ tự |
-| Thứ tự `Variables` | Theo tên biến | 347/840 (41,31%) — compiler xáo thứ tự phát sinh biến; ghép theo tên không bị ảnh hưởng |
-| Manifest giữa các thế hệ | `ElementEnumValueIDs`, `ForceExportScripts`, `GraphID2Path`, `ModuleDepend` bằng nhau tuyệt đối; `ScriptDepend` chứa ID theo thế hệ nên khác | `StringCollection.json` không xuất hiện trong compiled cả 3 thế hệ (cổng kiểm tra file này "ngủ" ở project đó) |
+| Vị trí cần đo lại                                      | Cách đo                                                                                                                                      | Mốc đợt trước (compiler cũ)                                                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `VarDef.TypeID` theo tên biến                          | So theo tên biến giữa các thế hệ                                                                                                             | 8124/8124 (100%), registry nhỏ 1..379                                                                          |
+| `Func.Type` định nghĩa theo tên hàm; call site toàn bộ | Đa tập/graph                                                                                                                                 | 12606/12606 và 840/840 (100%); user funcs phần lớn là 1011                                                     |
+| Thứ tự `SubCallerData` (name+id) theo từng hàm         | Ghép cặp lai theo thứ tự                                                                                                                     | 12606/12606 (100%) — cơ sở cho paired-walk theo thứ tự                                                         |
+| Thứ tự `Functions` (tên hàm)                           | Theo tên hàm                                                                                                                                 | 840/840 (100%)                                                                                                 |
+| `ReturnType` registry nhỏ (< 100000)                   | Theo tên hàm                                                                                                                                 | 6783/6783 (100%)                                                                                               |
+| `ReturnType` custom (≥ 100000)                         | Theo tên hàm                                                                                                                                 | 5805/5823 (99,69%) — trôi đúng 6 hàm thuộc 3 kiểu logic do compiler sinh                                       |
+| `Rule.EventType` đa tập/graph                          | Theo caller                                                                                                                                  | 729/840 (86,79%) — trôi ở custom events; ghép rule theo khoá chuẩn hoá, không theo thứ tự                      |
+| Thứ tự `Variables`                                     | Theo tên biến                                                                                                                                | 347/840 (41,31%) — compiler xáo thứ tự phát sinh biến; ghép theo tên không bị ảnh hưởng                        |
+| Manifest giữa các thế hệ                               | `ElementEnumValueIDs`, `ForceExportScripts`, `GraphID2Path`, `ModuleDepend` bằng nhau tuyệt đối; `ScriptDepend` chứa ID theo thế hệ nên khác | `StringCollection.json` không xuất hiện trong compiled cả 3 thế hệ (cổng kiểm tra file này "ngủ" ở project đó) |
 
 **Cách đọc kết quả (đối chiếu độ ổn định theo không gian ID):**
 

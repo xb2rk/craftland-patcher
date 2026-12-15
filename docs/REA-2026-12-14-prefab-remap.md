@@ -38,11 +38,11 @@ remap against a fused copy with a synthetic equal-length ID. It alternates
 order and checks bytes in temporary directories outside timed sections.
 
 | PVZ round | Separate ms | Fused ms |
-| --- | ---: | ---: |
-| 1 | 664.5 | 688.5 |
-| 2 | 693.1 | 634.3 |
-| 3 | 1224.7 | 1101.0 |
-| 4 | 1174.8 | 861.9 |
+| --------- | ----------: | -------: |
+| 1         |       664.5 |    688.5 |
+| 2         |       693.1 |    634.3 |
+| 3         |      1224.7 |   1101.0 |
+| 4         |      1174.8 |    861.9 |
 
 All four rounds matched with 188 substitutions. This excludes compiler
 startup, gates, cleanup and the Studio build. Recheck on live data.

@@ -1,1 +1,19 @@
-{"name":"craftland-patcher-tooling","private":true,"devDependencies":{"@types/node":"22.10.2","typescript":"5.6.3"}}
+{
+  "name": "craftland-patcher-tooling",
+  "version": "2.0.12-rc.2",
+  "description": "Tooling for patching Craftland Studio (Free Fire UGC): Go fccompile wrapper, ASAR patch specs and loader modules.",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "prettier": "3.10.3",
+    "typescript": "5.6.3"
+  }
+}

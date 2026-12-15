@@ -28,11 +28,11 @@ Builder gốc (`build_combined_asar.py`) đóng gói toàn bộ các patch trong
 
 Đối chiếu hash trên stock `d3105967...` (spec-builder mục 5, nghiệm thu 2026-12-11):
 
-| File | SHA256 | Đối chiếu |
-|---|---|---|
-| cũ `out/app.combined.asar` | `8E1D6F3A285429EFDAF121E8E54EC3F57B5F59E65AEE496FFF3931118D5B6BC9` | Gốc |
-| mới `out-spec/app.combined.asar` | `8E1D6F3A285429EFDAF121E8E54EC3F57B5F59E65AEE496FFF3931118D5B6BC9` | **Khớp đúng** |
-| cũ `out/app.no-tier3.asar` | `D494D69B654BBA22D9E4B3F08DB6A436F45C9C4399560CD975DDD065D7E0E41D` | Gốc |
+| File                                                     | SHA256                                                             | Đối chiếu     |
+| -------------------------------------------------------- | ------------------------------------------------------------------ | ------------- |
+| cũ `out/app.combined.asar`                               | `8E1D6F3A285429EFDAF121E8E54EC3F57B5F59E65AEE496FFF3931118D5B6BC9` | Gốc           |
+| mới `out-spec/app.combined.asar`                         | `8E1D6F3A285429EFDAF121E8E54EC3F57B5F59E65AEE496FFF3931118D5B6BC9` | **Khớp đúng** |
+| cũ `out/app.no-tier3.asar`                               | `D494D69B654BBA22D9E4B3F08DB6A436F45C9C4399560CD975DDD065D7E0E41D` | Gốc           |
 | mới `out-spec/app.no-tier3.asar` (`--exclude tier3-egd`) | `D494D69B654BBA22D9E4B3F08DB6A436F45C9C4399560CD975DDD065D7E0E41D` | **Khớp đúng** |
 
 Kiểm tra phụ đã chạy: self-test cả hai build `unchanged repack == stock: True`; verify sau build 625 leaves, 0 mismatches; `node --check` (Node v26.12.1) OK cho cả 6 file của bản đủ và cả 5 file của biến thể no-tier3. Nguồn `tier3/common~EGD.b50e4727.js` đã ghim sha256 `AA83FB20A135A75CA08DC68F...` trong `specs/tier3-egd.spec.json` (lưu ý ở mục 5: dãy trong đặc tả cũ là placeholder sai ở các ký tự sau tiền tố — chỉ dùng hash lấy bằng `Get-FileHash`).

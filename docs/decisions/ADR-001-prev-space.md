@@ -25,15 +25,15 @@ Compiler cấp phát ID **theo generation**, không theo nội dung: hai lượt
 
 Đo lường Pha 1, 3 full compile cùng nguồn (genC/genD/genE), 280 graphs, 840 cặp graph (mục 1 của [PHASE1-2-MEASUREMENT](../measurements/PHASE1-2-MEASUREMENT.md)):
 
-| Tính chất | Kết quả |
-|---|---|
-| `VarDef.TypeID` theo tên biến | 8124/8124 (100%) |
-| `DefParam` Type/OutType theo tên hàm | 12606/12606 (100%) |
-| `Func.Type` định nghĩa theo tên hàm | 12606/12606 (100%) |
-| Thứ tự `SubCallerData` (name+id) theo từng hàm | 12606/12606 (100%) |
-| `ReturnType` registry nhỏ (< 100000) | 6783/6783 (100%) |
-| `ReturnType` custom (≥ 100000) | 5805/5823 (99,69%), trôi đúng 6 hàm thuộc 3 kiểu logic |
-| `Rule.EventType` đa tập/graph | 729/840 (86,79%), trôi ở custom events |
-| Thứ tự `Variables` (tên biến) | 347/840 (41,31%) |
+| Tính chất                                      | Kết quả                                                |
+| ---------------------------------------------- | ------------------------------------------------------ |
+| `VarDef.TypeID` theo tên biến                  | 8124/8124 (100%)                                       |
+| `DefParam` Type/OutType theo tên hàm           | 12606/12606 (100%)                                     |
+| `Func.Type` định nghĩa theo tên hàm            | 12606/12606 (100%)                                     |
+| Thứ tự `SubCallerData` (name+id) theo từng hàm | 12606/12606 (100%)                                     |
+| `ReturnType` registry nhỏ (< 100000)           | 6783/6783 (100%)                                       |
+| `ReturnType` custom (≥ 100000)                 | 5805/5823 (99,69%), trôi đúng 6 hàm thuộc 3 kiểu logic |
+| `Rule.EventType` đa tập/graph                  | 729/840 (86,79%), trôi ở custom events                 |
+| Thứ tự `Variables` (tên biến)                  | 347/840 (41,31%)                                       |
 
 Manifest giữa 3 thế hệ: `ElementEnumValueIDs`, `ForceExportScripts`, `GraphID2Path`, `ModuleDepend` bằng nhau tuyệt đối; `ScriptDepend` chứa ID theo thế hệ nên khác. Giới hạn ghi rõ ở mục 4 đo lường: các bất biến này có thể khác ở bản dựng compiler khác, và mọi cổng hiện tại đều fallback an toàn nếu bất biến bị phá vỡ.

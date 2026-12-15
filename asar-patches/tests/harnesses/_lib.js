@@ -21,7 +21,14 @@ const path = require("node:path");
 // Accepts a spec file entry ({path}) or a plain relative path string.
 function readExtracted(fileOrPath) {
   const rel = typeof fileOrPath === "string" ? fileOrPath : fileOrPath.path;
-  return fs.readFileSync(path.resolve(process.env.CRAFT_VERIFY_DIR || path.resolve(__dirname, "../../../out/asar"), "extracted", rel), "utf8");
+  return fs.readFileSync(
+    path.resolve(
+      process.env.CRAFT_VERIFY_DIR || path.resolve(__dirname, "../../../out/asar"),
+      "extracted",
+      rel,
+    ),
+    "utf8",
+  );
 }
 
 // cut extracts text[start..end) with the semantics the harnesses

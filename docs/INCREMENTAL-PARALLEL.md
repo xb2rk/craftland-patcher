@@ -62,10 +62,10 @@ sao. Mỗi lượt xuất phát từ cùng một snapshot full compile. Đo th�
 `tryMergeServe` với thứ tự A B B A A B, không tính lúc tạo snapshot và
 kiểm chứng sau merge. Ba mẫu mỗi chế độ trên cùng máy.
 
-| Chế độ | Lượt 1 | Lượt 2 | Lượt 3 | Trung vị |
-| --- | ---: | ---: | ---: | ---: |
-| Tuần tự | 3,010 s | 2,750 s | 3,547 s | 3,010 s |
-| 2 worker, 2 nhóm | 7,520 s | 8,999 s | 9,467 s | 8,999 s |
+| Chế độ           |  Lượt 1 |  Lượt 2 |  Lượt 3 | Trung vị |
+| ---------------- | ------: | ------: | ------: | -------: |
+| Tuần tự          | 3,010 s | 2,750 s | 3,547 s |  3,010 s |
+| 2 worker, 2 nhóm | 7,520 s | 8,999 s | 9,467 s |  8,999 s |
 
 Cả sáu lượt PASS. Manifest và graph khớp sau chuẩn hóa. Kiểm tra replication
 không thấy lệch. Byte thô có khác biệt ở trường Variables (field 3) của

@@ -20,7 +20,7 @@ Every spawn now dual-logs: decision in shadow-v2.jsonl, execution in
 shadow-log.jsonl (written by the v1 executor). Target: >=100 paired spawns.
 
 When done, analysis (agent runs):
-  go run ./cmd/crafttool analyze parity --since <soak-start HH:MM:SS>
+go run ./cmd/crafttool analyze parity --since <soak-start HH:MM:SS>
 Pass criteria: agreement >=98% of non-equiv pairs; every divergence
 explained by a documented class (PASS equiv, delegate, hash-incomplete
 retry differences, fpindex cold-warm differences). Any unexplained
@@ -36,6 +36,7 @@ Prerequisites ready in repo: candidate out/loader/app.loader-dedupe.asar
 (sha 6a00bb76...), _patchmods staging copy verified by sync tool.
 
 Steps (agent executes, user just closes/opens editor when told):
+
 1. Editor fully closed. Backup live app.asar hash; swap candidate2 in.
 2. Sync modules: go run ./cmd/crafttool loader sync --dest <Studio>/resources/LocalData/Utilities/_patchmods --allow-live --apply
 3. Reopen editor. Probe (from FE log + shadow logs):

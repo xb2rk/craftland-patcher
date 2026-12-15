@@ -23,10 +23,13 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
-      - name: Install JS tooling (pinned typescript for tsc checkJs)
+      - name: Install JS tooling (pinned prettier + typescript for tsc checkJs)
         run: npm ci
+
+      - name: Format check (prettier)
+        run: npm run format:check
 
       # No stock app.asar exists on the runner, so the stock-dependent
       # asar builds are skipped; everything else (Go suites, fake-compiler

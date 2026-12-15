@@ -22,16 +22,16 @@ Bản gộp ứng viên đầu tiên (`8e1d6f3a...`: cache-server RAM TTL 60s + 
 
 Ma trận thực nghiệm live (mục 20–21 đo lường; mỗi bản: mở lại editor + Run QA):
 
-| Bản | Sprite | Ghi chú |
-|---|---|---|
-| stock | OK | — |
-| Tier-3-only (`64f3faf1...`) | OK | Sidecar `.fp.json` sinh đúng lúc 11:38 — Tier-3 vô tội |
-| combined (`8e1d6f3a...`) | HONG | Bản gộp đầu tiên |
-| no-tier3 (`d494d69b...`) | HONG | cache+scene+warn+mesh |
-| access-only (`5b11d1a5...`) | HONG | Cache RAM+header |
-| headers-only (`3be1c955...`, profile sạch) | OK | Immutable đơn độc sạch khi profile sạch |
-| ram-only TTL (`55d19f1e...`) | HONG | RAM TTL là thủ phạm |
-| final2 cache-v2 stat-validated (`53218ebf...`) | HONG | Kể cả stat-validation vẫn hỏng |
-| final3 không-cache (`baee1c59...`) | OK (người dùng xác nhận) | Tier3+scene+warn+mesh+no-throttle |
+| Bản                                            | Sprite                   | Ghi chú                                                |
+| ---------------------------------------------- | ------------------------ | ------------------------------------------------------ |
+| stock                                          | OK                       | —                                                      |
+| Tier-3-only (`64f3faf1...`)                    | OK                       | Sidecar `.fp.json` sinh đúng lúc 11:38 — Tier-3 vô tội |
+| combined (`8e1d6f3a...`)                       | HONG                     | Bản gộp đầu tiên                                       |
+| no-tier3 (`d494d69b...`)                       | HONG                     | cache+scene+warn+mesh                                  |
+| access-only (`5b11d1a5...`)                    | HONG                     | Cache RAM+header                                       |
+| headers-only (`3be1c955...`, profile sạch)     | OK                       | Immutable đơn độc sạch khi profile sạch                |
+| ram-only TTL (`55d19f1e...`)                   | HONG                     | RAM TTL là thủ phạm                                    |
+| final2 cache-v2 stat-validated (`53218ebf...`) | HONG                     | Kể cả stat-validation vẫn hỏng                         |
+| final3 không-cache (`baee1c59...`)             | OK (người dùng xác nhận) | Tier3+scene+warn+mesh+no-throttle                      |
 
 Kết luận ghi ở mục 21: mọi dạng RAM cache đều không an toàn trong editor này; file cache bị import/export ghi đè ngay trong lúc load; validate bằng size+mtime vẫn hỏng do trùng lặp khi ghi đè nhanh. Cache-server giữ nguyên cơ chế gốc của stock.

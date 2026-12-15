@@ -41,10 +41,10 @@ failure, serial execution and source or setting changes.
 Native tool measurements on temporary copies, in milliseconds, with
 alternating execution order. This excludes Unity, traversal and packaging.
 
-| Work | Sequential runs | Parallel runs | Output |
-| --- | --- | --- | --- |
-| Two PVZ static mesh inputs | 380.6, 350.8, 377.9 | 160.9, 160.0, 206.0 | 12/12 exact matches |
-| One PNG encoded for ETC2, BC3 and ASTC at 64x64 | 142.9, 138.0, 125.2 | 49.6, 52.3, 56.3 | 18/18 payloads matched after excluding the 44-byte Studio header |
+| Work                                            | Sequential runs     | Parallel runs       | Output                                                           |
+| ----------------------------------------------- | ------------------- | ------------------- | ---------------------------------------------------------------- |
+| Two PVZ static mesh inputs                      | 380.6, 350.8, 377.9 | 160.9, 160.0, 206.0 | 12/12 exact matches                                              |
+| One PNG encoded for ETC2, BC3 and ASTC at 64x64 | 142.9, 138.0, 125.2 | 49.6, 52.3, 56.3    | 18/18 payloads matched after excluding the 44-byte Studio header |
 
 ## Live comparison
 
