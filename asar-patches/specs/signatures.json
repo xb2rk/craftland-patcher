@@ -25,7 +25,8 @@
       ],
       "specs": [
         "atlas-tier3-egd",
-        "pvr-parallel"
+        "pvr-parallel",
+        "atlas-parallel"
       ],
       "note": "Packaging copies: EGD 14635 (tier3 async propagation) vs 1370 21370 (tier3 not ported, D8). Evidence: rea-app-asar-2026-12-15 module table; v2-asar-loader section 2 (D8)."
     },

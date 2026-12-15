@@ -1,6 +1,7 @@
 {
   "features": [
     "atlas-skip",
+    "atlas-parallel",
     "bus-else-parallel",
     "editorgen-trace",
     "loader",
@@ -26,7 +27,7 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.4",
-  "built_at": "2026-12-15T09:38:47.633623Z",
+  "built_at": "2026-12-15T10:00:16.377005Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
@@ -35,7 +36,7 @@
     },
     "app_asar_candidate": {
       "file": "out/asar/app.candidate.asar",
-      "sha256": "93e3300bb4a4ed4ff401c605dd42662ee308b61b217f7ca4396d40e61cc64338"
+      "sha256": "b3e563072d50662172f9edb6cfe768aaae090396b7659c03c64c24bd986711ac"
     },
     "app_asar_loader": {
       "file": "out/loader/app.loader-dedupe.asar",

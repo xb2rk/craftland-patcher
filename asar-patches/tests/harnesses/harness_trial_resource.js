@@ -1,4 +1,6 @@
 "use strict";
+// harness-inputs: extracted
+// harness-set: trial
 // trial-resource spec: prefab/texture/collider profiling counters.
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.
@@ -217,7 +219,11 @@ async function meshes(serial, duplicate, fail) {
 (async () => {
   for (const f of spec.files) {
     const s = read(f);
-    for (const patch of f.replacements) assert(s.includes(patch.replace), patch.find);
+    // trial-zmerge-cache (applied after trial-resource) rewrites the
+    // MergeModel call site to its cache-aware helper; normalize it back
+    // so this harness keeps asserting the trial-resource patch shapes.
+    const sNorm = s.replaceAll("await globalThis.__fcMergeCall(s,e)", "await s.MergeModel(e)");
+    for (const patch of f.replacements) assert(s.includes(patch.replace) || sNorm.includes(patch.replace), patch.find);
   }
   await prefab();
   probes();

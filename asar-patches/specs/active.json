@@ -1,6 +1,7 @@
 {
   "selected": [
     "atlas-skip",
+    "atlas-parallel",
     "bus-else-parallel",
     "editorgen-trace",
     "loader",
