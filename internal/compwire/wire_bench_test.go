@@ -1,8 +1,10 @@
-package wrapper
+package compwire_test
 
-import "craftland/internal/compwire"
+import (
+	"testing"
 
-import "testing"
+	"craftland/internal/compwire"
+)
 
 func benchGraphMsg() *compwire.Msg {
 	return &compwire.Msg{V: map[int][]any{

@@ -1,8 +1,8 @@
-package wrapper
+package merge
 
 import (
-	"craftland/internal/merge"
 	"craftland/internal/scunion"
+	"craftland/internal/testsupport"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -22,11 +22,11 @@ func TestCollectionOrder(t *testing.T) {
 		{list(a + "," + b + `,{"Input":"Y","Position":"./Assets/B.fcg:4:4"}`), "different"},
 		{[]byte(`{"Collection":[],"V":2}`), "different"}, {[]byte("{"), "different"},
 	} {
-		if got := merge.SameCollection(old, v.data); got != v.want {
+		if got := SameCollection(old, v.data); got != v.want {
 			t.Fatal(got, v.want)
 		}
 	}
-	if !merge.SkipLargeRetry(187, "stringcollection mismatch") || merge.SkipLargeRetry(2, "stringcollection mismatch") || merge.SkipLargeRetry(187, "missing method") {
+	if !SkipLargeRetry(187, "stringcollection mismatch") || SkipLargeRetry(2, "stringcollection mismatch") || SkipLargeRetry(187, "missing method") {
 		t.Fatal("retry gate")
 	}
 }
@@ -35,18 +35,18 @@ func TestPreflightCollection(t *testing.T) {
 	rel := "Assets/A.fcg"
 	p := filepath.Join(d, rel)
 	src := "const message = \"welcome\"\n"
-	writeTestFile(t, p, src)
+	testsupport.WriteTestFile(t, p, src)
 	entries := scunion.ExtractSource([]byte(src), rel)
 	if len(entries) != 1 {
 		t.Fatal(entries)
 	}
 	b, _ := json.Marshal(map[string]any{"Collection": entries})
-	writeTestFile(t, filepath.Join(d, stringCollectionName), string(b))
-	if merge.ChangedLiteralFile(d, d, []string{rel}) != "" {
+	testsupport.WriteTestFile(t, filepath.Join(d, "StringCollection.json"), string(b))
+	if ChangedLiteralFile(d, d, []string{rel}) != "" {
 		t.Fatal("same text rejected")
 	}
-	writeTestFile(t, p, "\n"+src)
-	if merge.ChangedLiteralFile(d, d, []string{rel}) != rel {
+	testsupport.WriteTestFile(t, p, "\n"+src)
+	if ChangedLiteralFile(d, d, []string{rel}) != rel {
 		t.Fatal("missed moved literal")
 	}
 }
@@ -63,7 +63,7 @@ func TestCollectionPairLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mode := merge.SameCollection(p, q)
+	mode := SameCollection(p, q)
 	t.Log(mode)
 	if mode != "reordered" {
 		t.Fatal(mode)

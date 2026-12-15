@@ -340,6 +340,43 @@ func TestMalformedKeepsValidPrefix(t *testing.T) {
 	}
 }
 
+// FuzzWireRoundTrip pins the codec's core invariant on arbitrary bytes:
+// parse -> encode -> parse yields the identical field list (parse stops
+// at the first malformed field, so the property is over the accepted
+// prefix). Seed corpus runs as unit tests under `go test`; fuzzing with
+// -fuzz for a bounded duration is a manual audit step. (Moved from
+// internal/wrapper/wire_test.go in refactor P2; the round-trip and
+// unknown-field cases above already cover the deterministic subset.)
+func FuzzWireRoundTrip(f *testing.F) {
+	f.Add([]byte{})
+	f.Add(compwire.EncodeFields([]compwire.RawField{{Num: 1, Wire: 2, Data: []byte("hello")}, {Num: 5, Wire: 0, Var: 300}}))
+	f.Add(compwire.EncodeFields([]compwire.RawField{{Num: 9, Wire: 5, Data: []byte{1, 2, 3, 4}}, {Num: 10, Wire: 1, Data: []byte{5, 6, 7, 8, 9, 10, 11, 12}}}))
+	f.Add([]byte{0xff, 0xff, 0x01, 0x08, 0x96, 0x01})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		fields1 := compwire.ParseFields(data)
+		fields2 := compwire.ParseFields(compwire.EncodeFields(fields1))
+		if len(fields1) != len(fields2) {
+			t.Fatalf("field count changed: %d -> %d (input %x)", len(fields1), len(fields2), data)
+		}
+		for i := range fields1 {
+			a, b := fields1[i], fields2[i]
+			if a.Num != b.Num || a.Wire != b.Wire || a.Var != b.Var || !bytes.Equal(a.Data, b.Data) {
+				t.Fatalf("field %d changed: %+v -> %+v (input %x)", i, a, b, data)
+			}
+		}
+		for schema := range compwire.Schemas {
+			m := compwire.DecodeMsg(data, schema)
+			if m == nil {
+				t.Fatalf("compwire.DecodeMsg(%q) returned nil", schema)
+			}
+			_ = compwire.EncodeMsg(m, schema)
+		}
+		if !reflect.DeepEqual(compwire.ParseFields(compwire.EncodeFields(fields1)), fields1) {
+			t.Fatalf("round-trip not stable for %x", data)
+		}
+	})
+}
+
 func TestAppendVarintRoundTrip(t *testing.T) {
 	values := []uint64{0, 1, 127, 128, 300, 1 << 32, 1<<63 - 1, 1 << 63, ^uint64(0)}
 	for _, v := range values {
