@@ -91,6 +91,7 @@ func TestPVZCleanReplication(t *testing.T) {
 	if err := validateReplication(clean); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("proof", func(t *testing.T) { checkReplicationProof(t, clean) })
 	// Compare in name space because compiler IDs are generation-local.
 	names := func(d string) string {
 		m, err := loadManifest(filepath.Join(d, scriptManifestName))
@@ -122,38 +123,87 @@ func TestPVZCleanReplication(t *testing.T) {
 		t.Log(d, len(rows))
 		return strings.Join(rows, "\n")
 	}
-	// Replay the normalized-only CustomConfig change in a private cache.
-	prev := filepath.Join(t.TempDir(), "baseline")
-	egen := filepath.Join(dir, eg)
-	compiler := os.Getenv("FC_TEST_COMPILER")
-	hashes, complete := fileHashes(dir, []string{"Assets"})
-	if !complete {
-		t.Fatal("hashes incomplete")
-	}
-	meta := Meta{Cwd: dir, Key: "baseline", RegHash: regFingerprint(dir, egen), CompilerHash: compilerHashOf(compiler), GenerationToken: generationTokenOfEgen(egen)}
-	if !storeSnapshot(prev, meta, hashes, os.Getenv("FC_TEST_FULL"), egen, nil, nil, normalizedContractHashes(dir)) {
-		t.Fatal("store baseline")
-	}
-	cfg := filepath.Join(dir, "Assets", "Scripts", "Contracts", "CustomConfig.fcc")
-	b, err := os.ReadFile(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(cfg, append(b, []byte("\n// R17 replay\n")...), 0644); err != nil {
-		t.Fatal(err)
-	}
-	current, complete := fileHashes(dir, []string{"Assets"})
-	if !complete {
-		t.Fatal("rehash incomplete")
-	}
-	merged, _, _, verdict, detail := tryMergeServe(dir, nil, nil, clean, egen, prev, compiler, hashes, current)
-	if verdict != verdictPass || detail["contractReuse"] != true {
-		t.Fatal(verdict, detail)
-	}
-	if err := validateReplication(merged); err != nil {
-		t.Fatal(err)
-	}
-	if names(clean) != names(merged) {
-		t.Fatal("custom property references differ")
+	// Each replay starts from its own snapshot. Inventory must actually merge.
+	for _, tc := range []struct {
+		file     string
+		contract bool
+		logic    bool
+	}{
+		{file: "Contracts/CustomConfig.fcc", contract: true}, {file: "UI/Server_UIInventory.fcg"}, {file: "UI/Server_UIInventory.fcg", logic: true},
+	} {
+		label := tc.file
+		if tc.logic {
+			label += "/logic"
+		}
+		t.Run(label, func(t *testing.T) {
+			prev := filepath.Join(t.TempDir(), "baseline")
+			egen := filepath.Join(dir, eg)
+			compiler := os.Getenv("FC_TEST_COMPILER")
+			hashes, complete := fileHashes(dir, []string{"Assets"})
+			if !complete {
+				t.Fatal("hashes incomplete")
+			}
+			meta := Meta{Cwd: dir, Key: "baseline", RegHash: regFingerprint(dir, egen), CompilerHash: compilerHashOf(compiler), GenerationToken: generationTokenOfEgen(egen)}
+			if err := storeWithRetry(prev, meta, hashes, clean, egen, nil, nil, normalizedContractHashes(dir)); err != nil {
+				t.Fatal("store baseline", err)
+			}
+			cfg := filepath.Join(dir, "Assets", "Scripts", filepath.FromSlash(tc.file))
+			b, err := os.ReadFile(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.WriteFile(cfg, b, 0644); err != nil {
+					t.Error(err)
+				}
+			})
+			edited := string(b) + "\n// R1.10 replay\n"
+			if tc.logic {
+				const call = "HandleGridItemClicked(slotIndex, isDoubleClick)"
+				if strings.Count(string(b), call) != 1 {
+					t.Fatal("inventory fixture changed")
+				}
+				edited = strings.Replace(string(b), call, "HandleGridItemClicked(slotIndex + 1, isDoubleClick)", 1)
+			}
+			if err := os.WriteFile(cfg, []byte(edited), 0644); err != nil {
+				t.Fatal(err)
+			}
+			current, complete := fileHashes(dir, []string{"Assets"})
+			if !complete {
+				t.Fatal("rehash incomplete")
+			}
+			merged, _, _, verdict, detail := tryMergeServe(dir, nil, nil, clean, egen, prev, compiler, hashes, current)
+			if verdict != verdictPass || (detail["contractReuse"] == true) != tc.contract || (!tc.contract && detail["transformed"] != 1) {
+				t.Fatal(verdict, detail)
+			}
+			if err := validateReplication(merged); err != nil {
+				t.Fatal(err)
+			}
+			expected := clean
+			if tc.logic {
+				expected = filepath.Join(compileProjectCopy(t, dir), compiledDirName)
+				if err := validateReplication(expected); err != nil {
+					t.Fatal(err)
+				}
+				canonical := func(base string) string {
+					path := findBlobKind(base, "Assets/Scripts/"+tc.file, false)
+					if path == "" {
+						t.Fatal("missing graph", tc.file)
+					}
+					graph := decodeMsg(unwrapBlob(readFileBytes(path)), "Graph")
+					return canonGraphStr(graph, genMaps(base), propNameIndex(base), eventIndexByID(base))
+				}
+				want := canonical(expected)
+				if want == canonical(clean) {
+					t.Fatal("logic edit not reflected")
+				}
+				if want != canonical(merged) {
+					t.Fatal("inventory logic differs from full compile")
+				}
+			}
+			if names(expected) != names(merged) {
+				t.Fatal("custom property references differ")
+			}
+		})
 	}
 }

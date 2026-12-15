@@ -350,12 +350,14 @@ func (c *manifestPhaseCtx) buildManifestIndexes() manifestIndexes {
 // manifestRemapper carries the name indexes and the nameMapped
 // counter for the manifest phase remapping operations.
 type manifestRemapper struct {
-	c          *manifestPhaseCtx
-	idx        manifestIndexes
-	nameMapped int
-	isoKeys    map[uint64]string
-	prevKeys   map[uint64]string
-	keysLoaded bool
+	c                       *manifestPhaseCtx
+	idx                     manifestIndexes
+	nameMapped              int
+	isoKeys                 map[uint64]string
+	prevKeys                map[uint64]string
+	keysLoaded              bool
+	partialsLoaded          bool
+	isoPartial, prevPartial partialFields
 }
 
 func (r *manifestRemapper) remapTypeID(id uint64) (uint64, bool) {
@@ -395,7 +397,7 @@ func (r *manifestRemapper) numList(v any) ([]uint64, bool) {
 	out := make([]uint64, 0, len(list))
 	for _, x := range list {
 		f, ok := x.(float64)
-		if !ok {
+		if !ok || f < 0 || f > 1<<53-1 || f != float64(uint64(f)) {
 			return nil, false
 		}
 		out = append(out, uint64(f))
@@ -469,6 +471,15 @@ func (r *manifestRemapper) remapPartialPropItems(entryP, entryI map[string]any) 
 			if err != nil {
 				okAll = false
 				break
+			}
+			if kID < 100000 && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
+				ids, ok := r.numList(vAny)
+				old, valid := r.numList(ppiP[kStr])
+				if !ok || !valid || u64s(kID) != kStr || !r.stablePartial(kID, ids) || r.sortedIDs(ids) != r.sortedIDs(old) {
+					return false
+				}
+				mappedPPI[kStr] = vAny
+				continue
 			}
 			mvKey, ok := r.remapTypeID(kID)
 			if !ok {

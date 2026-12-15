@@ -202,7 +202,7 @@ func (w *pairWalker) walkFunc(fi, ff *Msg, path string) {
 	}
 	// A parameter at the same index may now invoke a different
 	// function. It cannot witness a signature translation.
-	if w.evidence != nil && msgStr(fi, funcCallerFieldName) != msgStr(ff, funcCallerFieldName) {
+	if msgStr(fi, funcCallerFieldName) != msgStr(ff, funcCallerFieldName) {
 		return
 	}
 	if a, ok1 := msgVar(fi, funcCallerFieldType); ok1 {

@@ -11,6 +11,11 @@ func TestReplicationProofPVZ(t *testing.T) {
 	if full == "" {
 		t.Skip("requires PVZ snapshot")
 	}
+	checkReplicationProof(t, full)
+}
+
+func checkReplicationProof(t *testing.T, full string) {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "compiled")
 	if err := copyTreeDir(full, dir); err != nil {
 		t.Fatal(err)

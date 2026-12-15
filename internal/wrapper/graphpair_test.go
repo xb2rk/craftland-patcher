@@ -227,3 +227,16 @@ func TestInterfaceSetsEqual(t *testing.T) {
 		t.Error("nil graphs should compare equal")
 	}
 }
+
+func TestChangedCallerCannotRemapOtherArithmetic(t *testing.T) {
+	w := pairWalker{pairs: map[string]pairSpace{}, prevVals: map[string]map[uint64]bool{}}
+	call := func(name string, id uint64) *Msg {
+		return msgOf(map[int][]any{funcCallerFieldName: {name}, funcCallerFieldType: {id}})
+	}
+	arith := call("Invoke Arithmetic", 1061)
+	w.walkFunc(arith, arith, "unchanged")
+	w.walkFunc(arith, call("Get Variable", 95), "edited")
+	if len(w.pairs["sigtype"][1061]) != 0 || !w.prevVals["sigtype"][1061] {
+		t.Fatalf("changed caller polluted signature evidence: %v", w.pairs)
+	}
+}
