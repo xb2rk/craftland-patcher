@@ -76,6 +76,7 @@ func validateGenerationBindings(dir, editorGen string) error {
 	types := genMaps(dir)
 	events, props := eventIndexByID(dir), propNameIndex(dir)
 	keys, partial := resourceKeyIDs(editorGen), readPartialFields(editorGen)
+	types = withResourceEnums(types, keys)
 	seen := make(map[string]bool, len(paths))
 	for gid, rel := range paths {
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || !strings.HasSuffix(rel, ".fcg") || seen[rel] {
@@ -121,6 +122,27 @@ func validateGenerationBindings(dir, editorGen string) error {
 		}
 	}
 	return nil
+}
+
+// withResourceEnums marks resource-key enum IDs (EResKey*) from the
+// paired symbol as resolvable enum types for signature validation.
+// Their IDs are volatile across symbol generations and can land
+// below the builtin floor, where resolved-by-name checks would
+// otherwise reject them as unknown reserved-range types (live case:
+// EResKeySprite=26484 in a 2026-12-15 symbol generation).
+func withResourceEnums(types GenMaps, keys map[uint64]string) GenMaps {
+	if len(keys) == 0 {
+		return types
+	}
+	if types.EnumByTID == nil {
+		types.EnumByTID = map[uint64]EnumInfo{}
+	}
+	for id := range keys {
+		if _, ok := types.EnumByTID[id]; !ok {
+			types.EnumByTID[id] = EnumInfo{}
+		}
+	}
+	return types
 }
 
 func fileForScript(dir, id string) bool {

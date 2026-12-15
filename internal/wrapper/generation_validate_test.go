@@ -107,6 +107,36 @@ func TestResourceKeyDoesNotDeclareEvent(t *testing.T) {
 	}
 }
 
+// A resource-key enum whose volatile ID lands below the builtin
+// floor (live case: EResKeySprite=26484) must resolve as a return
+// type once its ID is marked from the paired symbol's key table.
+func TestResourceEnumResolvesSignatureReturnType(t *testing.T) {
+	ctx := &generationContext{profile: compatibility{Floor: 100000}, registry: semanticRegistry{
+		Types:  map[uint64]string{5: "string"},
+		APIIDs: map[uint64]bool{12: true},
+	}}
+	if !processGeneration.CompareAndSwap(nil, ctx) {
+		t.Fatal("generation already active")
+	}
+	defer processGeneration.CompareAndSwap(ctx, nil)
+	call := msgOf(map[int][]any{
+		funcCallerFieldName:       {"Invoke GetElementSprite"},
+		funcCallerFieldType:       {uint64(12)},
+		funcCallerFieldReturnType: {uint64(26484)},
+	})
+	decl := msgOf(map[int][]any{funcCallerFieldSubCallerData: {call}})
+	g := msgOf(map[int][]any{graphFieldFunctions: {decl}})
+	data := wrapBlob(encodeMsg(g, "Graph"))
+	types := GenMaps{TypeByID: map[uint64]string{}}
+	if err := validateGraphSignatures(data, types, ctx); err == nil {
+		t.Fatal("reserved-range return type without enum marking must be rejected")
+	}
+	types = withResourceEnums(types, map[uint64]string{26484: "EResKeySprite"})
+	if err := validateGraphSignatures(data, types, ctx); err != nil {
+		t.Fatalf("resource enum return type must resolve after marking: %v", err)
+	}
+}
+
 func TestHitRejectsLegacyMergeBindingBeforeRestore(t *testing.T) {
 	m := Meta{Version: pairedMergeMetaVersion - 1, Generation: &generationRecord{Parent: "previous"}}
 	res := serveHit(&GateInput{Meta: m}, nil, nil)
