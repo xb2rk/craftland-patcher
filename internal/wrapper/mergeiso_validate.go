@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"fmt"
 	"strings"
 )
@@ -29,7 +30,7 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 	retypePairs := map[string]bool{}
 	for _, ch := range changed {
 		for _, rt := range ch.delta.retypes {
-			retypePairs[rt.Kind+"/"+u64s(rt.IsoTypeID)+"/"+u64s(rt.PrevTypeID)] = true
+			retypePairs[rt.Kind+"/"+generation.U64s(rt.IsoTypeID)+"/"+generation.U64s(rt.PrevTypeID)] = true
 		}
 	}
 	for _, sp := range []string{"sigtype", "vartype", "defparam"} {
@@ -37,7 +38,7 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 			for fv := range fvs {
 				ni, okI := idx.iso.types.TypeByID[iv]
 				np, okP := idx.prev.types.TypeByID[fv]
-				if retypePairs[sp+"/"+u64s(iv)+"/"+u64s(fv)] {
+				if retypePairs[sp+"/"+generation.U64s(iv)+"/"+generation.U64s(fv)] {
 					_, namedI := typeNameOf(idx.ctx, idx.iso.types, iv)
 					_, namedP := typeNameOf(idx.ctx, idx.prev.types, fv)
 					if !(namedI && namedP) {
@@ -83,7 +84,7 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 	}
 	for iv, fvs := range globalPairs["rtype"] {
 		for fv := range fvs {
-			if retypePairs["rtype/"+u64s(iv)+"/"+u64s(fv)] {
+			if retypePairs["rtype/"+generation.U64s(iv)+"/"+generation.U64s(fv)] {
 				if _, namedI := typeNameOf(idx.ctx, idx.iso.types, iv); namedI {
 					if _, namedP := typeNameOf(idx.ctx, idx.prev.types, fv); namedP {
 						continue

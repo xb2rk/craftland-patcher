@@ -1,6 +1,11 @@
 package wrapper
 
-import "os"
+import (
+	"os"
+
+	"craftland/internal/generation"
+	"craftland/internal/store"
+)
 
 // regRemapIDs carries the registration-suffix remap computed by the
 // merge engines to the symbol staging step, as typed data (not via
@@ -12,16 +17,16 @@ type regRemapIDs struct{ Old, New string }
 // numeric IDs. Only the session registration suffix is rebound. ids is
 // the merge engines' registration remap pair: a remap copy is made only
 // when both IDs are non-empty and differ.
-func stageMergeSymbol(ctx *generationContext, cacheRoot, previous, compiled string, ids regRemapIDs) (string, error) {
+func stageMergeSymbol(ctx *generation.Context, cacheRoot, previous, compiled string, ids regRemapIDs) (string, error) {
 	dir, err := os.MkdirTemp(cacheRoot, ".e-")
 	if err != nil {
 		return "", err
 	}
-	var remap *copyRemap
+	var remap *store.CopyRemap
 	if ids.Old != "" && ids.New != "" && ids.Old != ids.New {
-		remap = &copyRemap{OldID: ids.Old, NewID: ids.New}
+		remap = &store.CopyRemap{OldID: ids.Old, NewID: ids.New}
 	}
-	if err = copyTreeWithRemap(previous, dir, remap); err == nil && remap != nil {
+	if err = store.CopyTreeWithRemap(previous, dir, remap); err == nil && remap != nil {
 		err = validateGenerationBindings(compiled, dir, ctx)
 	}
 	if err != nil {
@@ -32,6 +37,6 @@ func stageMergeSymbol(ctx *generationContext, cacheRoot, previous, compiled stri
 }
 
 func copyMergedOutput(src, dest string) error {
-	clearCompiledDir(dest)
-	return copyTreeDir(src, dest)
+	store.ClearCompiledDir(dest, scriptManifestName)
+	return store.CopyTreeDir(src, dest)
 }

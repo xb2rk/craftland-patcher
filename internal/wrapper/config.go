@@ -19,7 +19,7 @@ import (
 const (
 	envWrapperDebug = "FCC_WRAPPER_DEBUG"
 	envStubServe    = "FCC_STUB_SERVE"
-	envStubShadow   = "FCC_STUB_SHADOW"
+	envStubShadow   = generation.EnvStubShadow
 	envCacheDir     = "FCC_CACHE_DIR"
 )
 
@@ -40,7 +40,7 @@ const (
 	// <cacheRoot>/parallel-canon-debug/ when the parallel oracle rejects
 	// a shard (canon-mismatch), so the differing field can be diffed
 	// offline. Default OFF; never affects the verdict.
-	envParallelIsoDebug = "FCC_V2_PARALLEL_ISO_DEBUG"
+	envParallelIsoDebug = generation.EnvParallelIsoDebug
 	// envM2Append enables append-interface serving (docs/M2-DESIGN.md):
 	// graphs whose interface grew append-only may merge-serve instead
 	// of falling back to a full compile. Default OFF; the frequency
@@ -111,20 +111,20 @@ const (
 	// Old PASS snapshots may contain graph IDs from a different generation.
 	// Both direct hits and previous-snapshot discovery must reject them.
 	snapshotMetaName        = "meta.r17.json"
-	contractsNormalizedName = "contracts-normalized.json" // written only when a contractNorm map is supplied (merge port pending)
-	snapshotStdoutName      = "stdout.bin"
-	snapshotStderrName      = "stderr.bin"
+	contractsNormalizedName = generation.ContractsNormalizedName // written only when a contractNorm map is supplied (merge port pending)
+	snapshotStdoutName      = generation.SnapshotStdoutName
+	snapshotStderrName      = generation.SnapshotStderrName
 	lockDirName             = "locks"
 	fcConfigName            = generation.FCConfigName
 	shadowLogName           = "shadow-log.jsonl" // v1 trail (serve mode)
 	shadowV2LogName         = "shadow-v2.jsonl"  // v2-only: shadow decisions and serve decisions
-	stringCollectionName    = "StringCollection.json"
+	stringCollectionName    = generation.StringCollectionName
 	fpIndexDirName          = generation.FpIndexDirName // v2: <cacheRoot>/fpindex/<fpIndexNameForCwd>.json
 
 	assetsDirName        = generation.AssetsDirName
 	librariesDirName     = generation.LibrariesDirName
-	compiledDirName      = "compiled"
-	editorGenDirName     = "editorGen"
+	compiledDirName      = generation.CompiledDirName
+	editorGenDirName     = generation.EditorGenDirName
 	extFCCB              = generation.ExtFCCB
 	cacheFallbackDirName = ".fc-cache"
 	cacheDirName         = "craftland-fccompile-cache"
@@ -194,7 +194,7 @@ var lockHeartbeatInterval = 10 * time.Second
 
 // defaultBoundary is the multipart boundary passed to isolated
 // (merge/stub) compiles when the invocation carries no -bnd (v1 value).
-const defaultBoundary = "-----------boundary-----------"
+const defaultBoundary = generation.DefaultBoundary
 
 // registrationIDPrefix is the key prefix searched for in
 // EditorGenSymbol.json. The "REGISTERATION" spelling is the compiler's

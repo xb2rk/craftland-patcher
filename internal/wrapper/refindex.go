@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,7 +22,7 @@ import (
 // Client_ZombieVisual's blob contains
 // "Assets/Scripts/Data/Client_SpecialStudioData.fcg:75:7" for
 // GetEffectKey). References may also hide in schema-less blob fields
-// (Msg.U raw bytes), so collection scans every string value and raw
+// (compwire.Msg.U raw bytes), so collection scans every string value and raw
 // field payload for the member-ID shape, not just known fields.
 
 var memberIDPattern = regexp.MustCompile(`[A-Za-z0-9_./\-]+\.fcg:\d+:\d+`)
@@ -29,20 +31,20 @@ var memberIDPattern = regexp.MustCompile(`[A-Za-z0-9_./\-]+\.fcg:\d+:\d+`)
 // Use the compiler's actual IDs, never an estimated source-line offset.
 type memberMove struct{ name, target string }
 
-func recordMemberMoves(prev, next *Msg, moves map[string]memberMove) bool {
-	for _, field := range []int{graphFieldFunctions, graphFieldVariables} {
+func recordMemberMoves(prev, next *compwire.Msg, moves map[string]memberMove) bool {
+	for _, field := range []int{compwire.GraphFieldFunctions, compwire.GraphFieldVariables} {
 		byKey := map[string]string{}
-		for _, member := range msgList(next, field) {
-			id := msgStr(member, 1)
-			key := normMemberID(id) + "|" + msgStr(member, 2)
+		for _, member := range compwire.MsgList(next, field) {
+			id := compwire.MsgStr(member, 1)
+			key := normMemberID(id) + "|" + compwire.MsgStr(member, 2)
 			if _, dup := byKey[key]; dup {
 				return false
 			}
 			byKey[key] = id
 		}
-		for _, member := range msgList(prev, field) {
-			id := msgStr(member, 1)
-			to, ok := byKey[normMemberID(id)+"|"+msgStr(member, 2)]
+		for _, member := range compwire.MsgList(prev, field) {
+			id := compwire.MsgStr(member, 1)
+			to, ok := byKey[normMemberID(id)+"|"+compwire.MsgStr(member, 2)]
 			if !ok || id == to {
 				continue
 			}
@@ -53,8 +55,8 @@ func recordMemberMoves(prev, next *Msg, moves map[string]memberMove) bool {
 				return false
 			}
 			move := memberMove{target: to}
-			if field == graphFieldFunctions {
-				move.name = msgStr(member, 2)
+			if field == compwire.GraphFieldFunctions {
+				move.name = compwire.MsgStr(member, 2)
 			}
 			moves[id] = move
 		}
@@ -62,24 +64,24 @@ func recordMemberMoves(prev, next *Msg, moves map[string]memberMove) bool {
 	return true
 }
 
-func moveCallerRefs(m *Msg, schema string, moves map[string]memberMove) (int, bool) {
+func moveCallerRefs(m *compwire.Msg, schema string, moves map[string]memberMove) (int, bool) {
 	count := 0
 	for field, values := range m.V {
 		for i, v := range values {
 			switch x := v.(type) {
-			case *Msg:
+			case *compwire.Msg:
 				// Compiler v119 emits the function's position ID in the
 				// third argument of "Invoke <name>". Never edit literals.
-				if schema == "FuncCaller" && field == funcCallerFieldParams && i == 2 {
-					if move, ok := moves[msgStr(x, varValueFieldStringValue)]; ok {
-						if move.name == "" || msgStr(m, funcCallerFieldName) != "Invoke "+move.name || len(x.V[varValueFieldStringValue]) != 1 {
+				if schema == "FuncCaller" && field == compwire.FuncCallerFieldParams && i == 2 {
+					if move, ok := moves[compwire.MsgStr(x, compwire.VarValueFieldStringValue)]; ok {
+						if move.name == "" || compwire.MsgStr(m, compwire.FuncCallerFieldName) != "Invoke "+move.name || len(x.V[compwire.VarValueFieldStringValue]) != 1 {
 							return 0, false
 						}
-						x.V[varValueFieldStringValue][0] = move.target
+						x.V[compwire.VarValueFieldStringValue][0] = move.target
 						count++
 					}
 				}
-				n, ok := moveCallerRefs(x, Schemas[schema][field].Sub, moves)
+				n, ok := moveCallerRefs(x, compwire.Schemas[schema][field].Sub, moves)
 				if !ok {
 					return 0, false
 				}
@@ -130,12 +132,12 @@ func refreshCallers(dir string, paths map[string]string, changed map[string]bool
 		if expected == 0 {
 			continue
 		}
-		g := decodeMsg(unwrapBlob(raw), "Graph")
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(raw), "Graph")
 		n, ok := moveCallerRefs(g, "Graph", moves)
 		if !ok || n != expected || hasUnknownFields(g) {
 			return 0, false
 		}
-		files[gid] = wrapBlob(encodeMsg(g, "Graph"))
+		files[gid] = compwire.WrapBlob(compwire.EncodeMsg(g, "Graph"))
 		total += n
 	}
 	return total, true
@@ -144,15 +146,15 @@ func refreshCallers(dir string, paths map[string]string, changed map[string]bool
 // collectMemberRefs returns every member-ID-shaped string embedded in
 // the graph message tree (definition IDs of its own members plus
 // references to other graphs' members).
-func collectMemberRefs(g *Msg) map[string]bool {
+func collectMemberRefs(g *compwire.Msg) map[string]bool {
 	out := map[string]bool{}
-	var walk func(m *Msg)
+	var walk func(m *compwire.Msg)
 	scan := func(s string) {
 		for _, id := range memberIDPattern.FindAllString(s, -1) {
 			out[id] = true
 		}
 	}
-	walk = func(m *Msg) {
+	walk = func(m *compwire.Msg) {
 		if m == nil {
 			return
 		}
@@ -161,7 +163,7 @@ func collectMemberRefs(g *Msg) map[string]bool {
 				switch t := v.(type) {
 				case string:
 					scan(t)
-				case *Msg:
+				case *compwire.Msg:
 					walk(t)
 				}
 			}
@@ -187,7 +189,7 @@ func buildMemberReferenceIndex(compiledDir string, g2p map[string]string) map[st
 		if p == "" {
 			continue
 		}
-		g := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(p)), "Graph")
 		relSlash := strings.TrimPrefix(rel, "./")
 		for rawID := range collectMemberRefs(g) {
 			if index[rawID] == nil {

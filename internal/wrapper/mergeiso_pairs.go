@@ -1,6 +1,10 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/generation"
+	"craftland/internal/pathutil"
+	"craftland/internal/strutil"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -21,15 +25,15 @@ type mergeIndexes struct {
 	// ctx is the pinned generation context threaded in by the caller
 	// at index load; all registry accessors below take it explicitly
 	// instead of re-reading the pin.
-	ctx *generationContext
+	ctx *generation.Context
 }
 
-func loadMergeIndexes(ctx *generationContext, isoDir, prevDir string) (*mergeIndexes, bool) {
+func loadMergeIndexes(ctx *generation.Context, isoDir, prevDir string) (*mergeIndexes, bool) {
 	idx := &mergeIndexes{ctx: ctx}
 	idx.iso.dir, idx.prev.dir = isoDir, prevDir
-	idx.iso.types, idx.prev.types = genMaps(isoDir), genMaps(prevDir)
-	idx.iso.resourceTypes = resourceKeyIDs(filepath.Join(filepath.Dir(isoDir), "Temp", "UGCLanguage", editorGenDirName))
-	idx.prev.resourceTypes = resourceKeyIDs(filepath.Join(filepath.Dir(prevDir), editorGenDirName))
+	idx.iso.types, idx.prev.types = generation.BuildGenMaps(isoDir), generation.BuildGenMaps(prevDir)
+	idx.iso.resourceTypes = generation.ResourceKeyIDs(filepath.Join(filepath.Dir(isoDir), "Temp", "UGCLanguage", generation.EditorGenDirName))
+	idx.prev.resourceTypes = generation.ResourceKeyIDs(filepath.Join(filepath.Dir(prevDir), generation.EditorGenDirName))
 	idx.iso.props, idx.prev.props = propNameIndex(isoDir), propNameIndex(prevDir)
 	idx.iso.events, idx.prev.events = eventIndexByID(isoDir), eventIndexByID(prevDir)
 	var isoOK, prevOK bool
@@ -43,8 +47,8 @@ type changedInfo struct {
 	bodyPairs    flatMaps
 	observations []idObservation
 	rel          string
-	isoG         *Msg
-	prevG        *Msg
+	isoG         *compwire.Msg
+	prevG        *compwire.Msg
 	isoPath      string
 	appendOnly   bool
 	delta        interfaceDelta
@@ -70,8 +74,8 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 		if pg == "" || pp == "" {
 			return nil, nil, nil, nil, verdictFallbackBlobMissing
 		}
-		gi := decodeMsg(unwrapBlob(readFileBytes(pg)), "Graph")
-		ga := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+		gi := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pg)), "Graph")
+		ga := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
 		if !recordMemberMoves(ga, gi, moves) {
 			return nil, nil, nil, nil, verdictFallbackConflicts
 		}
@@ -110,7 +114,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 			}
 		}
 		if bodyMismatch != "" {
-			detail["bodyGroupMismatch"] = truncateStr(rel+" "+bodyMismatch, 300)
+			detail["bodyGroupMismatch"] = strutil.TruncateStr(rel+" "+bodyMismatch, 300)
 			if !delta.hasChanges() && interfaceSetsEqual(gi, ga) {
 				bodyPairs = flatMaps{}
 				observations = nil
@@ -119,7 +123,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 		}
 		if len(conflicts) > 0 {
 			detail["conflictGraph"] = rel
-			detail["conflicts"] = truncateStr(fmt.Sprint(conflicts[:min(3, len(conflicts))]), 300)
+			detail["conflicts"] = strutil.TruncateStr(fmt.Sprint(conflicts[:min(3, len(conflicts))]), 300)
 			return nil, nil, nil, nil, verdictFallbackConflicts
 		}
 		for sp, m := range pairs {
@@ -178,7 +182,7 @@ func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p
 				who, bad, extRenames := danglingDeltaRefs(refIndex, ch.delta, changedRelSet)
 				externalRenames += extRenames
 				if bad {
-					detail["danglingRef"] = truncateStr(who, 300)
+					detail["danglingRef"] = strutil.TruncateStr(who, 300)
 					return verdictFallbackInterfaceChanged
 				}
 			}

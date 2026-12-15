@@ -1,6 +1,11 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/generation"
+	"craftland/internal/pathutil"
+	"craftland/internal/store"
+	"craftland/internal/strutil"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -23,7 +28,7 @@ type shardMerged struct {
 // precomputes each shard graph's canonical form in prev space.
 // addedTempDirs lists merged dirs created (for caller cleanup even
 // on failure); a non-empty reason is a fail() reason.
-func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail map[string]any) ([]shardMerged, []string, string) {
+func mergeShards(ctx *generation.Context, plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail map[string]any) ([]shardMerged, []string, string) {
 	addedTempDirs := []string{}
 	var infos []shardMerged
 	for i, plan := range plans {
@@ -44,7 +49,7 @@ func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCo
 		// the collectPairs correspondence so canon comparison happens
 		// in prev space (canonGraphStrTr); without this, generation-
 		// local allocation makes "#<id>" renderings never match.
-		mapsI := genMaps(res.compiledDir)
+		mapsI := generation.BuildGenMaps(res.compiledDir)
 		propI := propNameIndex(res.compiledDir)
 		evI := eventIndexByID(res.compiledDir)
 		isoCanon := map[string]string{}
@@ -53,10 +58,10 @@ func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCo
 			if p == "" {
 				return nil, addedTempDirs, fmt.Sprintf("shard-%d-blob-missing:%s", i, rel)
 			}
-			gi := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
+			gi := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(p)), "Graph")
 			var typeTr map[uint64]uint64
 			if pp := findBlobKind(prevCompiled, rel, false); pp != "" {
-				prevG := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+				prevG := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
 				pairs, _, _ := collectPairs(ctx, gi, prevG, mapsI, propI, evI)
 				typeTr = map[uint64]uint64{}
 				for _, sp := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
@@ -116,7 +121,7 @@ func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map
 	if stageErr != nil {
 		return "", verdictFallbackMergeCopy
 	}
-	if err := copyTreeDir(infos[0].mergedDir, finalDir); err != nil {
+	if err := store.CopyTreeDir(infos[0].mergedDir, finalDir); err != nil {
 		return finalDir, verdictFallbackMergeCopy
 	}
 	// Final SC is the prev bytes: shard 0's merged dir nominally
@@ -124,7 +129,7 @@ func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map
 	// write them explicitly so the final SC never depends on a
 	// shard merged dir's provenance.
 	if hasPrevSC {
-		if err := os.WriteFile(filepath.Join(finalDir, stringCollectionName), prevStringCollection, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(finalDir, generation.StringCollectionName), prevStringCollection, 0o644); err != nil {
 			return finalDir, verdictFallbackWriteBlob
 		}
 	}
@@ -184,7 +189,7 @@ func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map
 						break
 					}
 				}
-				detail["parallelIsoManifestMiss"] = truncateStr(fmt.Sprintf("info=%d gid=%q sdKeys=%v total=%d", infoIdx, gid, keys, len(sd)), 300)
+				detail["parallelIsoManifestMiss"] = strutil.TruncateStr(fmt.Sprintf("info=%d gid=%q sdKeys=%v total=%d", infoIdx, gid, keys, len(sd)), 300)
 				return finalDir, verdictFallbackManifestEntryMissing
 			}
 			if pInfo, ok := g2pInfo[gid]; ok && pInfo != g2p[gid] {

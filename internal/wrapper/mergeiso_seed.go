@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"fmt"
 )
 
@@ -116,7 +117,7 @@ func indexIDsByName(names map[uint64]string) (map[string]uint64, bool) {
 //     (fail-closed rather than allocating a guessed prev number).
 //
 // The second result reports a hard conflict.
-func addedTypeSeedsFor(ctx *generationContext, space string, ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
+func addedTypeSeedsFor(ctx *generation.Context, space string, ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
 	seeds := map[uint64]uint64{}
 	for id := range ids {
 		switch {

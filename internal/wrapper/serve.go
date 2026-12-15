@@ -4,6 +4,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"craftland/internal/store"
 )
 
 // serve: HIT execution only (merge-serve lives in merge.go/stubserve.go). serveHit
@@ -43,27 +45,9 @@ import (
 // mirroring the lockHeartbeatInterval test seam in config.go.
 var restoreEgenFn = restoreEgenWithRemap
 
-// remapIDInDir byte-replaces oldID with newID in every file under dir
-// that contains it; returns the total number of replacements.
-func remapIDInDir(dir, oldID, newID string) int {
-	total := 0
-	_ = filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return nil
-		}
-		data, err2 := os.ReadFile(p)
-		if err2 != nil {
-			return nil
-		}
-		if out, n := remapIDInBytes(data, oldID, newID); n > 0 {
-			if os.WriteFile(p, out, 0o644) == nil {
-				total += n
-			}
-		}
-		return nil
-	})
-	return total
-}
+// remapIDInDir is kept for wrapper tests/callers; the implementation
+// lives in internal/store (see store.RemapIDInDir).
+var remapIDInDir = store.RemapIDInDir
 
 // ServeResult is the outcome of one serveHit attempt.
 type ServeResult struct {
@@ -211,7 +195,7 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 		return res
 	case pairReplication:
 		res.Reasons = append(res.Reasons, "hit:replication")
-		clearCompiledDir(in.OutAbs)
+		store.ClearCompiledDir(in.OutAbs, scriptManifestName)
 		return res
 	}
 	if prior == nil && !doRemap && in.CacheDir != "" {

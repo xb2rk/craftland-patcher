@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"craftland/internal/generation"
 	"craftland/internal/scunion"
+	"craftland/internal/strutil"
 )
 
 // paralleliso: parallel isolated compiles for disjoint changed-graph
@@ -49,7 +51,7 @@ import (
 // returns ok=false so tryMergeServe falls through to the sequential
 // stub/full isolated compile.
 
-func tryParallelIsoServe(ctx *generationContext, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
+func tryParallelIsoServe(ctx *generation.Context, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
 	var tempDirs []string
 	finalDir := ""
 	cleanup := func() {
@@ -63,13 +65,13 @@ func tryParallelIsoServe(ctx *generationContext, workers int, cwd string, vals m
 		}
 	}
 	fail := func(reason string) (string, []byte, []byte, string, regRemapIDs, bool) {
-		detail["parallelIsoFallback"] = truncateStr(reason, 300)
+		detail["parallelIsoFallback"] = strutil.TruncateStr(reason, 300)
 		cleanup()
 		return "", nil, nil, "", regRemapIDs{}, false
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			detail["parallelIsoFallback"] = truncateStr(fmt.Sprintf("panic %v", r), 300)
+			detail["parallelIsoFallback"] = strutil.TruncateStr(fmt.Sprintf("panic %v", r), 300)
 			cleanup()
 			mergedDir, outB, errB, verdict, ids, ok = "", nil, nil, "", regRemapIDs{}, false
 		}
@@ -94,7 +96,7 @@ func tryParallelIsoServe(ctx *generationContext, workers int, cwd string, vals m
 	seconds := make([]float64, len(results))
 	detail["shardCompilerSec"] = seconds
 	for i, res := range results {
-		seconds[i] = round1(res.sec)
+		seconds[i] = strutil.Round1(res.sec)
 		if res.stageDir != "" {
 			tempDirs = append(tempDirs, res.stageDir)
 		}
@@ -103,11 +105,11 @@ func tryParallelIsoServe(ctx *generationContext, workers int, cwd string, vals m
 		}
 	}
 
-	prevCompiled := filepath.Join(prevDir, compiledDirName)
-	mapsP := genMaps(prevCompiled)
+	prevCompiled := filepath.Join(prevDir, generation.CompiledDirName)
+	mapsP := generation.BuildGenMaps(prevCompiled)
 	prevPropNames := propNameIndex(prevCompiled)
 	prevEventByID := eventIndexByID(prevCompiled)
-	prevStringCollection, scErr := os.ReadFile(filepath.Join(prevCompiled, stringCollectionName))
+	prevStringCollection, scErr := os.ReadFile(filepath.Join(prevCompiled, generation.StringCollectionName))
 	if scErr != nil && !os.IsNotExist(scErr) {
 		// An unreadable (not absent) prev StringCollection must fail
 		// closed: treating it as "no prev SC" would silently skip
@@ -156,8 +158,8 @@ func tryParallelIsoServe(ctx *generationContext, workers int, cwd string, vals m
 	if oracleReason := checkCanonicalOracle(ctx, infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
 		return fail(oracleReason)
 	}
-	if err := validateCandidate(finalDir, infos[0].mergedDir, filepath.Join(prevDir, editorGenDirName), writes, "", "", ctx); err != nil {
-		detail["validationError"] = truncateStr(err.Error(), 300)
+	if err := validateCandidate(finalDir, infos[0].mergedDir, filepath.Join(prevDir, generation.EditorGenDirName), writes, "", "", ctx); err != nil {
+		detail["validationError"] = strutil.TruncateStr(err.Error(), 300)
 		return fail(verdictFallbackGenerationValidation)
 	}
 	detail["shardOracleMs"] = time.Since(phase).Milliseconds()
@@ -195,7 +197,7 @@ func tryParallelIsoServe(ctx *generationContext, workers int, cwd string, vals m
 		}
 	}
 	detail["parallelIso"] = true
-	detail["parallelIsoSec"] = round1(time.Since(t0).Seconds())
+	detail["parallelIsoSec"] = strutil.Round1(time.Since(t0).Seconds())
 	var outAll, errAll [][]byte
 	for _, info := range infos {
 		outAll = append(outAll, info.result.out)

@@ -35,3 +35,17 @@ func SortedKeys[V any](m map[string]V) []string {
 	sort.Strings(keys)
 	return keys
 }
+
+// TruncateStr caps s at n bytes for log/detail fields (v1 serve.go
+// helper, ported for the delegate-direct args record).
+func TruncateStr(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// Round1 rounds f to one decimal for log/detail fields.
+func Round1(f float64) float64 {
+	return float64(int(f*10+0.5)) / 10
+}

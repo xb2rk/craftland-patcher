@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"sort"
 	"strings"
 )
@@ -36,10 +38,10 @@ func isAllDigits(s string) bool {
 
 // memberSet returns the normalized member keys (normID|name) of one
 // top-level member list field (Variables or Functions) of a graph.
-func memberSet(m *Msg, f int) map[string]bool {
+func memberSet(m *compwire.Msg, f int) map[string]bool {
 	s := map[string]bool{}
-	for _, e := range msgList(m, f) {
-		s[normMemberID(msgStr(e, 1))+"|"+msgStr(e, 2)] = true
+	for _, e := range compwire.MsgList(m, f) {
+		s[normMemberID(compwire.MsgStr(e, 1))+"|"+compwire.MsgStr(e, 2)] = true
 	}
 	return s
 }
@@ -83,7 +85,7 @@ type interfaceRetype struct {
 
 // typeNameOf resolves a type ID to its name in one generation:
 // TypeByID first, then the builtin scalar table.
-func typeNameOf(ctx *generationContext, maps GenMaps, id uint64) (string, bool) {
+func typeNameOf(ctx *generation.Context, maps GenMaps, id uint64) (string, bool) {
 	if n, ok := maps.TypeByID[id]; ok {
 		return n, true
 	}
@@ -93,7 +95,7 @@ func typeNameOf(ctx *generationContext, maps GenMaps, id uint64) (string, bool) 
 
 // prevTypeIDForName finds the prev-space ID whose resolved name is
 // name (TypeByID reverse, else builtin reverse). Zero when absent.
-func prevTypeIDForName(ctx *generationContext, maps GenMaps, name string) uint64 {
+func prevTypeIDForName(ctx *generation.Context, maps GenMaps, name string) uint64 {
 	for pid, nm := range maps.TypeByID {
 		if nm == name {
 			return pid
@@ -133,20 +135,20 @@ func (d interfaceDelta) hasChanges() bool {
 	return len(d.appendedKeys) > 0 || d.hasDeleteOrRename()
 }
 
-func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta {
+func computeInterfaceDelta(ctx *generation.Context, prev, iso *compwire.Msg, mapsI, mapsP GenMaps) interfaceDelta {
 	d := interfaceDelta{}
-	for _, f := range []int{graphFieldVariables, graphFieldFunctions} {
-		prevByKey := map[string]*Msg{}
-		prevByRaw := map[string]*Msg{}
-		isoByKey := map[string]*Msg{}
-		isoByRaw := map[string]*Msg{}
-		for _, e := range msgList(prev, f) {
-			prevByKey[normMemberID(msgStr(e, 1))+"|"+msgStr(e, 2)] = e
-			prevByRaw[msgStr(e, 1)] = e
+	for _, f := range []int{compwire.GraphFieldVariables, compwire.GraphFieldFunctions} {
+		prevByKey := map[string]*compwire.Msg{}
+		prevByRaw := map[string]*compwire.Msg{}
+		isoByKey := map[string]*compwire.Msg{}
+		isoByRaw := map[string]*compwire.Msg{}
+		for _, e := range compwire.MsgList(prev, f) {
+			prevByKey[normMemberID(compwire.MsgStr(e, 1))+"|"+compwire.MsgStr(e, 2)] = e
+			prevByRaw[compwire.MsgStr(e, 1)] = e
 		}
-		for _, e := range msgList(iso, f) {
-			isoByKey[normMemberID(msgStr(e, 1))+"|"+msgStr(e, 2)] = e
-			isoByRaw[msgStr(e, 1)] = e
+		for _, e := range compwire.MsgList(iso, f) {
+			isoByKey[normMemberID(compwire.MsgStr(e, 1))+"|"+compwire.MsgStr(e, 2)] = e
+			isoByRaw[compwire.MsgStr(e, 1)] = e
 		}
 		renamedRaw := map[string]bool{}
 		for raw, pm := range prevByRaw {
@@ -157,7 +159,7 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 			if !ok {
 				continue
 			}
-			pn, in := msgStr(pm, 2), msgStr(im, 2)
+			pn, in := compwire.MsgStr(pm, 2), compwire.MsgStr(im, 2)
 			// A line insertion can put a different, still-existing member
 			// at this raw position. Match surviving names before renames.
 			if pn != in && isoByKey[normMemberID(raw)+"|"+pn] == nil && prevByKey[normMemberID(raw)+"|"+in] == nil {
@@ -168,14 +170,14 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 		}
 		// Retype pass (variables only): same normalized key, both
 		// type IDs named in their generations, names differ.
-		if f == graphFieldVariables {
+		if f == compwire.GraphFieldVariables {
 			for key, pm := range prevByKey {
 				im, ok := isoByKey[key]
 				if !ok {
 					continue
 				}
-				ptid, pok := msgVar(pm, varDefFieldTypeID)
-				itid, iok := msgVar(im, varDefFieldTypeID)
+				ptid, pok := compwire.MsgVar(pm, compwire.VarDefFieldTypeID)
+				itid, iok := compwire.MsgVar(im, compwire.VarDefFieldTypeID)
 				if !pok || !iok || ptid == itid {
 					continue
 				}
@@ -188,11 +190,11 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 					}
 					rendered := in
 					if _, named := mapsP.TypeByID[newPrevID]; !named {
-						rendered = "#" + u64s(newPrevID)
+						rendered = "#" + generation.U64s(newPrevID)
 					}
 					d.retypes = append(d.retypes, interfaceRetype{
 						Key:             key,
-						RawID:           msgStr(pm, 1),
+						RawID:           compwire.MsgStr(pm, 1),
 						Kind:            "vartype",
 						ParamIndex:      -1,
 						OldTypeName:     pn,
@@ -207,7 +209,7 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 		}
 		// Func-signature retype pass: same key, named type changes in
 		// sigtype / rtype / defparam positions.
-		if f == graphFieldFunctions {
+		if f == compwire.GraphFieldFunctions {
 			mkRetype := func(key, raw, kind string, paramIdx int, outParam bool, ptid, itid uint64) {
 				pn, pnOK := typeNameOf(ctx, mapsP, ptid)
 				in, inOK := typeNameOf(ctx, mapsI, itid)
@@ -220,7 +222,7 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 				}
 				rendered := in
 				if _, named := mapsP.TypeByID[newPrevID]; !named {
-					rendered = "#" + u64s(newPrevID)
+					rendered = "#" + generation.U64s(newPrevID)
 				}
 				d.retypes = append(d.retypes, interfaceRetype{
 					Key:             key,
@@ -241,19 +243,19 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 				if !ok {
 					continue
 				}
-				raw := msgStr(pm, 1)
-				if ptid, pok := msgVar(pm, funcCallerFieldType); pok {
-					if itid, iok := msgVar(im, funcCallerFieldType); iok && ptid != itid {
+				raw := compwire.MsgStr(pm, 1)
+				if ptid, pok := compwire.MsgVar(pm, compwire.FuncCallerFieldType); pok {
+					if itid, iok := compwire.MsgVar(im, compwire.FuncCallerFieldType); iok && ptid != itid {
 						mkRetype(key, raw, "sigtype", -1, false, ptid, itid)
 					}
 				}
-				if ptid, pok := msgVar(pm, funcCallerFieldReturnType); pok {
-					if itid, iok := msgVar(im, funcCallerFieldReturnType); iok && ptid != itid {
+				if ptid, pok := compwire.MsgVar(pm, compwire.FuncCallerFieldReturnType); pok {
+					if itid, iok := compwire.MsgVar(im, compwire.FuncCallerFieldReturnType); iok && ptid != itid {
 						mkRetype(key, raw, "rtype", -1, false, ptid, itid)
 					}
 				}
-				pdefs := msgList(pm, funcCallerFieldDefParamInfos)
-				idefs := msgList(im, funcCallerFieldDefParamInfos)
+				pdefs := compwire.MsgList(pm, compwire.FuncCallerFieldDefParamInfos)
+				idefs := compwire.MsgList(im, compwire.FuncCallerFieldDefParamInfos)
 				for i := range pdefs {
 					if i >= len(idefs) {
 						break
@@ -261,12 +263,12 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 					for _, of := range []struct {
 						field int
 						out   bool
-					}{{funcDefParamFieldType, false}, {funcDefParamFieldOutType, true}} {
-						ptid, pok := msgVar(pdefs[i], of.field)
+					}{{compwire.FuncDefParamFieldType, false}, {compwire.FuncDefParamFieldOutType, true}} {
+						ptid, pok := compwire.MsgVar(pdefs[i], of.field)
 						if !pok {
 							continue
 						}
-						if itid, iok := msgVar(idefs[i], of.field); iok && ptid != itid {
+						if itid, iok := compwire.MsgVar(idefs[i], of.field); iok && ptid != itid {
 							mkRetype(key, raw, "defparam", i, of.out, ptid, itid)
 						}
 					}
@@ -278,7 +280,7 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 			if _, ok := isoByKey[key]; ok {
 				continue
 			}
-			raw := msgStr(pm, 1)
+			raw := compwire.MsgStr(pm, 1)
 			if renamedRaw[raw] {
 				continue
 			}
@@ -290,7 +292,7 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 			if _, ok := prevByKey[key]; ok {
 				continue
 			}
-			if renamedRaw[msgStr(im, 1)] {
+			if renamedRaw[compwire.MsgStr(im, 1)] {
 				continue
 			}
 			appendedHere = append(appendedHere, key)
@@ -301,9 +303,9 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 		// sides within this graph, pair as a rename whose raw ID
 		// drifted with line shifts. Ambiguity stays delete+append
 		// (reference gate then decides, fail-closed).
-		if f == graphFieldVariables && len(deletedHere) > 0 && len(appendedHere) > 0 {
-			typeNameOf := func(m *Msg, byID map[uint64]string) string {
-				tid, ok := msgVar(m, varDefFieldTypeID)
+		if f == compwire.GraphFieldVariables && len(deletedHere) > 0 && len(appendedHere) > 0 {
+			typeNameOf := func(m *compwire.Msg, byID map[uint64]string) string {
+				tid, ok := compwire.MsgVar(m, compwire.VarDefFieldTypeID)
 				if !ok {
 					return ""
 				}
@@ -328,12 +330,12 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 				dk, ak := dels[0], apps[0]
 				pm := prevByKey[dk]
 				d.renames = append(d.renames, interfaceRename{
-					RawID:   msgStr(pm, 1),
-					OldName: msgStr(pm, 2),
-					NewName: msgStr(isoByKey[ak], 2),
+					RawID:   compwire.MsgStr(pm, 1),
+					OldName: compwire.MsgStr(pm, 2),
+					NewName: compwire.MsgStr(isoByKey[ak], 2),
 					Drifted: true,
 				})
-				d.driftedPrevRawIDs = append(d.driftedPrevRawIDs, msgStr(pm, 1))
+				d.driftedPrevRawIDs = append(d.driftedPrevRawIDs, compwire.MsgStr(pm, 1))
 				pairedDel[dk] = true
 				pairedApp[ak] = true
 			}
@@ -374,8 +376,8 @@ func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP 
 }
 
 // interfaceSetsEqual checks top-level defined symbol ID sets match between generations.
-func interfaceSetsEqual(a, b *Msg) bool {
-	for _, f := range []int{graphFieldVariables, graphFieldFunctions} {
+func interfaceSetsEqual(a, b *compwire.Msg) bool {
+	for _, f := range []int{compwire.GraphFieldVariables, compwire.GraphFieldFunctions} {
 		sa, sb := memberSet(a, f), memberSet(b, f)
 		if len(sa) != len(sb) {
 			return false
@@ -386,7 +388,7 @@ func interfaceSetsEqual(a, b *Msg) bool {
 			}
 		}
 	}
-	return msgStr(a, graphFieldID) == msgStr(b, graphFieldID) && msgStr(a, graphFieldName) == msgStr(b, graphFieldName)
+	return compwire.MsgStr(a, compwire.GraphFieldID) == compwire.MsgStr(b, compwire.GraphFieldID) && compwire.MsgStr(a, compwire.GraphFieldName) == compwire.MsgStr(b, compwire.GraphFieldName)
 }
 
 // interfaceAppendOnly reports whether prev's member sets are a strict

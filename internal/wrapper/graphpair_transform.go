@@ -1,5 +1,10 @@
 package wrapper
 
+import (
+	"craftland/internal/compwire"
+	"craftland/internal/generation"
+)
+
 // graphpair_transform: iso->prev ID-space transform split from
 // graphpair.go (mechanical move; bodies v1-verbatim). Owns flatMaps
 // and transformGraph. Field-17 replication-space handling here is
@@ -61,7 +66,7 @@ func remapIDEntries(vals []any, mp map[uint64]uint64, label string, gate func(ui
 		if mv, exists := mp[u]; exists {
 			out[i] = mv
 		} else {
-			*unmapped = append(*unmapped, label+" "+u64s(u))
+			*unmapped = append(*unmapped, label+" "+generation.U64s(u))
 		}
 	}
 	return out
@@ -75,14 +80,14 @@ func remapIDList(lst []uint64, mp map[uint64]uint64, label string, unmapped *[]s
 			out[i] = mv
 		} else {
 			out[i] = u
-			*unmapped = append(*unmapped, label+" "+u64s(u))
+			*unmapped = append(*unmapped, label+" "+generation.U64s(u))
 		}
 	}
 	return out
 }
 
 type graphTransformer struct {
-	ctx       *generationContext
+	ctx       *generation.Context
 	flat      flatMaps
 	mapsI     GenMaps
 	propByID  map[uint64]string
@@ -95,30 +100,30 @@ type graphTransformer struct {
 	unmapped  []string
 }
 
-func (t *graphTransformer) transformVV(v *Msg, enumName string, replSpace string) *Msg {
+func (t *graphTransformer) transformVV(v *compwire.Msg, enumName string, replSpace string) *compwire.Msg {
 	if v == nil {
 		return v
 	}
-	out := &Msg{V: map[int][]any{}, U: v.U}
+	out := &compwire.Msg{V: map[int][]any{}, U: v.U}
 	for num, vals := range v.V {
 		switch num {
-		case varValueFieldIntValue:
+		case compwire.VarValueFieldIntValue:
 			if enumName != "" {
 				out.V[num] = remapIDEntries(vals, t.flat["enum:"+enumName], "enum:"+enumName, nil, &t.unmapped)
 			} else {
 				out.V[num] = vals
 			}
-		case varValueFieldListValue:
-			out.V[num] = mapMsgEntries(vals, func(sub *Msg) *Msg { return t.transformVV(sub, enumName, replSpace) })
-		case varValueFieldFuncValue:
+		case compwire.VarValueFieldListValue:
+			out.V[num] = mapMsgEntries(vals, func(sub *compwire.Msg) *compwire.Msg { return t.transformVV(sub, enumName, replSpace) })
+		case compwire.VarValueFieldFuncValue:
 			out.V[num] = mapMsgEntries(vals, t.transformFunc)
-		case varValueFieldMapValue:
+		case compwire.VarValueFieldMapValue:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
-				if mv, ok := x.(*Msg); ok {
-					nmv := &Msg{V: map[int][]any{}}
-					for _, fld := range []int{mapValueFieldKeys, mapValueFieldValues} {
-						lst := mapMsgEntries(mv.V[fld], func(sub *Msg) *Msg { return t.transformVV(sub, enumName, replSpace) })
+				if mv, ok := x.(*compwire.Msg); ok {
+					nmv := &compwire.Msg{V: map[int][]any{}}
+					for _, fld := range []int{compwire.MapValueFieldKeys, compwire.MapValueFieldValues} {
+						lst := mapMsgEntries(mv.V[fld], func(sub *compwire.Msg) *compwire.Msg { return t.transformVV(sub, enumName, replSpace) })
 						if len(lst) > 0 {
 							nmv.V[fld] = lst
 						}
@@ -129,7 +134,7 @@ func (t *graphTransformer) transformVV(v *Msg, enumName string, replSpace string
 				}
 			}
 			out.V[num] = nv
-		case varValueFieldInt64Value:
+		case compwire.VarValueFieldInt64Value:
 			switch replSpace {
 			case "prop":
 				out.V[num] = remapIDEntries(vals, t.flat["prop"], "prop", func(u uint64) bool { _, known := t.propByID[u]; return known }, &t.unmapped)
@@ -147,18 +152,18 @@ func (t *graphTransformer) transformVV(v *Msg, enumName string, replSpace string
 	return out
 }
 
-func (t *graphTransformer) transformFunc(f *Msg) *Msg {
+func (t *graphTransformer) transformFunc(f *compwire.Msg) *compwire.Msg {
 	if f == nil {
 		return f
 	}
-	out := &Msg{V: map[int][]any{}, U: f.U}
+	out := &compwire.Msg{V: map[int][]any{}, U: f.U}
 	for num, vals := range f.V {
 		switch num {
-		case funcCallerFieldType:
+		case compwire.FuncCallerFieldType:
 			out.V[num] = remapIDEntries(vals, t.tmSig, "sigtype", nil, &t.unmapped)
-		case funcCallerFieldReturnType:
+		case compwire.FuncCallerFieldReturnType:
 			out.V[num] = remapIDEntries(vals, t.tmRet, "rtype", nil, &t.unmapped)
-		case funcCallerFieldParamTypes:
+		case compwire.FuncCallerFieldParamTypes:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
 				if lst, ok := x.([]uint64); ok {
@@ -168,13 +173,13 @@ func (t *graphTransformer) transformFunc(f *Msg) *Msg {
 				}
 			}
 			out.V[num] = nv
-		case funcCallerFieldDefParamInfos:
+		case compwire.FuncCallerFieldDefParamInfos:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
-				if sub, ok := x.(*Msg); ok {
-					ns := &Msg{V: map[int][]any{}, U: sub.U}
+				if sub, ok := x.(*compwire.Msg); ok {
+					ns := &compwire.Msg{V: map[int][]any{}, U: sub.U}
 					for fn2, fvals := range sub.V {
-						if fn2 == funcDefParamFieldType || fn2 == funcDefParamFieldOutType {
+						if fn2 == compwire.FuncDefParamFieldType || fn2 == compwire.FuncDefParamFieldOutType {
 							ns.V[fn2] = remapIDEntries(fvals, t.tmDef, "defparam", nil, &t.unmapped)
 						} else {
 							ns.V[fn2] = fvals
@@ -186,18 +191,18 @@ func (t *graphTransformer) transformFunc(f *Msg) *Msg {
 				}
 			}
 			out.V[num] = nv
-		case funcCallerFieldSubCallerData:
+		case compwire.FuncCallerFieldSubCallerData:
 			out.V[num] = mapMsgEntries(vals, t.transformFunc)
-		case funcCallerFieldParams:
-			pts := msgPacked(f, funcCallerFieldParamTypes)
+		case compwire.FuncCallerFieldParams:
+			pts := compwire.MsgPacked(f, compwire.FuncCallerFieldParamTypes)
 			nv := make([]any, len(vals))
 			for i, x := range vals {
-				if sub, ok := x.(*Msg); ok {
+				if sub, ok := x.(*compwire.Msg); ok {
 					en := ""
 					if i < len(pts) {
 						en = t.mapsI.TypeByID[pts[i]]
-					} else if i < len(msgList(f, funcCallerFieldDefParamInfos)) {
-						if dt, ok := msgVar(msgList(f, funcCallerFieldDefParamInfos)[i], funcDefParamFieldType); ok {
+					} else if i < len(compwire.MsgList(f, compwire.FuncCallerFieldDefParamInfos)) {
+						if dt, ok := compwire.MsgVar(compwire.MsgList(f, compwire.FuncCallerFieldDefParamInfos)[i], compwire.FuncDefParamFieldType); ok {
 							en = t.mapsI.TypeByID[dt]
 						}
 					}
@@ -215,17 +220,17 @@ func (t *graphTransformer) transformFunc(f *Msg) *Msg {
 	return out
 }
 
-func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
-	out := &Msg{V: map[int][]any{}, U: isoG.U}
+func (t *graphTransformer) transform(isoG *compwire.Msg) (*compwire.Msg, []string) {
+	out := &compwire.Msg{V: map[int][]any{}, U: isoG.U}
 	for num, vals := range isoG.V {
 		switch num {
-		case graphFieldVariables:
+		case compwire.GraphFieldVariables:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
-				if sub, ok := x.(*Msg); ok {
-					ns := &Msg{V: map[int][]any{}, U: sub.U}
+				if sub, ok := x.(*compwire.Msg); ok {
+					ns := &compwire.Msg{V: map[int][]any{}, U: sub.U}
 					for fn2, fvals := range sub.V {
-						if fn2 == varDefFieldTypeID {
+						if fn2 == compwire.VarDefFieldTypeID {
 							nl := make([]any, len(fvals))
 							for j, y := range fvals {
 								if u, ok2 := y.(uint64); ok2 {
@@ -233,21 +238,21 @@ func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
 										nl[j] = mv
 									} else {
 										nl[j] = u
-										t.unmapped = append(t.unmapped, "vartype "+u64s(u))
+										t.unmapped = append(t.unmapped, "vartype "+generation.U64s(u))
 									}
 								} else {
 									nl[j] = y
 								}
 							}
 							ns.V[fn2] = nl
-						} else if fn2 == varDefFieldValue {
+						} else if fn2 == compwire.VarDefFieldValue {
 							en := ""
-							if tid, ok1 := msgVar(sub, varDefFieldTypeID); ok1 {
+							if tid, ok1 := compwire.MsgVar(sub, compwire.VarDefFieldTypeID); ok1 {
 								en = t.mapsI.TypeByID[tid]
 							}
 							var lst []any
 							for _, e := range fvals {
-								if sub2, ok2 := e.(*Msg); ok2 {
+								if sub2, ok2 := e.(*compwire.Msg); ok2 {
 									lst = append(lst, t.transformVV(sub2, en, ""))
 								} else {
 									lst = append(lst, e)
@@ -264,23 +269,23 @@ func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
 				}
 			}
 			out.V[num] = nv
-		case graphFieldFunctions:
+		case compwire.GraphFieldFunctions:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
-				if sub, ok := x.(*Msg); ok {
+				if sub, ok := x.(*compwire.Msg); ok {
 					nv[i] = t.transformFunc(sub)
 				} else {
 					nv[i] = x
 				}
 			}
 			out.V[num] = nv
-		case graphFieldRules:
+		case compwire.GraphFieldRules:
 			nv := make([]any, len(vals))
 			for i, x := range vals {
-				if sub, ok := x.(*Msg); ok {
-					ns := &Msg{V: map[int][]any{}, U: sub.U}
+				if sub, ok := x.(*compwire.Msg); ok {
+					ns := &compwire.Msg{V: map[int][]any{}, U: sub.U}
 					for fn2, fvals := range sub.V {
-						if fn2 == ruleFieldEventType {
+						if fn2 == compwire.RuleFieldEventType {
 							nl := make([]any, len(fvals))
 							for j, y := range fvals {
 								if u, ok2 := y.(uint64); ok2 {
@@ -288,17 +293,17 @@ func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
 										nl[j] = mv
 									} else {
 										nl[j] = u
-										t.unmapped = append(t.unmapped, "eventtype "+u64s(u))
+										t.unmapped = append(t.unmapped, "eventtype "+generation.U64s(u))
 									}
 								} else {
 									nl[j] = y
 								}
 							}
 							ns.V[fn2] = nl
-						} else if fn2 == ruleFieldCallerData {
+						} else if fn2 == compwire.RuleFieldCallerData {
 							var lst []any
 							for _, e := range fvals {
-								if sub2, ok2 := e.(*Msg); ok2 {
+								if sub2, ok2 := e.(*compwire.Msg); ok2 {
 									lst = append(lst, t.transformFunc(sub2))
 								} else {
 									lst = append(lst, e)
@@ -331,9 +336,9 @@ func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
 // values known to the iso generation's index are remapped, all other
 // field-17 values pass through unchanged. Anything that cannot be
 // mapped is collected in the returned unmapped list (the caller then
-// falls back to a full compile). Field numbers here mirror Schemas
+// falls back to a full compile). Field numbers here mirror compwire.Schemas
 // in internal/compwire and must change with the compiler protocol.
-func transformGraph(ctx *generationContext, isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID map[uint64]string) (*Msg, []string) {
+func transformGraph(ctx *generation.Context, isoG *compwire.Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID map[uint64]string) (*compwire.Msg, []string) {
 	tr := &graphTransformer{
 		ctx: ctx, flat: flat, mapsI: mapsI, propByID: propByID, eventByID: eventByID,
 		tmSig: flat["sigtype"], tmRet: flat["rtype"], tmDef: flat["defparam"],

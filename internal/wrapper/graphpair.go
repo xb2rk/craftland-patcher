@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"strconv"
 )
 
@@ -15,7 +17,7 @@ import (
 type pairSpace map[uint64]map[uint64]bool
 
 // collectPairs walks iso/prev graph pairs recording generation-local ID mappings per space; conflicts are reported, not fatal.
-func collectPairs(ctx *generationContext, isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+func collectPairs(ctx *generation.Context, isoG, prevG *compwire.Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	return walkPairs(ctx, isoG, prevG, mapsI, isoPropByID, isoEventByID, nil)
 }
 
@@ -36,19 +38,19 @@ type pairWalker struct {
 	prevPropByID    map[uint64]string
 	prevEventByID   map[uint64]string
 	hasPrevMaps     bool
-	ctx             *generationContext
+	ctx             *generation.Context
 	isoEnumsByName  map[string]EnumInfo
 	prevEnumsByName map[string]EnumInfo
-	isoG, prevG     *Msg
-	vi2, va2        map[string]*Msg
-	fi2, fa2        map[string]*Msg
+	isoG, prevG     *compwire.Msg
+	vi2, va2        map[string]*compwire.Msg
+	fi2, fa2        map[string]*compwire.Msg
 }
 
-type rulePair struct{ iso, prev *Msg }
+type rulePair struct{ iso, prev *compwire.Msg }
 
 // A non-nil evidence map records only observed correspondences, including
 // identities. A changed subcaller group contributes no positional evidence.
-func walkPairs(ctx *generationContext, isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+func walkPairs(ctx *generation.Context, isoG, prevG *compwire.Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	return walkPairsFull(ctx, isoG, prevG, mapsI, GenMaps{}, isoPropByID, nil, isoEventByID, nil, false, evidence, observations...)
 }
 
@@ -56,7 +58,7 @@ func walkPairs(ctx *generationContext, isoG, prevG *Msg, mapsI GenMaps, isoPropB
 // With hasPrev set, same-name subcaller/rule groups are matched by
 // canonical subtree first; positional pairing survives only as the
 // evidence-mode fallback for edited bodies (see pairSubs).
-func walkPairsFull(ctx *generationContext, isoG, prevG *Msg, mapsI, mapsP GenMaps, isoPropByID, prevPropByID, isoEventByID, prevEventByID map[uint64]string, hasPrev bool, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+func walkPairsFull(ctx *generation.Context, isoG, prevG *compwire.Msg, mapsI, mapsP GenMaps, isoPropByID, prevPropByID, isoEventByID, prevEventByID map[uint64]string, hasPrev bool, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	w := &pairWalker{
 		ctx:           ctx,
 		pairs:         map[string]pairSpace{},
@@ -83,25 +85,25 @@ func walkPairsFull(ctx *generationContext, isoG, prevG *Msg, mapsI, mapsP GenMap
 	if len(observations) != 0 {
 		w.observations = observations[0]
 	}
-	w.vi2, w.va2 = w.byID(isoG, graphFieldVariables), w.byID(prevG, graphFieldVariables)
+	w.vi2, w.va2 = w.byID(isoG, compwire.GraphFieldVariables), w.byID(prevG, compwire.GraphFieldVariables)
 	for k := range w.vi2 {
 		if y, ok := w.va2[k]; ok {
 			x := w.vi2[k]
-			if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
-				if b, ok2 := msgVar(y, varDefFieldTypeID); ok2 {
+			if a, ok1 := compwire.MsgVar(x, compwire.VarDefFieldTypeID); ok1 {
+				if b, ok2 := compwire.MsgVar(y, compwire.VarDefFieldTypeID); ok2 {
 					w.addPair("vartype", a, b, "Var "+k+"/TypeID")
 				}
 			}
 			en := ""
-			if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
+			if a, ok1 := compwire.MsgVar(x, compwire.VarDefFieldTypeID); ok1 {
 				en = w.mapsI.TypeByID[a]
 			}
-			if a, b := msgFirst(x, varDefFieldValue), msgFirst(y, varDefFieldValue); a != nil && b != nil {
+			if a, b := compwire.MsgFirst(x, compwire.VarDefFieldValue), compwire.MsgFirst(y, compwire.VarDefFieldValue); a != nil && b != nil {
 				w.walkVV(a, b, "Var.Value", en)
 			}
 		}
 	}
-	w.fi2, w.fa2 = w.byID(isoG, graphFieldFunctions), w.byID(prevG, graphFieldFunctions)
+	w.fi2, w.fa2 = w.byID(isoG, compwire.GraphFieldFunctions), w.byID(prevG, compwire.GraphFieldFunctions)
 	for k := range w.fi2 {
 		if y, ok := w.fa2[k]; ok {
 			w.walkFunc(w.fi2[k], y, "Func "+k)
@@ -111,17 +113,17 @@ func walkPairsFull(ctx *generationContext, isoG, prevG *Msg, mapsI, mapsP GenMap
 	// key whose raw position ID exists exactly once on both sides
 	// pair by raw ID (a rename changes the name half of the key only;
 	// REA/probes prove raw position IDs survive renames).
-	w.pairRenamed(graphFieldVariables, true)
-	w.pairRenamed(graphFieldFunctions, false)
+	w.pairRenamed(compwire.GraphFieldVariables, true)
+	w.pairRenamed(compwire.GraphFieldFunctions, false)
 	rpairs := w.collectRulePairs()
 	for _, pr := range rpairs {
 		x, y := pr.iso, pr.prev
-		if a, ok1 := msgVar(x, ruleFieldEventType); ok1 {
-			if b, ok2 := msgVar(y, ruleFieldEventType); ok2 {
+		if a, ok1 := compwire.MsgVar(x, compwire.RuleFieldEventType); ok1 {
+			if b, ok2 := compwire.MsgVar(y, compwire.RuleFieldEventType); ok2 {
 				w.addPair("event", a, b, "Rule.EventType")
 			}
 		}
-		if a, b := msgFirst(x, ruleFieldCallerData), msgFirst(y, ruleFieldCallerData); a != nil && b != nil {
+		if a, b := compwire.MsgFirst(x, compwire.RuleFieldCallerData), compwire.MsgFirst(y, compwire.RuleFieldCallerData); a != nil && b != nil {
 			w.walkFunc(a, b, "Rule.Caller")
 		}
 	}
@@ -131,7 +133,7 @@ func walkPairsFull(ctx *generationContext, isoG, prevG *Msg, mapsI, mapsP GenMap
 		for iv, fvs := range m {
 			for fv := range fvs {
 				if prev, exists := rev[fv]; exists && prev != iv {
-					w.conflicts = append(w.conflicts, space+" prev value "+u64s(fv)+" claimed by multiple iso values")
+					w.conflicts = append(w.conflicts, space+" prev value "+generation.U64s(fv)+" claimed by multiple iso values")
 				}
 				rev[fv] = iv
 			}
@@ -170,32 +172,32 @@ func (w *pairWalker) addPair(space string, iv, fv uint64, path string) {
 	}
 	m[iv][fv] = true
 	if len(m[iv]) > 1 {
-		w.conflicts = append(w.conflicts, path+" "+space+" iso="+u64s(iv)+" maps to multiple prev values")
+		w.conflicts = append(w.conflicts, path+" "+space+" iso="+generation.U64s(iv)+" maps to multiple prev values")
 	}
 }
 
-func (w *pairWalker) walkVV(vi, vf *Msg, path, enumName string) {
+func (w *pairWalker) walkVV(vi, vf *compwire.Msg, path, enumName string) {
 	if vi == nil || vf == nil {
 		return
 	}
 	if enumName != "" {
-		for i, x := range vi.V[varValueFieldIntValue] {
-			if i < len(vf.V[varValueFieldIntValue]) {
+		for i, x := range vi.V[compwire.VarValueFieldIntValue] {
+			if i < len(vf.V[compwire.VarValueFieldIntValue]) {
 				if xv, ok1 := x.(uint64); ok1 {
-					if yv, ok2 := vf.V[varValueFieldIntValue][i].(uint64); ok2 {
+					if yv, ok2 := vf.V[compwire.VarValueFieldIntValue][i].(uint64); ok2 {
 						w.addPair("enum:"+enumName, xv, yv, path+"/IntValue")
 					}
 				}
 			}
 		}
 	}
-	for _, pr := range zipMsgPairs(msgList(vi, varValueFieldListValue), msgList(vf, varValueFieldListValue)) {
+	for _, pr := range zipMsgPairs(compwire.MsgList(vi, compwire.VarValueFieldListValue), compwire.MsgList(vf, compwire.VarValueFieldListValue)) {
 		w.walkVV(pr[0], pr[1], path+"/ListValue", enumName)
 	}
-	if a, b := msgFirst(vi, varValueFieldFuncValue), msgFirst(vf, varValueFieldFuncValue); a != nil && b != nil {
+	if a, b := compwire.MsgFirst(vi, compwire.VarValueFieldFuncValue), compwire.MsgFirst(vf, compwire.VarValueFieldFuncValue); a != nil && b != nil {
 		w.walkFunc(a, b, path+"/FuncValue")
 	}
-	if a, b := msgFirst(vi, varValueFieldMapValue), msgFirst(vf, varValueFieldMapValue); a != nil && b != nil {
+	if a, b := compwire.MsgFirst(vi, compwire.VarValueFieldMapValue), compwire.MsgFirst(vf, compwire.VarValueFieldMapValue); a != nil && b != nil {
 		ak, av := vvMapParts(a)
 		bk, bv := vvMapParts(b)
 		for _, pr := range zipMsgPairs(ak, bk) {
@@ -207,25 +209,25 @@ func (w *pairWalker) walkVV(vi, vf *Msg, path, enumName string) {
 	}
 }
 
-func (w *pairWalker) pairField17IDs(vi, vf *Msg, path, space string, isoIndex map[uint64]string) {
+func (w *pairWalker) pairField17IDs(vi, vf *compwire.Msg, path, space string, isoIndex map[uint64]string) {
 	if vi == nil || vf == nil {
 		return
 	}
-	for i, x := range vi.V[varValueFieldInt64Value] {
-		if i < len(vf.V[varValueFieldInt64Value]) {
+	for i, x := range vi.V[compwire.VarValueFieldInt64Value] {
+		if i < len(vf.V[compwire.VarValueFieldInt64Value]) {
 			if xv, ok1 := x.(uint64); ok1 {
 				if _, known := isoIndex[xv]; known {
-					if yv, ok2 := vf.V[varValueFieldInt64Value][i].(uint64); ok2 {
+					if yv, ok2 := vf.V[compwire.VarValueFieldInt64Value][i].(uint64); ok2 {
 						w.addPair(space, xv, yv, path+"/Field17ID")
 					}
 				}
 			}
 		}
 	}
-	for _, pr := range zipMsgPairs(msgList(vi, varValueFieldListValue), msgList(vf, varValueFieldListValue)) {
+	for _, pr := range zipMsgPairs(compwire.MsgList(vi, compwire.VarValueFieldListValue), compwire.MsgList(vf, compwire.VarValueFieldListValue)) {
 		w.pairField17IDs(pr[0], pr[1], path+"/ListValue", space, isoIndex)
 	}
-	if a, b := msgFirst(vi, varValueFieldMapValue), msgFirst(vf, varValueFieldMapValue); a != nil && b != nil {
+	if a, b := compwire.MsgFirst(vi, compwire.VarValueFieldMapValue), compwire.MsgFirst(vf, compwire.VarValueFieldMapValue); a != nil && b != nil {
 		ak, av := vvMapParts(a)
 		bk, bv := vvMapParts(b)
 		for _, pr := range zipMsgPairs(ak, bk) {
@@ -237,74 +239,74 @@ func (w *pairWalker) pairField17IDs(vi, vf *Msg, path, space string, isoIndex ma
 	}
 }
 
-func (w *pairWalker) walkFunc(fi, ff *Msg, path string) {
+func (w *pairWalker) walkFunc(fi, ff *compwire.Msg, path string) {
 	if fi == nil || ff == nil {
 		return
 	}
 	// A parameter at the same index may now invoke a different
 	// function. It cannot witness a signature translation.
-	if msgStr(fi, funcCallerFieldName) != msgStr(ff, funcCallerFieldName) {
+	if compwire.MsgStr(fi, compwire.FuncCallerFieldName) != compwire.MsgStr(ff, compwire.FuncCallerFieldName) {
 		return
 	}
-	if a, ok1 := msgVar(fi, funcCallerFieldType); ok1 {
-		if b, ok2 := msgVar(ff, funcCallerFieldType); ok2 {
+	if a, ok1 := compwire.MsgVar(fi, compwire.FuncCallerFieldType); ok1 {
+		if b, ok2 := compwire.MsgVar(ff, compwire.FuncCallerFieldType); ok2 {
 			w.addPair("sigtype", a, b, path+"/Type")
 		}
 	}
-	if a, ok1 := msgVar(fi, funcCallerFieldReturnType); ok1 {
-		if b, ok2 := msgVar(ff, funcCallerFieldReturnType); ok2 {
+	if a, ok1 := compwire.MsgVar(fi, compwire.FuncCallerFieldReturnType); ok1 {
+		if b, ok2 := compwire.MsgVar(ff, compwire.FuncCallerFieldReturnType); ok2 {
 			w.addPair("rtype", a, b, path+"/ReturnType")
 		}
 	}
-	for i, x := range msgPacked(fi, funcCallerFieldParamTypes) {
-		if ylist := msgPacked(ff, funcCallerFieldParamTypes); i < len(ylist) {
+	for i, x := range compwire.MsgPacked(fi, compwire.FuncCallerFieldParamTypes) {
+		if ylist := compwire.MsgPacked(ff, compwire.FuncCallerFieldParamTypes); i < len(ylist) {
 			w.addPair("defparam", x, ylist[i], path+"/ParamTypes/"+strconv.Itoa(i))
 		}
 	}
-	for i, x := range msgList(fi, funcCallerFieldDefParamInfos) {
-		if i >= len(msgList(ff, funcCallerFieldDefParamInfos)) {
+	for i, x := range compwire.MsgList(fi, compwire.FuncCallerFieldDefParamInfos) {
+		if i >= len(compwire.MsgList(ff, compwire.FuncCallerFieldDefParamInfos)) {
 			break
 		}
-		y := msgList(ff, funcCallerFieldDefParamInfos)[i]
-		if a, ok1 := msgVar(x, funcDefParamFieldType); ok1 {
-			if b, ok2 := msgVar(y, funcDefParamFieldType); ok2 {
+		y := compwire.MsgList(ff, compwire.FuncCallerFieldDefParamInfos)[i]
+		if a, ok1 := compwire.MsgVar(x, compwire.FuncDefParamFieldType); ok1 {
+			if b, ok2 := compwire.MsgVar(y, compwire.FuncDefParamFieldType); ok2 {
 				w.addPair("defparam", a, b, path+"/DefParam.Type/"+strconv.Itoa(i))
 			}
 		}
-		if a, ok1 := msgVar(x, funcDefParamFieldOutType); ok1 {
-			if b, ok2 := msgVar(y, funcDefParamFieldOutType); ok2 {
+		if a, ok1 := compwire.MsgVar(x, compwire.FuncDefParamFieldOutType); ok1 {
+			if b, ok2 := compwire.MsgVar(y, compwire.FuncDefParamFieldOutType); ok2 {
 				w.addPair("defparam", a, b, path+"/DefParam.OutType/"+strconv.Itoa(i))
 			}
 		}
 	}
-	pts := msgPacked(fi, funcCallerFieldParamTypes)
-	for i, x := range msgList(fi, funcCallerFieldParams) {
-		if i >= len(msgList(ff, funcCallerFieldParams)) {
+	pts := compwire.MsgPacked(fi, compwire.FuncCallerFieldParamTypes)
+	for i, x := range compwire.MsgList(fi, compwire.FuncCallerFieldParams) {
+		if i >= len(compwire.MsgList(ff, compwire.FuncCallerFieldParams)) {
 			break
 		}
 		en := ""
 		if i < len(pts) {
 			en = w.mapsI.TypeByID[pts[i]]
-		} else if i < len(msgList(fi, funcCallerFieldDefParamInfos)) {
-			if dt, ok := msgVar(msgList(fi, funcCallerFieldDefParamInfos)[i], funcDefParamFieldType); ok {
+		} else if i < len(compwire.MsgList(fi, compwire.FuncCallerFieldDefParamInfos)) {
+			if dt, ok := compwire.MsgVar(compwire.MsgList(fi, compwire.FuncCallerFieldDefParamInfos)[i], compwire.FuncDefParamFieldType); ok {
 				en = w.mapsI.TypeByID[dt]
 			}
 		}
-		w.walkVV(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", en)
+		w.walkVV(x, compwire.MsgList(ff, compwire.FuncCallerFieldParams)[i], path+"/Params", en)
 		if replSpace := w.ctx.OperandSpace(fi, i); replSpace == "prop" {
-			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "prop", w.isoPropByID)
+			w.pairField17IDs(x, compwire.MsgList(ff, compwire.FuncCallerFieldParams)[i], path+"/Params", "prop", w.isoPropByID)
 		} else if replSpace == "event" {
-			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "event", w.isoEventByID)
+			w.pairField17IDs(x, compwire.MsgList(ff, compwire.FuncCallerFieldParams)[i], path+"/Params", "event", w.isoEventByID)
 		}
 	}
-	w.pairSubs(msgList(fi, funcCallerFieldSubCallerData), msgList(ff, funcCallerFieldSubCallerData), path)
+	w.pairSubs(compwire.MsgList(fi, compwire.FuncCallerFieldSubCallerData), compwire.MsgList(ff, compwire.FuncCallerFieldSubCallerData), path)
 }
 
-func (w *pairWalker) pairSubs(listI, listF []*Msg, path string) {
-	groupOf := func(list []*Msg) map[string][]*Msg {
-		groups := map[string][]*Msg{}
+func (w *pairWalker) pairSubs(listI, listF []*compwire.Msg, path string) {
+	groupOf := func(list []*compwire.Msg) map[string][]*compwire.Msg {
+		groups := map[string][]*compwire.Msg{}
 		for _, e := range list {
-			nm := msgStr(e, funcCallerFieldName)
+			nm := compwire.MsgStr(e, compwire.FuncCallerFieldName)
 			groups[nm] = append(groups[nm], e)
 		}
 		return groups
@@ -355,7 +357,7 @@ func (w *pairWalker) pairSubs(listI, listF []*Msg, path string) {
 // per generation, so they are stripped: identical bodies whose only
 // difference is generation-local numbering still match, while literal
 // or named-type differences keep keys distinct.
-func (w *pairWalker) matchKey(f *Msg, iso bool) string {
+func (w *pairWalker) matchKey(f *compwire.Msg, iso bool) string {
 	var s string
 	if iso {
 		s = canonFuncStr(w.ctx, f, w.mapsI, w.isoEnumsByName, w.isoPropByID, w.isoEventByID, nil)
@@ -411,11 +413,11 @@ func canonicalMatchKeys(isoKeys, prevKeys []string) (matched [][2]int, remI, rem
 	return matched, remI, remF
 }
 
-func (w *pairWalker) byID(dec *Msg, field int) map[string]*Msg {
-	out := map[string]*Msg{}
-	for _, e := range msgList(dec, field) {
-		if id := msgStr(e, 1); id != "" {
-			k := normMemberID(id) + "|" + msgStr(e, 2)
+func (w *pairWalker) byID(dec *compwire.Msg, field int) map[string]*compwire.Msg {
+	out := map[string]*compwire.Msg{}
+	for _, e := range compwire.MsgList(dec, field) {
+		if id := compwire.MsgStr(e, 1); id != "" {
+			k := normMemberID(id) + "|" + compwire.MsgStr(e, 2)
 			if _, dup := out[k]; dup {
 				w.conflicts = append(w.conflicts, "duplicate normalized member key "+k)
 			}
@@ -426,19 +428,19 @@ func (w *pairWalker) byID(dec *Msg, field int) map[string]*Msg {
 }
 
 func (w *pairWalker) pairRenamed(field int, walkVars bool) {
-	prevByRaw := map[string]*Msg{}
+	prevByRaw := map[string]*compwire.Msg{}
 	prevRawCount := map[string]int{}
-	for _, e := range msgList(w.prevG, field) {
-		r := msgStr(e, 1)
+	for _, e := range compwire.MsgList(w.prevG, field) {
+		r := compwire.MsgStr(e, 1)
 		prevByRaw[r] = e
 		prevRawCount[r]++
 	}
 	isoRawCount := map[string]int{}
-	for _, e := range msgList(w.isoG, field) {
-		isoRawCount[msgStr(e, 1)]++
+	for _, e := range compwire.MsgList(w.isoG, field) {
+		isoRawCount[compwire.MsgStr(e, 1)]++
 	}
-	for _, x := range msgList(w.isoG, field) {
-		key := normMemberID(msgStr(x, 1)) + "|" + msgStr(x, 2)
+	for _, x := range compwire.MsgList(w.isoG, field) {
+		key := normMemberID(compwire.MsgStr(x, 1)) + "|" + compwire.MsgStr(x, 2)
 		matchedMap := w.va2
 		if !walkVars {
 			matchedMap = w.fa2
@@ -446,12 +448,12 @@ func (w *pairWalker) pairRenamed(field int, walkVars bool) {
 		if _, matched := matchedMap[key]; matched {
 			continue
 		}
-		raw := msgStr(x, 1)
+		raw := compwire.MsgStr(x, 1)
 		y, ok := prevByRaw[raw]
 		if !ok || prevRawCount[raw] != 1 || isoRawCount[raw] != 1 {
 			continue
 		}
-		prevKey := normMemberID(raw) + "|" + msgStr(y, 2)
+		prevKey := normMemberID(raw) + "|" + compwire.MsgStr(y, 2)
 		matchedPrevMap := w.vi2
 		if !walkVars {
 			matchedPrevMap = w.fi2
@@ -460,16 +462,16 @@ func (w *pairWalker) pairRenamed(field int, walkVars bool) {
 			continue
 		}
 		if walkVars {
-			if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
-				if b, ok2 := msgVar(y, varDefFieldTypeID); ok2 {
+			if a, ok1 := compwire.MsgVar(x, compwire.VarDefFieldTypeID); ok1 {
+				if b, ok2 := compwire.MsgVar(y, compwire.VarDefFieldTypeID); ok2 {
 					w.addPair("vartype", a, b, "Var.TypeID")
 				}
 			}
 			en := ""
-			if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
+			if a, ok1 := compwire.MsgVar(x, compwire.VarDefFieldTypeID); ok1 {
 				en = w.mapsI.TypeByID[a]
 			}
-			if a, b := msgFirst(x, varDefFieldValue), msgFirst(y, varDefFieldValue); a != nil && b != nil {
+			if a, b := compwire.MsgFirst(x, compwire.VarDefFieldValue), compwire.MsgFirst(y, compwire.VarDefFieldValue); a != nil && b != nil {
 				w.walkVV(a, b, "Var.Value", en)
 			}
 		} else {
@@ -480,20 +482,20 @@ func (w *pairWalker) pairRenamed(field int, walkVars bool) {
 
 func (w *pairWalker) collectRulePairs() []rulePair {
 	var rpairs []rulePair
-	ruleCaller := func(r *Msg) (string, string) {
-		if c := msgFirst(r, ruleFieldCallerData); c != nil {
-			return msgStr(c, funcCallerFieldID), msgStr(c, funcCallerFieldName)
+	ruleCaller := func(r *compwire.Msg) (string, string) {
+		if c := compwire.MsgFirst(r, compwire.RuleFieldCallerData); c != nil {
+			return compwire.MsgStr(c, compwire.FuncCallerFieldID), compwire.MsgStr(c, compwire.FuncCallerFieldName)
 		}
 		return "", ""
 	}
-	normKey := func(r *Msg) string {
+	normKey := func(r *compwire.Msg) string {
 		id, nm := ruleCaller(r)
 		return normMemberID(id) + "|" + nm
 	}
-	isoRules := msgList(w.isoG, graphFieldRules)
-	prevRules := msgList(w.prevG, graphFieldRules)
-	byNormI := map[string]*Msg{}
-	byNormF := map[string]*Msg{}
+	isoRules := compwire.MsgList(w.isoG, compwire.GraphFieldRules)
+	prevRules := compwire.MsgList(w.prevG, compwire.GraphFieldRules)
+	byNormI := map[string]*compwire.Msg{}
+	byNormF := map[string]*compwire.Msg{}
 	uniq := true
 	for _, r := range isoRules {
 		k := normKey(r)
@@ -519,8 +521,8 @@ func (w *pairWalker) collectRulePairs() []rulePair {
 			rpairs = append(rpairs, rulePair{r, y})
 		}
 	} else {
-		groupOf := func(list []*Msg) map[string][]*Msg {
-			groups := map[string][]*Msg{}
+		groupOf := func(list []*compwire.Msg) map[string][]*compwire.Msg {
+			groups := map[string][]*compwire.Msg{}
 			for _, r := range list {
 				_, nm := ruleCaller(r)
 				groups[nm] = append(groups[nm], r)
@@ -540,13 +542,13 @@ func (w *pairWalker) collectRulePairs() []rulePair {
 				}
 				continue
 			}
-			ruleKey := func(r *Msg, iso bool) string {
-				c := msgFirst(r, ruleFieldCallerData)
+			ruleKey := func(r *compwire.Msg, iso bool) string {
+				c := compwire.MsgFirst(r, compwire.RuleFieldCallerData)
 				if c == nil {
 					return ""
 				}
 				evName := ""
-				if id, ok := msgVar(r, ruleFieldEventType); ok {
+				if id, ok := compwire.MsgVar(r, compwire.RuleFieldEventType); ok {
 					if iso {
 						evName = w.isoEventByID[id]
 					} else {

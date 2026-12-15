@@ -1,14 +1,14 @@
 package wrapper
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+
+	"craftland/internal/pathutil"
 )
 
 // Per-project cache lock: <cacheRoot>/locks/<lockNameForCwd(cwd)>.
@@ -52,10 +52,7 @@ func (l *cacheLock) Release() {
 
 // lockNameForCwd is v1's lock file name: hex of the first 8 bytes of
 // sha256(cwd), plus ".lock" (16 hex chars + suffix).
-func lockNameForCwd(cwd string) string {
-	sum := sha256.Sum256([]byte(cwd))
-	return hex.EncodeToString(sum[:8]) + ".lock"
-}
+func lockNameForCwd(cwd string) string { return pathutil.LockNameForCwd(cwd) }
 
 // acquireCacheLock waits for the per-project lock file, reclaiming it
 // when no heartbeat has touched it for staleLockAge, giving up after

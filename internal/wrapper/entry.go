@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"craftland/internal/store"
 )
 
 // v2 wrapper entry point (skeleton). Modes via FCC_WRAPPER_V2:
@@ -38,7 +40,15 @@ import (
 // Run is the wrapper orchestrator entry point (called by the thin
 // root main package, which forwards the ldflags-stamped version/mode).
 func Run() int {
+	started := time.Now()
 	inv := discoverCurrent()
+	if traceID() != "" && editorChild(os.Getenv("FCC_BUILD_KIND"), inv.Args) && !bypassCache(os.Getenv("FCC_BUILD_KIND"), inv.HasFlags) {
+		defer func() {
+			_ = appendJSONLine(filepath.Join(os.TempDir(), "fc-compiler-perf.jsonl"), map[string]any{
+				"phase": "wrapper", "traceId": traceID(), "wrapperPid": os.Getpid(), "start": started.UnixMilli(), "end": time.Now().UnixMilli(), "compilerCalls": launches.Load(),
+			})
+		}()
+	}
 	if !inv.RealExeFound {
 		fmt.Fprintln(os.Stderr, "[fcwrap2] real compiler missing: "+filepath.Join(inv.ExeDir, realExePrimaryName))
 		return 3
@@ -535,11 +545,11 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				case pairRestoreEgen:
 					obs.Emit(verdictFallbackEgenRestore, mergeFields())
 					_ = os.RemoveAll(mergedDir)
-					clearCompiledDir(inv.OutAbs)
+					store.ClearCompiledDir(inv.OutAbs, scriptManifestName)
 				case pairCopyCompiled:
 					obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
 					_ = os.RemoveAll(mergedDir)
-					clearCompiledDir(inv.OutAbs)
+					store.ClearCompiledDir(inv.OutAbs, scriptManifestName)
 				case pairReplication, pairManifestLoad:
 					// pairManifestLoad cannot occur with checkManifest=false; treat defensively as replication fallback.
 					if err != nil {
@@ -547,7 +557,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 					}
 					obs.Emit("fallback-replication-output", mergeFields())
 					_ = os.RemoveAll(mergedDir)
-					clearCompiledDir(inv.OutAbs)
+					store.ClearCompiledDir(inv.OutAbs, scriptManifestName)
 				default:
 					// Unknown stage: treat defensively as replication fallback.
 					if err != nil {
@@ -555,7 +565,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 					}
 					obs.Emit("fallback-replication-output", mergeFields())
 					_ = os.RemoveAll(mergedDir)
-					clearCompiledDir(inv.OutAbs)
+					store.ClearCompiledDir(inv.OutAbs, scriptManifestName)
 				}
 			} else {
 				_, _ = stdout.Write(isoOut)

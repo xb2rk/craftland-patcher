@@ -1,6 +1,9 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
+	"craftland/internal/strutil"
 	"path/filepath"
 	"strings"
 )
@@ -39,7 +42,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 			return verdictFallbackCanonMismatch
 		}
 		if len(unmapped) > 0 {
-			detail["unmappedSample"] = truncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
+			detail["unmappedSample"] = strutil.TruncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
 			if ch.bodyPairs != nil {
 				detail["conflictGraph"] = ch.rel
 				return verdictFallbackConflicts
@@ -75,7 +78,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 		if pp == "" {
 			return verdictFallbackBlobMissing
 		}
-		data := wrapBlob(encodeMsg(out, "Graph"))
+		data := compwire.WrapBlob(compwire.EncodeMsg(out, "Graph"))
 		files[filepath.Base(pp)] = data
 	}
 	if len(added) > 0 {
@@ -90,7 +93,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 			if pi == "" {
 				return verdictFallbackBlobMissing
 			}
-			gi := decodeMsg(unwrapBlob(readFileBytes(pi)), "Graph")
+			gi := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pi)), "Graph")
 			if hasUnknownFields(gi) {
 				return verdictFallbackUnknownField
 			}
@@ -184,10 +187,10 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 				return verdictFallbackCanonMismatch
 			}
 			if len(unmapped) > 0 {
-				detail["unmappedSample"] = truncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
+				detail["unmappedSample"] = strutil.TruncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
 				return verdictFallbackUnmapped
 			}
-			data := wrapBlob(encodeMsg(out, "Graph"))
+			data := compwire.WrapBlob(compwire.EncodeMsg(out, "Graph"))
 			files[filepath.Base(pi)] = data
 		}
 	}

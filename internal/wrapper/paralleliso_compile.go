@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/generation"
+	"craftland/internal/store"
 	"fmt"
 	"os"
 	"os/exec"
@@ -47,20 +49,20 @@ func stageAndCompileFullShard(cwd string, vals map[string]string, hasFlags map[s
 		}
 		return nil
 	})
-	_ = copyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(isoDir, librariesDirName))
+	_ = store.CopyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(isoDir, librariesDirName))
 	if data, err2 := os.ReadFile(filepath.Join(cwd, fcConfigName)); err2 == nil {
 		_ = os.WriteFile(filepath.Join(isoDir, fcConfigName), data, 0o644)
 	}
 	copyTempFCConfig(cwd, isoDir)
-	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", editorGenDirName)
-	_ = copyTreeDir(egenAbs, isoEgen)
+	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", generation.EditorGenDirName)
+	_ = store.CopyTreeDir(egenAbs, isoEgen)
 	created := prepRoot(isoDir, isoEgen)
 	defer cleanRoot(created)
 	bnd := vals["-bnd"]
 	if bnd == "" {
-		bnd = defaultBoundary
+		bnd = generation.DefaultBoundary
 	}
-	isoArgs := []string{"-i", assetsDirName, "-o", compiledDirName, "-e", "Temp/UGCLanguage/" + editorGenDirName, "-s", "Temp/UGCLanguage/" + editorGenDirName + "/" + editorGenSymbolName, "-g", "-bnd", bnd}
+	isoArgs := []string{"-i", assetsDirName, "-o", generation.CompiledDirName, "-e", "Temp/UGCLanguage/" + generation.EditorGenDirName, "-s", "Temp/UGCLanguage/" + generation.EditorGenDirName + "/" + editorGenSymbolName, "-g", "-bnd", bnd}
 	if hasFlags["-d"] {
 		isoArgs = append(isoArgs, "-d")
 	}
@@ -72,7 +74,7 @@ func stageAndCompileFullShard(cwd string, vals map[string]string, hasFlags map[s
 	t0 := time.Now()
 	runErr := runCompiler(cmd)
 	sec := time.Since(t0).Seconds()
-	compiled := filepath.Join(isoDir, compiledDirName)
+	compiled := filepath.Join(isoDir, generation.CompiledDirName)
 	if runErr != nil {
 		return compiled, isoDir, outBuf.Bytes(), errBuf.Bytes(), sec, runErr
 	}

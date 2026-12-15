@@ -4,6 +4,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -65,7 +66,7 @@ func appendedDependencies(gid string, before, after any, prev, iso map[string]an
 
 // manifestPhaseCtx carries the mergeFromIso locals the manifest phase needs.
 type manifestPhaseCtx struct {
-	genCtx        *generationContext
+	genCtx        *generation.Context
 	prevManifest  map[string]any
 	isoManifest   map[string]any
 	changedGIDSet map[string]bool
@@ -243,7 +244,7 @@ func (c *manifestPhaseCtx) run() (string, int) {
 							}
 							outProps = append(outProps, float64(ppid))
 						}
-						mappedPPI[u64s(mvKey)] = outProps
+						mappedPPI[generation.U64s(mvKey)] = outProps
 					}
 					newEntry[field] = mappedPPI
 				default:
@@ -309,7 +310,7 @@ func (c *manifestPhaseCtx) buildManifestIndexes() manifestIndexes {
 type manifestRemapper struct {
 	c                       *manifestPhaseCtx
 	idx                     manifestIndexes
-	genCtx                  *generationContext
+	genCtx                  *generation.Context
 	nameMapped              int
 	isoKeys                 map[uint64]string
 	prevKeys                map[uint64]string
@@ -345,15 +346,15 @@ func (r *manifestRemapper) remapTypeID(id uint64) (uint64, bool) {
 }
 
 // loadResourceKeys lazily reads both staged symbols' resource-key enums
-// and inverts the prev side by enum name. resourceKeyIDs already drops
+// and inverts the prev side by enum name. generation.ResourceKeyIDs already drops
 // IDs and names that are not unique within one generation; the inverse
 // is rebuilt here with the same uniqueness rule.
 func (r *manifestRemapper) loadResourceKeys() {
 	if r.keysLoaded {
 		return
 	}
-	r.isoKeys = resourceKeyIDs(filepath.Join(filepath.Dir(r.c.isoCompiled), "Temp", "UGCLanguage", editorGenDirName))
-	r.prevKeys = resourceKeyIDs(filepath.Join(filepath.Dir(r.c.prevCompiled), editorGenDirName))
+	r.isoKeys = generation.ResourceKeyIDs(filepath.Join(filepath.Dir(r.c.isoCompiled), "Temp", "UGCLanguage", generation.EditorGenDirName))
+	r.prevKeys = generation.ResourceKeyIDs(filepath.Join(filepath.Dir(r.c.prevCompiled), generation.EditorGenDirName))
 	r.prevKeyByName = map[string]uint64{}
 	for id, name := range r.prevKeys {
 		if old, dup := r.prevKeyByName[name]; dup && old != id {
@@ -418,7 +419,7 @@ func (r *manifestRemapper) sortedIDs(ids []uint64) string {
 	sort.Slice(cp, func(a, b int) bool { return cp[a] < cp[b] })
 	parts := make([]string, len(cp))
 	for i, x := range cp {
-		parts[i] = u64s(x)
+		parts[i] = generation.U64s(x)
 	}
 	return strings.Join(parts, ",")
 }
@@ -476,7 +477,7 @@ func (r *manifestRemapper) remapPartialPropItems(entryP, entryI map[string]any) 
 			if r.genCtx.ReservedID(kID) && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
 				ids, ok := r.numList(vAny)
 				old, valid := r.numList(ppiP[kStr])
-				if !ok || !valid || u64s(kID) != kStr || !r.stablePartial(kID, ids) || r.sortedIDs(ids) != r.sortedIDs(old) {
+				if !ok || !valid || generation.U64s(kID) != kStr || !r.stablePartial(kID, ids) || r.sortedIDs(ids) != r.sortedIDs(old) {
 					return false
 				}
 				mappedPPI[kStr] = vAny
@@ -505,7 +506,7 @@ func (r *manifestRemapper) remapPartialPropItems(entryP, entryI map[string]any) 
 			if !okAll {
 				break
 			}
-			prevProps, ok := r.numList(ppiP[u64s(mvKey)])
+			prevProps, ok := r.numList(ppiP[generation.U64s(mvKey)])
 			if !ok || r.sortedIDs(mappedProps) != r.sortedIDs(prevProps) {
 				okAll = false
 				break
@@ -514,7 +515,7 @@ func (r *manifestRemapper) remapPartialPropItems(entryP, entryI map[string]any) 
 			for _, x := range mappedProps {
 				out = append(out, float64(x))
 			}
-			mappedPPI[u64s(mvKey)] = out
+			mappedPPI[generation.U64s(mvKey)] = out
 		}
 		if !okAll || len(mappedPPI) != len(ppiP) {
 			return false

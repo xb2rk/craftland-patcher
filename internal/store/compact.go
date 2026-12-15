@@ -93,6 +93,48 @@ func CopyTreeWithRemap(src, dst string, remap *CopyRemap) error {
 	})
 }
 
+// ClearCompiledDir removes stale outputs from the editor's compiled
+// dir before serving a snapshot, so blobs from older generations
+// cannot leak into this run. Guarded to dirs named compiled that look
+// like compiler output (contain manifestName).
+func ClearCompiledDir(dir, manifestName string) {
+	if filepath.Base(dir) != CompiledDirName {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(dir, manifestName)); err != nil {
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+	}
+}
+
+// RemapIDInDir byte-replaces oldID with newID in every file under dir
+// that contains it; returns the total number of replacements.
+func RemapIDInDir(dir, oldID, newID string) int {
+	total := 0
+	_ = filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return nil
+		}
+		data, err2 := os.ReadFile(p)
+		if err2 != nil {
+			return nil
+		}
+		if out, n := RemapIDInBytes(data, oldID, newID); n > 0 {
+			if os.WriteFile(p, out, 0o644) == nil {
+				total += n
+			}
+		}
+		return nil
+	})
+	return total
+}
+
 // CompactPath resolves a snapshot directory for key: the first free
 // s-<slot> directory, or the slot already holding that key. Only the
 // folder is shortened; full input identity stays in the metadata. A

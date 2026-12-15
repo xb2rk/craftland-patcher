@@ -2,6 +2,8 @@
 package pathutil
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 )
@@ -39,4 +41,11 @@ func Resolve(path string) string {
 			return abs
 		}
 	}
+}
+
+// LockNameForCwd is v1's lock file name: hex of the first 8 bytes of
+// sha256(cwd), plus ".lock" (16 hex chars + suffix).
+func LockNameForCwd(cwd string) string {
+	sum := sha256.Sum256([]byte(cwd))
+	return hex.EncodeToString(sum[:8]) + ".lock"
 }

@@ -8,7 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"craftland/internal/compwire"
+	"craftland/internal/generation"
+	"craftland/internal/pathutil"
 	"craftland/internal/scunion"
+	"craftland/internal/strutil"
 )
 
 // dumpCanonDebug writes both canonical forms of a rejected graph to
@@ -18,7 +22,7 @@ import (
 // canon-mismatch on every parallel attempt (2026-12-12 measurement)
 // while the fake-compiler staging test passes the same oracle.
 func dumpCanonDebug(cacheRoot, rel, finalCanon, isoCanon string) {
-	if os.Getenv(envParallelIsoDebug) != "1" {
+	if os.Getenv(generation.EnvParallelIsoDebug) != "1" {
 		return
 	}
 	dir := filepath.Join(cacheRoot, "parallel-canon-debug")
@@ -72,7 +76,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 		if !hasPrevSC {
 			continue
 		}
-		ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, stringCollectionName))
+		ib, err4 := os.ReadFile(filepath.Join(res.compiledDir, generation.StringCollectionName))
 		var entries []scunion.Entry
 		scMiss := false
 		switch {
@@ -81,7 +85,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 			// produces no SC file at all: treat as the empty set.
 			scMiss = true
 		case err4 != nil:
-			detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d read: %v", i, err4), 300)
+			detail["parallelIsoScErr"] = strutil.TruncateStr(fmt.Sprintf("shard-%d read: %v", i, err4), 300)
 			return nil, fmt.Sprintf("shard-%d-stringcollection", i)
 		case len(bytes.TrimSpace(ib)) == 0:
 			// Empty SC file: the empty set, same as a missing one.
@@ -89,7 +93,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 		default:
 			parsed, fake, err5 := scunion.Parse(ib)
 			if err5 != nil || fake != prevSCFake {
-				detail["parallelIsoScErr"] = truncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
+				detail["parallelIsoScErr"] = strutil.TruncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
 				return nil, fmt.Sprintf("shard-%d-stringcollection", i)
 			}
 			entries = parsed
@@ -125,7 +129,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 		}
 		badShard, scReason, scSample := scunion.UnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
 		if scSample != "" {
-			detail["parallelIsoScBad"] = truncateStr(scSample, 300)
+			detail["parallelIsoScBad"] = strutil.TruncateStr(scSample, 300)
 		}
 		switch scReason {
 		case "":
@@ -142,12 +146,12 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 // checkCanonicalOracle applies the three canonical checks over the
 // unioned result (blob set, per-graph canonical equality, manifest
 // canonical projection). Returns a fail reason or "".
-func checkCanonicalOracle(ctx *generationContext, infos []shardMerged, finalDir, prevCompiled string, prevManifest map[string]any, mapsP GenMaps, prevPropNames, prevEventByID map[uint64]string, cacheRoot string) string {
+func checkCanonicalOracle(ctx *generation.Context, infos []shardMerged, finalDir, prevCompiled string, prevManifest map[string]any, mapsP GenMaps, prevPropNames, prevEventByID map[uint64]string, cacheRoot string) string {
 	// ---- canonical oracle (never raw bytes across generations) ----
 	// 1) Blob set: parallel output must contain exactly the prev files
 	// (added graphs are excluded from partitioning by construction).
-	finalNames, okF := dirFileNames(finalDir)
-	prevNames, okP := dirFileNames(prevCompiled)
+	finalNames, okF := generation.DirFileNames(finalDir)
+	prevNames, okP := generation.DirFileNames(prevCompiled)
 	if !okF || !okP || strings.Join(finalNames, "\x00") != strings.Join(prevNames, "\x00") {
 		return "blob-set-mismatch"
 	}
@@ -159,7 +163,7 @@ func checkCanonicalOracle(ctx *generationContext, infos []shardMerged, finalDir,
 			if p == "" {
 				return "canon-blob-missing:" + rel
 			}
-			gf := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
+			gf := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(p)), "Graph")
 			canonFinal := canonGraphStr(ctx, gf, mapsP, prevPropNames, prevEventByID)
 			if canonFinal != info.isoCanon[rel] {
 				dumpCanonDebug(cacheRoot, rel, canonFinal, info.isoCanon[rel])

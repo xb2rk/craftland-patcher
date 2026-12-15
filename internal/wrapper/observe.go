@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"craftland/internal/strutil"
 )
 
 // Observation: debug logging, the v1 shadow-log.jsonl trail (serve mode
@@ -31,9 +33,7 @@ func key12(s string) string {
 }
 
 // round1 rounds f to one decimal for log/detail fields.
-func round1(f float64) float64 {
-	return float64(int(f*10+0.5)) / 10
-}
+func round1(f float64) float64 { return strutil.Round1(f) }
 
 // delegateArgsMaxLen caps the args string recorded on a
 // delegate-direct shadow record (v1 main.go delegate path: joined
@@ -42,12 +42,7 @@ const delegateArgsMaxLen = 240
 
 // truncateStr caps s at n bytes for log/detail fields (v1 serve.go
 // helper, ported for the delegate-direct args record).
-func truncateStr(s string, n int) string {
-	if len(s) > n {
-		return s[:n]
-	}
-	return s
-}
+func truncateStr(s string, n int) string { return strutil.TruncateStr(s, n) }
 
 // observer carries the per-spawn timing state that v1 kept in the
 // runStartTime/lockWaitMs globals, and appends v1-shaped records to

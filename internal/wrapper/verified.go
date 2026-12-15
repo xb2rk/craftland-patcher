@@ -1,6 +1,10 @@
 package wrapper
 
-import "path/filepath"
+import (
+	"path/filepath"
+
+	"craftland/internal/store"
+)
 
 // pairStage identifies where publishVerifiedPair stopped, in the
 // order the publish sequence runs.
@@ -87,7 +91,7 @@ func publishVerifiedPair(p verifiedPair, outAbs, egenAbs string) (pairStage, *re
 		}
 	}
 	if p.compiledDir != "" || p.archiveDir != "" {
-		clearCompiledDir(outAbs)
+		store.ClearCompiledDir(outAbs, scriptManifestName)
 		var err error
 		if p.archiveDir != "" {
 			err = unpackCompiled(p.archiveDir, outAbs, *p.archiveMeta, p.regRemap)

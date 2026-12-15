@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"craftland/internal/gen"
+	"craftland/internal/generation"
 )
 
 // merge: remaining merge-gate helpers — mergeEligibility (the v1 run()
@@ -33,7 +34,7 @@ func mergeEligibility(inv Invocation, in *GateInput, prevDir string, hasPrev, ba
 	switch {
 	case !hasPrev:
 		return "merge:no-prev", false
-	case symbolBad(filepath.Join(prevDir, editorGenDirName)):
+	case symbolBad(filepath.Join(prevDir, generation.EditorGenDirName)):
 		return "merge:symbol-bad-prev", false
 	default:
 		// Snapshot-generation path: when the preserved editorGen
@@ -50,7 +51,7 @@ func mergeEligibility(inv Invocation, in *GateInput, prevDir string, hasPrev, ba
 		if bad {
 			return "merge:symbol-bad-current", false
 		}
-		fp := egenFingerprint(filepath.Join(prevDir, editorGenDirName))
+		fp := generation.EgenFingerprint(filepath.Join(prevDir, generation.EditorGenDirName))
 		if fp == "" || fp != in.currentEgenFP() {
 			return "merge:egen-fingerprint", false
 		}
@@ -116,7 +117,7 @@ func normalizedContractHashes(cwd string) map[string]string {
 // loadContractNorm loads contracts-normalized.json from a snapshot (empty map when absent).
 func loadContractNorm(prevDir string) map[string]string {
 	out := map[string]string{}
-	b, err := os.ReadFile(filepath.Join(prevDir, contractsNormalizedName))
+	b, err := os.ReadFile(filepath.Join(prevDir, generation.ContractsNormalizedName))
 	if err != nil {
 		return out
 	}

@@ -52,89 +52,89 @@ var (
 // Naming: <message>Field<FieldName as in Schemas>.
 
 const (
-	graphFieldID        = 1
-	graphFieldRules     = 2
-	graphFieldVariables = 3
-	graphFieldFunctions = 4
-	graphFieldName      = 5
+	graphFieldID        = compwire.GraphFieldID
+	graphFieldRules     = compwire.GraphFieldRules
+	graphFieldVariables = compwire.GraphFieldVariables
+	graphFieldFunctions = compwire.GraphFieldFunctions
+	graphFieldName      = compwire.GraphFieldName
 )
 
 const (
-	ruleFieldEventType  = 1
-	ruleFieldCallerData = 2
+	ruleFieldEventType  = compwire.RuleFieldEventType
+	ruleFieldCallerData = compwire.RuleFieldCallerData
 )
 
 const (
-	varDefFieldID     = 1
-	varDefFieldName   = 2
-	varDefFieldTypeID = 3
-	varDefFieldValue  = 4
+	varDefFieldID     = compwire.VarDefFieldID
+	varDefFieldName   = compwire.VarDefFieldName
+	varDefFieldTypeID = compwire.VarDefFieldTypeID
+	varDefFieldValue  = compwire.VarDefFieldValue
 )
 
 const (
-	funcCallerFieldID            = 1
-	funcCallerFieldName          = 2
-	funcCallerFieldType          = 3
-	funcCallerFieldParams        = 4
-	funcCallerFieldSubCallerData = 5
-	funcCallerFieldUseUpvalue    = 6
-	funcCallerFieldParamTypes    = 7
-	funcCallerFieldDefParamInfos = 8
-	funcCallerFieldReturnType    = 9
+	funcCallerFieldID            = compwire.FuncCallerFieldID
+	funcCallerFieldName          = compwire.FuncCallerFieldName
+	funcCallerFieldType          = compwire.FuncCallerFieldType
+	funcCallerFieldParams        = compwire.FuncCallerFieldParams
+	funcCallerFieldSubCallerData = compwire.FuncCallerFieldSubCallerData
+	funcCallerFieldUseUpvalue    = compwire.FuncCallerFieldUseUpvalue
+	funcCallerFieldParamTypes    = compwire.FuncCallerFieldParamTypes
+	funcCallerFieldDefParamInfos = compwire.FuncCallerFieldDefParamInfos
+	funcCallerFieldReturnType    = compwire.FuncCallerFieldReturnType
 )
 
 const (
-	funcDefParamFieldIsUpvalue = 1
-	funcDefParamFieldType      = 2
-	funcDefParamFieldOutType   = 3
+	funcDefParamFieldIsUpvalue = compwire.FuncDefParamFieldIsUpvalue
+	funcDefParamFieldType      = compwire.FuncDefParamFieldType
+	funcDefParamFieldOutType   = compwire.FuncDefParamFieldOutType
 )
 
 const (
-	varValueFieldListValue   = 2
-	varValueFieldFuncValue   = 3
+	varValueFieldListValue   = compwire.VarValueFieldListValue
+	varValueFieldFuncValue   = compwire.VarValueFieldFuncValue
 	varValueFieldIntValue    = compwire.VarValueFieldIntValue
-	varValueFieldStringValue = 7
-	varValueFieldMapValue    = 14
-	varValueFieldIsInt64     = 16
-	varValueFieldInt64Value  = 17
+	varValueFieldStringValue = compwire.VarValueFieldStringValue
+	varValueFieldMapValue    = compwire.VarValueFieldMapValue
+	varValueFieldIsInt64     = compwire.VarValueFieldIsInt64
+	varValueFieldInt64Value  = compwire.VarValueFieldInt64Value
 )
 
 const (
-	mapValueFieldKeys   = 1
-	mapValueFieldValues = 2
+	mapValueFieldKeys   = compwire.MapValueFieldKeys
+	mapValueFieldValues = compwire.MapValueFieldValues
 )
 
 const (
 	assemblyFieldCustomTypeMap   = compwire.AssemblyFieldCustomTypeMap
 	assemblyFieldCustomEnumData  = compwire.AssemblyFieldCustomEnumData
-	assemblyFieldCustomEventData = 3
+	assemblyFieldCustomEventData = compwire.AssemblyFieldCustomEventData
 )
 
 const (
 	typeTreeFieldTypeMap    = compwire.TypeTreeFieldTypeMap
-	typeTreeFieldCmpProps   = 2
-	typeTreeFieldComponents = 3
+	typeTreeFieldCmpProps   = compwire.TypeTreeFieldCmpProps
+	typeTreeFieldComponents = compwire.TypeTreeFieldComponents
 )
 
 const (
-	ugcTypeFieldBaseTypeIDs   = 2
-	ugcTypeFieldAcceptTypeIDs = 3
+	ugcTypeFieldBaseTypeIDs   = compwire.UgcTypeFieldBaseTypeIDs
+	ugcTypeFieldAcceptTypeIDs = compwire.UgcTypeFieldAcceptTypeIDs
 	ugcTypeFieldID            = compwire.UgcTypeFieldID
 	ugcTypeFieldName          = compwire.UgcTypeFieldName
-	ugcTypeFieldGenericsID    = 6
-	ugcTypeFieldT0ID          = 7
-	ugcTypeFieldT1ID          = 9
+	ugcTypeFieldGenericsID    = compwire.UgcTypeFieldGenericsID
+	ugcTypeFieldT0ID          = compwire.UgcTypeFieldT0ID
+	ugcTypeFieldT1ID          = compwire.UgcTypeFieldT1ID
 )
 
 const (
-	typePropFieldID   = 1
-	typePropFieldType = 2
-	typePropFieldName = 5
+	typePropFieldID   = compwire.TypePropFieldID
+	typePropFieldType = compwire.TypePropFieldType
+	typePropFieldName = compwire.TypePropFieldName
 )
 
 const (
-	typeCompFieldID    = 1
-	typeCompFieldProps = 2
+	typeCompFieldID    = compwire.TypeCompFieldID
+	typeCompFieldProps = compwire.TypeCompFieldProps
 )
 
 const (
@@ -149,17 +149,17 @@ const (
 )
 
 const (
-	customEventFieldID       = 1
-	customEventFieldName     = 2
-	customEventFieldArgsType = 3
+	customEventFieldID       = compwire.CustomEventFieldID
+	customEventFieldName     = compwire.CustomEventFieldName
+	customEventFieldArgsType = compwire.CustomEventFieldArgsType
 )
 
 const (
-	customAPIFieldReturnType = 5
+	customAPIFieldReturnType = compwire.CustomAPIFieldReturnType
 )
 
 const (
-	customParamFieldType = 2
+	customParamFieldType = compwire.CustomParamFieldType
 )
 
 // msgStr returns the first string value of field f, or empty when absent.
@@ -175,17 +175,7 @@ func msgList(m *Msg, f int) []*Msg { return compwire.MsgList(m, f) }
 func msgFirst(m *Msg, f int) *Msg { return compwire.MsgFirst(m, f) }
 
 // msgPacked returns the packed varint list stored as field f, or nil.
-func msgPacked(m *Msg, f int) []uint64 {
-	if m == nil {
-		return nil
-	}
-	if vs := m.V[f]; len(vs) > 0 {
-		if p, ok := vs[0].([]uint64); ok {
-			return p
-		}
-	}
-	return nil
-}
+func msgPacked(m *Msg, f int) []uint64 { return compwire.MsgPacked(m, f) }
 
 // readFileBytes reads a whole file, returning nil on any error.
 func readFileBytes(p string) []byte { return pathutil.ReadFileBytes(p) }

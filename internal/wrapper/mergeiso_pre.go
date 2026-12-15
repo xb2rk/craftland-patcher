@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
+	"craftland/internal/pathutil"
 	"path/filepath"
 	"strings"
 )
@@ -25,16 +27,16 @@ import (
 //
 // Returns (chosenDir, snapshotChosen, eligible).
 func compileEgenForMerge(prevDir, cwd, liveEgenAbs string) (string, bool, bool) {
-	snapEgenAbs := filepath.Join(prevDir, editorGenDirName)
+	snapEgenAbs := filepath.Join(prevDir, generation.EditorGenDirName)
 	if regInputOK(prevDir, cwd, snapEgenAbs) {
-		liveStable, _ := symbolPartsOfEgen(liveEgenAbs)
-		snapStable, _ := symbolPartsOfEgen(snapEgenAbs)
+		liveStable, _ := generation.SymbolPartsOfEgen(liveEgenAbs)
+		snapStable, _ := generation.SymbolPartsOfEgen(snapEgenAbs)
 		snapEligible := false
-		if liveStable == snapStable && liveStable != symbolStableUnparseable {
+		if liveStable == snapStable && liveStable != generation.SymbolStableUnparseable {
 			snapEligible = true
 		} else if symbolBad(liveEgenAbs) {
-			liveCore, lok := symbolCoreOfEgen(liveEgenAbs)
-			snapCore, sok := symbolCoreOfEgen(snapEgenAbs)
+			liveCore, lok := generation.SymbolCoreOfEgen(liveEgenAbs)
+			snapCore, sok := generation.SymbolCoreOfEgen(snapEgenAbs)
 			snapEligible = lok && sok && liveCore == snapCore
 		}
 		if snapEligible {
@@ -51,8 +53,8 @@ func compileEgenForMerge(prevDir, cwd, liveEgenAbs string) (string, bool, bool) 
 			// unparseable live symbol falls back to the snapshot
 			// copy. Eligibility (second result) is about the
 			// snapshot path being valid, independent of choice.
-			liveStableNow, liveTokenNow := symbolPartsOfEgen(liveEgenAbs)
-			if symbolPartsParseable(liveStableNow, liveTokenNow) {
+			liveStableNow, liveTokenNow := generation.SymbolPartsOfEgen(liveEgenAbs)
+			if generation.SymbolPartsParseable(liveStableNow, liveTokenNow) {
 				return liveEgenAbs, true, true
 			}
 			return snapEgenAbs, true, true
@@ -120,8 +122,8 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 	// same regInputOK check.
 	compileEgen, snapshotOK, eligible := compileEgenForMerge(prevDir, cwd, egenAbs)
 	if snapshotOK && len(added) == 0 && inspectSymbol(egenAbs).emptyHUD > 0 {
-		snapshot := filepath.Join(prevDir, editorGenDirName)
-		if fp := egenFingerprint(egenAbs); fp != "" && fp == egenFingerprint(snapshot) && !symbolBad(snapshot) {
+		snapshot := filepath.Join(prevDir, generation.EditorGenDirName)
+		if fp := generation.EgenFingerprint(egenAbs); fp != "" && fp == generation.EgenFingerprint(snapshot) && !symbolBad(snapshot) {
 			compileEgen = snapshot
 		}
 	}
@@ -170,7 +172,7 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 	if hasFlags["-m"] || hasFlags["-k"] || hasFlags["-beta"] || hasFlags["-c"] {
 		return preGateResult{verdict: verdictFallbackSpecialMode}
 	}
-	prevCompiled := filepath.Join(prevDir, compiledDirName)
+	prevCompiled := filepath.Join(prevDir, generation.CompiledDirName)
 	prevManifest, err := loadManifest(filepath.Join(prevCompiled, scriptManifestName))
 	if err != nil {
 		return preGateResult{verdict: verdictFallbackManifestLoad}
@@ -220,7 +222,7 @@ func preflightGraphs(dir string, changed []string, total int) string {
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid {
 			return "invalid-baseline-path"
 		}
-		b := readFileBytes(filepath.Join(dir, gid))
+		b := pathutil.ReadFileBytes(filepath.Join(dir, gid))
 		if len(b) == 0 {
 			return "missing-baseline-graph"
 		}

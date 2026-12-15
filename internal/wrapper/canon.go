@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/generation"
 	"fmt"
 	"sort"
 	"strings"
@@ -14,9 +16,9 @@ import (
 // mechanically split out of stubserve.go, bodies v1-verbatim.
 
 // reprVarLocal renders a varint field for canonical comparison (dash when absent).
-func reprVarLocal(m *Msg, f int) string {
-	if v, ok := msgVar(m, f); ok {
-		return u64s(v)
+func reprVarLocal(m *compwire.Msg, f int) string {
+	if v, ok := compwire.MsgVar(m, f); ok {
+		return generation.U64s(v)
 	}
 	return "-"
 }
@@ -27,13 +29,13 @@ func reprValsLocal(vals []any) string {
 	for _, x := range vals {
 		switch t := x.(type) {
 		case uint64:
-			parts = append(parts, u64s(t))
+			parts = append(parts, generation.U64s(t))
 		case string:
 			parts = append(parts, fmt.Sprintf("%q", t))
 		case []uint64:
 			sub := make([]string, len(t))
 			for i, v := range t {
-				sub[i] = u64s(v)
+				sub[i] = generation.U64s(v)
 			}
 			parts = append(parts, "["+strings.Join(sub, ",")+"]")
 		case []byte:
@@ -66,7 +68,7 @@ func resolveTypeIDTr(maps GenMaps, id uint64, tr map[uint64]uint64) string {
 }
 
 // canonVarValueStr renders a VarValue in name space (IDs resolved) for cross-generation comparison.
-func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, enumCtx, replSpace string, typeTr map[uint64]uint64) string {
+func canonVarValueStr(genCtx *generation.Context, v *compwire.Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, enumCtx, replSpace string, typeTr map[uint64]uint64) string {
 	if v == nil {
 		return "nil"
 	}
@@ -79,13 +81,13 @@ func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByNa
 	for _, num := range nums {
 		vals := v.V[num]
 		name := ""
-		if spec, ok := Schemas["VarValue"][num]; ok {
+		if spec, ok := compwire.Schemas["VarValue"][num]; ok {
 			name = spec.Name
 		} else {
 			name = fmt.Sprintf("f%d", num)
 		}
 		switch num {
-		case varValueFieldIntValue:
+		case compwire.VarValueFieldIntValue:
 			if enumCtx != "" {
 				if ei, ok := enumsByName[enumCtx]; ok {
 					items := make([]string, 0, len(vals))
@@ -94,7 +96,7 @@ func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByNa
 							if item, ok3 := ei.Rev[u]; ok3 {
 								items = append(items, item)
 							} else {
-								items = append(items, "#"+u64s(u))
+								items = append(items, "#"+generation.U64s(u))
 							}
 						}
 					}
@@ -103,7 +105,7 @@ func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByNa
 				}
 			}
 			parts = append(parts, name+"="+reprValsLocal(vals))
-		case varValueFieldInt64Value:
+		case compwire.VarValueFieldInt64Value:
 			items := make([]string, 0, len(vals))
 			for _, x := range vals {
 				u, ok := x.(uint64)
@@ -115,39 +117,39 @@ func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByNa
 					if n2, exists := propNames[u]; exists {
 						items = append(items, n2)
 					} else {
-						items = append(items, "#"+u64s(u))
+						items = append(items, "#"+generation.U64s(u))
 					}
 				} else if replSpace == "event" {
 					if n2, exists := eventNames[u]; exists {
 						items = append(items, n2)
 					} else {
-						items = append(items, "#"+u64s(u))
+						items = append(items, "#"+generation.U64s(u))
 					}
 				} else {
-					items = append(items, u64s(u))
+					items = append(items, generation.U64s(u))
 				}
 			}
 			parts = append(parts, name+"="+strings.Join(items, ","))
-		case varValueFieldListValue:
+		case compwire.VarValueFieldListValue:
 			var sub []string
 			for _, x := range vals {
-				if sm, ok := x.(*Msg); ok {
+				if sm, ok := x.(*compwire.Msg); ok {
 					sub = append(sub, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
-		case varValueFieldFuncValue:
+		case compwire.VarValueFieldFuncValue:
 			var sub []string
 			for _, x := range vals {
-				if sm, ok := x.(*Msg); ok {
+				if sm, ok := x.(*compwire.Msg); ok {
 					sub = append(sub, canonFuncStr(genCtx, sm, maps, enumsByName, propNames, eventNames, typeTr))
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
-		case varValueFieldMapValue:
+		case compwire.VarValueFieldMapValue:
 			var sub []string
 			for _, x := range vals {
-				mv, ok := x.(*Msg)
+				mv, ok := x.(*compwire.Msg)
 				if !ok || mv == nil {
 					continue
 				}
@@ -170,26 +172,26 @@ func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByNa
 }
 
 // canonFuncStr renders a FuncCaller canonically: normalised member IDs, resolved type names, recursed params.
-func canonFuncStr(genCtx *generationContext, f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
+func canonFuncStr(genCtx *generation.Context, f *compwire.Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
 
-	defs := msgList(f, funcCallerFieldDefParamInfos)
+	defs := compwire.MsgList(f, compwire.FuncCallerFieldDefParamInfos)
 	var defStrs []string
 	for _, d := range defs {
 		tn := "-"
-		if v, ok := msgVar(d, funcDefParamFieldType); ok {
+		if v, ok := compwire.MsgVar(d, compwire.FuncDefParamFieldType); ok {
 			tn = resolveTypeIDTr(maps, v, typeTr)
 		}
 		on := "-"
-		if v, ok := msgVar(d, funcDefParamFieldOutType); ok {
+		if v, ok := compwire.MsgVar(d, compwire.FuncDefParamFieldOutType); ok {
 			on = resolveTypeIDTr(maps, v, typeTr)
 		}
-		defStrs = append(defStrs, reprVarLocal(d, funcDefParamFieldIsUpvalue)+"|"+tn+"|"+on)
+		defStrs = append(defStrs, reprVarLocal(d, compwire.FuncDefParamFieldIsUpvalue)+"|"+tn+"|"+on)
 	}
 	var params []string
-	for i, p := range msgList(f, funcCallerFieldParams) {
+	for i, p := range compwire.MsgList(f, compwire.FuncCallerFieldParams) {
 		ctx := ""
 		if i < len(defs) {
-			if dt, ok := msgVar(defs[i], funcDefParamFieldType); ok {
+			if dt, ok := compwire.MsgVar(defs[i], compwire.FuncDefParamFieldType); ok {
 				tn := resolveTypeIDTr(maps, dt, typeTr)
 				if _, isEnum := enumsByName[tn]; isEnum {
 					ctx = tn
@@ -199,19 +201,19 @@ func canonFuncStr(genCtx *generationContext, f *Msg, maps GenMaps, enumsByName m
 		params = append(params, canonVarValueStr(genCtx, p, maps, enumsByName, propNames, eventNames, ctx, genCtx.OperandSpace(f, i), typeTr))
 	}
 	var subs []string
-	for _, s := range msgList(f, funcCallerFieldSubCallerData) {
+	for _, s := range compwire.MsgList(f, compwire.FuncCallerFieldSubCallerData) {
 		subs = append(subs, canonFuncStr(genCtx, s, maps, enumsByName, propNames, eventNames, typeTr))
 	}
 	typeName := "-"
-	if v, ok := msgVar(f, funcCallerFieldType); ok {
+	if v, ok := compwire.MsgVar(f, compwire.FuncCallerFieldType); ok {
 		typeName = resolveTypeIDTr(maps, v, typeTr)
 	}
 	retName := "-"
-	if v, ok := msgVar(f, funcCallerFieldReturnType); ok {
+	if v, ok := compwire.MsgVar(f, compwire.FuncCallerFieldReturnType); ok {
 		retName = resolveTypeIDTr(maps, v, typeTr)
 	}
 	return fmt.Sprintf("F(%s|%s|T%s|R%s|U%s|D[%s]|P[%s]|S[%s])",
-		normMemberID(msgStr(f, funcCallerFieldID)), msgStr(f, funcCallerFieldName), typeName, retName, reprVarLocal(f, funcCallerFieldUseUpvalue),
+		normMemberID(compwire.MsgStr(f, compwire.FuncCallerFieldID)), compwire.MsgStr(f, compwire.FuncCallerFieldName), typeName, retName, reprVarLocal(f, compwire.FuncCallerFieldUseUpvalue),
 		strings.Join(defStrs, ","), strings.Join(params, ";"), strings.Join(subs, ";"))
 }
 
@@ -380,7 +382,7 @@ func canonPrevMembersPreserved(prevCanon, newCanon string) bool {
 }
 
 // canonGraphStr renders a whole graph canonically (sorted lines) for equality checks.
-func canonGraphStr(genCtx *generationContext, g *Msg, maps GenMaps, propNames, eventNames map[uint64]string) string {
+func canonGraphStr(genCtx *generation.Context, g *compwire.Msg, maps GenMaps, propNames, eventNames map[uint64]string) string {
 	return canonGraphStrTr(genCtx, g, maps, propNames, eventNames, nil)
 }
 
@@ -388,42 +390,42 @@ func canonGraphStr(genCtx *generationContext, g *Msg, maps GenMaps, propNames, e
 // translation applied to unnamed type IDs (see resolveTypeIDTr). The
 // parallel-iso oracle renders shard graphs through it so unnamed
 // logic-type numbers compare in prev-generation space.
-func canonGraphStrTr(genCtx *generationContext, g *Msg, maps GenMaps, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
+func canonGraphStrTr(genCtx *generation.Context, g *compwire.Msg, maps GenMaps, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
 	enumsByName, okE := enumIndexByName(maps)
 	if !okE {
 		enumsByName = map[string]EnumInfo{}
 	}
 	varLines := map[string]string{}
-	for _, v := range msgList(g, graphFieldVariables) {
+	for _, v := range compwire.MsgList(g, compwire.GraphFieldVariables) {
 		tn := "-"
 		ctx := ""
-		if tid, ok := msgVar(v, varDefFieldTypeID); ok {
+		if tid, ok := compwire.MsgVar(v, compwire.VarDefFieldTypeID); ok {
 			tn = resolveTypeIDTr(maps, tid, typeTr)
 			if _, isEnum := enumsByName[tn]; isEnum {
 				ctx = tn
 			}
 		}
 		valStr := "none"
-		if fv := msgFirst(v, varDefFieldValue); fv != nil {
+		if fv := compwire.MsgFirst(v, compwire.VarDefFieldValue); fv != nil {
 			valStr = canonVarValueStr(genCtx, fv, maps, enumsByName, propNames, eventNames, ctx, "", typeTr)
 		}
-		key := normMemberID(msgStr(v, varDefFieldID)) + "|" + msgStr(v, varDefFieldName)
+		key := normMemberID(compwire.MsgStr(v, compwire.VarDefFieldID)) + "|" + compwire.MsgStr(v, compwire.VarDefFieldName)
 		varLines[key] = tn + "=" + valStr
 	}
 	funcLines := map[string]string{}
-	for _, f := range msgList(g, graphFieldFunctions) {
-		key := normMemberID(msgStr(f, funcCallerFieldID)) + "|" + msgStr(f, funcCallerFieldName)
+	for _, f := range compwire.MsgList(g, compwire.GraphFieldFunctions) {
+		key := normMemberID(compwire.MsgStr(f, compwire.FuncCallerFieldID)) + "|" + compwire.MsgStr(f, compwire.FuncCallerFieldName)
 		funcLines[key] = canonFuncStr(genCtx, f, maps, enumsByName, propNames, eventNames, typeTr)
 	}
 	var ruleLines []string
-	for _, r := range msgList(g, graphFieldRules) {
-		eid, _ := msgVar(r, ruleFieldEventType)
+	for _, r := range compwire.MsgList(g, compwire.GraphFieldRules) {
+		eid, _ := compwire.MsgVar(r, compwire.RuleFieldEventType)
 		en := eventNames[eid]
 		if en == "" {
 			en = resolveTypeIDTr(maps, eid, typeTr)
 		}
 		cs := ""
-		if caller := msgFirst(r, ruleFieldCallerData); caller != nil {
+		if caller := compwire.MsgFirst(r, compwire.RuleFieldCallerData); caller != nil {
 			cs = canonFuncStr(genCtx, caller, maps, enumsByName, propNames, eventNames, typeTr)
 		}
 		ruleLines = append(ruleLines, en+"|"+cs)
@@ -440,15 +442,15 @@ func canonGraphStrTr(genCtx *generationContext, g *Msg, maps GenMaps, propNames,
 	}
 	sort.Strings(funcLinesKeys)
 	var sb strings.Builder
-	sb.WriteString("G|" + msgStr(g, graphFieldName) + nlStr)
+	sb.WriteString("G|" + compwire.MsgStr(g, compwire.GraphFieldName) + "\n")
 	for _, k := range varLinesKeys {
-		sb.WriteString("V " + k + "=" + varLines[k] + nlStr)
+		sb.WriteString("V " + k + "=" + varLines[k] + "\n")
 	}
 	for _, k := range funcLinesKeys {
-		sb.WriteString("F " + k + "=" + funcLines[k] + nlStr)
+		sb.WriteString("F " + k + "=" + funcLines[k] + "\n")
 	}
 	for _, l := range ruleLines {
-		sb.WriteString("R " + l + nlStr)
+		sb.WriteString("R " + l + "\n")
 	}
 	return sb.String()
 }

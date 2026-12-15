@@ -121,26 +121,6 @@ func restoreEgenWithRemap(src, dst string, remap *copyRemap) error {
 	return copyTreeWithRemap(src, dst, remap)
 }
 
-// clearCompiledDir removes stale outputs from the editor's compiled
-// dir before serving a snapshot, so blobs from older generations
-// cannot leak into this run. Guarded to dirs named compiled that look
-// like compiler output (contain ScriptManifest.json).
-func clearCompiledDir(dir string) {
-	if filepath.Base(dir) != compiledDirName {
-		return
-	}
-	if _, err := os.Stat(filepath.Join(dir, scriptManifestName)); err != nil {
-		return
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		_ = os.RemoveAll(filepath.Join(dir, e.Name()))
-	}
-}
-
 // latestPrevSnapshot finds the newest snapshot for cwd excluding the
 // given key (v1 port; used for the baseline-stored vs gate-blocked
 // verdict choice -- merge itself is not ported yet).
