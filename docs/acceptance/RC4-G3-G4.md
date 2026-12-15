@@ -110,3 +110,58 @@ Publish vẫn chưa thực hiện trong đợt này.
   snapshot nên không đầu tư CAS ở RC4. Hardlink materialize nhanh gấp
   ~5 lần nhưng chỉ đi kèm directory/CAS cùng volume và kỷ luật
   break-before-write — tiếp tục mặc định copy an toàn.
+
+## Sửa sau review c484c35
+
+- Manifest merge tra EResKey theo tên duy nhất và giữ ID của snapshot đích.
+  Bỏ lượt đổi ID số lần thứ hai sang generation mới của editor. Đường serve
+  và store dùng cùng bản EditorGen dựng trong staging. Nếu đổi registration
+  suffix, kiểm lại candidate với symbol sau khi đổi trước khi serve.
+- Snapshot merge từ schema metadata v3 trở xuống bị loại khỏi HIT và lookup
+  baseline. Snapshot full có đủ chứng cứ từ v3 tiếp tục dùng được. Bản mới
+  ghi metadata v4. G4 resolve EventItems qua event declarations và registry,
+  tách khỏi namespace enum/resource.
+- Ca PlayerTeleport đổi symbol đi qua runCanonical, kiểm tra output serve,
+  snapshot, rebind HIT và parity full compile từ cùng source. Oracle resolve
+  resource key trong manifest từ đúng symbol của mỗi output.
+- ASAR dry-run mặc định dùng staging production gồm loader và các trial đã
+  promote. Custom specs directory giữ đường chọn spec riêng.
+
+### Cơ chế chốt của đợt sửa
+
+- **Bất biến pair output/symbol.** Merge output giữ nguyên namespace ID
+  của snapshot gốc. `stageMergeSymbol` sao chép EditorGen của snapshot
+  cũ, chỉ rebind hậu tố đăng ký, validate toàn bộ binding của candidate
+  theo đúng symbol đã pair, rồi dùng cùng một thư mục staging đó cho cả
+  restore lên Studio, `RegHash`/`GenerationToken` và store snapshot.
+  Không đường nào đọc editorGen sống sau bước staging, nên không thể
+  sinh cặp lệch generation với checksum nội bộ vẫn hợp lệ.
+- **Loại snapshot merge cũ bằng Meta v4.** Snapshot merge ghi trước khi
+  có pairing có thể lưu output theo ID cũ cạnh symbol của generation
+  mới. `staleMergeBinding` (Meta < v4 và có `Generation.Parent`) loại
+  các snapshot này khỏi lookup baseline lẫn HIT; chi phí là một lần full
+  compile để tạo baseline mới cho mỗi project bị ảnh hưởng. Snapshot
+  full từ v3 trở xuống không đổi vì output/symbol vốn được ghi cùng lúc.
+- **G4 theo namespace riêng từng vai trò.** Manifest dependency được
+  resolve nghiêm ngặt trong namespace của vai trò: EventItems chỉ qua
+  event declarations/registry, enum resource (EResKey*) chỉ qua enum
+  hoặc resource-key tables của symbol. Đối khớp khai báo ở các space
+  vartype/rtype/defparam dùng thêm bảng khóa resource từ symbol
+  (`resourceTypes`) khi TypeMap không có ID. Không còn đường chấp nhận
+  ID theo tập volatile suy từ phép đổi số, cũng không còn lượt đổi ID
+  prev→live lần thứ hai.
+
+Các commit trước đợt sửa đã tách codec wire, parser declaration và lưu trữ
+ZIP sang package riêng, truyền context rõ hơn và nhận sibling compiler có
+SHA trong tên. Phạm vi đợt này giữ nguyên backend ZIP và cấu trúc wrapper.
+Các mục còn chờ bằng chứng gồm invalidation fingerprint khi giữ size và mtime,
+soak thực tế của planner, verify toàn tuyến trên stock đổi hash chunk và kiểm
+tra package Publish cùng gameplay trên Studio.
+
+| Mục đối chiếu | Kết quả của đợt sửa |
+| --- | --- |
+| Serve và HIT | E2E đổi EResKeyPrefab từ 369742 sang 815838 rồi chạy merge, lưu snapshot và rebind HIT. Output 282 graph khớp full compile. Bản HIT chỉ thay hậu tố đăng ký của phiên. |
+| G4 | Kiểm thử âm từ chối enum resource trong EventItems và vẫn chấp nhận nó ở ComponentItems hoặc EnumItems. |
+| DigAPet | Full/full và edit comment khớp trên 245 graph, vẫn đi graph-only và phục hồi đúng byte. Hai test graph-only riêng đã pin compiler thật. |
+| Replication PVZ | Full mới kiểm chứng 170 graph và từ chối mẫu PropID sai. Khi đọc output Studio có sẵn, validator cũng đã từ chối một custom property không có binding. |
+| ASAR | Dry-run mặc định gom specs production và không ghi output. B1/B7 đã xuất hiện trong builder ở commit 0e92ad2. ASAR release giữ nguyên SHA. |
