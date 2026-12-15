@@ -10,8 +10,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -105,7 +107,12 @@ type Manifest struct {
 	Version   string                      `json:"version"`
 	Artifacts map[string]ManifestArtifact `json:"artifacts"`
 	Stock     ManifestStock               `json:"stock"`
-	Raw       map[string]json.RawMessage  `json:"-"`
+	// Runtime is the combined-set pin (app.asar candidate + staged
+	// _patchmods inventory); absent on legacy pins (consumers must
+	// treat missing runtime inventory as legacy evidence level, never
+	// invent hashes).
+	Runtime []ManifestRuntimeFile      `json:"runtime,omitempty"`
+	Raw     map[string]json.RawMessage `json:"-"`
 }
 
 // ManifestStock pins the genuine stock artifacts the build targets.
@@ -122,6 +129,14 @@ type ManifestArtifact struct {
 	Size   int64  `json:"size,omitempty"`
 }
 
+// ManifestRuntimeFile pins one managed _patchmods file of a combined
+// candidate (relative path with forward slashes, content hash, size).
+type ManifestRuntimeFile struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+}
+
 // LoadManifest reads a release manifest JSON file.
 func LoadManifest(path string) (*Manifest, error) {
 	data, err := os.ReadFile(path)
@@ -133,4 +148,118 @@ func LoadManifest(path string) (*Manifest, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return &m, nil
+}
+
+// InventoryRuntime walks dir (a staged _patchmods tree) and returns the
+// sorted managed inventory: every regular file recursively, relative
+// paths with forward slashes. A root-level DISABLE file is user data,
+// not managed payload, and is excluded.
+func InventoryRuntime(dir string) ([]ManifestRuntimeFile, error) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("%s: not a directory", dir)
+	}
+	out := []ManifestRuntimeFile{}
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		slash := filepath.ToSlash(rel)
+		if slash == "DISABLE" {
+			return nil
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return err
+		}
+		digest, err := SHA256File(path)
+		if err != nil {
+			return err
+		}
+		out = append(out, ManifestRuntimeFile{Path: slash, SHA256: digest, Size: fi.Size()})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out, nil
+}
+
+// VerifyRuntimeInventory checks dir against inv: every inventoried file
+// present with matching SHA256+Size, and no extra managed files present
+// (root DISABLE ignored). Errors name the first few offending paths
+// (missing / mismatch / extra) deterministically sorted.
+func VerifyRuntimeInventory(dir string, inv []ManifestRuntimeFile) error {
+	actual, err := InventoryRuntime(dir)
+	if err != nil {
+		return err
+	}
+	actualByPath := make(map[string]ManifestRuntimeFile, len(actual))
+	for _, f := range actual {
+		actualByPath[f.Path] = f
+	}
+	wantByPath := make(map[string]ManifestRuntimeFile, len(inv))
+	for _, f := range inv {
+		wantByPath[normalizeRuntimePath(f.Path)] = f
+	}
+	var missing, mismatch []string
+	for path, want := range wantByPath {
+		got, ok := actualByPath[path]
+		if !ok {
+			missing = append(missing, path)
+			continue
+		}
+		if got.SHA256 != want.SHA256 || got.Size != want.Size {
+			mismatch = append(mismatch, path)
+		}
+	}
+	var extra []string
+	for path := range actualByPath {
+		if _, ok := wantByPath[path]; !ok {
+			extra = append(extra, path)
+		}
+	}
+	if len(missing) == 0 && len(mismatch) == 0 && len(extra) == 0 {
+		return nil
+	}
+	sort.Strings(missing)
+	sort.Strings(mismatch)
+	sort.Strings(extra)
+	var parts []string
+	if len(missing) > 0 {
+		parts = append(parts, "missing ["+joinFirstFew(missing)+"]")
+	}
+	if len(mismatch) > 0 {
+		parts = append(parts, "mismatch ["+joinFirstFew(mismatch)+"]")
+	}
+	if len(extra) > 0 {
+		parts = append(parts, "extra ["+joinFirstFew(extra)+"]")
+	}
+	return fmt.Errorf("runtime inventory mismatch: %s", strings.Join(parts, "; "))
+}
+
+func normalizeRuntimePath(p string) string {
+	return filepath.ToSlash(strings.ReplaceAll(p, "\\", "/"))
+}
+
+func joinFirstFew(paths []string) string {
+	const maxNamed = 3
+	if len(paths) > maxNamed {
+		return strings.Join(paths[:maxNamed], ", ") + fmt.Sprintf(", +%d more", len(paths)-maxNamed)
+	}
+	return strings.Join(paths, ", ")
 }
