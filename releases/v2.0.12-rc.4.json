@@ -1,22 +1,38 @@
 {
   "features": [
-    "no-throttle",
     "atlas-skip",
+    "audio-skip",
+    "bus-else-parallel",
+    "cache-uptodate-fix",
     "editorgen-trace",
+    "loader",
+    "log-noise",
     "merge-wait",
+    "mesh-parallel",
+    "mesh2collider-parallel",
+    "no-throttle",
+    "project-create-refresh",
+    "pvr-parallel",
+    "scene-cow-p1",
+    "scene-gzip-stash-p2",
+    "sprite-import",
+    "startup-cache",
+    "atlas-tier3-egd",
     "trial-export",
     "trial-prefab",
     "trial-r16",
     "trial-resource",
     "trial-timing",
-    "trial-warm"
+    "trial-warm",
+    "warn-off",
+    "zz-release-route"
   ],
   "version": "2.0.12-rc.4",
-  "built_at": "2026-12-15T05:27:03.481375Z",
+  "built_at": "2026-12-15T07:05:35.607153Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
-      "sha256": "0c72f6e71449f2a2540fe97249b5392b8f3d4f1a866ba3937d7ad09ff48ad364",
+      "sha256": "0f76d7e139f08e3069f2b4fd4bac9a00c69c489f9c5ba7ee3e5a81ecb23bfdc4",
       "mode": "serve"
     },
     "app_asar_candidate": {

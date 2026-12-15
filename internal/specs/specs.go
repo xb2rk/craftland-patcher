@@ -90,7 +90,8 @@ func ValidateDir(dir string) []string {
 	}
 	var paths []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+		// active.json is the selection manifest, not a spec.
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "active.json" {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}
@@ -209,7 +210,8 @@ func LoadSpecs(dir string) ([]*Spec, error) {
 	}
 	var paths []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+		// active.json is the selection manifest, not a spec.
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "active.json" {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}
@@ -309,6 +311,61 @@ func Select(all []*Spec, only, exclude []string) ([]*Spec, []string, error) {
 	}
 	_ = skipped
 	return selected, skippedIDs, nil
+}
+
+// ActiveSelection reads dir/active.json: {"selected": [spec ids in
+// apply order]}. present=false means the directory has no selection
+// manifest and callers fall back to glob+exclude selection. The file
+// is copied through staging like every other *.json in specs/, so a
+// production build always carries its selection explicitly.
+func ActiveSelection(dir string) (ids []string, present bool, err error) {
+	data, err := os.ReadFile(filepath.Join(dir, "active.json"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	var doc struct {
+		Selected []string `json:"selected"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, true, fmt.Errorf("active.json: invalid JSON: %v", err)
+	}
+	if len(doc.Selected) == 0 {
+		return nil, true, fmt.Errorf("active.json: 'selected' must be a non-empty list")
+	}
+	return doc.Selected, true, nil
+}
+
+// SelectActive resolves an explicit selection list against loaded
+// specs, preserving list order as apply order. Unknown or duplicated
+// ids are errors; specs present but not listed are reported skipped.
+func SelectActive(all []*Spec, ids []string) ([]*Spec, []string, error) {
+	byID := map[string]*Spec{}
+	for _, s := range all {
+		byID[s.ID] = s
+	}
+	seen := map[string]bool{}
+	var selected []*Spec
+	for _, id := range ids {
+		if seen[id] {
+			return nil, nil, fmt.Errorf("active.json: duplicate selected id '%s'", id)
+		}
+		seen[id] = true
+		s, ok := byID[id]
+		if !ok {
+			return nil, nil, fmt.Errorf("active.json: unknown spec id '%s' (known: %s)", id, strings.Join(IDs(all), ", "))
+		}
+		selected = append(selected, s)
+	}
+	var skipped []string
+	for _, s := range all {
+		if !seen[s.ID] {
+			skipped = append(skipped, s.ID)
+		}
+	}
+	return selected, skipped, nil
 }
 
 // DeniedSelected returns deny-listed ids among selected specs.

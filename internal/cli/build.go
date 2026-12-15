@@ -224,7 +224,11 @@ func runBuild(args []string) int {
 		if err != nil {
 			return fail("%v", err)
 		}
-		doc.Features = releaseFeatures()
+		selIDs, err := selectedSpecIDs(staging)
+		if err != nil {
+			return fail("%v", err)
+		}
+		doc.Features = selIDs
 		doc.Artifacts.Candidate = &manifestArtifact{File: "out/asar/app.candidate.asar", SHA256: combinedSHA}
 		fmt.Println("asar candidate (loader+specs):", combinedSHA)
 
@@ -305,7 +309,11 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 	if err != nil {
 		return err
 	}
-	selected, _, err := specs.Select(all, nil, exclude)
+	// An explicit active.json selection wins over glob+exclude; the
+	// exclude list is legacy fallback for directories without one
+	// (rollback = delete active.json). Deny-list enforcement below is
+	// unconditional in both modes.
+	selected, err := selectSpecs(specsDir, all, exclude)
 	if err != nil {
 		return err
 	}
@@ -346,4 +354,47 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 	}
 	// Extract patched leaves next to the output, like the Python builder.
 	return extractPatched(root, outPath, patchedPaths, repls, "")
+}
+
+// selectSpecs resolves the active spec set for one directory: the
+// explicit active.json selection when present, otherwise the legacy
+// glob order minus exclude. Exclude entries naming specs that no
+// longer exist in the directory (moved to superseded/) are dropped in
+// legacy mode so rollback by deleting active.json keeps working.
+func selectSpecs(dir string, all []*specs.Spec, exclude []string) ([]*specs.Spec, error) {
+	ids, present, err := specs.ActiveSelection(dir)
+	if err != nil {
+		return nil, err
+	}
+	if present {
+		selected, _, err := specs.SelectActive(all, ids)
+		return selected, err
+	}
+	known := map[string]bool{}
+	for _, s := range all {
+		known[s.ID] = true
+	}
+	kept := exclude[:0]
+	for _, id := range exclude {
+		if known[id] {
+			kept = append(kept, id)
+		}
+	}
+	selected, _, err := specs.Select(all, nil, kept)
+	return selected, err
+}
+
+// selectedSpecIDs returns the ids a build from dir would apply, in
+// apply order. It is the manifest's features list: the full selected
+// set, not only the historically required subset.
+func selectedSpecIDs(dir string) ([]string, error) {
+	all, err := specs.LoadSpecs(dir)
+	if err != nil {
+		return nil, err
+	}
+	selected, err := selectSpecs(dir, all, nil)
+	if err != nil {
+		return nil, err
+	}
+	return specs.IDs(selected), nil
 }

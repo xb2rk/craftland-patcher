@@ -49,6 +49,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		return loader.VerifyAnchors(loader.AnchorsOptions{StockPath: stock, SpecPath: specPath, Out: os.Stdout})
 	})
 
+	staging, stageErr := stageCombinedSpecs(root, r.work)
 	versionBytes, _ := os.ReadFile(filepath.Join(root, "VERSION"))
 	version := strings.TrimSpace(string(versionBytes))
 	adir := filepath.Join(root, "asar-patches")
@@ -61,8 +62,12 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			if man.Version != version || man.Artifacts["app_asar_candidate"].SHA256 == "" {
 				return fmt.Errorf("missing or mismatched release ASAR pin")
 			}
-			if !slices.Equal(man.Features, releaseFeatures()) {
-				return fmt.Errorf("pinned features differ from selected build pipeline")
+			want, err := selectedSpecIDs(staging)
+			if err != nil {
+				return err
+			}
+			if !slices.Equal(man.Features, want) {
+				return fmt.Errorf("pinned features differ from selected build pipeline: %v vs %v", man.Features, want)
 			}
 			return nil
 		})
@@ -70,7 +75,6 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 			expected = art.SHA256
 		}
 	}
-	staging, stageErr := stageCombinedSpecs(root, r.work)
 	ok := false
 	if stageErr != nil {
 		ok = r.step("build asar (verify)", func() error { return stageErr })
@@ -173,6 +177,10 @@ func stageTrialSpecs(root, prodStaging string) (string, error) {
 			return "", err
 		}
 	}
+	// The trial candidate intentionally applies production specs plus
+	// every trial spec; the production active.json selection must not
+	// restrict it to the promoted subset.
+	_ = os.Remove(filepath.Join(trialStaging, "active.json"))
 	trialFiles, err := filepath.Glob(filepath.Join(root, "asar-patches", "specs", "trials", "*.json"))
 	if err != nil {
 		return "", err

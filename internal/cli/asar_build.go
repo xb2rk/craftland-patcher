@@ -62,7 +62,15 @@ func asarBuild(args []string) int {
 	if err != nil {
 		return fail("%v", err)
 	}
-	selected, skipped, err := specs.Select(all, only, exclude)
+	var selected []*specs.Spec
+	var skipped []string
+	if ids, present, aerr := specs.ActiveSelection(*specsDir); aerr != nil {
+		return fail("%v", aerr)
+	} else if present && len(only) == 0 && len(exclude) == 0 {
+		selected, skipped, err = specs.SelectActive(all, ids)
+	} else {
+		selected, skipped, err = specs.Select(all, only, exclude)
+	}
 	if err != nil {
 		return fail("%v", err)
 	}
