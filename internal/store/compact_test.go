@@ -78,4 +78,15 @@ func TestCompactPathSlots(t *testing.T) {
 	if got, want := CompactPath(root, "not-hex", keyOf), filepath.Join(root, "not-hex"); got != want {
 		t.Fatalf("non-hex key = %q, want %q", got, want)
 	}
+	// SnapshotPath is compact-only: a legacy full-key dir holding
+	// the key is never resolved (it misses and full-compiles).
+	legacy := filepath.Join(root, key)
+	keys[legacy] = key
+	if got := SnapshotPath(root, key, keyOf); got != first {
+		t.Fatalf("SnapshotPath with own slot = %q, want %q (not legacy %q)", got, first, legacy)
+	}
+	keys[first] = strings.Repeat("cd", 32)
+	if got, want := SnapshotPath(root, key, keyOf), filepath.Join(root, "s-"+slots[1]); got != want {
+		t.Fatalf("SnapshotPath without own slot = %q, want %q (not legacy %q)", got, want, legacy)
+	}
 }

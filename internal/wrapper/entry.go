@@ -453,9 +453,6 @@ func servePhase(inp servePhaseInput) (bool, int) {
 	if decision.Pass {
 		res := serveHit(in, stdout, stderr)
 		if res.Served {
-			if in.Meta.ArchiveSHA == "" && len(key) == 64 && filepath.Base(in.CacheDir) == key {
-				migrateLegacy(in)
-			}
 			logShadowV2(inv.CacheRoot, ShadowV2Record{
 				Key: key, Mode: mode, Verdict: verdictHit, WouldVerdict: verdictHit,
 				Path: "hit", Exit: res.Exit,

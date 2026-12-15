@@ -72,14 +72,23 @@ func baseRunFixture(t *testing.T, withSnapshot bool) runFixture {
 	key := computeKey(cwd, inv.Args, hashes)
 
 	if withSnapshot {
-		cacheDir := filepath.Join(inv.CacheRoot, key)
+		// Compact-format fixture: pack the compiled tree into
+		// graphs.zip under an s- slot (legacy full-key dirs are no
+		// longer resolved; see loadMeta/SnapshotPath).
+		cacheDir := compactPath(inv.CacheRoot, key)
 		writeTestFile(t, filepath.Join(cacheDir, compiledDirName, scriptManifestName), "{}")
 		writeTestFile(t, filepath.Join(cacheDir, compiledDirName, "blob.txt"), "snap-blob")
 		makeGoodEgen(t, filepath.Join(cacheDir, editorGenDirName), "AAA111")
 		writeTestFile(t, filepath.Join(cacheDir, snapshotStdoutName), "snap-out")
 		writeTestFile(t, filepath.Join(cacheDir, snapshotStderrName), "snap-err")
+		digest, err := packCompiled(cacheDir, key)
+		if err != nil {
+			t.Fatal(err)
+		}
 		meta := Meta{
 			Key: key, Cwd: cwd, Exit: 3, Time: "2026-01-01T00:00:00Z",
+			Version:         currentMetaVersion,
+			ArchiveSHA:      digest,
 			RegHash:         regFingerprint(cwd, egenAbs),
 			CompilerHash:    compilerHashOf(inv.RealExe),
 			GenerationToken: generationTokenOfEgen(egenAbs),

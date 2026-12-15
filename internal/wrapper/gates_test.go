@@ -40,7 +40,10 @@ func baseHitFixture(t *testing.T) hitFixture {
 		CompilerHash:    compilerHashOf(realExe),
 		GenerationToken: generationTokenOfEgen(egenAbs),
 	}
-	cacheDir := filepath.Join(cacheRoot, key)
+	// Hand-built unpacked fixture dir: a short temp name (not the
+	// 64-char full key, which loadMeta now rejects as the legacy
+	// layout; Version 0 temp tolerance applies).
+	cacheDir := filepath.Join(cacheRoot, "snap")
 	snapEgen := filepath.Join(cacheDir, editorGenDirName)
 	makeGoodEgen(t, snapEgen, "AAA111")
 	snapCompiled := filepath.Join(cacheDir, compiledDirName)

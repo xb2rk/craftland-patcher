@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,9 +16,17 @@ func TestLoadMetaVersionGate(t *testing.T) {
 		t.Fatalf("legacy meta: ok=%v meta=%+v", ok, m)
 	}
 	// Current version readable.
-	writeTestFile(t, filepath.Join(dir, snapshotMetaName), `{"Key":"k1","version":1}`)
+	writeTestFile(t, filepath.Join(dir, snapshotMetaName), fmt.Sprintf(`{"Key":"k1","version":%d}`, currentMetaVersion))
 	if _, ok := loadMeta(dir); !ok {
 		t.Fatal("current-version meta must load")
+	}
+	// Older versioned metas (1..current-1) fail closed; only the
+	// Version 0 temp-dir tolerance above remains.
+	for v := 1; v < currentMetaVersion; v++ {
+		writeTestFile(t, filepath.Join(dir, snapshotMetaName), fmt.Sprintf(`{"Key":"k1","version":%d}`, v))
+		if _, ok := loadMeta(dir); ok {
+			t.Fatalf("version %d meta must not load", v)
+		}
 	}
 	// Future version fails closed.
 	writeTestFile(t, filepath.Join(dir, snapshotMetaName), `{"Key":"k1","version":99}`)

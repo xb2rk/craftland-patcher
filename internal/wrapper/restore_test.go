@@ -232,7 +232,7 @@ func TestServeHitTokenRestoreFailureReason(t *testing.T) {
 // the shadow-v2 record, and the spawn falls through to a full compile.
 func TestRunServeTokenRestoreFailureGateDetail(t *testing.T) {
 	f := baseRunFixture(t, true)
-	cacheDir := filepath.Join(f.inv.CacheRoot, f.key)
+	cacheDir := snapshotPath(f.inv.CacheRoot, f.key)
 	sym := richSymbolJSON(baseRichOpts())
 	writeTestFile(t, filepath.Join(f.inv.EgenAbs, editorGenSymbolName), sym)
 	writeTestFile(t, filepath.Join(cacheDir, editorGenDirName, editorGenSymbolName), sym)

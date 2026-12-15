@@ -165,18 +165,11 @@ func CompactPath(root, key string, keyOf func(dir string) (string, bool)) string
 
 func CompactSlots(key string) []string { return []string{key[:24], key[24:48], key[40:]} }
 
-// SnapshotPath resolves the compact slot for key, falling back to the
-// legacy full-key directory when it holds the snapshot (pre-C4 layout).
+// SnapshotPath resolves the compact slot for key. Pre-C4 full-key
+// directories are no longer resolved: a stale legacy cache misses
+// here and full-compiles (fail closed).
 func SnapshotPath(root, key string, keyOf func(dir string) (string, bool)) string {
-	dir := CompactPath(root, key, keyOf)
-	if k, ok := keyOf(dir); ok && k == key {
-		return dir
-	}
-	legacy := filepath.Join(root, key)
-	if k, ok := keyOf(legacy); ok && k == key {
-		return legacy
-	}
-	return dir
+	return CompactPath(root, key, keyOf)
 }
 
 // PackCompiled packs the staged compiled payload into graphs.zip

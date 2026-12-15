@@ -21,11 +21,15 @@ import (
 // content-addressed store is not implemented (RC4 design §8).
 
 // currentMetaVersion is the snapshot metadata format version
-// written by this binary. Version 0 (absent field) is the pre-
-// versioning format and remains readable; a higher version means
-// the snapshot was written by a newer binary and must not enter
-// the HIT or merge paths here (fail closed, like the versioned
-// meta filename above).
+// written by this binary (storeSnapshotOnce stamps it on every
+// stored snapshot). Versions 1..current-1 and any higher version
+// fail closed in loadMeta. Version 0 (absent field) stays readable
+// only as temp-dir fixture tolerance: hand-built test fixtures and
+// pre-versioning metas in temp dirs carry no version, while
+// production cache dirs are additionally gated by the 64-char
+// full-key reject and the s- slot checks in loadMeta (a Version 0
+// meta in an s- dir still needs ArchiveSHA + a 64-hex key matching
+// the slot).
 const (
 	pairedMergeMetaVersion = 4
 	currentMetaVersion     = pairedMergeMetaVersion
@@ -61,6 +65,9 @@ type Meta struct {
 }
 
 // loadMeta loads only metadata for the current snapshot format.
+// Legacy full-key dirs (64-char base name) and Version 1..3 metas
+// are rejected fail-closed (see currentMetaVersion for the
+// Version 0 temp-dir tolerance).
 func loadMeta(cacheDir string) (Meta, bool) {
 	var m Meta
 	b, err := os.ReadFile(filepath.Join(cacheDir, snapshotMetaName))
@@ -70,7 +77,7 @@ func loadMeta(cacheDir string) (Meta, bool) {
 	if json.Unmarshal(b, &m) != nil {
 		return m, false
 	}
-	if m.Version > currentMetaVersion || (strings.HasPrefix(filepath.Base(cacheDir), "s-") && len(filepath.Base(cacheDir)) == 26 && (m.ArchiveSHA == "" || len(m.Key) != 64)) {
+	if m.Version > currentMetaVersion || (m.Version >= 1 && m.Version < currentMetaVersion) || len(filepath.Base(cacheDir)) == 64 || (strings.HasPrefix(filepath.Base(cacheDir), "s-") && len(filepath.Base(cacheDir)) == 26 && (m.ArchiveSHA == "" || len(m.Key) != 64)) {
 		return m, false
 	}
 	if base := filepath.Base(cacheDir); len(base) == 26 && strings.HasPrefix(base, "s-") {
