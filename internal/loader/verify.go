@@ -31,8 +31,8 @@ var InfoCatalog = [][2]string{
 	{"M2-open", "createScheme(e,t=__dirname){d.protocol.handle(e,(async n=>{"},
 	{"M2-close", "u}})}))}initModule(){"},
 	{"M-fallback", "d.app.whenReady().then((()=>{"},
-	{"R1-game (unused in proto)", "(()=>{var e={363:(e,t,i)=>{"},
-	{"R1-index (unused in proto)", "(()=>{var e={196:(e,t,a)=>{"},
+	{"R1-game", "(()=>{var e={363:(e,t,i)=>{"},
+	{"R1-index", "(()=>{var e={196:(e,t,a)=>{"},
 	{"R-tail-editor", "//# sourceMappingURL=editorview.fb057455.js.map"},
 	{"warn-off original find", `console.warn("Send UpdateResourceByData to Unity",e.name,e.uuid,e.type,e.data?.substring(0,64))`},
 }
@@ -164,13 +164,6 @@ type VerifyOptions struct {
 	Out           io.Writer
 }
 
-var expectedDiff = []string{"background.js", "js/editorview.fb057455.js"}
-
-const (
-	mainLeaf     = "background.js"
-	rendererLeaf = "js/editorview.fb057455.js"
-)
-
 var commonStrings = []string{"_patchmods", "manifest.json", "DISABLE", "manifest unparseable"}
 
 var mainStrings = append(append([]string{}, commonStrings...),
@@ -288,7 +281,38 @@ func VerifyCandidate(opts VerifyOptions) error {
 	report.Candidate2.Size = len(candRaw)
 	report.Candidate2.SHA256 = candSHA
 	report.Candidate2.Leaves = len(cParsed.Leaves)
-	report.ExpectedDifferingLeaves = append([]string{}, expectedDiff...)
+	// Expected differing leaves and snippet expectations derive from
+	// the spec itself (paths resolved against the stock chunk map),
+	// so adding anchors to DefaultAnchors needs no verifier edits and
+	// chunk rehashes keep the expectations valid.
+	chunks, _ := specs.ChunkMap(sBlobs)
+	var derivedLeaves []string
+	snippetByLeaf := map[string]string{}
+	type leafExpect struct {
+		leaf, label string
+		strings     []string
+	}
+	var leafExpects []leafExpect
+	for _, entry := range spec.Files {
+		leaf, rerr := specs.ResolvePath(entry.Path, sBlobs, chunks)
+		if rerr != nil {
+			leaf = entry.Path
+		}
+		derivedLeaves = append(derivedLeaves, leaf)
+		snip := ""
+		if len(entry.Replacements) > 0 {
+			r0 := entry.Replacements[0]
+			snip = strings.TrimSuffix(r0.Replace, ";"+r0.Find)
+		}
+		snippetByLeaf[leaf] = snip
+		if strings.Contains(snip, "__patchLoaderMainV2") {
+			leafExpects = append(leafExpects, leafExpect{leaf, "main", mainStrings})
+		} else {
+			leafExpects = append(leafExpects, leafExpect{leaf, "renderer", rendererStrings})
+		}
+	}
+	sort.Strings(derivedLeaves)
+	report.ExpectedDifferingLeaves = append([]string{}, derivedLeaves...)
 	report.NodeChecks = []nodeCheckResult{}
 	report.Failures = []string{}
 
@@ -328,24 +352,13 @@ func VerifyCandidate(opts VerifyOptions) error {
 	}
 	report.DifferingLeaves = differing
 
-	sortedExpected := append([]string{}, expectedDiff...)
+	sortedExpected := append([]string{}, derivedLeaves...)
 	sort.Strings(sortedExpected)
-	record("leaf diff == expected 2 leaves",
+	record(fmt.Sprintf("leaf diff == expected %d leaves", len(sortedExpected)),
 		equalStrings(differing, sortedExpected) && len(sParsed.Leaves) == len(cParsed.Leaves),
 		fmt.Sprintf("differing=%s", pyStringList(differing)))
 
-	snippetByLeaf := map[string]string{}
-	for leaf, fname := range map[string]string{mainLeaf: "main-loader.js", rendererLeaf: "renderer-loader.js"} {
-		data, err := os.ReadFile(filepath.Join(opts.LoaderDir, "snippets", fname))
-		if err == nil {
-			snippetByLeaf[leaf] = strings.TrimSpace(string(data))
-		}
-	}
-	type leafExpect struct {
-		leaf, label string
-		strings     []string
-	}
-	for _, le := range []leafExpect{{mainLeaf, "main", mainStrings}, {rendererLeaf, "renderer", rendererStrings}} {
+	for _, le := range leafExpects {
 		text := string(cBlobs[le.leaf])
 		snip := snippetByLeaf[le.leaf]
 		record(fmt.Sprintf("%s snippet verbatim in %s", le.label, le.leaf),

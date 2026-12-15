@@ -100,12 +100,14 @@ Resolution ladder (synchronous; first existing `manifest.json` wins):
    `ipcRenderer.invoke` fallback is intentionally NOT used in the renderer:
    modules must install synchronously before the entry module executes.
 
-### 2.2 Bootstrap anchors in this prototype spec (2 replacements)
+### 2.2 Bootstrap anchors in this prototype spec (4 replacements)
 
 | id  | leaf (stock path)           | find (count in stock)                                                          | replacement                            |
 | --- | --------------------------- | ------------------------------------------------------------------------------ | -------------------------------------- |
 | M1  | `background.js` (main)      | `(()=>{var __webpack_modules__={199:(e,t,n)=>{` — target 1, global window-JS 1 | main snippet + `;` + original find     |
-| R1  | `js/editorview.fb057455.js` | `(()=>{var e={106:(e,t,a)=>{` — target 1, global window-JS 1                   | renderer snippet + `;` + original find |
+| R1  | `js/editorview.fb057455.js` | `(()=>{var e={106:(e,t,a)=>{` - target 1, global window-JS 1                   | renderer snippet + `;` + original find |
+| R1-game | `js/gameview.ca581945.js` | `(()=>{var e={363:(e,t,i)=>{` - target 1, global window-JS 1               | renderer snippet + `;` + original find |
+| R1-index | `js/index.6f5d739f.js`   | `(()=>{var e={196:(e,t,a)=>{` - target 1, global window-JS 1                  | renderer snippet + `;` + original find |
 
 Counts verified by `crafttool loader anchors` against the current stock asar
 (exit 0; section 4). Spec `risk` is `medium`: the anchors/build/runtime are
@@ -404,11 +406,13 @@ Risks carried into any live trial:
 
 ## 7. Blockers and recommended next steps (in order)
 
-- B1 (parity blocker for warn-off): prototype R1 exists only for editorview.
-  Add R1-game (`js/gameview.ca581945.js`, anchor counted 1) — and R1-index
-  (`js/index.6f5d739f.js`, counted 1) if index coverage is wanted — to
-  `crafttool loader gen-spec` anchors, regenerate, re-run all section 4 checks.
-  Until then, do not claim warn-off parity in gameview.
+- B1 (parity blocker for warn-off): DONE in spec - R1-game and R1-index
+  anchors added to `crafttool loader gen-spec` DefaultAnchors (each counted
+  1 in stock, globally unique; `crafttool loader anchors` green) and the
+  spec regenerated. Remaining gate is live: warn-off parity in gameview
+  still needs a Studio log sample (0 `Send UpdateResourceByData` warns)
+  before the static warn-off spec can be retired - it stays in the
+  combined candidate meanwhile (also still required for FE-file lines).
 - B2 (live spikes S1/S2 before any live trial): stock-only probe build
   (candidate + synced pass-through logging module, in a throwaway install
   copy) logging resourcesPath/modulesDir, capture timing vs entry execution,

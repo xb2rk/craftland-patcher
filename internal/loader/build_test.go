@@ -79,6 +79,8 @@ func loaderFixture(t *testing.T) (loaderDir, stockPath, specPath string) {
 	stock := makeStockAsar(t, map[string][]byte{
 		"background.js":             []byte(DefaultAnchors[0].Find + "}}})();"),
 		"js/editorview.fb057455.js": []byte(DefaultAnchors[1].Find + "}}})();"),
+		"js/gameview.ca581945.js":   []byte(DefaultAnchors[2].Find + "}}})();"),
+		"js/index.6f5d739f.js":      []byte(DefaultAnchors[3].Find + "}}})();"),
 		"js/other.js":               []byte("var other = 1;"),
 	})
 	stockPath = filepath.Join(loaderDir, "stock.asar")
@@ -119,7 +121,7 @@ func TestBuildAndVerifyCandidate(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("VerifyCandidate: %v\n%s", err, verifyOut.String())
 	}
-	if !strings.Contains(verifyOut.String(), "VERIFY-CANDIDATE2 OK: 11/11") {
+	if !strings.Contains(verifyOut.String(), "VERIFY-CANDIDATE2 OK: 19/19") {
 		t.Fatalf("expected 11/11 checks:\n%s", verifyOut.String())
 	}
 	if _, err := os.Stat(report); err != nil {

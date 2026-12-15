@@ -19,6 +19,18 @@
       "reason": "loader bootstrap anchor; exact-once presence in stock is verified separately by loader anchor verification and the snippet is prepended verbatim"
     },
     {
+      "specId": "loader",
+      "path": "name:gameview",
+      "findSha256": "9ddcfa892178670980cdcdd0021bceeddf8bfc7ab422be5e730b3da4533a20c2",
+      "reason": "loader bootstrap anchor; exact-once presence in stock is verified separately by loader anchor verification and the snippet is prepended verbatim"
+    },
+    {
+      "specId": "loader",
+      "path": "name:index",
+      "findSha256": "17910daa86185318b09fc2f5f94a7063e521a96f38d7ff8fcc05e10e582f8844",
+      "reason": "loader bootstrap anchor; exact-once presence in stock is verified separately by loader anchor verification and the snippet is prepended verbatim"
+    },
+    {
       "specId": "no-throttle",
       "path": "background.js",
       "findSha256": "7dbc9916f12a7f6f1c47e39fe244e28b41793af6a5fa4e40167af1bb1777d96b",

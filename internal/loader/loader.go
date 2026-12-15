@@ -38,6 +38,18 @@ var DefaultAnchors = []Anchor{
 		SnippetFile: "snippets/renderer-loader.js",
 		Label:       "R1 editorview entry head",
 	},
+	{
+		Path:        "name:gameview",
+		Find:        "(()=>{var e={363:(e,t,i)=>{",
+		SnippetFile: "snippets/renderer-loader.js",
+		Label:       "R1 gameview entry head",
+	},
+	{
+		Path:        "name:index",
+		Find:        "(()=>{var e={196:(e,t,a)=>{",
+		SnippetFile: "snippets/renderer-loader.js",
+		Label:       "R1 index entry head",
+	},
 }
 
 type specReplacement struct {
@@ -68,7 +80,7 @@ func GenerateSpec(loaderDir string, anchors []Anchor, log func(string)) ([]byte,
 	}
 	spec := loaderSpec{
 		ID:    "loader",
-		Title: "v2 asar-loader bootstrap (M1 background head + R1 editorview head, fail-safe)",
+		Title: "v2 asar-loader bootstrap (M1 background head + R1 editorview/gameview/index heads, fail-safe)",
 		Risk:  "medium",
 	}
 	for _, a := range anchors {
