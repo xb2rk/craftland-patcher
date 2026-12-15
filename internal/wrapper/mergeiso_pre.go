@@ -193,6 +193,12 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 		changedGIDs = append(changedGIDs, gid)
 		changedGIDSet[gid] = true
 	}
+	// A full graph replacement has no previous body to reuse. Avoid a
+	// redundant isolated compiler launch and the subsequent union.
+	if reason := preflightGraphs(prevCompiled, changedGIDs, len(g2p)); reason != "" {
+		detail["skipReason"] = reason
+		return preGateResult{verdict: "fallback-preflight"}
+	}
 	seeds := append([]string{}, changedGIDs...)
 	for _, rel := range added {
 		seeds = append(seeds, importedGIDs(cwd, rel, path2gid)...)
@@ -204,4 +210,20 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 		return preGateResult{verdict: verdictFallbackStringCollection}
 	}
 	return preGateResult{modified: modified, added: added, compileEgen: compileEgen, prevCompiled: prevCompiled, prevManifest: prevManifest, g2p: g2p, changedGIDs: changedGIDs, changedGIDSet: changedGIDSet, closure: closure, cacheRoot: cacheRoot}
+}
+
+func preflightGraphs(dir string, changed []string, total int) string {
+	if total >= 32 && len(changed) == total {
+		return "all-graphs-modified"
+	}
+	for _, gid := range changed {
+		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid {
+			return "invalid-baseline-path"
+		}
+		b := readFileBytes(filepath.Join(dir, gid))
+		if len(b) == 0 {
+			return "missing-baseline-graph"
+		}
+	}
+	return ""
 }

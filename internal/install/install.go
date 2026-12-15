@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"craftland/internal/publish"
@@ -75,6 +76,9 @@ func Install(opts Options) error {
 	local, err := release.LoadManifest(filepath.Join(root, "out", "manifests", "v"+version+".json"))
 	if err != nil {
 		return fmt.Errorf("load local manifest: %w", err)
+	}
+	if !slices.Equal(pin.Features, local.Features) {
+		return fmt.Errorf("release feature set differs from local build")
 	}
 	for _, key := range []string{"app_asar_candidate", "fccompile_wrapper"} {
 		pinSHA := pin.Artifacts[key].SHA256

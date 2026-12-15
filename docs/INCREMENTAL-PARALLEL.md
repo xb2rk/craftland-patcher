@@ -100,3 +100,50 @@ Cùng bài test hai graph ở trên, ba lượt mỗi chế độ. Trung vị tu
 staging mất 4,278 s (compiler 0,9 và 3,5 s chạy chồng nhau), index 8 ms,
 merge từng nhóm 1374 ms, union 807 ms, so sánh 20 ms, dọn 391 ms.
 Chưa đo riêng tác động của CPU, I/O hay từng component.
+
+## RC.3 — Chẩn đoán build và chuyển cửa sổ
+
+Manifest lưu danh sách tính năng build bắt buộc. RC.3 gồm các spec
+merge-wait, trial-export, trial-prefab, trial-r16, trial-resource, trial-timing
+và trial-warm. Các thử nghiệm UI khác vẫn nằm ngoài gói. Khi chỉnh spec,
+chạy crafttool build --mode serve để tạo pin, sau đó chạy crafttool verify.
+Installer đối chiếu danh sách tính năng và hash với bản build lại.
+
+- Khi auto compile thiếu exportContext và có HUD chưa được gán, Studio hoãn
+  lượt tự động. Build thủ công đợi lượt tự động đang chạy. Có thể tắt guard
+  qua FCC_AUTO_HUD_GUARD=0 để đối chứng.
+- Khi thay đổi nhóm lệnh, một lời gọi built-in mới cần bằng chứng cùng ID,
+  tên, kiểu trả về, kiểu tham số và số đối số từ snapshot. Không tự tạo
+  mapping cho property hoặc event. Nếu thiếu bằng chứng thì vẫn full.
+- Preflight bỏ qua compile cô lập nếu thiếu graph nền hoặc sửa tất cả graph
+  của project có từ 32 graph trở lên. Các trường hợp khác vẫn có thể fallback.
+- Chỉ full compile Preview và Editor tham gia hàng đợi chung. Preview chờ
+  tối đa 1 s, Editor 8 s. Khi lượt kia đã chạy hơn 20 s, giới hạn là 10 s
+  cho cả hai. Quá hạn cho phép chạy chồng để tránh chặn Run vô thời hạn.
+  FCC_FULL_COORDINATION=0 tắt hàng đợi. Theo dõi projectWaitMs,
+  concurrentFull và compilerWallMs trong shadow-log.jsonl.
+
+### Log đo hiệu năng
+
+- %TEMP%/fc-trial-build.jsonl ghi EditorGen, compile, resourceExport, atlas,
+  exportMainScene, packScene và các khoảng con. Không cộng các khoảng lồng nhau.
+  Trong 180 s kể từ lần tạo EditorGen gần nhất, focus.* ghi sự kiện focus,
+  blur, visibility, độ trễ timer, tuổi frame cuối lấy mẫu và RSS của renderer.
+  frameAge đo từ lần lấy mẫu qua requestAnimationFrame mỗi giây, không phải
+  thời gian render một frame. FCC_FOCUS_TRACE=0 tắt phần đo nền.
+- %TEMP%/fc-compiler-perf.jsonl trên Windows ghi từng tiến trình compiler
+  Editor/Preview. Dùng start/end (epoch ms), PID và wrapperPid để đối chiếu.
+  cpuMs cộng nhiều lõi, systemBusyPct đo toàn máy trên khoảng đó. readBytes,
+  writeBytes và số thao tác I/O gồm cache và pipe, không đo độ trễ đĩa vật lý.
+  peakWorkingSet tính bằng byte. FCC_PERF_TRACE=0 tắt phần này.
+- Chạy cùng thay đổi một lần giữ focus và một lần Alt+Tab. So thời điểm kết
+  thúc compiler với thời điểm tiếp tục export và khoảng trống của timer.
+  Không kết luận nghẽn I/O từ số byte đơn lẻ.
+
+### Replay một chỉnh sửa AccountManager
+
+TestAccountReplay dùng FC_ACCOUNT_BEFORE và FC_ACCOUNT_AFTER trỏ đến
+hai thư mục cache liên tiếp, FC_TEST_PROJECT trỏ đến bản sao source khớp
+hash sau chỉnh sửa và FC_TEST_COMPILER trỏ đến compiler thật. Test dùng
+cờ preview -g -d và đối chiếu canonical graph với full compile. Các kết quả
+khác generation, khác cờ hoặc khác source không dùng làm chuẩn.

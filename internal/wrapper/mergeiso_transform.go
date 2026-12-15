@@ -26,6 +26,7 @@ func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []
 					ch.bodyPairs["sigtype"][id] = id
 				}
 			}
+			seedBuiltinCalls(ch, idx.prev.dir, flat)
 			if !ch.bodyPairs.agreesWith(flat) {
 				detail["conflictGraph"] = ch.rel
 				return verdictFallbackConflicts

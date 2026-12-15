@@ -30,9 +30,15 @@ var launches atomic.Int32
 
 // runCompiler runs cmd and counts successful process starts.
 func runCompiler(cmd *exec.Cmd) error {
-	err := cmd.Run()
-	if cmd.Process != nil {
-		launches.Add(1)
+	start := time.Now()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	launches.Add(1)
+	finish := profileCompiler(cmd.Process.Pid, start)
+	err := cmd.Wait()
+	if finish != nil {
+		finish(cmd.ProcessState)
 	}
 	return err
 }

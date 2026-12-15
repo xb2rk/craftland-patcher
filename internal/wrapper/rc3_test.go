@@ -1,0 +1,63 @@
+package wrapper
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestColdSlot(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("FCC_FULL_COORDINATION", "1")
+	if l, _, _ := fullSlot(root, "release"); l != nil {
+		l.Release()
+		t.Fatal("release must bypass")
+	}
+	l, _, failed := fullSlot(root, "preview")
+	if failed || l == nil {
+		t.Fatal("first cold slot")
+	}
+	defer l.Release()
+	go func() { time.Sleep(140 * time.Millisecond); l.Release() }()
+	other, wait, failed := fullSlot(root, "editor")
+	if failed || other == nil {
+		t.Fatal("failed handoff")
+	}
+	defer other.Release()
+	if wait < 100*time.Millisecond {
+		t.Fatal(wait)
+	}
+}
+func TestPreflightGraphs(t *testing.T) {
+	dir := t.TempDir()
+	if preflightGraphs(dir, make([]string, 32), 32) != "all-graphs-modified" {
+		t.Fatal("full graph batch")
+	}
+	if preflightGraphs(dir, []string{"gid"}, 3) != "missing-baseline-graph" {
+		t.Fatal("missing")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "gid"), []byte("data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if preflightGraphs(dir, []string{"gid"}, 3) != "" {
+		t.Fatal("ordinary edit")
+	}
+}
+func TestBuiltinCallSignature(t *testing.T) {
+	makeCall := func(id, ret uint64, name string) *Msg {
+		return msgOf(map[int][]any{funcCallerFieldType: {id}, funcCallerFieldName: {name}, funcCallerFieldReturnType: {ret}})
+	}
+	id, s := builtinCall(makeCall(1050, 7, "Invoke Length"))
+	if id != 1050 || s == "" {
+		t.Fatal("missing built-in")
+	}
+	for _, c := range []*Msg{makeCall(100001, 7, "Invoke Length"), makeCall(1050, 100001, "Invoke Length"), makeCall(1050, 7, "User Length"), makeCall(1050, 7, "Invoke GetReplicationData")} {
+		if k, _ := builtinCall(c); k != 0 {
+			t.Fatal("unsafe signature admitted")
+		}
+	}
+	if _, s2 := builtinCall(makeCall(1050, 8, "Invoke Length")); s2 == s {
+		t.Fatal("return type ignored")
+	}
+}

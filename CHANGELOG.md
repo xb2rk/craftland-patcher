@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0.12-rc.3 (2026-12-15)
+
+- Đưa bảy patch build vào gói RC. Kiểm tra danh sách tính năng và SHA-256 của ASAR khi verify.
+- Hoãn auto compile khi thiếu HUD, kiểm tra signature built-in khi thân graph thay đổi, bỏ qua một số lượt compile cô lập và điều phối full compile giữa project.
+- Bổ sung [hướng dẫn đo Alt+Tab và tài nguyên](docs/INCREMENTAL-PARALLEL.md).
+
 ## Unreleased (2026-12-14, nhánh refactor-structure)
 
 - Dọn dẹp cấu trúc repo: bỏ track bundle tier3 3,37MB khỏi HEAD, dọn cây xuất ra cục bộ (~1,4GB) ở asar-patches/out-spec2 và asar-loader/out.

@@ -27,8 +27,9 @@ type manifestArtifact struct {
 }
 
 type manifestDoc struct {
-	Version   string `json:"version"`
-	BuiltAt   string `json:"built_at"`
+	Features  []string `json:"features,omitempty"`
+	Version   string   `json:"version"`
+	BuiltAt   string   `json:"built_at"`
 	Artifacts struct {
 		Wrapper   *manifestArtifact `json:"fccompile_wrapper,omitempty"`
 		Candidate *manifestArtifact `json:"app_asar_candidate,omitempty"`
@@ -58,9 +59,32 @@ func runCmdPrint(dir string, name string, args ...string) error {
 	return nil
 }
 
-// stageCombinedSpecs copies top-level production specs plus the loader
-// spec into out/staging/_specs (cleared first), mirroring
-// build_all.stage_combined_specs.
+// Explicitly promote the tested build pipeline without enabling unrelated trials.
+var buildFeatures = []string{"merge-wait", "trial-export", "trial-prefab", "trial-r16", "trial-resource", "trial-timing", "trial-warm"}
+
+func releaseFeatures() []string {
+	return append([]string{"no-throttle", "atlas-skip", "editorgen-trace"}, buildFeatures...)
+}
+
+func checkFeatures(staging string) error {
+	all, err := specs.LoadSpecs(staging)
+	if err != nil {
+		return err
+	}
+	for _, id := range releaseFeatures() {
+		found := 0
+		for _, sp := range all {
+			if sp.ID == id && len(sp.Files) > 0 {
+				found++
+			}
+		}
+		if found != 1 {
+			return fmt.Errorf("required patch %s: expected once, found %d", id, found)
+		}
+	}
+	return nil
+}
+
 func stageCombinedSpecs(root, work string) (string, error) {
 	staging := filepath.Join(work, "_specs")
 	if err := os.RemoveAll(staging); err != nil {
@@ -86,7 +110,14 @@ func stageCombinedSpecs(root, work string) (string, error) {
 	if err := copyFile(loaderSpec, filepath.Join(staging, "loader.spec.json")); err != nil {
 		return "", err
 	}
-	return staging, nil
+	for _, id := range buildFeatures {
+		name := id + ".spec.json"
+		src := filepath.Join(root, "asar-patches", "specs", "trials", name)
+		if err := copyFile(src, filepath.Join(staging, name)); err != nil {
+			return "", err
+		}
+	}
+	return staging, checkFeatures(staging)
 }
 
 func copyFile(src, dst string) error {
@@ -193,6 +224,7 @@ func runBuild(args []string) int {
 		if err != nil {
 			return fail("%v", err)
 		}
+		doc.Features = releaseFeatures()
 		doc.Artifacts.Candidate = &manifestArtifact{File: "out/asar/app.candidate.asar", SHA256: combinedSHA}
 		fmt.Println("asar candidate (loader+specs):", combinedSHA)
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -53,7 +54,18 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	adir := filepath.Join(root, "asar-patches")
 	candidate := filepath.Join(r.work, verifyName)
 	var expected string
-	if man, err := release.LoadManifest(filepath.Join(root, "releases", "v"+version+".json")); err == nil {
+	if man, err := release.LoadManifest(filepath.Join(root, "releases", "v"+version+".json")); err != nil {
+		r.step("release manifest", func() error { return err })
+	} else {
+		r.step("release build features", func() error {
+			if man.Version != version || man.Artifacts["app_asar_candidate"].SHA256 == "" {
+				return fmt.Errorf("missing or mismatched release ASAR pin")
+			}
+			if !slices.Equal(man.Features, releaseFeatures()) {
+				return fmt.Errorf("pinned features differ from selected build pipeline")
+			}
+			return nil
+		})
 		if art, ok := man.Artifacts["app_asar_candidate"]; ok {
 			expected = art.SHA256
 		}
@@ -68,14 +80,16 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		})
 	}
 	if ok && expected != "" {
-		got, err := release.SHA256File(candidate)
-		if err == nil {
-			if strings.EqualFold(got, expected) {
-				fmt.Printf("PASS asar hash matches release manifest (app_asar_candidate)\n")
-			} else {
-				fmt.Printf("DRIFT asar hash %s != manifest %s (app_asar_candidate) - specs evolved since release; informational, not a failure\n", got, expected)
+		r.step("release ASAR hash", func() error {
+			got, err := release.SHA256File(candidate)
+			if err != nil {
+				return err
 			}
-		}
+			if !strings.EqualFold(got, expected) {
+				return fmt.Errorf("ASAR hash %s differs from pin %s", got, expected)
+			}
+			return nil
+		})
 	}
 	// COW test: generate from the production extracted chunk, then run.
 	r.step("gen cow test", func() error {
@@ -88,12 +102,8 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	hdir := filepath.Join(adir, "tests", "harnesses")
 	matches, _ := filepath.Glob(filepath.Join(hdir, "harness_*.js"))
 	sort.Strings(matches)
-	// Harnesses that require a trial spec need the trial-extended
-	// candidate extracted (trial markers are absent from the
-	// production candidate). They previously failed in full verify
-	// with module-not-found after the trial specs moved to
-	// specs/trials/; classify by their require paths and run them
-	// after building the trial-extended candidate below.
+	// Recheck optional harnesses on the extended build. The focus harness
+	// checks promoted build phases on the actual release candidate.
 	var prodHarnesses, trialHarnesses []string
 	for _, h := range matches {
 		data, _ := os.ReadFile(h)
@@ -170,6 +180,11 @@ func stageTrialSpecs(root, prodStaging string) (string, error) {
 	for _, src := range trialFiles {
 		dst := filepath.Join(trialStaging, filepath.Base(src))
 		if _, err := os.Stat(dst); err == nil {
+			a, e := os.ReadFile(src)
+			b, f := os.ReadFile(dst)
+			if e == nil && f == nil && bytes.Equal(a, b) {
+				continue
+			}
 			return "", fmt.Errorf("trial spec %s collides with a production spec of the same name", filepath.Base(src))
 		}
 		if err := copyFile(src, dst); err != nil {

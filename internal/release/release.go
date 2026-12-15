@@ -101,6 +101,7 @@ func findStockAsarWithPrefix(prefix string, allowMissing bool) (string, error) {
 
 // Manifest is a releases/<version>.json document (subset we consume).
 type Manifest struct {
+	Features  []string                    `json:"features"`
 	Version   string                      `json:"version"`
 	Artifacts map[string]ManifestArtifact `json:"artifacts"`
 	Stock     ManifestStock               `json:"stock"`

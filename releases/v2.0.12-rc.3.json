@@ -1,0 +1,46 @@
+{
+  "features": [
+    "no-throttle",
+    "atlas-skip",
+    "editorgen-trace",
+    "merge-wait",
+    "trial-export",
+    "trial-prefab",
+    "trial-r16",
+    "trial-resource",
+    "trial-timing",
+    "trial-warm"
+  ],
+  "version": "2.0.12-rc.3",
+  "built_at": "2026-12-15T03:49:37.274340Z",
+  "artifacts": {
+    "fccompile_wrapper": {
+      "file": "out/bin/fccompile_wrapper.exe",
+      "sha256": "f15c26ef55d70892c29477f55ebfdb7c7f1dc5e01e086e475dec813518513548",
+      "mode": "serve"
+    },
+    "app_asar_candidate": {
+      "file": "out/asar/app.candidate.asar",
+      "sha256": "c85914547da2da6527385a666aad09a2c902a6572c3133ec7380de840d91c035"
+    },
+    "app_asar_loader": {
+      "file": "out/loader/app.loader-dedupe.asar",
+      "sha256": "95a4d5ec59e58da949fea415db846e4abd055af04c6436eaf6562c2e5e176959"
+    }
+  },
+  "stock": {
+    "app_asar": {
+      "file": "app.asar.stock-d3105967",
+      "sha256": "d3105967bad905d2fb13e011c9073f9057ca81146b5ba2b8f60a56bdaf3639dc"
+    },
+    "fccompile_real": {
+      "file": "fccompile_external.real.exe",
+      "sha256": "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
+    }
+  },
+  "rollback": {
+    "wrapper_park": "park live fccompile_external.exe before publish (see crafttool publish)",
+    "asar_stock_backup": "app.asar.stock-d3105967",
+    "loader_patchmods": "delete LocalData/Utilities/_patchmods to disable the loader"
+  }
+}

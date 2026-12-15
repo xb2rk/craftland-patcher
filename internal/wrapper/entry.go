@@ -237,10 +237,22 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	}
 
 	// Full path (serve fallback for every gate/serve failure).
+	slot, wait, overlap := fullSlot(inv.CacheRoot, os.Getenv("FCC_BUILD_KIND"))
+	if slot != nil {
+		defer slot.Release()
+	}
 	t0 := time.Now()
 	wasBad := bad
 	code, outBuf, errBuf := fullCompileWithRunner(r, inv.RealExe, inv.Args, inv.Cwd, inv.EgenAbs)
-	fields := map[string]any{"key": key12(key)}
+	fields := map[string]any{"key": key12(key), "projectWaitMs": wait.Milliseconds(), "concurrentFull": overlap, "compilerWallMs": time.Since(t0).Milliseconds()}
+	if slot != nil {
+		slot.Release()
+	}
+	changedDuringWait := false
+	if wait >= 100*time.Millisecond {
+		after := fingerprintPhase(inv)
+		changedDuringWait = !after.complete || after.key != key
+	}
 	if code == 0 {
 		// A complete but empty HUD table that survived both the entry
 		// wait and compilation cannot be cached. Skip only the extra
@@ -254,7 +266,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		}
 	}
 	var verdict string
-	if code == 0 && !bad {
+	if code == 0 && !bad && !changedDuringWait {
 		recordCost(inv.CacheRoot, inv.Cwd, "", t0, false)
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
@@ -297,6 +309,9 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		reason := "exit-code"
 		if bad {
 			reason = "bad-symbol"
+		}
+		if changedDuringWait {
+			reason = "inputs-changed-during-wait"
 		}
 		fields["reason"] = reason
 		fields["fullSec"] = round1(time.Since(t0).Seconds())
