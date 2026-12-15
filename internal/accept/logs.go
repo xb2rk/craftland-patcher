@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"craftland/internal/compwire"
 	"craftland/internal/strutil"
 )
 
@@ -178,58 +179,17 @@ func SuffixesFromCompiled(project string) (map[string]int, int, int, string) {
 	return counter, scanned, withMarker, note
 }
 
-func readVarint(data []byte, pos *int) (uint64, error) {
-	var result uint64
-	var shift uint
-	for *pos < len(data) {
-		b := data[*pos]
-		*pos++
-		result |= uint64(b&0x7F) << shift
-		if b&0x80 == 0 {
-			return result, nil
-		}
-		shift += 7
-	}
-	return 0, fmt.Errorf("truncated varint")
-}
-
 // ProtobufField2Payload returns the bytes of the first top-level
-// field 2 (length-delimited), or nil when absent.
-func ProtobufField2Payload(data []byte) ([]byte, error) {
-	pos := 0
-	for pos < len(data) {
-		tag, err := readVarint(data, &pos)
-		if err != nil {
-			return nil, err
-		}
-		fieldNo := tag >> 3
-		wire := tag & 7
-		switch wire {
-		case 0:
-			if _, err := readVarint(data, &pos); err != nil {
-				return nil, err
-			}
-		case 2:
-			length, err := readVarint(data, &pos)
-			if err != nil {
-				return nil, err
-			}
-			if pos+int(length) > len(data) {
-				return nil, fmt.Errorf("field 2 length exceeds file size")
-			}
-			if fieldNo == 2 {
-				return data[pos : pos+int(length)], nil
-			}
-			pos += int(length)
-		case 1:
-			pos += 8
-		case 5:
-			pos += 4
-		default:
-			return nil, fmt.Errorf("unsupported wire type %d", wire)
+// field 2 (length-delimited), or nil when absent. Malformed trailing
+// bytes simply end the scan (compwire.ParseFields prefix semantics),
+// so a field 2 that appears before any corruption is still found.
+func ProtobufField2Payload(data []byte) []byte {
+	for _, f := range compwire.ParseFields(data) {
+		if f.Num == 2 && f.Wire == 2 {
+			return f.Data
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 // SuffixesFromFEFile returns suffix counts from gunzipped field 2.
@@ -238,10 +198,7 @@ func SuffixesFromFEFile(path string) (map[string]int, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	payload, err := ProtobufField2Payload(data)
-	if err != nil {
-		return nil, "", err
-	}
+	payload := ProtobufField2Payload(data)
 	if payload == nil {
 		return nil, "", fmt.Errorf("no protobuf field 2 found")
 	}

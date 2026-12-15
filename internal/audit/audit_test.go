@@ -117,8 +117,13 @@ func TestLevelEnvelope(t *testing.T) {
 			if err := os.WriteFile(path, truncated, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Level(path); err == nil || !strings.Contains(err.Error(), "truncated") {
-				t.Fatalf("truncated envelope must fail, got %v", err)
+			// A truncated payload field is dropped by the shared wire
+			// parser, so the envelope fails as empty rather than with
+			// the former hand-rolled walker's "truncated" text; the
+			// safety property (corrupt envelope never audits clean)
+			// is unchanged.
+			if _, err := Level(path); err == nil {
+				t.Fatalf("truncated envelope must fail")
 			}
 		} else if err == nil || !strings.Contains(err.Error(), "unexpected profiler") {
 			t.Fatalf("marker payload must fail, got %v", err)

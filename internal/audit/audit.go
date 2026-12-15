@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/internal/compwire"
 	"craftland/internal/pathutil"
 )
 
@@ -47,24 +48,12 @@ func clean(data []byte, name string) error {
 	return nil
 }
 
-func readVarint(data []byte, pos *int) (uint64, error) {
-	var n uint64
-	for shift := uint(0); shift < 70; shift += 7 {
-		if *pos >= len(data) {
-			return 0, fmt.Errorf("invalid varint")
-		}
-		b := data[*pos]
-		*pos++
-		n |= uint64(b&127) << shift
-		if b < 128 {
-			return n, nil
-		}
-	}
-	return 0, fmt.Errorf("invalid varint")
-}
-
 // Level reads a level envelope file and returns raw+decompressed body
-// after marker checks.
+// after marker checks. The envelope is a protobuf stream whose single
+// field-2 (tag 18) length-delimited member carries the gzipped body;
+// parsing delegates to compwire.ParseFields (prefix semantics on
+// malformed trailing bytes), preserving the duplicate-payload and
+// unsupported-field errors of the former hand-rolled walker.
 func Level(path string) ([]byte, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -75,34 +64,21 @@ func Level(path string) ([]byte, error) {
 		return nil, err
 	}
 	var body []byte
-	pos := 0
-	for pos < len(raw) {
-		tag, err := readVarint(raw, &pos)
-		if err != nil {
-			return nil, err
-		}
-		value, err := readVarint(raw, &pos)
-		if err != nil {
-			return nil, err
-		}
-		if tag == 0 || (tag&7 != 0 && tag&7 != 2) {
+	seenPayload := false
+	for _, f := range compwire.ParseFields(raw) {
+		if f.Num == 0 || (f.Wire != 0 && f.Wire != 2) {
 			return nil, fmt.Errorf("unsupported envelope in %s", name)
 		}
-		if tag&7 == 2 {
-			end := pos + int(value)
-			if end > len(raw) {
-				return nil, fmt.Errorf("truncated %s", name)
+		if f.Num == 2 && f.Wire == 2 {
+			if seenPayload {
+				return nil, fmt.Errorf("duplicate level payload")
 			}
-			if tag == 18 {
-				if body != nil {
-					return nil, fmt.Errorf("duplicate level payload")
-				}
-				body, err = gunzip(raw[pos:end])
-				if err != nil {
-					return nil, err
-				}
+			seenPayload = true
+			b, err := gunzip(f.Data)
+			if err != nil {
+				return nil, err
 			}
-			pos = end
+			body = b
 		}
 	}
 	if len(body) == 0 {
