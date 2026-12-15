@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"craftland/internal/gen"
 )
 
 // stage_parse: pure FCG text parsers split out of stage.go (mechanical
@@ -45,52 +47,10 @@ func skipStringAt(text string, i int) int {
 	return n
 }
 
-// stripComments removes // and /* */ comments while preserving string
-// literals and newline positions (block comments become spaces except
-// newlines, line comments become a single space).
+// stripComments delegates to the shared parser in internal/gen; the
+// frozen contract (newlines preserved) is documented there.
 func stripComments(text string) string {
-	var b strings.Builder
-	b.Grow(len(text))
-	i := 0
-	n := len(text)
-	for i < n {
-		c := text[i]
-		if c == '"' {
-			j := skipStringAt(text, i)
-			b.WriteString(text[i:j])
-			i = j
-			continue
-		}
-		if c == '/' && i+1 < n && text[i+1] == '/' {
-			j := strings.IndexByte(text[i:], 10)
-			end := n
-			if j >= 0 {
-				end = i + j
-			}
-			b.WriteByte(' ')
-			i = end
-			continue
-		}
-		if c == '/' && i+1 < n && text[i+1] == '*' {
-			rel := strings.Index(text[i+2:], "*/")
-			end := n
-			if rel >= 0 {
-				end = i + 2 + rel + 2
-			}
-			for k := i; k < end; k++ {
-				if text[k] == 10 {
-					b.WriteByte(10)
-				} else {
-					b.WriteByte(' ')
-				}
-			}
-			i = end
-			continue
-		}
-		b.WriteByte(c)
-		i++
-	}
-	return b.String()
+	return gen.StripComments(text)
 }
 
 // matchBraceAt returns the index of the brace matching the opening brace at i, skipping string literals.

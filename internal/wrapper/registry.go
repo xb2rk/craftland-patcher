@@ -3,18 +3,21 @@ package wrapper
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
+
+	"craftland/internal/gen"
 	"slices"
 	"strings"
 )
 
-// Signature candidates retain declaration ownership and overloads. IDs
-// alias across APIs, so neither the numeric ID nor the name is unique.
-type declaration struct {
-	Owner, Name string
-	Params      []string
-	Return      string
+// declaration is the shared declaration parser in internal/gen; the
+// alias keeps harvest code readable while the parser stays testable
+// against the shipped toolchain libraries.
+type declaration = gen.Declaration
+
+func declarations(owner string, data []byte) map[string][]declaration {
+	return gen.Declarations(owner, data)
 }
+
 type apiEntry struct {
 	ID          uint64
 	Owner, Name string
@@ -29,52 +32,6 @@ type semanticRegistry struct {
 	Roles                map[string]operandRole
 }
 
-var funcDeclaration = regexp.MustCompile(`^func[ \t]+([A-Za-z_]\w*)[ \t]*\(([^()]*)\)[ \t]*([^{};]*)$`)
-
-// Read plain library declarations conservatively. A nested generic comma
-// is not a parameter separator. Do not infer IDs from declaration order.
-func declarations(owner string, data []byte) map[string][]declaration {
-	out := map[string][]declaration{}
-	text := stripComments(string(data))
-	for _, line := range strings.Split(text, "\n") {
-		m := funcDeclaration.FindStringSubmatch(strings.TrimSpace(line))
-		if m == nil {
-			continue
-		}
-		d := declaration{Owner: owner, Name: m[1], Return: strings.Join(strings.Fields(m[3]), "")}
-		args := strings.TrimSpace(m[2])
-		depth, start := 0, 0
-		valid := true
-		if args != "" {
-			for i, c := range args + "," {
-				switch c {
-				case '<':
-					depth++
-				case '>':
-					depth--
-				case ',':
-					if depth != 0 {
-						continue
-					}
-					fields := strings.Fields(args[start:i])
-					if len(fields) < 2 {
-						valid = false
-						break
-					}
-					d.Params = append(d.Params, strings.Join(fields[1:], ""))
-					start = i + 1
-				}
-				if depth < 0 {
-					valid = false
-				}
-			}
-		}
-		if valid && depth == 0 {
-			out[d.Name] = append(out[d.Name], d)
-		}
-	}
-	return out
-}
 func apiKey(id uint64, name string) string { return u64s(id) + "|" + name }
 func harvestRegistry(files map[string][]byte, mirror []byte, p compatibility) (semanticRegistry, error) {
 	type symbol struct {
