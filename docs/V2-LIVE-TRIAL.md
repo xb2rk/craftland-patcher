@@ -4,7 +4,7 @@
 > xanh toàn bộ từ repo sạch; nhưng tag/phát hành production chỉ đặt sau khi
 > cả 3 trial dưới đây đạt trên editor thật. Đây là phần việc cần người dùng
 > (đóng/mở editor, dùng editor bình thường để soak) — agent không tự thay
-> được. Trial 2 dùng artifact hiện tại: `asar-loader/out/app.loader-dedupe.asar`
+> được. Trial 2 dùng artifact hiện tại: `out/loader/app.loader-dedupe.asar`
 > (SHA `6a00bb76…`, rebuild bằng `go run ./cmd/crafttool build`) cài bằng
 > `go run ./cmd/crafttool publish --what loader --execute`.
 
@@ -32,7 +32,7 @@ in hatch scripts already handles in-flight spawns).
 
 ## Trial 2 - loader + dedupe live trial (needs one editor close/open cycle)
 
-Prerequisites ready in repo: candidate asar-loader/out/app.loader-dedupe.asar
+Prerequisites ready in repo: candidate out/loader/app.loader-dedupe.asar
 (sha 6a00bb76...), _patchmods staging copy verified by sync tool.
 
 Steps (agent executes, user just closes/opens editor when told):

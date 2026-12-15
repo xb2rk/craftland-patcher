@@ -59,10 +59,10 @@ func runCmdPrint(dir string, name string, args ...string) error {
 }
 
 // stageCombinedSpecs copies top-level production specs plus the loader
-// spec into asar-patches/out-spec2/_specs (cleared first), mirroring
+// spec into out/staging/_specs (cleared first), mirroring
 // build_all.stage_combined_specs.
-func stageCombinedSpecs(root string) (string, error) {
-	staging := filepath.Join(root, "asar-patches", "out-spec2", "_specs")
+func stageCombinedSpecs(root, work string) (string, error) {
+	staging := filepath.Join(work, "_specs")
 	if err := os.RemoveAll(staging); err != nil {
 		return "", err
 	}
@@ -106,9 +106,23 @@ func runBuild(args []string) int {
 	skipAsar := fs.Bool("skip-asar", false, "skip both asar candidates")
 	skipWrapper := fs.Bool("skip-wrapper", false, "skip wrapper build")
 	mode := fs.String("mode", "shadow", "wrapper mode baked in: off|shadow|serve")
-	localManifest := fs.Bool("local-manifest", false, "write manifest under asar-patches/out-spec2 instead of releases/")
+	options := parallelFlags(fs)
+	localManifest := fs.Bool("local-manifest", false, "write manifest under out/manifests instead of releases/")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	settings, err := options()
+	if err != nil {
+		return fail("%v", err)
+	}
+	if settings.Parallel != nil || settings.Workers != nil {
+		if *skipWrapper {
+			return fail("parallel options require a wrapper build")
+		}
+		if !*localManifest {
+			fmt.Println("parallel build defaults: using a local manifest to preserve release pins")
+			*localManifest = true
+		}
 	}
 	switch *mode {
 	case "off", "shadow", "serve":
@@ -126,10 +140,19 @@ func runBuild(args []string) int {
 	doc.BuiltAt = time.Now().UTC().Format("2006-01-02T15:04:05.000000Z07:00")
 
 	if !*skipWrapper {
-		wdir := filepath.Join(root, "wrapper")
+		wdir := filepath.Join(root, "out", "bin")
+		if err := os.MkdirAll(wdir, 0755); err != nil {
+			return fail("%v", err)
+		}
 		ldflags := fmt.Sprintf("-s -w -buildid= -X main.wrapperVersion=%s", version)
 		if *mode != "off" {
 			ldflags += fmt.Sprintf(" -X main.defaultWrapperMode=%s", *mode)
+		}
+		if settings.Parallel != nil && *settings.Parallel {
+			ldflags += " -X craftland/internal/wrapper.defaultParallel=1"
+		}
+		if settings.Workers != nil {
+			ldflags += fmt.Sprintf(" -X craftland/internal/wrapper.defaultIsoWorkers=%d", *settings.Workers)
 		}
 		exePath := filepath.Join(wdir, "fccompile_wrapper.exe")
 		if err := runCmdPrint(root, "go", "build", "-buildvcs=false", "-trimpath", "-ldflags", ldflags, "-o", exePath, "./cmd/fcwrap"); err != nil {
@@ -139,7 +162,7 @@ func runBuild(args []string) int {
 		if err != nil {
 			return fail("%v", err)
 		}
-		doc.Artifacts.Wrapper = &manifestArtifact{File: "wrapper/fccompile_wrapper.exe", SHA256: sha, Mode: *mode}
+		doc.Artifacts.Wrapper = &manifestArtifact{File: "out/bin/fccompile_wrapper.exe", SHA256: sha, Mode: *mode}
 		fmt.Println("wrapper mode (baked):", *mode)
 		fmt.Println("wrapper:", sha)
 	}
@@ -158,11 +181,11 @@ func runBuild(args []string) int {
 		stockName = filepath.Base(stock)
 
 		// Combined production candidate (static specs + loader spec).
-		staging, err := stageCombinedSpecs(root)
+		staging, err := stageCombinedSpecs(root, filepath.Join(root, "out", "staging"))
 		if err != nil {
 			return fail("%v", err)
 		}
-		combinedOut := filepath.Join(root, "asar-patches", "out-spec2", "app.candidate.asar")
+		combinedOut := filepath.Join(root, "out", "asar", "app.candidate.asar")
 		if err := buildCandidateInternal(root, stock, staging, combinedOut, []string{"cache-server-v2"}, true); err != nil {
 			return fail("%v", err)
 		}
@@ -170,14 +193,15 @@ func runBuild(args []string) int {
 		if err != nil {
 			return fail("%v", err)
 		}
-		doc.Artifacts.Candidate = &manifestArtifact{File: "asar-patches/out-spec2/app.candidate.asar", SHA256: combinedSHA}
+		doc.Artifacts.Candidate = &manifestArtifact{File: "out/asar/app.candidate.asar", SHA256: combinedSHA}
 		fmt.Println("asar candidate (loader+specs):", combinedSHA)
 
 		// Loader-only candidate via the Go loader builder (ported
 		// from build_loader_proto.py; output is byte-identical).
 		loaderDir := filepath.Join(root, "asar-loader")
-		loaderOut := filepath.Join(loaderDir, "out", "app.loader-dedupe.asar")
+		loaderOut := filepath.Join(root, "out", "loader", "app.loader-dedupe.asar")
 		if err := loader.BuildCandidate(loader.BuildOptions{
+			OutputDir: filepath.Join(root, "out", "loader"),
 			LoaderDir: loaderDir,
 			BasePath:  stock,
 			SpecPath:  filepath.Join(loaderDir, "specs", "loader.spec.json"),
@@ -191,7 +215,7 @@ func runBuild(args []string) int {
 		if err != nil {
 			return fail("%v", err)
 		}
-		doc.Artifacts.Loader = &manifestArtifact{File: "asar-loader/out/app.loader-dedupe.asar", SHA256: loaderSHA}
+		doc.Artifacts.Loader = &manifestArtifact{File: "out/loader/app.loader-dedupe.asar", SHA256: loaderSHA}
 		fmt.Println("asar candidate (loader):", loaderSHA)
 	}
 
@@ -216,7 +240,7 @@ func runBuild(args []string) int {
 
 	relDir := filepath.Join(root, "releases")
 	if *localManifest {
-		relDir = filepath.Join(root, "asar-patches", "out-spec2")
+		relDir = filepath.Join(root, "out", "manifests")
 	}
 	if err := os.MkdirAll(relDir, 0o755); err != nil {
 		return fail("%v", err)

@@ -39,22 +39,26 @@ func runSpawn(args []string) int {
 	project := fs.String("project", "", "source project dir (read-only)")
 	mode := fs.String("mode", "serve", "wrapper mode baked into the staged binary: serve|shadow|off")
 	compiler := fs.String("compiler", "real", "sibling compiler: real|fake")
-	parallel := fs.Bool("parallel", false, "set FCC_V2_PARALLEL_ISO=1 for this spawn (A/B comparisons)")
+	options := parallelFlags(fs)
 	reuse := fs.Bool("reuse-stage", false, "keep existing staged project/cache (A/B second leg)")
 	stageDir := fs.String("stage-dir", "", "staging root (default: %TEMP%/opencode/headless-spawn)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if *project == "" {
-		fmt.Fprintln(os.Stderr, "usage: crafttool spawn --project DIR [--mode serve|shadow|off] [--compiler real|fake] [--parallel] [--reuse-stage]")
+		fmt.Fprintln(os.Stderr, "usage: crafttool spawn --project DIR [--mode serve|shadow|off] [--compiler real|fake] [--parallel] [--workers 1..4] [--reuse-stage]")
 		return 2
+	}
+	settings, err := options()
+	if err != nil {
+		return fail("%v", err)
 	}
 	return spawn.Run(spawn.Options{
 		Root:       root,
 		Project:    *project,
 		Mode:       *mode,
 		Compiler:   *compiler,
-		Parallel:   *parallel,
+		Settings:   settings,
 		ReuseStage: *reuse,
 		StageDir:   *stageDir,
 		Out:        os.Stdout,

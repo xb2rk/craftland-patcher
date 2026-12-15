@@ -47,6 +47,7 @@ type parallelScenarioResult struct {
 }
 
 func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
+	t.Setenv("FCC_V2_PARALLEL_WORKERS", "4")
 	stageRoot, wrapperExe := stageTestCompilers(t)
 	fakeBytes, err := os.ReadFile(filepath.Join(stageRoot, realExePrimaryName))
 	if err != nil {
@@ -292,7 +293,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 	// finishes would span at least (N-1)*sleepMS; concurrent finishes
 	// cluster well inside that. Skipped when only one worker is
 	// available on this machine (shards then legitimately serialize).
-	if parallelIsoWorkers() > 1 && par.mergeCalls >= 2 {
+	if _, workers := parallelSettings(); workers > 1 && par.mergeCalls >= 2 {
 		bound := time.Duration(par.mergeCalls-1) * time.Duration(sleepMS) * time.Millisecond
 		if par.logSpan >= bound {
 			t.Fatalf("parallel log span %v >= sequential bound %v; shards did not overlap (calls=%d)", par.logSpan, bound, par.mergeCalls)

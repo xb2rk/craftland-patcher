@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (đã cài live, wrapper v9.10-reggate `25917d62...`)
 - Ngày: 2026-12-11
-- Liên quan: [ARCHITECTURE mục 3a](../ARCHITECTURE.md), [TROUBLESHOOTING mục 1](../TROUBLESHOOTING.md), [acceptance/RUNBOOK.md](../../asar-patches/acceptance/RUNBOOK.md)
+- Liên quan: [ARCHITECTURE mục 3a](../ARCHITECTURE.md), [TROUBLESHOOTING mục 1](../TROUBLESHOOTING.md), [acceptance/RUNBOOK.md](../acceptance/RUNBOOK.md)
 
 ## Bối cảnh
 
@@ -28,4 +28,4 @@ Snapshot cũ chưa có `RegHash` bị coi là lệch (chủ ý): bắt buộc m�
 ## Bằng chứng
 
 - Thực nghiệm sandbox (mục 19, `reggate_test.py`, cache riêng `localappdata-reggate1`): R0 baseline lưu `RegHash 06262248ce38`; R1 sửa `.fcg` thường → PASS stub 3,4s; R2 chạm 1 file `.prefab` → full compile 35,4s và `RegHash` đổi thành `da1869b9b558`; R3 sửa `.fcg` tiếp → PASS stub 3,6s; R4 giả lập đổi suffix trong `EditorGenSymbol.json` → full compile 32,5s.
-- Bài học vận hành: cổng suffix ba nơi trong [RUNBOOK mục 3](../../asar-patches/acceptance/RUNBOOK.md), gồm cả việc coi các biến thể `Temp\\Build|Release|Prebuild\\FEUserLevelData.bytes` là `stale-info` (snapshot đóng gói cũ, không làm fail cổng) và primary là `Temp\\Debug\\FEUserLevelData.bytes`.
+- Bài học vận hành: cổng suffix ba nơi trong [RUNBOOK mục 3](../acceptance/RUNBOOK.md), gồm cả việc coi các biến thể `Temp\\Build|Release|Prebuild\\FEUserLevelData.bytes` là `stale-info` (snapshot đóng gói cũ, không làm fail cổng) và primary là `Temp\\Debug\\FEUserLevelData.bytes`.

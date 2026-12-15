@@ -2,7 +2,7 @@
 
 > Cập nhật: builder chính thức là `crafttool asar build` — từ đợt refactor v2, file này chính là builder đời mới (phát hiện bản sao trùng lặp theo ngữ nghĩa, ghi nguyên tử qua tmp+replace, chặn spec bị loại theo ADR-004) sau khi parity byte-for-byte với builder cũ được chứng minh (cùng SHA trên toàn bộ spec set, xem CHANGELOG mục 2.0.0). `build_asar_v2.py` đã bị xóa; đừng tạo lại hai builder song song. Stack live hiện tại xem ../README.md và ../docs/history/ADDENDUM-2026-12-11.md.
 
-Thư mục này chứa **toolchain vá theo spec** cho `app.asar` của editor (Electron shell), gồm các spec JSON trong `specs/`, builder trong `crafttool asar build`, bộ nghiệm thu chỉ-đọc trong `acceptance/` và toàn bộ báo cáo thực nghiệm trong `reports/`. Mô tả kiến trúc tổng thể xem [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); quy trình port khi Studio đổi bản xem [docs/UPDATE-STUDIO.md](../docs/UPDATE-STUDIO.md); quyết định loại cache-server xem [ADR-004](../docs/decisions/ADR-004-reject-cache-server.md) và quyết định chuyển sang spec xem [ADR-005](../docs/decisions/ADR-005-spec-driven-asar-patches.md).
+Thư mục này chứa **toolchain vá theo spec** cho `app.asar` của editor (Electron shell), gồm các spec JSON trong `specs/`, builder trong `crafttool asar build`, bộ nghiệm thu chỉ-đọc trong `../docs/acceptance/` và toàn bộ báo cáo thực nghiệm trong `reports/`. Mô tả kiến trúc tổng thể xem [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md); quy trình port khi Studio đổi bản xem [docs/UPDATE-STUDIO.md](../docs/UPDATE-STUDIO.md); quyết định loại cache-server xem [ADR-004](../docs/decisions/ADR-004-reject-cache-server.md) và quyết định chuyển sang spec xem [ADR-005](../docs/decisions/ADR-005-spec-driven-asar-patches.md).
 
 ## Định dạng spec
 
@@ -112,13 +112,13 @@ Tóm tắt từ [reports/spec-builder.md](reports/spec-builder.md) mục 4 và [
 
 Khi một bản đủ làm hỏng editor/game, **không kết luận từ một lần cài gộp**. Lặp đúng mẫu đã dùng ở vụ sprite hỏng (đo lường mục 20–21, xem [ADR-004](../docs/decisions/ADR-004-reject-cache-server.md)): stock → từng nhóm bằng `--only`/`--exclude` → bản đủ; mỗi lần đổi một biến, mở lại editor + Run QA trên bản copy; chỉ khi một spec đơn độc tái hiện lỗi mới buộc tội spec đó; mọi spec đơn độc sạch mà bản đủ hỏng thì nghi tương tác và tiếp tục tách đôi tập patch.
 
-Nghiệm thu runtime sau khi build xong (cổng suffix trước mỗi Run, các vòng Run với sidecar/snapshot) nằm ở [acceptance/RUNBOOK.md](acceptance/RUNBOOK.md) — builder xanh không thay thế được nghiệm thu đó.
+Nghiệm thu runtime sau khi build xong (cổng suffix trước mỗi Run, các vòng Run với sidecar/snapshot) nằm ở [../docs/acceptance/RUNBOOK.md](../docs/acceptance/RUNBOOK.md) — builder xanh không thay thế được nghiệm thu đó.
 
 ## Con trỏ tài liệu
 
-- [acceptance/RUNBOOK.md](acceptance/RUNBOOK.md) — nghiệm thu từng đợt: điều kiện đóng/mở editor, backup, cổng suffix ba nơi, 6 vòng Run, tiêu chí pass/fail của hai checker, rollback, evidence pack.
-- [acceptance/check_logs.py](acceptance/check_logs.py) — cổng suffix trên đĩa + đếm mẫu log FE.
-- [acceptance/check_packages.py](acceptance/check_packages.py) — snapshot/compare `Cache/packages` + `Cache/Atlas`, đếm sidecar `.fp.json`.
+- [../docs/acceptance/RUNBOOK.md](../docs/acceptance/RUNBOOK.md) — nghiệm thu từng đợt: điều kiện đóng/mở editor, backup, cổng suffix ba nơi, 6 vòng Run, tiêu chí pass/fail của hai checker, rollback, evidence pack.
+- `crafttool accept logs` — cổng suffix trên đĩa + đếm mẫu log FE.
+- `crafttool accept packages` — snapshot/compare `Cache/packages` + `Cache/Atlas`, đếm sidecar `.fp.json`.
 - [reports/spec-builder.md](reports/spec-builder.md) — đặc tả toolchain spec, cách thêm patch, bảng đối chiếu hash.
 - [reports/COMBINED-REPORT.md](reports/COMBINED-REPORT.md) — ứng viên gộp đầu (`8e1d6f3a...`), 6 file thay đổi, lỗi biến cục bộ `i` bị bắt nhờ kiểm chứng.
 - [reports/PATCH-REPORT.md](reports/PATCH-REPORT.md) — đợt vá cache-server/resource-push đầu (nay thuộc diện đã loại qua ADR-004).

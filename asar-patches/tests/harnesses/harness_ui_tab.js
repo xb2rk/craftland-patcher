@@ -1,6 +1,6 @@
 "use strict";
 // ui-tab-profile spec: .ui tab timings and renderer frame delays.
-// Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
+// Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const { files } = require("../../specs/trials/ui-tab-profile.spec.json");

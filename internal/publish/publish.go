@@ -90,7 +90,7 @@ func Publish(opts Options) error {
 	version := strings.TrimSpace(string(versionBytes))
 	manPath := filepath.Join(root, "releases", "v"+version+".json")
 	if opts.LocalManifest {
-		manPath = filepath.Join(root, "asar-patches", "out-spec2", "v"+version+".json")
+		manPath = filepath.Join(root, "out", "manifests", "v"+version+".json")
 	}
 	if _, err := os.Stat(manPath); err != nil {
 		return fmt.Errorf("release manifest not found: %s (run crafttool build first)", manPath)
@@ -121,7 +121,7 @@ func Publish(opts Options) error {
 		return art.SHA256, nil
 	}
 
-	candidateSrc := filepath.Join(root, "asar-patches", "out-spec2", "app.candidate.asar")
+	candidateSrc := filepath.Join(root, "out", "asar", "app.candidate.asar")
 	if opts.What == "all" || opts.What == "asar" || opts.What == "loader" {
 		if _, err := checked("app_asar_candidate", candidateSrc); err != nil {
 			return err
@@ -134,7 +134,7 @@ func Publish(opts Options) error {
 	if opts.What == "all" || opts.What == "wrapper" {
 		target := filepath.Join(releaseDir, "fccompile_external.exe")
 		realSibling := filepath.Join(releaseDir, "fccompile_external.real.exe")
-		src := filepath.Join(root, "wrapper", "fccompile_wrapper.exe")
+		src := filepath.Join(root, "out", "bin", "fccompile_wrapper.exe")
 		want, err := checked("fccompile_wrapper", src)
 		if err != nil {
 			return err

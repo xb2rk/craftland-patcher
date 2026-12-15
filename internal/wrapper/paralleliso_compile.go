@@ -90,19 +90,12 @@ type shardCompileResult struct {
 }
 
 // compileShardsConcurrently runs one isolated compile per shard with at
-// most parallelIsoWorkers() compiler processes in flight. Results are
+// most workers compiler processes in flight. Results are
 // indexed by shard position (deterministic order regardless of finish
 // order). Each shard stages in its own temp dir with its own editorGen
 // copy inside stageAndCompileStub/stageAndCompileFullShard.
-func compileShardsConcurrently(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, plans []isoShardPlan, g2p map[string]string, useStub bool) []shardCompileResult {
+func compileShardsConcurrently(workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, plans []isoShardPlan, g2p map[string]string, useStub bool) []shardCompileResult {
 	results := make([]shardCompileResult, len(plans))
-	workers := parallelIsoWorkers()
-	if workers > len(plans) {
-		workers = len(plans)
-	}
-	if workers < 1 {
-		workers = 1
-	}
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for w := 0; w < workers; w++ {

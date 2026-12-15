@@ -15,6 +15,7 @@ import (
 )
 
 type verifyRunner struct {
+	work         string
 	root         string
 	failures     []string
 	skipped      []string
@@ -38,6 +39,7 @@ func (r *verifyRunner) execStep(name, dir, exe string, args ...string) bool {
 	return r.step(name, func() error {
 		cmd := exec.Command(exe, args...)
 		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "CRAFT_VERIFY_DIR="+r.work)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.Stdin = os.Stdin
@@ -62,14 +64,23 @@ func runVerify(args []string) int {
 	}
 	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
 	skipAsar := fs.Bool("skip-asar", false, "skip stock-dependent asar builds (loader node tests still run)")
-	verifyName := fs.String("verify-name", "app.verify.asar", "candidate filename inside out-spec2 if an earlier ASAR is open")
+	verifyName := fs.String("verify-name", "app.verify.asar", "candidate filename inside the private verification directory if an earlier ASAR is open")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if filepath.Base(*verifyName) != *verifyName || strings.Contains(*verifyName, ":") || !strings.HasSuffix(*verifyName, ".asar") {
 		return fail("--verify-name must be an .asar filename without a directory")
 	}
-	r := &verifyRunner{root: root}
+	verifyDir := filepath.Join(root, "out", "verify")
+	if err := os.MkdirAll(verifyDir, 0755); err != nil {
+		return fail("%v", err)
+	}
+	work, err := os.MkdirTemp(verifyDir, "run-")
+	if err != nil {
+		return fail("%v", err)
+	}
+	fmt.Println("verification output:", work)
+	r := &verifyRunner{root: root, work: work}
 	if f, err := os.CreateTemp("", "crafttool-cover-*.out"); err == nil {
 		r.coverProfile = f.Name()
 		f.Close()
@@ -196,7 +207,7 @@ func runVerify(args []string) int {
 				r.execStep("harness "+filepath.Base(h), root, "node", h)
 			}
 			r.step("synthetic stock candidate build + presence", func() error {
-				staging, err := stageCombinedSpecs(root)
+				staging, err := stageCombinedSpecs(root, r.work)
 				if err != nil {
 					return err
 				}
@@ -204,11 +215,11 @@ func runVerify(args []string) int {
 				if err != nil {
 					return err
 				}
-				synthPath := filepath.Join(root, "asar-patches", "out-spec2", "synthetic-stock.asar")
+				synthPath := filepath.Join(r.work, "synthetic-stock.asar")
 				if err := os.WriteFile(synthPath, stockBytes, 0o644); err != nil {
 					return err
 				}
-				synthOut := filepath.Join(root, "asar-patches", "out-spec2", "app.synthetic.asar")
+				synthOut := filepath.Join(r.work, "app.synthetic.asar")
 				if err := buildCandidateInternal(root, synthPath, staging, synthOut, []string{"cache-server-v2"}, false); err != nil {
 					return err
 				}
@@ -216,7 +227,7 @@ func runVerify(args []string) int {
 				if err != nil {
 					return err
 				}
-				extractedRoot := filepath.Join(root, "asar-patches", "out-spec2", "extracted")
+				extractedRoot := filepath.Join(r.work, "extracted")
 				checked := 0
 				for _, spec := range all {
 					if specs.DenyList[spec.ID] {

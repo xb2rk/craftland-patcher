@@ -1,6 +1,6 @@
 "use strict";
 // editorgen-trace spec: completed EditorGen writes + HUD trace on request.
-// Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
+// Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const spec = require("../../specs/editorgen-trace.spec.json");

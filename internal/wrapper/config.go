@@ -2,8 +2,10 @@ package wrapper
 
 import (
 	"os"
-	"runtime"
+	"strconv"
 	"time"
+
+	"craftland/internal/runtimecfg"
 )
 
 // Centralised environment / file-layout / timeout / boundary constants.
@@ -32,7 +34,7 @@ const (
 	// changed-graph sets (design section 4, docs/audits/v2-wrapper-design.md).
 	// Default OFF (unset or any value other than "1"): merge-serve uses
 	// the sequential stub/full isolated compile exactly as before.
-	envParallelIso = "FCC_V2_PARALLEL_ISO"
+	envParallelIso = runtimecfg.ParallelEnv
 	// envParallelIsoDebug dumps both canonical forms to
 	// <cacheRoot>/parallel-canon-debug/ when the parallel oracle rejects
 	// a shard (canon-mismatch), so the differing field can be diffed
@@ -55,11 +57,15 @@ const (
 // OS processes on disjoint graph sets are independent; the bound keeps
 // the extra editorGen staging copies and compiler memory blow-ups
 // (design 4.2 barrier 4/5) capped.
-const maxParallelIsoWorkers = 4
+const maxParallelIsoWorkers = runtimecfg.MaxWorkers
 
-// parallelIsoEnabled reports whether FCC_V2_PARALLEL_ISO=1 was requested.
-func parallelIsoEnabled() bool {
-	return os.Getenv(envParallelIso) == "1"
+// Build defaults, overridden by runtime settings and per-process options.
+var defaultParallel = "0"
+var defaultIsoWorkers = "4"
+
+func parallelSettings() (bool, int) {
+	n, _ := strconv.Atoi(defaultIsoWorkers)
+	return runtimecfg.Effective(defaultParallel == "1", n)
 }
 
 // m2AppendEnabled reports whether append-interface serving (M2) is on.
@@ -75,18 +81,6 @@ func fullIncrementalEnabled() bool {
 
 func appendServingEnabled() bool {
 	return m2AppendEnabled() || fullIncrementalEnabled()
-}
-
-// parallelIsoWorkers returns the shard worker bound: min(maxParallelIsoWorkers, NumCPU).
-func parallelIsoWorkers() int {
-	n := runtime.NumCPU()
-	if n < 1 {
-		return 1
-	}
-	if n > maxParallelIsoWorkers {
-		return maxParallelIsoWorkers
-	}
-	return n
 }
 
 // DefaultWrapperMode (ldflags -X main.defaultWrapperMode (root main forwards to DefaultWrapperMode)=shadow|serve) selects

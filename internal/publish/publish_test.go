@@ -53,15 +53,15 @@ func makeFixture(t *testing.T) fixture {
 	manifest := map[string]any{
 		"version": "9.9.9-test",
 		"artifacts": map[string]any{
-			"fccompile_wrapper":  map[string]any{"file": "wrapper/fccompile_wrapper.exe", "sha256": shaHex(fx.wrapperNew), "mode": "serve"},
-			"app_asar_candidate": map[string]any{"file": "asar-patches/out-spec2/app.candidate.asar", "sha256": shaHex(fx.candidate)},
-			"app_asar_loader":    map[string]any{"file": "asar-loader/out/app.loader-dedupe.asar", "sha256": shaHex([]byte("loader"))},
+			"fccompile_wrapper":  map[string]any{"file": "out/bin/fccompile_wrapper.exe", "sha256": shaHex(fx.wrapperNew), "mode": "serve"},
+			"app_asar_candidate": map[string]any{"file": "out/asar/app.candidate.asar", "sha256": shaHex(fx.candidate)},
+			"app_asar_loader":    map[string]any{"file": "out/loader/app.loader-dedupe.asar", "sha256": shaHex([]byte("loader"))},
 		},
 	}
 	manData, _ := json.Marshal(manifest)
 	writeBytes(t, filepath.Join(fx.root, "releases", "v9.9.9-test.json"), manData)
-	writeBytes(t, filepath.Join(fx.root, "wrapper", "fccompile_wrapper.exe"), fx.wrapperNew)
-	writeBytes(t, filepath.Join(fx.root, "asar-patches", "out-spec2", "app.candidate.asar"), fx.candidate)
+	writeBytes(t, filepath.Join(fx.root, "out", "bin", "fccompile_wrapper.exe"), fx.wrapperNew)
+	writeBytes(t, filepath.Join(fx.root, "out", "asar", "app.candidate.asar"), fx.candidate)
 	loaderRoot := filepath.Join(fx.root, "asar-loader")
 	writeBytes(t, filepath.Join(loaderRoot, "manifest.json"), []byte(`{"version":1,"stockPackage":"x","modules":[{"id":"warn-off","file":"modules/warn-off.js"}]}`))
 	writeBytes(t, filepath.Join(loaderRoot, "modules", "warn-off.js"), []byte("warn-off-module"))
@@ -176,7 +176,7 @@ func TestPublishRefusals(t *testing.T) {
 		t.Fatalf("bad sibling must refuse, got %v", err)
 	}
 	// Artifact content drift vs manifest refuses before any copy.
-	writeBytes(t, filepath.Join(fx.root, "asar-patches", "out-spec2", "app.candidate.asar"), []byte("tampered"))
+	writeBytes(t, filepath.Join(fx.root, "out", "asar", "app.candidate.asar"), []byte("tampered"))
 	err = Publish(Options{Root: fx.root, StudioDir: fx.studio, What: "asar", Execute: true, Running: fx.notRunning, Out: &bytes.Buffer{}})
 	if err == nil || !strings.Contains(err.Error(), "rebuild first") {
 		t.Fatalf("hash drift must refuse, got %v", err)

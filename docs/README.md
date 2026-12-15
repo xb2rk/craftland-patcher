@@ -7,6 +7,7 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 
 | Tài liệu                                                                 | Nội dung                                                                                                        |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| [INCREMENTAL-PARALLEL.md](INCREMENTAL-PARALLEL.md) | PropID, cờ parallel và benchmark PVZ |
 | [TOOLING-MIGRATION.md](TOOLING-MIGRATION.md) | Đối chiếu script Python cũ với lệnh Go |
 | [ANALYZE.md](ANALYZE.md) | Phân tích log bằng crafttool |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                                       | Kiến trúc hệ thống: luồng compile HIT/MERGE/FULL, đóng gói, các chốt an toàn                                    |
@@ -43,7 +44,7 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 
 | Module                            | Tài liệu                                                                                                                    |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `cmd/fcwrap` + `internal/wrapper` | [`../wrapper/README.md`](../wrapper/README.md) — kiến trúc, frozen contracts, env vars, hướng dẫn mở rộng, parity procedure |
+| `cmd/fcwrap` + `internal/wrapper` | [`WRAPPER.md`](WRAPPER.md) — kiến trúc, frozen contracts, env vars, hướng dẫn mở rộng, parity procedure |
 | `fake-compiler/`                  | [`../fake-compiler/README.md`](../fake-compiler/README.md) — hợp đồng CLI/output của compiler giả                           |
 | `asar-loader/`                    | [`../asar-loader/README.md`](../asar-loader/README.md) — bootstrap loader, hợp đồng module ngoài, cách thêm module          |
 | `asar-patches/`                   | [`../asar-patches/README.md`](../asar-patches/README.md) — định dạng spec, builder, nghiệm thu                              |

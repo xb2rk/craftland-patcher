@@ -96,7 +96,7 @@ if (require.main === module) {
     process.env.CRAFTLAND_STUDIO_DIR ||
     path.join(process.env.LOCALAPPDATA, "Programs/Craftland Studio");
   const input = path.join(studio, "resources/LocalData/GameApp/Build/GameApp.wasm");
-  const dst = path.resolve(__dirname, "../out-spec2/GameApp.fc-u11.wasm");
+  const dst = path.resolve(__dirname, "../../out/asar/GameApp.fc-u11.wasm");
   const out = instrument(fs.readFileSync(input), sourceHash, targets, true, true);
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.writeFileSync(dst, out);

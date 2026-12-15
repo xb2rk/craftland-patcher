@@ -71,8 +71,8 @@ func Install(opts Options) error {
 	if err := opts.Hooks.Build(); err != nil {
 		return fmt.Errorf("build: %w", err)
 	}
-	outSpecDir := filepath.Join(root, "asar-patches", "out-spec2")
-	local, err := release.LoadManifest(filepath.Join(outSpecDir, "v"+version+".json"))
+	outSpecDir := filepath.Join(root, "out", "asar")
+	local, err := release.LoadManifest(filepath.Join(root, "out", "manifests", "v"+version+".json"))
 	if err != nil {
 		return fmt.Errorf("load local manifest: %w", err)
 	}

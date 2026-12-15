@@ -1,19 +1,17 @@
 # RUNBOOK — Nghiệm thu từng đợt vá `app.asar` Craftland Studio
 
-Bộ kiểm tra nằm trong thư mục này (`acceptance/`). Mọi output ghi ra chỉ nằm trong
-`acceptance/` (snapshot JSON, log output của checker). Hai checker **chỉ đọc**
-project và log FE: không sửa project gốc, không đụng bản cài, không tự khởi động editor.
+Chạy từ thư mục gốc repo. Hai lệnh Go chỉ đọc project và log FE. Lưu bản sao và báo cáo theo từng đợt.
 
 | File | Vai trò |
 |---|---|
-| `check_packages.py` | Snapshot/compare `Cache\packages` + `Cache\Atlas` (đường dẫn tương đối, size, sha256, mtime) dạng JSON; đếm sidecar `.fp.json` và file thiếu sidecar |
-| `check_logs.py` | Đếm các mẫu trong log FE + kiểm tra suffix `EDITOR_GEN_RESOURCE_REGISTERATION_ID` ở 3 nơi trên đĩa |
+| `crafttool accept packages` | Snapshot/compare `Cache\packages` + `Cache\Atlas` (đường dẫn tương đối, size, sha256, mtime) dạng JSON; đếm sidecar `.fp.json` và file thiếu sidecar |
+| `crafttool accept logs` | Đếm các mẫu trong log FE + kiểm tra suffix `EDITOR_GEN_RESOURCE_REGISTERATION_ID` ở 3 nơi trên đĩa |
 | `RUNBOOK.md` | File này — quy trình từng đợt |
 | `REPORT-FIRST-RUN.md` | Kết quả chạy thử đầu tiên trên trạng thái hiện tại |
 | `snapshots/` | JSON snapshot do người chạy tạo (theo đợt nên đặt tên ≤1 lần, tránh ghi đè baseline cũ) |
 
 Tham chiếu gốc: `reports\atlas-tier3-ACCEPTANCE.md` (kịch bản 6 vòng) và
-`list-mtimes.ps1` (Temp `craftland-perf\subagents2\atlas-tier3\`) — `check_packages.py`
+`list-mtimes.ps1` (Temp `craftland-perf\subagents2\atlas-tier3\`) — `crafttool accept packages`
 là bản Python của script đó, giữ nguyên phạm vi và cách đọc `SUMMARY`.
 
 ## Bài học sự cố 2026-12-11 — lệch suffix đăng ký resource (đọc trước khi Run)
@@ -25,7 +23,7 @@ là bản Python của script đó, giữ nguyên phạm vi và cách đọc `SU
   → Unity không tìm thấy script đăng ký → game báo **`no prefab registered` toàn bộ**
   + không có script `EDITOR_GEN_RESOURCE_REGISTERATION_ID`, dù compiler thật chạy bình thường.
 - Hệ quả thực hành: **trước mỗi lần Run sau khi cài asar mới (và trước mỗi vòng Run
-  lặp lại) phải kiểm tra suffix bằng `check_logs.py --project`**. Chỉ Run khi
+  lặp lại) phải kiểm tra suffix bằng `crafttool accept logs --project`**. Chỉ Run khi
   `VERDICT: MATCH` ở cả ba nơi. `MISMATCH`/`INCONCLUSIVE` = không được Run
   (xem mục 3). Không sửa tay suffix trong `EditorGenSymbol.json`,
   blob compiled hay `FEUserLevelData.bytes` để "ép khớp" — phải tái sinh
@@ -47,7 +45,7 @@ là bản Python của script đó, giữ nguyên phạm vi và cách đọc `SU
 Biến môi trường dùng trong các lệnh dưới đây (PowerShell):
 
 ```powershell
-$Acc        = 'D:\Craftland Projects\_patch-sources\asar-patches\acceptance'
+$Acc = Join-Path $PWD 'out/acceptance'
 $Project    = 'D:\Craftland Projects\<ProjectCopy>'   # bản copy/sandbox, không dùng project gốc cho lượt Run đầu
 $BatchDir   = Join-Path $Acc ('runs\' + (Get-Date -Format 'yyyy-MM-dd') + '-<shortsha-candidate>')
 $Candidate  = '<duong-dan-app.asar-ung-vien>'
@@ -71,9 +69,9 @@ Chỉ chạy các vòng Run đầu trên bản copy/sandbox; project gốc chỉ
 ## 1. Baseline trước khi cài (editor đã đóng)
 
 ```powershell
-python (Join-Path $Acc 'check_packages.py') --project $Project --snapshot (Join-Path $BatchDir 'snapshots\pre.json')
-python (Join-Path $Acc 'check_packages.py') --project $Project --compare  (Join-Path $BatchDir 'snapshots\pre.json')  # tự kiểm chứng: changed=0
-python (Join-Path $Acc 'check_logs.py')     --project $Project | Tee-Object (Join-Path $BatchDir 'logs-pre.txt')
+go run ./cmd/crafttool accept packages --project $Project --snapshot (Join-Path $BatchDir 'snapshots\pre.json')
+go run ./cmd/crafttool accept packages --project $Project --compare  (Join-Path $BatchDir 'snapshots\pre.json')  # tự kiểm chứng: changed=0
+go run ./cmd/crafttool accept logs     --project $Project | Tee-Object (Join-Path $BatchDir 'logs-pre.txt')
 ```
 
 Ghi nhận: sidecar baseline (project chưa chạy tier3 thường có 0 sidecar — bình thường,
@@ -91,7 +89,7 @@ Ghi nhận: sidecar baseline (project chưa chạy tier3 thường có 0 sidecar
 Chạy sau khi cài asar mới **và trước từng vòng Run** (kể cả vòng không sửa gì):
 
 ```powershell
-python (Join-Path $Acc 'check_logs.py') --project $Project | Tee-Object (Join-Path $BatchDir 'suffix-gate-<vong>.txt')
+go run ./cmd/crafttool accept logs --project $Project | Tee-Object (Join-Path $BatchDir 'suffix-gate-<vong>.txt')
 Write-Output "exit=$LASTEXITCODE"
 ```
 
@@ -116,8 +114,8 @@ Xử lý khi cổng không qua:
 ## 4. Các vòng Run (theo kịch bản atlas-tier3-ACCEPTANCE)
 
 Trước **mỗi** vòng: chạy cổng suffix (mục 3) → Run trong editor → sau Run chạy
-`check_logs.py` (đọc mục 5 về cửa sổ log) → chụp/compare snapshot bằng
-`check_packages.py`. Exit code của compare: `0` = không có diff, `1` = có diff
+`crafttool accept logs` (đọc mục 5 về cửa sổ log) → chụp/compare snapshot bằng
+`crafttool accept packages`. Exit code của compare: `0` = không có diff, `1` = có diff
 (xem `SUMMARY`, đây là tín hiệu nghiệm thu chứ không phải lỗi script), `2` = lỗi dùng/đọc file.
 
 - **Vòng 1 — ghi đủ sidecar.** Mở project copy, Run 1 lần.
@@ -140,7 +138,7 @@ Trước **mỗi** vòng: chạy cổng suffix (mục 3) → Run trong editor �
 
 ## 5. Tiêu chí pass/fail từng checker
 
-### `check_packages.py`
+### `crafttool accept packages`
 
 | Mode | PASS | FAIL |
 |---|---|---|
@@ -157,7 +155,7 @@ quán giữa snapshot và compare của cùng một đợt. Snapshot/compare ph�
 đã đóng hoặc đứng yên: chụp giữa lúc editor đang ghi có thể cho diff giả; nếu nghi ngờ,
 đóng editor rồi chụp lại.
 
-### `check_logs.py`
+### `crafttool accept logs`
 
 Cổng suffix (file trên đĩa — quyết định được Run hay không):
 
@@ -209,7 +207,7 @@ Trong `runs\<ngay>-<shortsha>\` giữ tối thiểu:
 Cập nhật lỗi khi chạy lại checker sau khi đổi máy/Python:
 
 ```powershell
-python (Join-Path $Acc 'check_packages.py') --project $Project --snapshot (Join-Path $BatchDir 'snapshots\selfcheck.json')
-python (Join-Path $Acc 'check_packages.py') --project $Project --compare  (Join-Path $BatchDir 'snapshots\selfcheck.json')
+go run ./cmd/crafttool accept packages --project $Project --snapshot (Join-Path $BatchDir 'snapshots\selfcheck.json')
+go run ./cmd/crafttool accept packages --project $Project --compare  (Join-Path $BatchDir 'snapshots\selfcheck.json')
 # kỳ vọng: SUMMARY ... changed=0 added=0 deleted=0
 ```

@@ -36,11 +36,12 @@ func DefaultStock() string {
 
 // BuildOptions configures BuildCandidate.
 type BuildOptions struct {
-	LoaderDir    string // prototype root (asar-loader/): confinement boundary for --out
+	OutputDir    string
+	LoaderDir    string // loader source root (legacy output fallback)
 	BasePath     string
 	SpecPath     string
 	OutPath      string
-	ExtractedDir string // default <LoaderDir>/out/extracted
+	ExtractedDir string // default <OutputDir>/extracted
 	NoExtract    bool
 	StudioDir    string // live install dir the output must never enter
 	Out          io.Writer
@@ -75,14 +76,17 @@ func BuildCandidate(opts BuildOptions) error {
 	if _, err := os.Stat(opts.BasePath); err != nil {
 		return fmt.Errorf("--base not found: %s", opts.BasePath)
 	}
-	loaderRoot := pathutil.Resolve(opts.LoaderDir)
+	if opts.OutputDir == "" {
+		opts.OutputDir = filepath.Join(opts.LoaderDir, "out")
+	}
+	loaderRoot := pathutil.Resolve(opts.OutputDir)
 	outResolved := pathutil.Resolve(opts.OutPath)
 	studioResolved := pathutil.Resolve(opts.StudioDir)
 	if IsInside(outResolved, studioResolved) {
 		return fmt.Errorf("refusing to write candidate into the live install dir: %s", opts.OutPath)
 	}
 	if !IsInside(outResolved, loaderRoot) {
-		return fmt.Errorf("refusing --out outside prototype root %s: %s", opts.LoaderDir, opts.OutPath)
+		return fmt.Errorf("refusing --out outside prototype root %s: %s", opts.OutputDir, opts.OutPath)
 	}
 
 	raw, err := os.ReadFile(opts.BasePath)
@@ -214,10 +218,10 @@ func BuildCandidate(opts BuildOptions) error {
 	if !opts.NoExtract {
 		extracted := opts.ExtractedDir
 		if extracted == "" {
-			extracted = filepath.Join(opts.LoaderDir, "out", "extracted")
+			extracted = filepath.Join(opts.OutputDir, "extracted")
 		}
 		extractedResolved := pathutil.Resolve(extracted)
-		outRoot := pathutil.Resolve(filepath.Join(opts.LoaderDir, "out"))
+		outRoot := loaderRoot
 		// The Python original also allowed extracted == out/ itself;
 		// refuse that here because extraction clears the directory
 		// first, which would delete the candidate just written.

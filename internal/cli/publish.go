@@ -16,7 +16,7 @@ func runPublish(args []string) int {
 	fs := flag.NewFlagSet("publish", flag.ContinueOnError)
 	what := fs.String("what", "all", "wrapper|asar|loader|all")
 	execute := fs.Bool("execute", false, "actually copy (default: dry-run)")
-	localManifest := fs.Bool("local-manifest", false, "read manifest from asar-patches/out-spec2 (crafttool build --local-manifest)")
+	localManifest := fs.Bool("local-manifest", false, "read manifest from out/manifests (crafttool build --local-manifest)")
 	studioFlag := fs.String("studio-dir", "", "Craftland Studio dir (default: env/default install)")
 	if err := fs.Parse(args); err != nil {
 		return 2

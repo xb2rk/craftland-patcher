@@ -31,13 +31,14 @@ func loaderBuild(args []string) int {
 	fs := flag.NewFlagSet("loader build", flag.ContinueOnError)
 	base := fs.String("base", loader.DefaultStock(), "stock app.asar")
 	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON (only id=loader accepted)")
-	outPath := fs.String("out", filepath.Join(loaderDir, "out", "app.loader-dedupe.asar"), "candidate asar output path")
-	extractedDir := fs.String("extracted-dir", "", "where patched leaves are extracted (default: <loader-dir>/out/extracted)")
+	outPath := fs.String("out", filepath.Join(root, "out", "loader", "app.loader-dedupe.asar"), "candidate asar output path")
+	extractedDir := fs.String("extracted-dir", "", "where patched leaves are extracted (default: out/loader/extracted)")
 	noExtract := fs.Bool("no-extract", false, "do not extract patched leaves")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if err := loader.BuildCandidate(loader.BuildOptions{
+		OutputDir:    filepath.Join(root, "out", "loader"),
 		LoaderDir:    loaderDir,
 		BasePath:     *base,
 		SpecPath:     *specPath,
@@ -60,13 +61,14 @@ func loaderVerify(args []string) int {
 	loaderDir := filepath.Join(root, "asar-loader")
 	fs := flag.NewFlagSet("loader verify", flag.ContinueOnError)
 	stock := fs.String("stock", loader.DefaultStock(), "stock app.asar")
-	candidate := fs.String("candidate", filepath.Join(loaderDir, "out", "app.loader-dedupe.asar"), "loader candidate asar")
+	candidate := fs.String("candidate", filepath.Join(root, "out", "loader", "app.loader-dedupe.asar"), "loader candidate asar")
 	specPath := fs.String("spec", filepath.Join(loaderDir, "specs", "loader.spec.json"), "loader spec JSON")
-	reportPath := fs.String("report", filepath.Join(loaderDir, "out", "verify-report.json"), "JSON report path")
+	reportPath := fs.String("report", filepath.Join(root, "out", "loader", "verify-report.json"), "JSON report path")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if err := loader.VerifyCandidate(loader.VerifyOptions{
+		OutputDir:     filepath.Join(root, "out", "loader"),
 		LoaderDir:     loaderDir,
 		StockPath:     *stock,
 		CandidatePath: *candidate,

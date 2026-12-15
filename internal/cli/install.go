@@ -18,10 +18,18 @@ func runInstall(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("install", flag.ContinueOnError)
+	options := parallelFlags(fs)
 	execute := fs.Bool("execute", false, "actually install (default: build + checks only)")
 	studioFlag := fs.String("studio-dir", "", "Craftland Studio dir (default: env/default install)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	settings, err := options()
+	if err != nil {
+		return fail("%v", err)
+	}
+	if err = updateConfig(settings, false); err != nil {
+		return fail("%v", err)
 	}
 	studioDir := *studioFlag
 	if studioDir == "" {
@@ -70,6 +78,11 @@ func runInstall(args []string) int {
 		Out:       os.Stdout,
 	}); err != nil {
 		return fail("%v", err)
+	}
+	if *execute {
+		if err := updateConfig(settings, true); err != nil {
+			return fail("installed but config failed: %v", err)
+		}
 	}
 	return 0
 }

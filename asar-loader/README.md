@@ -443,7 +443,7 @@ are unchanged from the proto, candidate2 is byte-identical to
 
 ```powershell
 # (from the repo root)
-go run ./cmd/crafttool loader build --out asar-loader/out/app.loader-dedupe.asar --extracted-dir asar-loader/out/extracted-candidate2
+go run ./cmd/crafttool loader build --out out/loader/app.loader-dedupe.asar --extracted-dir out/loader/extracted-candidate2
 go run ./cmd/crafttool loader verify
 go run ./cmd/crafttool loader anchors
 node --check asar-loader/snippets/main-loader.js

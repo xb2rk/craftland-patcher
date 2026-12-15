@@ -149,6 +149,7 @@ func pyHits(hits [][2]any) string {
 
 // VerifyOptions configures VerifyCandidate.
 type VerifyOptions struct {
+	OutputDir     string
 	LoaderDir     string
 	StockPath     string
 	CandidatePath string
@@ -407,8 +408,11 @@ func VerifyCandidate(opts VerifyOptions) error {
 	if lookErr != nil {
 		record("node --check patched chunks", false, "node not found on PATH")
 	} else {
-		chunkRoot := filepath.Join(opts.LoaderDir, "out", "_verify_chunks-candidate2")
-		outRoot := pathutil.Resolve(filepath.Join(opts.LoaderDir, "out"))
+		if opts.OutputDir == "" {
+			opts.OutputDir = filepath.Join(opts.LoaderDir, "out")
+		}
+		chunkRoot := filepath.Join(opts.OutputDir, "_verify_chunks-candidate2")
+		outRoot := pathutil.Resolve(opts.OutputDir)
 		if IsInside(pathutil.Resolve(chunkRoot), outRoot) {
 			if _, err := os.Stat(chunkRoot); err == nil {
 				_ = os.RemoveAll(chunkRoot)

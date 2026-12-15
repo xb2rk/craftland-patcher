@@ -215,7 +215,8 @@ func TestParallelPartitionGroupsLinkedChangedTogether(t *testing.T) {
 }
 
 func TestParallelIsoWorkersBound(t *testing.T) {
-	w := parallelIsoWorkers()
+	t.Setenv("FCC_V2_PARALLEL_WORKERS", "4")
+	_, w := parallelSettings()
 	if w < 1 || w > maxParallelIsoWorkers {
 		t.Fatalf("workers = %d, want 1..%d", w, maxParallelIsoWorkers)
 	}
@@ -232,16 +233,17 @@ func TestParallelIsoWorkersBound(t *testing.T) {
 }
 
 func TestParallelIsoEnabledDefaultOff(t *testing.T) {
+	t.Setenv("FCC_V2_PARALLEL_WORKERS", "4")
 	t.Setenv(envParallelIso, "")
-	if parallelIsoEnabled() {
+	if on, _ := parallelSettings(); on {
 		t.Fatal("parallel iso must be OFF when env unset/empty")
 	}
 	t.Setenv(envParallelIso, "1")
-	if !parallelIsoEnabled() {
+	if on, _ := parallelSettings(); runtime.NumCPU() > 1 && !on {
 		t.Fatal("parallel iso must be ON when FCC_V2_PARALLEL_ISO=1")
 	}
 	t.Setenv(envParallelIso, "0")
-	if parallelIsoEnabled() {
+	if on, _ := parallelSettings(); on {
 		t.Fatal("parallel iso must be OFF for values other than 1")
 	}
 }

@@ -17,6 +17,7 @@ import (
 
 	"craftland/internal/pathutil"
 	"craftland/internal/release"
+	"craftland/internal/runtimecfg"
 )
 
 // SpawnArgs is the exact canonical editor spawn shape.
@@ -42,7 +43,7 @@ type Options struct {
 	Project    string // source project (read-only)
 	Mode       string // serve|shadow|off (baked)
 	Compiler   string // real|fake
-	Parallel   bool
+	Settings   runtimecfg.Options
 	ReuseStage bool
 	StageDir   string
 	Out        io.Writer
@@ -303,19 +304,27 @@ func Run(opts Options) int {
 	if err := os.MkdirAll(cache, 0o755); err != nil {
 		return fail("%v", err)
 	}
+	if err := opts.Settings.Validate(); err != nil {
+		return fail("%v", err)
+	}
+	enabled, workers := opts.Settings.Resolve(false, runtimecfg.MaxWorkers)
 	env := []string{}
 	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, "FCC_WRAPPER_V2=") {
+		key, _, _ := strings.Cut(kv, "=")
+		switch strings.ToUpper(key) {
+		case "FCC_WRAPPER_V2", "FCC_CACHE_DIR", runtimecfg.ParallelEnv, runtimecfg.WorkersEnv:
 			continue
 		}
 		env = append(env, kv)
 	}
 	env = append(env, "FCC_CACHE_DIR="+cache)
-	if opts.Parallel {
-		env = append(env, "FCC_V2_PARALLEL_ISO=1")
+	mode := "0"
+	if enabled {
+		mode = "1"
 	}
-	fmt.Fprintf(out, "spawn (mode=%s parallel=%v compiler=%s): %s %s\n",
-		opts.Mode, opts.Parallel, opts.Compiler, filepath.Base(wrapperExe), strings.Join(SpawnArgs, " "))
+	env = append(env, runtimecfg.ParallelEnv+"="+mode, fmt.Sprintf("%s=%d", runtimecfg.WorkersEnv, workers))
+	fmt.Fprintf(out, "spawn (mode=%s parallel=%v workers=%d compiler=%s): %s %s\n",
+		opts.Mode, enabled, workers, opts.Compiler, filepath.Base(wrapperExe), strings.Join(SpawnArgs, " "))
 
 	runProcess := opts.RunProcess
 	if runProcess == nil {

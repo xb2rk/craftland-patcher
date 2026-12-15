@@ -33,7 +33,7 @@ Từng phần: `go vet ./... && go test ./internal/wrapper`;
   verdict strings (`internal/wrapper/verdict.go`), lý do `hit:*`, đầu vào của
   `computeKey`, layout snapshot trên đĩa, tên trường `shadow-log.jsonl`.
   Đổi chúng là đổi keyspace/hợp đồng log — phải có đo lường shadow trước/sau
-  (xem `wrapper/README.md` mục Parity).
+  (xem `docs/WRAPPER.md` mục Parity).
 - **Refactor behavior-preserving** tách riêng commit với thay đổi hành vi;
   mỗi commit refactor phải giữ test xanh (Go + fake scenarios + node tests).
 - **Gate/func mới bắt buộc kèm test**: thêm gate = thêm dòng trong bảng

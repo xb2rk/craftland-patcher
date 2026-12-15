@@ -4,7 +4,7 @@
 
 ## Bước 0 — Mốc stock mới và điều kiện đóng/mở editor
 
-1. Đóng hoàn toàn Studio trước khi backup/thay `app.asar` và trước khi chụp snapshot baseline (editor đang chạy giữ file và có thể đang ghi dở `Temp\\`/`Cache\\`; thay asar khi process đang giữ file là không được). Kiểm tra không còn process `Craftland Studio` — quy trình chi tiết tại [acceptance/RUNBOOK.md mục 0](../asar-patches/acceptance/RUNBOOK.md).
+1. Đóng hoàn toàn Studio trước khi backup/thay `app.asar` và trước khi chụp snapshot baseline (editor đang chạy giữ file và có thể đang ghi dở `Temp\\`/`Cache\\`; thay asar khi process đang giữ file là không được). Kiểm tra không còn process `Craftland Studio` — quy trình chi tiết tại [acceptance/RUNBOOK.md mục 0](acceptance/RUNBOOK.md).
 2. Sao lưu stock mới cạnh bản cài thành `resources\\app.asar.stock-<16 ký tự đầu sha256 mới>`, ví dụ mốc hiện tại `app.asar.stock-d3105967` (`d3105967bad905d2...`, 69.823.197 byte):
 
 ```powershell
@@ -78,11 +78,11 @@ Lưu ý vận hành rút từ đợt đó: các spec cache (`cache-server`, `cac
 
 ## Bước 4 — Nghiệm thu runtime và cổng suffix
 
-Build xanh không đồng nghĩa nghiệm thu xong. Sau khi cài ứng viên lên bản copy/sandbox (đóng editor, backup, chép đè, xác nhận hash — [RUNBOOK mục 0–2](../asar-patches/acceptance/RUNBOOK.md)):
+Build xanh không đồng nghĩa nghiệm thu xong. Sau khi cài ứng viên lên bản copy/sandbox (đóng editor, backup, chép đè, xác nhận hash — [RUNBOOK mục 0–2](acceptance/RUNBOOK.md)):
 
 1. Chờ compile/import hoàn tất, chưa Run game.
 2. Chạy cổng suffix bằng `check_logs.py --project` — chỉ Run khi `VERDICT: MATCH` ở cả ba nơi (editorGen, blob compiled, `FEUserLevelData.bytes` primary ở `Temp\\Debug`). `MISMATCH` là trộn generation: đóng/mở lại project copy để compile/export chạy trên một generation mới rồi kiểm tra lại; vẫn lệch thì rollback. `INCONCLUSIVE` nghĩa là đang biên dịch dở hoặc chưa compile — chờ xong rồi chạy lại. **Không sửa tay suffix trong `EditorGenSymbol.json`, blob compiled hay `FEUserLevelData.bytes` để "ép khớp".**
-3. Các vòng Run theo [RUNBOOK mục 4–5](../asar-patches/acceptance/RUNBOOK.md) (ghi sidecar, Run lại không sửa kỳ vọng `changed=0`, sửa texture, flip 1 byte…) với `check_packages.py` snapshot/compare và đếm risk flags trong log FE.
+3. Các vòng Run theo [RUNBOOK mục 4–5](acceptance/RUNBOOK.md) (ghi sidecar, Run lại không sửa kỳ vọng `changed=0`, sửa texture, flip 1 byte…) với `check_packages.py` snapshot/compare và đếm risk flags trong log FE.
 
 ## Bước 5 — Rollback
 

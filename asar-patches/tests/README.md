@@ -6,7 +6,7 @@ Cổng đầy đủ: `go run ./cmd/crafttool verify` (build candidate + chạy t
 ## Hai nhóm harness
 
 - **Đọc extracted** (`_lib.js`): cắt hàm thật từ chunk đã vá trong
-  `asar-patches/out-spec2/extracted` bằng `readExtracted`/`cut` dùng chung
+  `out/asar/extracted` bằng `readExtracted`/`cut` dùng chung
   (`harness_project_refresh`, `harness_publish_visibility`,
   `harness_sprite_import`, và các harness trial `harness_trial_*`,
   `harness_r16_u4`, `harness_rg_runtime`, `harness_ui_*`). Nhóm trial cần

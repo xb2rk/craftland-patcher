@@ -24,8 +24,13 @@ $env:FC_GRAPH_ROOT = Join-Path $dig 'Temp/UGCLanguage'
 go test ./internal/wrapper -count=1 -v -run '^Test(PVZCleanReplication|ReplicationProofPVZ|GraphOnlySnapshot|CleanGraphOnlySnapshot)$'
 ```
 
+TestPVZCleanReplication dùng full compile riêng cho cả baseline và proof.
+TestReplicationProofPVZ kiểm tra độc lập thư mục FC_TEST_FULL. Nếu Studio
+đang ghi hoặc kết quả cũ thiếu property, bước này có thể thất bại dù bản
+sao sạch đạt. Giữ lại lỗi để điều tra và tránh dùng snapshot đó làm cache.
+
 - PVZ dùng bảng tên từ assembly. So sánh tham chiếu thuộc tính sau thay đổi
-  chỉ thêm comment vào `CustomConfig.fcc` với full compile. Test proof kiểm tra
+  chỉ thêm comment vào `CustomConfig.fcc` với full compile. Inventory có cả lượt thêm comment và lượt sửa logic chỉ số slot trên bản sao. Lượt sửa logic được đối chiếu với một full compile riêng sau khi sửa. Test proof kiểm tra
   dùng lại kết quả xác thực từng graph khi dữ liệu không đổi.
 - DigAPet chỉ có graph. Dùng `FC_GRAPH_ROOT` để kiểm tra snapshot hiện có và
   `FC_GRAPH_PROJECT` để compile sạch trong thư mục tạm. Không gán snapshot này

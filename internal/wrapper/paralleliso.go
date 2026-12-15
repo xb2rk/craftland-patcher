@@ -49,7 +49,7 @@ import (
 // returns ok=false so tryMergeServe falls through to the sequential
 // stub/full isolated compile.
 
-func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ok bool) {
+func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ok bool) {
 	var tempDirs []string
 	finalDir := ""
 	cleanup := func() {
@@ -84,11 +84,11 @@ func tryParallelIsoServe(cwd string, vals map[string]string, hasFlags map[string
 		return fail(reason)
 	}
 	detail["parallelIsoShards"] = len(plans)
-	workers := parallelIsoWorkers()
+	workers = min(workers, len(plans))
 	detail["parallelIsoWorkers"] = workers
 	useStub := stubServeEnabled()
 	t0 := time.Now()
-	results := compileShardsConcurrently(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, plans, g2p, useStub)
+	results := compileShardsConcurrently(workers, cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, plans, g2p, useStub)
 	for i, res := range results {
 		if res.stageDir != "" {
 			tempDirs = append(tempDirs, res.stageDir)

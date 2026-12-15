@@ -53,7 +53,7 @@ Khi protocol đổi, phải sửa đồng bộ một lượt cả ba chỗ:
 
 Field lạ được giữ trong `Msg.U` và bị `hasUnknownFields` chặn ở merge path — sau khi cập nhật Schemas, kiểm tra `Msg.U` của output compiler mới trên docs mẫu phải rỗng trước khi cho merge chạy.
 
-Kiểm chứng tối thiểu sau khi sửa `Schemas`: `go test ./...` xanh, đặc biệt `TestWireRoundtrip`/`TestWireEmptyMsg` trong `wire_test.go` (tự dựng Msg nhỏ gồm Graph→Rule→FuncCaller→VarValue + 1 unknown field, re-encode byte-identical). Xem [wrapper/README.md mục Test](../wrapper/README.md).
+Kiểm chứng tối thiểu sau khi sửa `Schemas`: `go test ./...` xanh, đặc biệt `TestWireRoundtrip`/`TestWireEmptyMsg` trong `wire_test.go` (tự dựng Msg nhỏ gồm Graph→Rule→FuncCaller→VarValue + 1 unknown field, re-encode byte-identical). Xem [docs/WRAPPER.md mục Test](WRAPPER.md).
 
 ## Bước 3 — Kiểm tra lại các điểm ngữ cảnh cụ thể
 
@@ -77,7 +77,7 @@ Kiểm tra lại: diff tập khoá của manifest mới so với manifest compil
 
 - Chuỗi khoá đúng chính tả trong file thật: `EDITOR_GEN_RESOURCE_REGISTERATION_ID` (đánh vần "REGISTERATION"). Registration gate tìm bằng `strings.Index` lần đầu tiên trong `EditorGenSymbol.json`, suffix lấy theo tập ký tự `[A-Za-z0-9_-]` (REFACTOR-NOTES mục 4.5). Đổi tên khoá/định dạng JSON là gate mất tín hiệu.
 - `symbolBad` dựa heuristic `ERes*` có Items rỗng hết; `egenFingerprint` chỉ tính `.fcc` + `editorGensymbol.json` (so tên không phân biệt hoa thường).
-- `RegHash` trong `meta.json` của snapshot là hash nội dung `.prefab`/`.ui`/`.scene`/`.fab`: snapshot cũ chưa có trường này bị registration gate coi là lệch (chủ ý — một lượt full compile sẽ dựng lại). Xem thêm [ADR-003](decisions/ADR-003-registration-gate.md) và bài học lệch suffix tại [acceptance/RUNBOOK.md](../asar-patches/acceptance/RUNBOOK.md).
+- `RegHash` trong `meta.json` của snapshot là hash nội dung `.prefab`/`.ui`/`.scene`/`.fab`: snapshot cũ chưa có trường này bị registration gate coi là lệch (chủ ý — một lượt full compile sẽ dựng lại). Xem thêm [ADR-003](decisions/ADR-003-registration-gate.md) và bài học lệch suffix tại [acceptance/RUNBOOK.md](acceptance/RUNBOOK.md).
 
 ### 3d. Member ID và stub generation (nếu chạm đường stub)
 
@@ -96,9 +96,9 @@ Theo [README gốc mục quy trình cập nhật](../README.md) (bước 5): sau
 Chỉ bật lại merge (cài wrapper trên live) khi đủ cả năm điều kiện sau; thiếu một điều kiện thì giữ FULL (delegate compiler thật) cho tới khi bổ sung được:
 
 1. **Bảng ổn định đa thế hệ đã đo lại** (bước 1): các không gian registry nhỏ identity 100%; mọi không gian trôi đã có đường remap theo tên và cổng `unmapped` bắt được trường hợp không resolve. Ghi bảng mới cạnh bảng mục 1 đo lường để đối chiếu.
-2. **Schemas đồng bộ + test xanh**: bảng `Schemas`, số field cứng ở `merge.go`/`serve.go`/`stubshadow.go`, blob unwrap/wrap đã sửa đồng bộ nếu protocol đổi; `gofmt -l .` sạch, `go vet ./...` pass, `go test ./...` pass (đặc biệt wire roundtrip) — xem [wrapper/README.md](../wrapper/README.md).
+2. **Schemas đồng bộ + test xanh**: bảng `Schemas`, số field cứng ở `merge.go`/`serve.go`/`stubshadow.go`, blob unwrap/wrap đã sửa đồng bộ nếu protocol đổi; `gofmt -l .` sạch, `go vet ./...` pass, `go test ./...` pass (đặc biệt wire roundtrip) — xem [docs/WRAPPER.md](WRAPPER.md).
 3. **Census field 17 theo ngữ cảnh khớp lại** (bước 3a): prop/event/slot/literal phân loại được trên output mới; không còn giá trị treo sau remap (mẫu kiểm chứng mục 12: `missingNormal=0`).
 4. **Sandbox suite xanh trên fixture dựng lại**: các script `phase12_newfile4.py` (thêm/xoá/đổi tên file, sửa thân hàm), `phase12_nocaptest.py` (sửa nhiều file đồng thời), `phase12_bodyprobe2.py`, `phase12_bigprobe.py` trong `wrapper/tests/` — fixture sandbox (`wrapper-test/projUi`) nằm ở Temp, dựng lại theo [crafttool fixture](../fixtures/README.md) (mặc định dry-run, `--execute` mới chép thật). Tiêu chí PASS cụ thể lấy từ các bảng sandbox mục 17–19 đo lường (baseline-stored, PASS qua stub, full exit 1 đúng khi file mới lỗi cú pháp, `RegHash` đổi khi chạm `.prefab` → full compile).
-5. **Registration gate về MATCH end-to-end**: sau lượt full compile đầu trên live với compiler mới, chạy cổng suffix của [acceptance/RUNBOOK.md mục 3](../asar-patches/acceptance/RUNBOOK.md) bằng `check_logs.py --project` — chỉ Run tiếp khi `VERDICT: MATCH` ở cả ba nơi. `MISMATCH`/`INCONCLUSIVE` = không được Run, không sửa tay suffix.
+5. **Registration gate về MATCH end-to-end**: sau lượt full compile đầu trên live với compiler mới, chạy cổng suffix của [acceptance/RUNBOOK.md mục 3](acceptance/RUNBOOK.md) bằng `check_logs.py --project` — chỉ Run tiếp khi `VERDICT: MATCH` ở cả ba nơi. `MISMATCH`/`INCONCLUSIVE` = không được Run, không sửa tay suffix.
 
 Sau khi bật lại, theo dõi `shadow-log.jsonl` trong cache root: tỉ lệ `fallback-*` bất thường (đặc biệt `fallback-unknown-field`, `fallback-manifest-shape`, `fallback-unmapped` tăng vọt so với trước) là tín hiệu quay lại bước 1–3, không phải tín hiệu tắt hẳn merge — vì mọi fallback đều kết thúc bằng full compile đúng generation.

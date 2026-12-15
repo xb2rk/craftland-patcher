@@ -1,6 +1,6 @@
 "use strict";
 // trial-export spec: automatic compile trigger trace and progress limits.
-// Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
+// Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.
 const assert = require("node:assert/strict");
 const [editor, exportFile] = require("../../specs/trials/trial-export.spec.json").files;

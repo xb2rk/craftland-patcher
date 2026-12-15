@@ -1,6 +1,6 @@
 "use strict";
 // sprite import path guard.
-// Harness: asserts patched bundle shape in asar-patches/out-spec2/extracted.
+// Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar-patches/README.md.
 const fs = require("fs"),
   path = require("path"),

@@ -70,7 +70,7 @@ func (fx *fixture) hooks() Hooks {
 				},
 			}
 			data, _ := json.Marshal(manifest)
-			writeBytes(fx.t, filepath.Join(fx.root, "asar-patches", "out-spec2", "v9.9.9-test.json"), data)
+			writeBytes(fx.t, filepath.Join(fx.root, "out", "manifests", "v9.9.9-test.json"), data)
 			return nil
 		},
 		Publish: func(execute bool) error {
@@ -80,7 +80,7 @@ func (fx *fixture) hooks() Hooks {
 		},
 		Profile: func(appLower string) error {
 			name := map[string]string{"editor": "EditorApp.fc-u5.wasm", "game": "GameApp.fc-u11.wasm"}[appLower]
-			writeBytes(fx.t, filepath.Join(fx.root, "asar-patches", "out-spec2", name), fx.profileContent)
+			writeBytes(fx.t, filepath.Join(fx.root, "out", "asar", name), fx.profileContent)
 			return nil
 		},
 		Running: func(string) bool { return false },

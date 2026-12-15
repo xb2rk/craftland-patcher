@@ -22,8 +22,8 @@ func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]stri
 		return true, "", nil, nil, "fallback-adaptive"
 	}
 	detail["costBucket"] = k
-	if parallelIsoEnabled() {
-		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, prevDir, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.changedGIDs, pre.added, detail); okP {
+	if enabled, workers := parallelSettings(); enabled {
+		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(workers, cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, prevDir, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.changedGIDs, pre.added, detail); okP {
 			return true, mergedDirP, outP, errP, verdictP
 		}
 		// detail["parallelIsoFallback"] records why; fall through to the

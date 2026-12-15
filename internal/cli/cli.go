@@ -16,6 +16,9 @@ type command struct {
 
 // The same ordered list drives dispatch and help.
 var commands = []command{
+	{"config show", "show user settings and environment overrides", configShow},
+	{"config set", "set parallel true|false or workers 1..4", configSet},
+	{"clean", "remove generated output (--dry-run, --all)", runClean},
 	{"asar validate", "validate patch specs (--specs-dir)", asarValidate},
 	{"asar list", "list specs with deny-list markers", asarList},
 	{"asar build", "build a patched app.asar candidate", asarBuild},
@@ -30,15 +33,15 @@ var commands = []command{
 	{"status", "live install vs pinned manifest + cache size", runStatus},
 	{"doctor", "environment checks (studio, stock, node, git)", runDoctor},
 	{"explain", "tail shadow-v2 decisions (--key12, -n)", runExplain},
-	{"build", "build wrapper + asar candidates + release manifest", runBuild},
+	{"build", "build wrapper + ASAR (--parallel, --workers 1..4)", runBuild},
 	{"publish", "publish artifacts to the live install (dry-run default)", runPublish},
-	{"install", "build serve + pin check + profiles + publish (--execute)", runInstall},
+	{"install", "install pinned serve build (--execute, --parallel, --workers)", runInstall},
 	{"accept logs", "FE log pattern counts + registration suffix check", acceptLogs},
 	{"accept packages", "snapshot/compare Cache packages+Atlas inventory", acceptPackages},
 	{"accept cow-test", "generate the copy-on-write test", acceptCowTest},
 	{"verify", "full verification battery (--skip-asar)", runVerify},
 	{"fixture", "bootstrap a clean project fixture (--execute)", runFixture},
-	{"spawn", "headless staged fccompile spawn (A/B measurements)", runSpawn},
+	{"spawn", "staged compile (--parallel, --workers 1..4)", runSpawn},
 	{"analyze parity", "shadow v1/v2 parity report (--since, --cache-root)", analyzeParity},
 	{"analyze build-log", "FE log spawn timings + signatures (--json)", analyzeBuildLog},
 	{"analyze gif-hud", "GIF/HUD outcome verification (--since, --project)", analyzeGifHud},

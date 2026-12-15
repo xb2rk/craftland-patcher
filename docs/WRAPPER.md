@@ -178,13 +178,13 @@ All paths below are relative to `internal/wrapper`.
 
 ## Build & test
 
-Run from the repository root. See [integration tests](../docs/TESTING.md)
+Run from the repository root. See [integration tests](TESTING.md)
 for full compiler and graph-only snapshot checks.
 
 ```bat
 go vet ./internal/wrapper
 go test ./internal/wrapper
-go build -o wrapper/fccompile-wrapper.exe ./cmd/fcwrap
+go build -o out/bin/fccompile_wrapper.exe ./cmd/fcwrap
 ```
 
 ## Extension guide (how to grow this module without touching the orchestrator)

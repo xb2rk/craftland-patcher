@@ -27,18 +27,20 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		return
 	}
 	loaderDir := filepath.Join(root, "asar-loader")
-	loaderOut := filepath.Join(loaderDir, "out", "app.loader-dedupe.asar")
+	loaderOut := filepath.Join(r.work, "loader", "app.loader-dedupe.asar")
 	specPath := filepath.Join(loaderDir, "specs", "loader.spec.json")
 	if r.step("build loader candidate", func() error {
 		return loader.BuildCandidate(loader.BuildOptions{
+			OutputDir: filepath.Join(r.work, "loader"),
 			LoaderDir: loaderDir, BasePath: stock, SpecPath: specPath,
 			OutPath: loaderOut, StudioDir: release.StudioDir(), Out: os.Stdout,
 		})
 	}) {
 		r.step("verify loader candidate", func() error {
 			return loader.VerifyCandidate(loader.VerifyOptions{
+				OutputDir: filepath.Join(r.work, "loader"),
 				LoaderDir: loaderDir, StockPath: stock, CandidatePath: loaderOut,
-				SpecPath: specPath, ReportPath: filepath.Join(loaderDir, "out", "verify-report.json"), Out: os.Stdout,
+				SpecPath: specPath, ReportPath: filepath.Join(r.work, "loader", "verify-report.json"), Out: os.Stdout,
 			})
 		})
 	}
@@ -49,14 +51,14 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	versionBytes, _ := os.ReadFile(filepath.Join(root, "VERSION"))
 	version := strings.TrimSpace(string(versionBytes))
 	adir := filepath.Join(root, "asar-patches")
-	candidate := filepath.Join(adir, "out-spec2", verifyName)
+	candidate := filepath.Join(r.work, verifyName)
 	var expected string
 	if man, err := release.LoadManifest(filepath.Join(root, "releases", "v"+version+".json")); err == nil {
 		if art, ok := man.Artifacts["app_asar_candidate"]; ok {
 			expected = art.SHA256
 		}
 	}
-	staging, stageErr := stageCombinedSpecs(root)
+	staging, stageErr := stageCombinedSpecs(root, r.work)
 	ok := false
 	if stageErr != nil {
 		ok = r.step("build asar (verify)", func() error { return stageErr })
@@ -78,11 +80,11 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	// COW test: generate from the production extracted chunk, then run.
 	r.step("gen cow test", func() error {
 		return accept.GenerateCowTest(
-			filepath.Join(adir, "out-spec2", "extracted", "js", "common~E.09b29c2c.js"),
-			filepath.Join(adir, "out-spec2", "cow-test.mjs"),
+			filepath.Join(r.work, "extracted", "js", "common~E.09b29c2c.js"),
+			filepath.Join(r.work, "cow-test.mjs"),
 			os.Stdout)
 	})
-	r.execStep("cow test", adir, "node", "out-spec2/cow-test.mjs")
+	r.execStep("cow test", adir, "node", filepath.Join(r.work, "cow-test.mjs"))
 	hdir := filepath.Join(adir, "tests", "harnesses")
 	matches, _ := filepath.Glob(filepath.Join(hdir, "harness_*.js"))
 	sort.Strings(matches)
@@ -106,7 +108,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	}
 	// node --check on the production extracted leaves, before the
 	// trial build overwrites the extracted directory.
-	extractedRoot := filepath.Join(adir, "out-spec2", "extracted")
+	extractedRoot := filepath.Join(r.work, "extracted")
 	var jsFiles []string
 	_ = filepath.WalkDir(extractedRoot, func(path string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".js") {
@@ -119,7 +121,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 		r.execStep("node --check "+filepath.Base(p), adir, "node", "--check", p)
 	}
 	// Trial-extended candidate (production specs + trials), extracted
-	// over out-spec2/extracted for the trial harnesses.
+	// over the run directory/extracted for the trial harnesses.
 	trialStaging, trialStageErr := stageTrialSpecs(root, staging)
 	trialOK := false
 	if trialStageErr != nil {
@@ -127,7 +129,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	} else {
 		trialOK = r.step("build asar (verify trials)", func() error {
 			return buildCandidateInternal(root, stock, trialStaging,
-				filepath.Join(adir, "out-spec2", "app.verify-trial.asar"),
+				filepath.Join(r.work, "app.verify-trial.asar"),
 				[]string{"cache-server-v2"}, true)
 		})
 	}
@@ -143,9 +145,9 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 }
 
 // stageTrialSpecs stages production specs plus every trial spec into
-// out-spec2/_specs-trial for the trial-extended candidate build.
+// the run directory/_specs-trial for the trial-extended candidate build.
 func stageTrialSpecs(root, prodStaging string) (string, error) {
-	trialStaging := filepath.Join(root, "asar-patches", "out-spec2", "_specs-trial")
+	trialStaging := filepath.Join(filepath.Dir(prodStaging), "_specs-trial")
 	if err := os.RemoveAll(trialStaging); err != nil {
 		return "", err
 	}

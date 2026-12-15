@@ -15,8 +15,8 @@ func acceptCowTest(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("accept cow-test", flag.ContinueOnError)
-	chunk := fs.String("chunk", filepath.Join(root, "asar-patches", "out-spec2", "extracted", "js", "common~E.09b29c2c.js"), "patched common~E chunk (from an extracted candidate build)")
-	outPath := fs.String("out", filepath.Join(root, "asar-patches", "out-spec2", "cow-test.mjs"), "generated test output path")
+	chunk := fs.String("chunk", filepath.Join(root, "out", "asar", "extracted", "js", "common~E.09b29c2c.js"), "patched common~E chunk (from an extracted candidate build)")
+	outPath := fs.String("out", filepath.Join(root, "out", "asar", "cow-test.mjs"), "generated test output path")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

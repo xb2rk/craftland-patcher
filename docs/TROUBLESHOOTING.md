@@ -2,7 +2,7 @@
 
 Hai nguồn log chính mà repo dùng để chuẩn đoán:
 
-- **Log FE của editor**: `%APPDATA%\\FE\\logs` (file mới nhất theo mtime, hoặc `--log <path>` để chỉ định đúng log của phiên — file gộp cả ngày `2026_12_11.log` chứa nhiều phiên, số đếm là toàn file; chỉ tính risk trong cửa sổ timestamp của lượt Run, xem [RUNBOOK mục 5](../asar-patches/acceptance/RUNBOOK.md)).
+- **Log FE của editor**: `%APPDATA%\\FE\\logs` (file mới nhất theo mtime, hoặc `--log <path>` để chỉ định đúng log của phiên — file gộp cả ngày `2026_12_11.log` chứa nhiều phiên, số đếm là toàn file; chỉ tính risk trong cửa sổ timestamp của lượt Run, xem [RUNBOOK mục 5](acceptance/RUNBOOK.md)).
 - **Shadow-log của wrapper**: `shadow-log.jsonl` trong cache root (`%LOCALAPPDATA%\\craftland-fccompile-cache`, fallback `<exeDir>/.fc-cache`). Trường `verdict` là hợp đồng ngoài (`HIT`, `PASS`, `baseline-stored`, các `fallback-*` — định nghĩa tại `wrapper/verdict.go`).
 
 Checker đi kèm: `asar-patches/acceptance/check_logs.py` (cổng suffix trên đĩa + đếm mẫu log) và `check_packages.py` (snapshot/compare `Cache/packages` + `Cache/Atlas`). Cả hai chỉ đọc. Nguyên tắc chung: `fallback-*` trong shadow-log **không** phải lỗi — nó nghĩa là wrapper đã chọn full compile cho an toàn; chỉ truy nguyên nhân khi editor/game báo lỗi thật.
@@ -53,4 +53,4 @@ Hành vi retry là **thiết kế có chủ ý** trong `fullCompile` (`main.go`)
 2. Chạy cổng suffix (`check_logs.py --project`) trước khi Run bất cứ thứ gì.
 3. Đối chiếu FE log trong cửa sổ thời gian của lượt Run: risk flags (`Failed to read cache`, `no prefab registered`, `Map not initialized`, dòng `[tier3] ... failed`) phải bằng 0 mới coi vòng đó đạt.
 4. Nếu nghi asar: rollback khoán về stock đã biết sạch rồi khoanh vùng bằng biến thể — không kết luận khi nhiều patch cùng lúc (bài học mục 20–21).
-5. Nếu nghi wrapper: tắt đường tắt tương ứng (`FCC_STUB_SERVE=0` để loại stub-serve) hoặc xoá cache root để ép baseline sạch, rồi đối chiếu lại shadow-log. Env var chi tiết tại [wrapper/README.md](../wrapper/README.md).
+5. Nếu nghi wrapper: tắt đường tắt tương ứng (`FCC_STUB_SERVE=0` để loại stub-serve) hoặc xoá cache root để ép baseline sạch, rồi đối chiếu lại shadow-log. Env var chi tiết tại [docs/WRAPPER.md](WRAPPER.md).

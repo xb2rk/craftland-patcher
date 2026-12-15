@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -74,7 +75,10 @@ type Snapshot struct {
 // IsoUTC formats mtime as UTC ISO like Python's iso_utc: fractional
 // microseconds are printed (6 digits) only when nonzero.
 func IsoUTC(t time.Time) string {
-	u := t.UTC()
+	// Match stat.st_mtime (float seconds) followed by datetime.fromtimestamp
+	// rounding to the nearest microsecond, including carry into the next second.
+	seconds, fraction := math.Modf(float64(t.Unix()) + float64(t.Nanosecond())/1e9)
+	u := time.Unix(int64(seconds), int64(math.RoundToEven(fraction*1e6))*1000).UTC()
 	base := u.Format("2006-01-02T15:04:05")
 	micro := u.Nanosecond() / 1000
 	if micro != 0 {

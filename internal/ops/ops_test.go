@@ -36,7 +36,7 @@ func TestCollectStatus(t *testing.T) {
 	manifest := map[string]any{
 		"version": "9.9.9-test",
 		"artifacts": map[string]any{
-			"fccompile_wrapper":  map[string]any{"file": "wrapper/fccompile_wrapper.exe", "sha256": shaHex(wrapperBytes)},
+			"fccompile_wrapper":  map[string]any{"file": "out/bin/fccompile_wrapper.exe", "sha256": shaHex(wrapperBytes)},
 			"app_asar_candidate": map[string]any{"file": "x", "sha256": shaHex(candidateBytes)},
 			"app_asar_loader":    map[string]any{"file": "y", "sha256": shaHex([]byte("loader"))},
 		},

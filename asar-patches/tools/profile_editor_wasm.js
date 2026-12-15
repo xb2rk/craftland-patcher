@@ -274,7 +274,7 @@ if (require.main === module) {
     path.join(process.env.LOCALAPPDATA, "Programs/Craftland Studio");
   const input = path.join(studio, "resources/LocalData/EditorApp/Build/EditorApp.wasm");
   const out = profile(fs.readFileSync(input));
-  const dst = path.resolve(__dirname, "../out-spec2/EditorApp.fc-u5.wasm");
+  const dst = path.resolve(__dirname, "../../out/asar/EditorApp.fc-u5.wasm");
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.writeFileSync(dst, out);
   console.log(dst, hash(out));

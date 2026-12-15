@@ -35,7 +35,7 @@ func asarBuild(args []string) int {
 	}
 	fs := flag.NewFlagSet("asar build", flag.ContinueOnError)
 	base := fs.String("base", "", "stock app.asar (default: app.asar.stock-d3105967, else installed app.asar)")
-	out := fs.String("out", "", "output asar path (default: asar-patches/out-spec2/app.spec.asar)")
+	out := fs.String("out", "", "output asar path (default: out/asar/app.spec.asar)")
 	specsDir := fs.String("specs-dir", defaultSpecsDir(root), "directory holding *.spec.json files")
 	extractedDir := fs.String("extracted-dir", "", "where patched files are extracted (default: <out>.parent/extracted; managed dir, cleared first)")
 	var exclude, only stringList
@@ -110,7 +110,7 @@ func asarBuild(args []string) int {
 	}
 	outPath := *out
 	if outPath == "" {
-		outPath = filepath.Join(root, "asar-patches", "out-spec2", "app.spec.asar")
+		outPath = filepath.Join(root, "out", "asar", "app.spec.asar")
 	}
 	absBase, _ := filepath.Abs(basePath)
 	absOut, _ := filepath.Abs(outPath)

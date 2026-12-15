@@ -3,7 +3,7 @@
 //
 // Harnesses in this directory fall into two groups:
 //   - extracted readers: they cut functions out of the patched chunks
-//     in asar-patches/out-spec2/extracted (produced by
+//     in the verification output (produced by
 //     `crafttool asar build`, production or trial-extended) and
 //     execute them against stubs. Those use readExtracted/cut here.
 //   - embedded guards: they embed a copy of a patched function and
@@ -17,11 +17,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-// readExtracted reads a patched leaf from out-spec2/extracted.
+// readExtracted reads a patched leaf from the verification output.
 // Accepts a spec file entry ({path}) or a plain relative path string.
 function readExtracted(fileOrPath) {
   const rel = typeof fileOrPath === "string" ? fileOrPath : fileOrPath.path;
-  return fs.readFileSync(path.resolve(__dirname, "../../out-spec2/extracted", rel), "utf8");
+  return fs.readFileSync(path.resolve(process.env.CRAFT_VERIFY_DIR || path.resolve(__dirname, "../../../out/asar"), "extracted", rel), "utf8");
 }
 
 // cut extracts text[start..end) with the semantics the harnesses

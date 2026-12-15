@@ -145,9 +145,9 @@ Hệ quả thực tế: khi điều tra sự cố, `fallback-*` trong shadow-log
 - [README gốc](../README.md) — trạng thái artifact đang cài, cấu trúc repo, quy trình cài/rollback tổng quan.
 - [Đo lường Pha 1–2](measurements/PHASE1-2-MEASUREMENT.md) — toàn bộ lịch sử đo lường và quyết định của pha compiler (mục 1–21).
 - [wrapper/REFACTOR-NOTES.md](../wrapper/REFACTOR-NOTES.md) — cấu trúc source Go sau refactor, điểm giòn khi compiler đổi protocol, các nghi ngờ bug đã ghi nhận.
-- [wrapper/README.md](../wrapper/README.md) — build/test/chạy sandbox của wrapper.
+- [docs/WRAPPER.md](WRAPPER.md) — build/test/chạy sandbox của wrapper.
 - [asar-patches/README.md](../asar-patches/README.md) — định dạng spec và quy trình build biến thể asar.
-- [asar-patches/acceptance/RUNBOOK.md](../asar-patches/acceptance/RUNBOOK.md) — nghiệm thu từng đợt vá app.asar (cổng suffix trước mỗi lần Run).
+- [asar-patches/acceptance/RUNBOOK.md](acceptance/RUNBOOK.md) — nghiệm thu từng đợt vá app.asar (cổng suffix trước mỗi lần Run).
 - Các quyết định: [ADR-001](decisions/ADR-001-prev-space.md) · [ADR-002](decisions/ADR-002-stub-serve-default.md) · [ADR-003](decisions/ADR-003-registration-gate.md) · [ADR-004](decisions/ADR-004-reject-cache-server.md) · [ADR-005](decisions/ADR-005-spec-driven-asar-patches.md).
 
 ## Addendum 2026-12-11
