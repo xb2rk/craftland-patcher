@@ -1,11 +1,10 @@
 {
   "features": [
     "atlas-skip",
-    "audio-skip",
     "bus-else-parallel",
-    "cache-uptodate-fix",
     "editorgen-trace",
     "loader",
+    "loader-protocol-hook",
     "log-noise",
     "merge-wait",
     "mesh-parallel",
@@ -16,7 +15,6 @@
     "scene-cow-p1",
     "scene-gzip-stash-p2",
     "sprite-import",
-    "startup-cache",
     "atlas-tier3-egd",
     "trial-export",
     "trial-prefab",
@@ -28,7 +26,7 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.4",
-  "built_at": "2026-12-15T09:05:05.887051Z",
+  "built_at": "2026-12-15T09:26:14.941265Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
@@ -37,11 +35,11 @@
     },
     "app_asar_candidate": {
       "file": "out/asar/app.candidate.asar",
-      "sha256": "8fa0a0ef3db3a8251ff028ba4b0e802e656152ab78caab01e79b02e1bb8eb08b"
+      "sha256": "93e3300bb4a4ed4ff401c605dd42662ee308b61b217f7ca4396d40e61cc64338"
     },
     "app_asar_loader": {
       "file": "out/loader/app.loader-dedupe.asar",
-      "sha256": "ed9004273a7e102c8d3ff899f2ee1184b748dc406c53a1f99dffe4c348e4604a"
+      "sha256": "310ba7460d9aa13349d3b4af0acc66a148418338300cf3b6306e711cc879995c"
     }
   },
   "stock": {
