@@ -1,4 +1,4 @@
-package wrapper
+package generation
 
 import (
 	"bytes"
@@ -13,24 +13,24 @@ import (
 )
 
 // symbolparts: EditorGenSymbol.json fingerprint parts —
-// symbolFingerprintParts (the REA two-part stable/generation split),
+// SymbolFingerprintParts (the REA two-part stable/generation split),
 // its projection helpers (symbolValueString, symbolEntryName/IDString,
 // symbolSortKey, sortSymbolParts, isEResName, isVolatileSymbolName,
-// symbolMemberCollections), symbolPartsOfEgen/generationTokenOfEgen,
-// normalizeSymbolBytes and normalizedSymbolHash. normalizeSymbolBytes
+// symbolMemberCollections), SymbolPartsOfEgen/GenerationTokenOfEgen,
+// NormalizeSymbolBytes and normalizedSymbolHash. NormalizeSymbolBytes
 // is a byte-for-byte port of v1 (wrapper/main.go);
-// symbolFingerprintParts deliberately diverges from v1 (see its doc
+// SymbolFingerprintParts deliberately diverges from v1 (see its doc
 // comment and README). Mechanically split out of fingerprint.go
 // (behavior-preserving); key/egen/reg hashing stays in fingerprint.go.
 
-// Unparseable-symbol fallback markers for symbolFingerprintParts.
+// Unparseable-symbol fallback markers for SymbolFingerprintParts.
 // Valid parts are always "<kind>:<64 lowercase hex>", so these strings
 // can never collide with a valid part; the reg gate additionally
-// treats them as a hard mismatch via symbolPartsParseable (two
+// treats them as a hard mismatch via SymbolPartsParseable (two
 // identical unparseable symbols must never pass as equal).
 const (
-	symbolStableUnparseable     = "stable:unparseable"
-	symbolGenerationUnparseable = "generation:unparseable"
+	SymbolStableUnparseable     = "stable:unparseable"
+	SymbolGenerationUnparseable = "generation:unparseable"
 )
 
 // symbolMemberCollections are the entry-level member arrays whose
@@ -89,7 +89,7 @@ func isVolatileSymbolName(name string) bool {
 	return strings.HasPrefix(name, "ERes") || name == "Res"
 }
 
-// symbolFingerprintParts splits EditorGenSymbol.json content into the
+// SymbolFingerprintParts splits EditorGenSymbol.json content into the
 // two REA-recommended parts (docs/audits/regid-permutation.md
 // section 5):
 //
@@ -108,7 +108,7 @@ func isVolatileSymbolName(name string) bool {
 //     symbol copy stored in the snapshot's editorGen.
 //
 // Both parts are computed from suffix-normalized bytes
-// (normalizeSymbolBytes before parsing), so a registration-suffix-only
+// (NormalizeSymbolBytes before parsing), so a registration-suffix-only
 // change (new editor session; the Res graph ID) leaves stableHash AND
 // the token unchanged -- the suffix is byte-remapped on HIT serve, it
 // is not part of generation identity here. Key/array serialization
@@ -118,15 +118,15 @@ func isVolatileSymbolName(name string) bool {
 //
 // Parse failure returns the *-unparseable fallback markers, distinct
 // from every valid part; callers must treat them as mismatches, never
-// as equal (symbolPartsParseable). Fields outside this projection
+// as equal (SymbolPartsParseable). Fields outside this projection
 // (UIDSeed, unknown top-level/entry/member keys, non-array sections)
 // are deliberately not fingerprinted -- a divergence from v1.0.21's
 // whole-symbol canonical hash, documented in README.
-func symbolFingerprintParts(data []byte) (string, string) {
-	norm := normalizeSymbolBytes(data)
+func SymbolFingerprintParts(data []byte) (string, string) {
+	norm := NormalizeSymbolBytes(data)
 	var root map[string]interface{}
 	if json.Unmarshal(norm, &root) != nil {
-		return symbolStableUnparseable, symbolGenerationUnparseable
+		return SymbolStableUnparseable, SymbolGenerationUnparseable
 	}
 	nsName := ""
 	nsID := "<missing>"
@@ -224,21 +224,21 @@ func symbolFingerprintParts(data []byte) (string, string) {
 	}
 	cb, err := json.Marshal(stableProj)
 	if err != nil {
-		return symbolStableUnparseable, symbolGenerationUnparseable
+		return SymbolStableUnparseable, SymbolGenerationUnparseable
 	}
 	sh := sha256.Sum256(cb)
 	stableHash := "stable:" + hex.EncodeToString(sh[:])
 	sortSymbolParts(tokenPairs)
 	tb, err := json.Marshal(tokenPairs)
 	if err != nil {
-		return symbolStableUnparseable, symbolGenerationUnparseable
+		return SymbolStableUnparseable, SymbolGenerationUnparseable
 	}
 	th := sha256.Sum256(tb)
 	return stableHash, "generation:" + hex.EncodeToString(th[:])
 }
 
 // stripEResValues deletes Items[].Value from every ERes* entry in a
-// parsed symbol tree (in place). Used by symbolCoreOfEgen: a
+// parsed symbol tree (in place). Used by SymbolCoreOfEgen: a
 // mid-regeneration live symbol whose ERes values are not yet written
 // must still core-match its completed snapshot generation.
 func stripEResValues(v interface{}) {
@@ -263,12 +263,12 @@ func stripEResValues(v interface{}) {
 	}
 }
 
-// symbolCoreOfEgen returns the stable hash computed with ERes item
+// SymbolCoreOfEgen returns the stable hash computed with ERes item
 // Values stripped — the "core identity" of a generation, insensitive
 // to whether the editor has finished writing ERes values yet. The
 // bool result reports parseability (false on missing/unparseable).
-func symbolCoreOfEgen(egenAbs string) (string, bool) {
-	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
+func SymbolCoreOfEgen(egenAbs string) (string, bool) {
+	data, err := os.ReadFile(filepath.Join(egenAbs, EditorGenSymbolName))
 	if err != nil {
 		return "", false
 	}
@@ -281,53 +281,53 @@ func symbolCoreOfEgen(egenAbs string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	stable, _ := symbolFingerprintParts(stripped)
-	if stable == symbolStableUnparseable {
+	stable, _ := SymbolFingerprintParts(stripped)
+	if stable == SymbolStableUnparseable {
 		return "", false
 	}
 	return stable, true
 }
 
-// symbolPartsParseable reports whether both parts came from a
+// SymbolPartsParseable reports whether both parts came from a
 // parseable symbol (neither empty nor an unparseable fallback). The
 // reg gate requires this in addition to equality: two identical
 // unparseable symbols must never pass as "equal".
-func symbolPartsParseable(stableHash, generationToken string) bool {
+func SymbolPartsParseable(stableHash, generationToken string) bool {
 	return stableHash != "" && generationToken != "" &&
-		stableHash != symbolStableUnparseable && generationToken != symbolGenerationUnparseable
+		stableHash != SymbolStableUnparseable && generationToken != SymbolGenerationUnparseable
 }
 
-// symbolPartsOfEgen reads EditorGenSymbol.json under egenAbs and
+// SymbolPartsOfEgen reads EditorGenSymbol.json under egenAbs and
 // returns its fingerprint parts; a missing/unreadable file yields the
 // unparseable fallbacks.
-func symbolPartsOfEgen(egenAbs string) (string, string) {
-	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
+func SymbolPartsOfEgen(egenAbs string) (string, string) {
+	data, err := os.ReadFile(filepath.Join(egenAbs, EditorGenSymbolName))
 	if err != nil {
-		return symbolStableUnparseable, symbolGenerationUnparseable
+		return SymbolStableUnparseable, SymbolGenerationUnparseable
 	}
-	return symbolFingerprintParts(data)
+	return SymbolFingerprintParts(data)
 }
 
-// generationTokenOfEgen is the generation-token half of
-// symbolPartsOfEgen, for store-time persistence into Meta.
-func generationTokenOfEgen(egenAbs string) string {
-	_, token := symbolPartsOfEgen(egenAbs)
+// GenerationTokenOfEgen is the generation-token half of
+// SymbolPartsOfEgen, for store-time persistence into Meta.
+func GenerationTokenOfEgen(egenAbs string) string {
+	_, token := SymbolPartsOfEgen(egenAbs)
 	return token
 }
 
-// normalizeSymbolBytes rewrites every registration ID suffix to a
+// NormalizeSymbolBytes rewrites every registration ID suffix to a
 // constant, so EditorGenSymbol.json content compares equal across
 // editor sessions (the suffix is minted per session; the rest is the
 // registration content). Suffix characters consumed are [0-9A-Za-z]
 // only (v1 behaviour, kept exactly).
-func normalizeSymbolBytes(data []byte) []byte {
+func NormalizeSymbolBytes(data []byte) []byte {
 	out := make([]byte, 0, len(data))
 	i := 0
 	for i < len(data) {
-		if bytes.HasPrefix(data[i:], []byte(registrationIDPrefix)) {
-			out = append(out, registrationIDPrefix...)
+		if bytes.HasPrefix(data[i:], []byte(RegistrationIDPrefix)) {
+			out = append(out, RegistrationIDPrefix...)
 			out = append(out, 'X')
-			i += len(registrationIDPrefix)
+			i += len(RegistrationIDPrefix)
 			for i < len(data) {
 				c := data[i]
 				if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {

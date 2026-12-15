@@ -1,4 +1,4 @@
-package wrapper
+package generation
 
 import (
 	"crypto/sha256"
@@ -45,8 +45,9 @@ type FpIndex struct {
 	Checksum string             `json:"checksum"`
 }
 
-func emptyFpIndex(cwd string) FpIndex {
-	return FpIndex{Version: fpIndexVersion, Cwd: cwd, Entries: map[string]FpEntry{}}
+// EmptyFpIndex returns an empty index for cwd at the current schema version.
+func EmptyFpIndex(cwd string) FpIndex {
+	return FpIndex{Version: FpIndexVersion, Cwd: cwd, Entries: map[string]FpEntry{}}
 }
 
 // fpIndexNameForCwd: hex of first 8 bytes of sha256(cwd) + ".json"
@@ -56,14 +57,14 @@ func fpIndexNameForCwd(cwd string) string {
 	return hex.EncodeToString(sum[:8]) + ".json"
 }
 
-// fpIndexPath returns <cacheRoot>/fpindex/<name>.
-func fpIndexPath(cacheRoot, cwd string) string {
-	return filepath.Join(cacheRoot, fpIndexDirName, fpIndexNameForCwd(cwd))
+// FpIndexPath returns <cacheRoot>/fpindex/<name>.
+func FpIndexPath(cacheRoot, cwd string) string {
+	return filepath.Join(cacheRoot, FpIndexDirName, fpIndexNameForCwd(cwd))
 }
 
-// fingerprintChecksum is sha256 over the canonical serialization of
+// FingerprintChecksum is sha256 over the canonical serialization of
 // entries: keys sorted, one "rel:size:mtimeNs:hash\n" line each.
-func fingerprintChecksum(entries map[string]FpEntry) string {
+func FingerprintChecksum(entries map[string]FpEntry) string {
 	keys := make([]string, 0, len(entries))
 	for k := range entries {
 		keys = append(keys, k)
@@ -77,27 +78,27 @@ func fingerprintChecksum(entries map[string]FpEntry) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// loadFpIndex reads and validates the index for cwd. ok=false on any
+// LoadFpIndex reads and validates the index for cwd. ok=false on any
 // problem (missing, unparseable, version/cwd mismatch, checksum
 // mismatch) and the returned index is empty -- callers then full-hash
 // and rewrite it. A partially-trusted index is never used.
-func loadFpIndex(cacheRoot, cwd string) (FpIndex, bool) {
-	data, err := os.ReadFile(fpIndexPath(cacheRoot, cwd))
+func LoadFpIndex(cacheRoot, cwd string) (FpIndex, bool) {
+	data, err := os.ReadFile(FpIndexPath(cacheRoot, cwd))
 	if err != nil {
-		return emptyFpIndex(cwd), false
+		return EmptyFpIndex(cwd), false
 	}
 	var idx FpIndex
 	if json.Unmarshal(data, &idx) != nil {
-		return emptyFpIndex(cwd), false
+		return EmptyFpIndex(cwd), false
 	}
-	if idx.Version != fpIndexVersion || idx.Cwd != cwd {
-		return emptyFpIndex(cwd), false
+	if idx.Version != FpIndexVersion || idx.Cwd != cwd {
+		return EmptyFpIndex(cwd), false
 	}
 	if idx.Entries == nil {
 		idx.Entries = map[string]FpEntry{}
 	}
-	if idx.Checksum != fingerprintChecksum(idx.Entries) {
-		return emptyFpIndex(cwd), false
+	if idx.Checksum != FingerprintChecksum(idx.Entries) {
+		return EmptyFpIndex(cwd), false
 	}
 	return idx, true
 }
@@ -108,9 +109,9 @@ func saveFpIndex(cacheRoot string, idx *FpIndex) error {
 	if idx.Entries == nil {
 		idx.Entries = map[string]FpEntry{}
 	}
-	idx.Version = fpIndexVersion
-	idx.Checksum = fingerprintChecksum(idx.Entries)
-	dir := filepath.Join(cacheRoot, fpIndexDirName)
+	idx.Version = FpIndexVersion
+	idx.Checksum = FingerprintChecksum(idx.Entries)
+	dir := filepath.Join(cacheRoot, FpIndexDirName)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
@@ -118,7 +119,7 @@ func saveFpIndex(cacheRoot string, idx *FpIndex) error {
 	if err != nil {
 		return err
 	}
-	dst := fpIndexPath(cacheRoot, idx.Cwd)
+	dst := FpIndexPath(cacheRoot, idx.Cwd)
 	tmp := fmt.Sprintf("%s.tmp-%d-%d", dst, os.Getpid(), time.Now().UnixNano())
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return err
@@ -130,9 +131,9 @@ func saveFpIndex(cacheRoot string, idx *FpIndex) error {
 	return nil
 }
 
-// defaultWorkers is W = min(8, NumCPU) (design doc 3.5: a few streams
+// DefaultWorkers is W = min(8, NumCPU) (design doc 3.5: a few streams
 // saturate SSD SHA-256; the compiler/editor run alongside).
-func defaultWorkers() int {
+func DefaultWorkers() int {
 	n := runtime.NumCPU()
 	if n > 8 {
 		n = 8
@@ -143,31 +144,31 @@ func defaultWorkers() int {
 	return n
 }
 
-// candidateFile is one stat-ed input file awaiting a hash decision.
-type candidateFile struct {
+// CandidateFile is one stat-ed input file awaiting a hash decision.
+type CandidateFile struct {
 	Rel     string // slash path relative to cwd (hash-map key)
 	Abs     string
 	Size    int64
 	MtimeNs int64
 }
 
-// isInputHashFile mirrors v1 fileHashes: inputHashExts plus their
+// isInputHashFile mirrors v1 fileHashes: InputHashExts plus their
 // ".meta" sidecars (case-insensitive).
 func isInputHashFile(name string) bool {
 	low := strings.ToLower(name)
-	if inputHashExts[filepath.Ext(low)] {
+	if InputHashExts[filepath.Ext(low)] {
 		return true
 	}
 	if strings.HasSuffix(low, ".meta") {
-		return inputHashExts[filepath.Ext(strings.TrimSuffix(low, ".meta"))]
+		return InputHashExts[filepath.Ext(strings.TrimSuffix(low, ".meta"))]
 	}
 	return false
 }
 
-// collectInputFiles walks the input dirs stat-only (no file opens).
+// CollectInputFiles walks the input dirs stat-only (no file opens).
 // complete=false when any walk visits an error (v1 semantics).
-func collectInputFiles(cwd string, inDirs []string) ([]candidateFile, bool) {
-	var out []candidateFile
+func CollectInputFiles(cwd string, inDirs []string) ([]CandidateFile, bool) {
+	var out []CandidateFile
 	complete := true
 	for _, d := range inDirs {
 		root := filepath.Join(cwd, d)
@@ -192,7 +193,7 @@ func collectInputFiles(cwd string, inDirs []string) ([]candidateFile, bool) {
 				complete = false
 				return nil
 			}
-			out = append(out, candidateFile{
+			out = append(out, CandidateFile{
 				Rel:     filepath.ToSlash(rel),
 				Abs:     p,
 				Size:    info.Size(),
@@ -213,11 +214,11 @@ type hashResult struct {
 	err     error
 }
 
-// hashCandidatesParallel hashes candidates with a worker pool. Each
+// HashCandidatesParallel hashes candidates with a worker pool. Each
 // file is re-stat-ed after hashing; a file that changed mid-hash is
 // reported as an error (complete=false upstream, entry not indexed),
 // matching the design doc's hardening over v1.
-func hashCandidatesParallel(cands []candidateFile, workers int) (map[string]string, map[string]FpEntry, bool) {
+func HashCandidatesParallel(cands []CandidateFile, workers int) (map[string]string, map[string]FpEntry, bool) {
 	hashes := map[string]string{}
 	entries := map[string]FpEntry{}
 	if len(cands) == 0 {
@@ -229,7 +230,7 @@ func hashCandidatesParallel(cands []candidateFile, workers int) (map[string]stri
 	if workers > len(cands) {
 		workers = len(cands)
 	}
-	jobs := make(chan candidateFile, len(cands))
+	jobs := make(chan CandidateFile, len(cands))
 	for _, c := range cands {
 		jobs <- c
 	}
@@ -241,7 +242,7 @@ func hashCandidatesParallel(cands []candidateFile, workers int) (map[string]stri
 		go func() {
 			defer wg.Done()
 			for c := range jobs {
-				hx, err := hashFileHex(c.Abs)
+				hx, err := HashFileHex(c.Abs)
 				var sz, mt int64
 				if err == nil {
 					info, err2 := os.Stat(c.Abs)
@@ -278,7 +279,7 @@ func hashCandidatesParallel(cands []candidateFile, workers int) (map[string]stri
 // fileHashes returns rel -> sha256 for every input file under inDirs,
 // parallel-hashed with no persistent index. Signature and semantics
 // are v1's (complete=false on any read failure); the map keys are
-// identical to v1's, so computeKey output is unchanged.
+// identical to v1's, so ComputeKey output is unchanged.
 
 // Fingerprinter computes input hashes through the persistent index:
 // stat every candidate, reuse index hashes whose (size, mtimeNs)
@@ -297,13 +298,13 @@ type Fingerprinter struct {
 // or corrupt index yields an empty index with Loaded=false (full
 // rehash on first use, rewritten on Save).
 func NewFingerprinter(cacheRoot, cwd string) *Fingerprinter {
-	idx, ok := loadFpIndex(cacheRoot, cwd)
+	idx, ok := LoadFpIndex(cacheRoot, cwd)
 	return &Fingerprinter{
 		CacheRoot: cacheRoot,
 		Cwd:       cwd,
 		Index:     idx,
 		Loaded:    ok,
-		Workers:   defaultWorkers(),
+		Workers:   DefaultWorkers(),
 		Dirty:     !ok,
 	}
 }
@@ -312,10 +313,10 @@ func NewFingerprinter(cacheRoot, cwd string) *Fingerprinter {
 // where (size, mtimeNs) match. Deleted files drop out of the index;
 // changed/new files are hashed (in parallel) and recorded.
 func (f *Fingerprinter) FileHashes(inDirs []string) (map[string]string, bool) {
-	cands, complete := collectInputFiles(f.Cwd, inDirs)
+	cands, complete := CollectInputFiles(f.Cwd, inDirs)
 	hashes := map[string]string{}
 	newEntries := map[string]FpEntry{}
-	var toHash []candidateFile
+	var toHash []CandidateFile
 	for _, c := range cands {
 		if e, ok := f.Index.Entries[c.Rel]; ok && e.Size == c.Size && e.MtimeNs == c.MtimeNs && e.Hash != "" {
 			hashes[c.Rel] = e.Hash
@@ -324,7 +325,7 @@ func (f *Fingerprinter) FileHashes(inDirs []string) (map[string]string, bool) {
 			toHash = append(toHash, c)
 		}
 	}
-	got, entries, hashOK := hashCandidatesParallel(toHash, f.Workers)
+	got, entries, hashOK := HashCandidatesParallel(toHash, f.Workers)
 	for rel, hx := range got {
 		hashes[rel] = hx
 	}
@@ -339,7 +340,7 @@ func (f *Fingerprinter) FileHashes(inDirs []string) (map[string]string, bool) {
 	}
 	f.Index.Entries = newEntries
 	f.Index.Cwd = f.Cwd
-	f.Index.Version = fpIndexVersion
+	f.Index.Version = FpIndexVersion
 	return hashes, complete && hashOK
 }
 

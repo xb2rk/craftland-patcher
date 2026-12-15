@@ -5,9 +5,8 @@
 package wrapper
 
 import (
-	"os"
-
 	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 )
 
 // The wire codec lives in internal/compwire so the wrapper and the fake
@@ -93,7 +92,7 @@ const (
 const (
 	varValueFieldListValue   = 2
 	varValueFieldFuncValue   = 3
-	varValueFieldIntValue    = 5
+	varValueFieldIntValue    = compwire.VarValueFieldIntValue
 	varValueFieldStringValue = 7
 	varValueFieldMapValue    = 14
 	varValueFieldIsInt64     = 16
@@ -106,13 +105,13 @@ const (
 )
 
 const (
-	assemblyFieldCustomTypeMap   = 1
-	assemblyFieldCustomEnumData  = 2
+	assemblyFieldCustomTypeMap   = compwire.AssemblyFieldCustomTypeMap
+	assemblyFieldCustomEnumData  = compwire.AssemblyFieldCustomEnumData
 	assemblyFieldCustomEventData = 3
 )
 
 const (
-	typeTreeFieldTypeMap    = 1
+	typeTreeFieldTypeMap    = compwire.TypeTreeFieldTypeMap
 	typeTreeFieldCmpProps   = 2
 	typeTreeFieldComponents = 3
 )
@@ -120,8 +119,8 @@ const (
 const (
 	ugcTypeFieldBaseTypeIDs   = 2
 	ugcTypeFieldAcceptTypeIDs = 3
-	ugcTypeFieldID            = 4
-	ugcTypeFieldName          = 5
+	ugcTypeFieldID            = compwire.UgcTypeFieldID
+	ugcTypeFieldName          = compwire.UgcTypeFieldName
 	ugcTypeFieldGenericsID    = 6
 	ugcTypeFieldT0ID          = 7
 	ugcTypeFieldT1ID          = 9
@@ -139,14 +138,14 @@ const (
 )
 
 const (
-	enumTypeFieldTypeID   = 1
-	enumTypeFieldItemData = 3
-	enumTypeFieldName     = 4
+	enumTypeFieldTypeID   = compwire.EnumTypeFieldTypeID
+	enumTypeFieldItemData = compwire.EnumTypeFieldItemData
+	enumTypeFieldName     = compwire.EnumTypeFieldName
 )
 
 const (
-	enumItemFieldName  = 1
-	enumItemFieldValue = 2
+	enumItemFieldName  = compwire.EnumItemFieldName
+	enumItemFieldValue = compwire.EnumItemFieldValue
 )
 
 const (
@@ -164,53 +163,16 @@ const (
 )
 
 // msgStr returns the first string value of field f, or empty when absent.
-func msgStr(m *Msg, f int) string {
-	if m == nil {
-		return ""
-	}
-	if vs := m.V[f]; len(vs) > 0 {
-		if s, ok := vs[0].(string); ok {
-			return s
-		}
-	}
-	return ""
-}
+func msgStr(m *Msg, f int) string { return compwire.MsgStr(m, f) }
 
 // msgVar returns the first varint value of field f.
-func msgVar(m *Msg, f int) (uint64, bool) {
-	if m == nil {
-		return 0, false
-	}
-	if vs := m.V[f]; len(vs) > 0 {
-		if u, ok := vs[0].(uint64); ok {
-			return u, true
-		}
-	}
-	return 0, false
-}
+func msgVar(m *Msg, f int) (uint64, bool) { return compwire.MsgVar(m, f) }
 
 // msgList returns all message values of field f in order.
-func msgList(m *Msg, f int) []*Msg {
-	if m == nil {
-		return nil
-	}
-	var out []*Msg
-	for _, v := range m.V[f] {
-		if sub, ok := v.(*Msg); ok {
-			out = append(out, sub)
-		}
-	}
-	return out
-}
+func msgList(m *Msg, f int) []*Msg { return compwire.MsgList(m, f) }
 
 // msgFirst returns the first message value of field f, or nil.
-func msgFirst(m *Msg, f int) *Msg {
-	l := msgList(m, f)
-	if len(l) > 0 {
-		return l[0]
-	}
-	return nil
-}
+func msgFirst(m *Msg, f int) *Msg { return compwire.MsgFirst(m, f) }
 
 // msgPacked returns the packed varint list stored as field f, or nil.
 func msgPacked(m *Msg, f int) []uint64 {
@@ -226,10 +188,4 @@ func msgPacked(m *Msg, f int) []uint64 {
 }
 
 // readFileBytes reads a whole file, returning nil on any error.
-func readFileBytes(p string) []byte {
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return nil
-	}
-	return b
-}
+func readFileBytes(p string) []byte { return pathutil.ReadFileBytes(p) }

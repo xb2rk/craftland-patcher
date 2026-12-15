@@ -1,4 +1,4 @@
-package wrapper
+package generation
 
 import (
 	"crypto/sha256"
@@ -13,19 +13,19 @@ import (
 )
 
 // fingerprint: pure content hashing and fingerprint derivations.
-// computeKey, egenFingerprint and registrationSuffix/remap-pair logic
+// ComputeKey, EgenFingerprint and RegistrationSuffix/remap-pair logic
 // are byte-for-byte ports of v1 (wrapper/main.go); the symbol
-// parts (symbolFingerprintParts, normalizeSymbolBytes, ...) live in
-// symbolparts.go. regFingerprint deliberately diverges: its symbol line is
-// the REA two-part stable hash (symbolFingerprintParts), not v1.0.17's
+// parts (SymbolFingerprintParts, NormalizeSymbolBytes, ...) live in
+// symbolparts.go. RegFingerprint deliberately diverges: its symbol line is
+// the REA two-part stable hash (SymbolFingerprintParts), not v1.0.17's
 // name skeleton (the previous v2 skeleton) nor v1.0.21's whole-symbol
-// canonical hash -- see symbolFingerprintParts and README. The volatile
+// canonical hash -- see SymbolFingerprintParts and README. The volatile
 // half of that split is NOT in RegHash; it travels separately as
 // Meta.GenerationToken. The incremental persistent index lives in
 // fpindex.go; this file stays pure hashing.
 
-// hashFileHex returns the SHA-256 hex digest of a file's contents.
-func hashFileHex(path string) (string, error) {
+// HashFileHex returns the SHA-256 hex digest of a file's contents.
+func HashFileHex(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -47,12 +47,12 @@ type compilerHashCacheEntry struct {
 var compilerHashCache = map[string]compilerHashCacheEntry{}
 var compilerHashCacheMu sync.Mutex
 
-// compilerHashOf returns the SHA-256 hex of the file at path, cached
+// CompilerHashOf returns the SHA-256 hex of the file at path, cached
 // in-process keyed by path and invalidated when size or mtime changes.
 // Empty string means the file could not be read; callers must treat
 // that as a mismatch, never as equal. (v1 port, plus a mutex because
-// v2 hashing helpers may run compilerHashOf near worker pools.)
-func compilerHashOf(path string) string {
+// v2 hashing helpers may run CompilerHashOf near worker pools.)
+func CompilerHashOf(path string) string {
 	if path == "" {
 		return ""
 	}
@@ -66,7 +66,7 @@ func compilerHashOf(path string) string {
 	if ok && ent.size == info.Size() && ent.modTimeNano == info.ModTime().UnixNano() {
 		return ent.hash
 	}
-	hx, err := hashFileHex(path)
+	hx, err := HashFileHex(path)
 	if err != nil {
 		return ""
 	}
@@ -76,14 +76,14 @@ func compilerHashOf(path string) string {
 	return hx
 }
 
-// computeKey derives the snapshot cache key from cwd, args, Libraries,
-// fcconfig and input hashes. Byte-for-byte v1 (main.go computeKey):
+// ComputeKey derives the snapshot cache key from cwd, args, Libraries,
+// fcconfig and input hashes. Byte-for-byte v1 (main.go ComputeKey):
 // changing this algorithm changes the whole keyspace.
-func computeKey(cwd string, args []string, hashes map[string]string) string {
+func ComputeKey(cwd string, args []string, hashes map[string]string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "cwd:%s\n", cwd)
 	fmt.Fprintf(h, "args:%s\n", strings.Join(args, string([]byte{0})))
-	libDir := filepath.Join(cwd, librariesDirName)
+	libDir := filepath.Join(cwd, LibrariesDirName)
 	if entries, err := os.ReadDir(libDir); err == nil {
 		names := []string{}
 		for _, e := range entries {
@@ -94,12 +94,12 @@ func computeKey(cwd string, args []string, hashes map[string]string) string {
 		sort.Strings(names)
 		for _, n := range names {
 			fmt.Fprintf(h, "lib:%s:", n)
-			if hx, err2 := hashFileHex(filepath.Join(libDir, n)); err2 == nil {
+			if hx, err2 := HashFileHex(filepath.Join(libDir, n)); err2 == nil {
 				fmt.Fprint(h, hx+"\n")
 			}
 		}
 	}
-	if hx, err := hashFileHex(filepath.Join(cwd, fcConfigName)); err == nil {
+	if hx, err := HashFileHex(filepath.Join(cwd, FCConfigName)); err == nil {
 		fmt.Fprint(h, "fcconfig:"+hx+"\n")
 	}
 	rels := make([]string, 0, len(hashes))
@@ -113,11 +113,11 @@ func computeKey(cwd string, args []string, hashes map[string]string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// egenFingerprint hashes only the editorGen .fcc stream files. The
+// EgenFingerprint hashes only the editorGen .fcc stream files. The
 // symbol file is excluded: the editor-written form differs byte-wise
 // from the compiler-rewritten form, while the registration suffix
 // itself is compared separately. (.fcc only -- v1 port.)
-func egenFingerprint(egenAbs string) string {
+func EgenFingerprint(egenAbs string) string {
 	entries, err := os.ReadDir(egenAbs)
 	if err != nil {
 		return ""
@@ -133,30 +133,30 @@ func egenFingerprint(egenAbs string) string {
 	sort.Strings(names)
 	for _, n := range names {
 		fmt.Fprintf(h, "egen:%s:", n)
-		if hx, err2 := hashFileHex(filepath.Join(egenAbs, n)); err2 == nil {
+		if hx, err2 := HashFileHex(filepath.Join(egenAbs, n)); err2 == nil {
 			fmt.Fprint(h, hx+"\n")
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// registrationSuffix extracts the EDITOR_GEN_RESOURCE_REGISTERATION_ID
+// RegistrationSuffix extracts the EDITOR_GEN_RESOURCE_REGISTERATION_ID
 // suffix from an editorGen symbol file. The suffix is re-derived from
 // the current registrable-asset set at export/compile time, so graphs
 // compiled in an older generation embed a stale suffix and prefab
 // registration breaks at runtime when that set changed since the
 // snapshot.
-func registrationSuffix(egenAbs string) string {
-	data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName))
+func RegistrationSuffix(egenAbs string) string {
+	data, err := os.ReadFile(filepath.Join(egenAbs, EditorGenSymbolName))
 	if err != nil {
 		return ""
 	}
 	s := string(data)
-	i := strings.Index(s, registrationIDPrefix)
+	i := strings.Index(s, RegistrationIDPrefix)
 	if i < 0 {
 		return ""
 	}
-	rest := s[i+len(registrationIDPrefix):]
+	rest := s[i+len(RegistrationIDPrefix):]
 	j := 0
 	for j < len(rest) {
 		c := rest[j]
@@ -169,24 +169,24 @@ func registrationSuffix(egenAbs string) string {
 	return rest[:j]
 }
 
-// registrationIDOf returns the full registration ID (prefix+suffix)
+// RegistrationIDOf returns the full registration ID (prefix+suffix)
 // from an editorGen symbol file, or empty when absent.
-func registrationIDOf(egenDir string) string {
-	s := registrationSuffix(egenDir)
+func RegistrationIDOf(egenDir string) string {
+	s := RegistrationSuffix(egenDir)
 	if s == "" {
 		return ""
 	}
-	return registrationIDPrefix + s
+	return RegistrationIDPrefix + s
 }
 
-// registrationRemapPair compares snapshot vs current registration IDs.
+// RegistrationRemapPair compares snapshot vs current registration IDs.
 // remap is true when they differ but share length (byte-safe remap);
 // blocked is true when they differ with different lengths (must
 // full-compile). The suffix is minted per editor session, so
 // cross-session serving must remap it to the current session value.
-func registrationRemapPair(oldEgenDir, newEgenDir string) (string, string, bool, bool) {
-	oldID := registrationIDOf(oldEgenDir)
-	newID := registrationIDOf(newEgenDir)
+func RegistrationRemapPair(oldEgenDir, newEgenDir string) (string, string, bool, bool) {
+	oldID := RegistrationIDOf(oldEgenDir)
+	newID := RegistrationIDOf(newEgenDir)
 	if oldID == "" || newID == "" || oldID == newID {
 		return oldID, newID, false, false
 	}
@@ -196,10 +196,10 @@ func registrationRemapPair(oldEgenDir, newEgenDir string) (string, string, bool,
 	return oldID, newID, true, false
 }
 
-// regFingerprint hashes the registrable-asset inputs
+// RegFingerprint hashes the registrable-asset inputs
 // (.prefab/.ui/.scene/.fab) whose change re-derives the registration
 // suffix, plus the stable half of the symbol fingerprint
-// (symbolFingerprintParts over normalizeSymbolBytes). Media files are
+// (SymbolFingerprintParts over NormalizeSymbolBytes). Media files are
 // excluded: pixel/audio content changes do not affect registration
 // identity. The "reg3:" path-set lines are unchanged from v1; the
 // "symbol:" line now carries the stable hash, so RegHash is a
@@ -208,13 +208,13 @@ func registrationRemapPair(oldEgenDir, newEgenDir string) (string, string, bool,
 // RegHash equality is exactly path-set equality + stable equality;
 // the volatile generation token is checked separately by the reg
 // gate against Meta.GenerationToken.
-func regFingerprint(cwd, egenAbs string) string {
+func RegFingerprint(cwd, egenAbs string) string {
 	var rels []string
-	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(cwd, AssetsDirName), func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return nil
 		}
-		if regFingerprintExts[strings.ToLower(filepath.Ext(e.Name()))] {
+		if RegFingerprintExts[strings.ToLower(filepath.Ext(e.Name()))] {
 			if rel, err2 := filepath.Rel(cwd, p); err2 == nil {
 				rels = append(rels, filepath.ToSlash(rel))
 			}
@@ -226,8 +226,8 @@ func regFingerprint(cwd, egenAbs string) string {
 	for _, r := range rels {
 		fmt.Fprintln(h, "reg3:"+r)
 	}
-	if data, err := os.ReadFile(filepath.Join(egenAbs, editorGenSymbolName)); err == nil {
-		stable, _ := symbolFingerprintParts(data)
+	if data, err := os.ReadFile(filepath.Join(egenAbs, EditorGenSymbolName)); err == nil {
+		stable, _ := SymbolFingerprintParts(data)
 		fmt.Fprintln(h, "symbol:"+stable)
 	} else {
 		fmt.Fprintln(h, "symbol:missing")

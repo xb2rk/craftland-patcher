@@ -1,0 +1,39 @@
+package generation
+
+// Generation-identity path/name constants. Single source of truth:
+// internal/wrapper/config.go aliases these values (wrapper code
+// writes these files, this package reads them). String values are
+// byte-for-byte identical to v1: snapshot file names and the
+// registration prefix are an external contract with the editor /
+// compiler and with existing on-disk snapshots.
+const (
+	EditorGenSymbolName = "EditorGenSymbol.json"
+	FCConfigName        = "fcconfig.json"
+	LibrariesDirName    = "Libraries"
+	AssetsDirName       = "Assets"
+	FpIndexDirName      = "fpindex" // v2: <cacheRoot>/fpindex/<fpIndexNameForCwd>.json
+	ExtFCCB             = ".fccb"
+
+	FpIndexVersion = 1
+
+	// RegistrationIDPrefix keeps the compiler's (mis)spelling,
+	// REGISTERATION, in generated files; do not "correct" it.
+	RegistrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
+)
+
+// RegFingerprintExts are the extensions whose content feeds the
+// registration fingerprint suffix.
+var RegFingerprintExts = map[string]bool{
+	".prefab": true,
+	".ui":     true,
+	".scene":  true,
+	".fab":    true,
+}
+
+// InputHashExts are the source extensions hashed for the cache key
+// (plus their ".meta" sidecars).
+var InputHashExts = map[string]bool{
+	".fcg":  true,
+	".fcc":  true,
+	".fcgt": true,
+}

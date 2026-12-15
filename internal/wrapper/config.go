@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"craftland/internal/generation"
 	"craftland/internal/runtimecfg"
 )
 
@@ -105,7 +106,7 @@ func wrapperMode() string {
 
 const (
 	scriptManifestName  = "ScriptManifest.json"
-	editorGenSymbolName = "EditorGenSymbol.json"
+	editorGenSymbolName = generation.EditorGenSymbolName
 	snapshotHashesName  = "hashes.json"
 	// Old PASS snapshots may contain graph IDs from a different generation.
 	// Both direct hits and previous-snapshot discovery must reject them.
@@ -114,17 +115,17 @@ const (
 	snapshotStdoutName      = "stdout.bin"
 	snapshotStderrName      = "stderr.bin"
 	lockDirName             = "locks"
-	fcConfigName            = "fcconfig.json"
+	fcConfigName            = generation.FCConfigName
 	shadowLogName           = "shadow-log.jsonl" // v1 trail (serve mode)
 	shadowV2LogName         = "shadow-v2.jsonl"  // v2-only: shadow decisions and serve decisions
 	stringCollectionName    = "StringCollection.json"
-	fpIndexDirName          = "fpindex" // v2: <cacheRoot>/fpindex/<fpIndexNameForCwd>.json
+	fpIndexDirName          = generation.FpIndexDirName // v2: <cacheRoot>/fpindex/<fpIndexNameForCwd>.json
 
-	assetsDirName        = "Assets"
-	librariesDirName     = "Libraries"
+	assetsDirName        = generation.AssetsDirName
+	librariesDirName     = generation.LibrariesDirName
 	compiledDirName      = "compiled"
 	editorGenDirName     = "editorGen"
-	extFCCB              = ".fccb"
+	extFCCB              = generation.ExtFCCB
 	cacheFallbackDirName = ".fc-cache"
 	cacheDirName         = "craftland-fccompile-cache"
 
@@ -181,7 +182,7 @@ const (
 	// used by acquireCacheLock).
 	lockAcquireDefaultPoll = 10 * time.Millisecond
 
-	fpIndexVersion = 1
+	fpIndexVersion = generation.FpIndexVersion
 )
 
 // lockHeartbeatInterval is how often the lock holder touches the lock
@@ -198,22 +199,13 @@ const defaultBoundary = "-----------boundary-----------"
 // registrationIDPrefix is the key prefix searched for in
 // EditorGenSymbol.json. The "REGISTERATION" spelling is the compiler's
 // real (mis)spelling in generated files; do not "correct" it.
-const registrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
+const registrationIDPrefix = generation.RegistrationIDPrefix
 
-var regFingerprintExts = map[string]bool{
-	".prefab": true,
-	".ui":     true,
-	".scene":  true,
-	".fab":    true,
-}
+var regFingerprintExts = generation.RegFingerprintExts
 
 // inputHashExts are the source extensions hashed for the cache key in
 // fileHashes (plus their ".meta" sidecars).
-var inputHashExts = map[string]bool{
-	".fcg":  true,
-	".fcc":  true,
-	".fcgt": true,
-}
+var inputHashExts = generation.InputHashExts
 
 // WrapperVersion is a var (not a const) so a build can stamp it with
 // -ldflags -X main.wrapperVersion (root main forwards to WrapperVersion)=<version>. The v1 default was
