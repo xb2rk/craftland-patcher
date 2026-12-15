@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"craftland/internal/pathutil"
 	"craftland/internal/release"
 )
 
@@ -207,8 +208,8 @@ func Run(opts Options) int {
 		stageRoot = DefaultStageDir()
 	}
 	home, _ := os.UserHomeDir()
-	liveGuard := resolvePath(filepath.Join(home, "AppData", "Local", "Programs", "Craftland Studio"))
-	if isInsideOrEqual(resolvePath(src), liveGuard) || isInsideOrEqual(resolvePath(stageRoot), liveGuard) {
+	liveGuard := pathutil.Resolve(filepath.Join(home, "AppData", "Local", "Programs", "Craftland Studio"))
+	if isInsideOrEqual(pathutil.Resolve(src), liveGuard) || isInsideOrEqual(pathutil.Resolve(stageRoot), liveGuard) {
 		return fail("refusing to stage from the live install dir")
 	}
 	if err := os.MkdirAll(stageRoot, 0o755); err != nil {
@@ -375,17 +376,6 @@ func resolveCorePath(src string) string {
 		}
 	}
 	return ""
-}
-
-func resolvePath(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-		return resolved
-	}
-	return abs
 }
 
 func isInsideOrEqual(path, parent string) bool {

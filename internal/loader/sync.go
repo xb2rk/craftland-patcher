@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"craftland/internal/pathutil"
 )
 
 // Sync exit categories mirroring sync_patchmods.py: usage/validation
@@ -50,24 +52,13 @@ type SyncOptions struct {
 	Out         io.Writer
 }
 
-func resolvePath(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-		return resolved
-	}
-	return abs
-}
-
 // IsInside reports whether path (resolved) is inside parent (resolved),
 // including equality, mirroring Python's Path.relative_to check.
 func IsInside(path, parent string) bool {
-	rp := resolvePath(parent)
-	rel, err := filepath.Rel(rp, resolvePath(path))
+	rp := pathutil.Resolve(parent)
+	rel, err := filepath.Rel(rp, pathutil.Resolve(path))
 	if err != nil {
-		return strings.HasPrefix(strings.ToLower(resolvePath(path)), strings.ToLower(rp))
+		return strings.HasPrefix(strings.ToLower(pathutil.Resolve(path)), strings.ToLower(rp))
 	}
 	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
@@ -127,9 +118,9 @@ func SyncPatchmods(opts SyncOptions) error {
 	if opts.DestRoot == "" {
 		return usageErr("--dest is required")
 	}
-	sourceRoot := resolvePath(opts.SourceRoot)
-	destRoot := resolvePath(opts.DestRoot)
-	liveInstall := resolvePath(opts.LiveInstall)
+	sourceRoot := pathutil.Resolve(opts.SourceRoot)
+	destRoot := pathutil.Resolve(opts.DestRoot)
+	liveInstall := pathutil.Resolve(opts.LiveInstall)
 
 	if IsInside(destRoot, liveInstall) && !opts.AllowLive {
 		return usageErr("refusing destination inside the live Craftland Studio install: %s "+

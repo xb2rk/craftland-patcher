@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"craftland/internal/asar"
+	"craftland/internal/pathutil"
 	"craftland/internal/release"
 	"craftland/internal/specs"
 )
@@ -74,9 +75,9 @@ func BuildCandidate(opts BuildOptions) error {
 	if _, err := os.Stat(opts.BasePath); err != nil {
 		return fmt.Errorf("--base not found: %s", opts.BasePath)
 	}
-	loaderRoot := resolvePath(opts.LoaderDir)
-	outResolved := resolvePath(opts.OutPath)
-	studioResolved := resolvePath(opts.StudioDir)
+	loaderRoot := pathutil.Resolve(opts.LoaderDir)
+	outResolved := pathutil.Resolve(opts.OutPath)
+	studioResolved := pathutil.Resolve(opts.StudioDir)
 	if IsInside(outResolved, studioResolved) {
 		return fmt.Errorf("refusing to write candidate into the live install dir: %s", opts.OutPath)
 	}
@@ -215,8 +216,8 @@ func BuildCandidate(opts BuildOptions) error {
 		if extracted == "" {
 			extracted = filepath.Join(opts.LoaderDir, "out", "extracted")
 		}
-		extractedResolved := resolvePath(extracted)
-		outRoot := resolvePath(filepath.Join(opts.LoaderDir, "out"))
+		extractedResolved := pathutil.Resolve(extracted)
+		outRoot := pathutil.Resolve(filepath.Join(opts.LoaderDir, "out"))
 		// The Python original also allowed extracted == out/ itself;
 		// refuse that here because extraction clears the directory
 		// first, which would delete the candidate just written.

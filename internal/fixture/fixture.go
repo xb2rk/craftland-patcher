@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"craftland/internal/pathutil"
 )
 
 var excludedNames = map[string]bool{
@@ -270,17 +272,6 @@ func ExecutePlan(template, target string) (int, error) {
 	return copied, nil
 }
 
-func resolvePath(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
-	}
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-		return resolved
-	}
-	return abs
-}
-
 // Options configures Run.
 type Options struct {
 	Template string
@@ -304,8 +295,8 @@ func Run(opts Options) int {
 		fmt.Fprintf(errOut, "ERROR: template is not a directory: %s\n", opts.Template)
 		return 2
 	}
-	templateResolved := resolvePath(opts.Template)
-	targetResolved := resolvePath(opts.Target)
+	templateResolved := pathutil.Resolve(opts.Template)
+	targetResolved := pathutil.Resolve(opts.Target)
 	if targetResolved == templateResolved ||
 		isStrictInside(targetResolved, templateResolved) ||
 		isStrictInside(templateResolved, targetResolved) {

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"craftland/internal/asar"
+	"craftland/internal/pathutil"
 	"craftland/internal/specs"
 )
 
@@ -407,8 +408,8 @@ func VerifyCandidate(opts VerifyOptions) error {
 		record("node --check patched chunks", false, "node not found on PATH")
 	} else {
 		chunkRoot := filepath.Join(opts.LoaderDir, "out", "_verify_chunks-candidate2")
-		outRoot := resolvePath(filepath.Join(opts.LoaderDir, "out"))
-		if IsInside(resolvePath(chunkRoot), outRoot) {
+		outRoot := pathutil.Resolve(filepath.Join(opts.LoaderDir, "out"))
+		if IsInside(pathutil.Resolve(chunkRoot), outRoot) {
 			if _, err := os.Stat(chunkRoot); err == nil {
 				_ = os.RemoveAll(chunkRoot)
 			}
