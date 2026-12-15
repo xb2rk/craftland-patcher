@@ -33,8 +33,8 @@ func TestReplSpaceOfFunc(t *testing.T) {
 		"BroadcastCustomEvent":         "event",
 		"SomeOtherCall":                "",
 		"":                             "",
-		"DispatchEventToEntityAndMore": "event",
-		"GetReplicationDataForAll":     "prop",
+		"DispatchEventToEntityAndMore": "",
+		"GetReplicationDataForAll":     "",
 	}
 	for name, want := range cases {
 		f := msgOf(map[int][]any{funcCallerFieldName: {name}})

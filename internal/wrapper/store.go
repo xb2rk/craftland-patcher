@@ -15,8 +15,9 @@ import (
 // Commit is atomic: build in a per-process unique stage dir, park any
 // previous snapshot, rename the stage into place, delete the parked
 // copy (v1's park dance, with a unique stage name instead of v1's
-// fixed ".stage" suffix). The content-addressed blob store from the
-// design doc (section 5) is NOT implemented in the skeleton.
+// fixed ".stage" suffix). Snapshots under compact s- slots also pack
+// blobs into graphs.zip (compact.go); a cross-snapshot
+// content-addressed store is not implemented (RC4 design §8).
 
 // currentMetaVersion is the snapshot metadata format version
 // written by this binary. Version 0 (absent field) is the pre-
@@ -24,10 +25,13 @@ import (
 // the snapshot was written by a newer binary and must not enter
 // the HIT or merge paths here (fail closed, like the versioned
 // meta filename above).
-const currentMetaVersion = 1
+const currentMetaVersion = 3
 
 type Meta struct {
-	Version      int `json:"version,omitempty"`
+	Generation   *generationRecord `json:",omitempty"`
+	parent       string
+	ArchiveSHA   string `json:",omitempty"`
+	Version      int    `json:"version,omitempty"`
 	fullCompile  bool
 	GraphSeal    string            `json:",omitempty"`
 	verified     *replicationProof // ephemeral input to staging, never serialized
@@ -62,7 +66,15 @@ func loadMeta(cacheDir string) (Meta, bool) {
 	if json.Unmarshal(b, &m) != nil {
 		return m, false
 	}
-	if m.Version > currentMetaVersion {
+	if m.Version > currentMetaVersion || (strings.HasPrefix(filepath.Base(cacheDir), "s-") && len(filepath.Base(cacheDir)) == 26 && (m.ArchiveSHA == "" || len(m.Key) != 64)) {
+		return m, false
+	}
+	if base := filepath.Base(cacheDir); len(base) == 26 && strings.HasPrefix(base, "s-") {
+		for _, slot := range compactSlots(m.Key) {
+			if base == "s-"+slot {
+				return m, true
+			}
+		}
 		return m, false
 	}
 	return m, true
@@ -170,12 +182,12 @@ func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) 
 	bestDir := ""
 	var best Meta
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") || strings.Contains(e.Name(), ".stage-") || strings.Contains(e.Name(), snapshotOldPrefix) {
 			continue
 		}
 		dir := filepath.Join(cacheRoot, e.Name())
 		m, ok := loadMeta(dir)
-		if !ok || m.Key == excludeKey || m.Cwd != cwd {
+		if !ok || m.Key == excludeKey || m.Cwd != cwd || !compatibleSnapshot(dir, m) {
 			continue
 		}
 		if bestDir == "" || m.Time > best.Time {
@@ -227,9 +239,8 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	stageDir := fmt.Sprintf("%s.stage-%d-%d", cacheDir, os.Getpid(), time.Now().UnixNano())
-	_ = os.RemoveAll(stageDir)
-	if err := os.MkdirAll(stageDir, 0o755); err != nil {
+	stageDir, err := os.MkdirTemp(parent, ".s-")
+	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(stageDir)
@@ -262,6 +273,23 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 			return err
 		}
 	}
+	if c := processGeneration.Load(); c != nil {
+		if err := c.seal(stageDir, &meta); err != nil {
+			return err
+		}
+	}
+	meta.ArchiveSHA = ""
+	if strings.HasPrefix(filepath.Base(cacheDir), "s-") && len(meta.Key) == 64 {
+		if cacheDir != compactPath(parent, meta.Key) {
+			return fmt.Errorf("snapshot prefix collision")
+		}
+		digest, err := packCompiled(stageDir, meta.Key)
+		if err != nil {
+			return err
+		}
+		meta.ArchiveSHA = digest
+		meta.Version = currentMetaVersion
+	}
 	if meta.Version == 0 {
 		meta.Version = currentMetaVersion
 	}
@@ -284,6 +312,11 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	oldDir := ""
 	hasOld := false
 	if _, err := os.Stat(cacheDir); err == nil {
+		if len(meta.Key) == 64 {
+			if existing, ok := loadMeta(cacheDir); !ok || existing.Key != meta.Key {
+				return fmt.Errorf("refuse to replace foreign snapshot")
+			}
+		}
 		oldDir = fmt.Sprintf("%s%s%d", cacheDir, snapshotOldPrefix, time.Now().UnixNano())
 		_ = os.RemoveAll(oldDir)
 		if err := os.Rename(cacheDir, oldDir); err != nil {
@@ -332,7 +365,7 @@ func pruneSnapshots(cacheRoot, cwd, excludeDir string, keep int) {
 	}
 	var snaps []snap
 	for _, e := range entries {
-		if !e.IsDir() {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
 		dir := filepath.Join(cacheRoot, e.Name())

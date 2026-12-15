@@ -37,10 +37,6 @@ type FpEntry struct {
 	Hash    string `json:"sha256"`
 }
 
-// FingerprintEntry / IndexEntry are readability aliases.
-type FingerprintEntry = FpEntry
-type IndexEntry = FpEntry
-
 // FpIndex is the persisted index file schema.
 type FpIndex struct {
 	Version  int                `json:"version"`
@@ -48,9 +44,6 @@ type FpIndex struct {
 	Entries  map[string]FpEntry `json:"entries"`
 	Checksum string             `json:"checksum"`
 }
-
-// FingerprintIndex is a readability alias.
-type FingerprintIndex = FpIndex
 
 func emptyFpIndex(cwd string) FpIndex {
 	return FpIndex{Version: fpIndexVersion, Cwd: cwd, Entries: map[string]FpEntry{}}
@@ -353,11 +346,6 @@ func (f *Fingerprinter) FileHashes(inDirs []string) (map[string]string, bool) {
 	f.Index.Cwd = f.Cwd
 	f.Index.Version = fpIndexVersion
 	return hashes, complete && hashOK
-}
-
-// Hashes is a readability alias for FileHashes.
-func (f *Fingerprinter) Hashes(inDirs []string) (map[string]string, bool) {
-	return f.FileHashes(inDirs)
 }
 
 // Save persists the index atomically when it changed (or was never

@@ -1,10 +1,8 @@
 package wrapper
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 )
 
 // tryMergeServe attempts the previous-space incremental merge: the previous
@@ -15,6 +13,15 @@ import (
 // stay in the same space. Any doubt -> fallback to a full compile.
 func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool, outAbs, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string) (string, []byte, []byte, string, map[string]any) {
 	detail := map[string]any{}
+	if m, ok := loadMeta(prevDir); ok && m.ArchiveSHA != "" {
+		tmp, err := expandPrevious(prevDir, m)
+		if err != nil {
+			detail["archiveError"] = err.Error()
+			return "", nil, nil, verdictFallbackMergeCopy, detail
+		}
+		defer os.RemoveAll(tmp)
+		prevDir = tmp
+	}
 	pre := mergePreGates(cwd, hasFlags, egenAbs, prevDir, realExe, prevHashes, hashes, detail)
 	if pre.verdict != "" {
 		return "", nil, nil, pre.verdict, detail
@@ -26,7 +33,7 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		if _, _, remap, blocked := registrationRemapPair(filepath.Join(prevDir, editorGenDirName), pre.compileEgen); remap || blocked {
 			return "", nil, nil, verdictFallbackRegistrationChanged, detail
 		}
-		dir, err := os.MkdirTemp(pre.cacheRoot, "contract-reuse-")
+		dir, err := os.MkdirTemp(pre.cacheRoot, ".c-")
 		if err != nil {
 			return "", nil, nil, verdictFallbackMergeCopy, detail
 		}
@@ -35,6 +42,11 @@ func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool,
 		if e1 != nil || e2 != nil || copyTreeDir(pre.prevCompiled, dir) != nil {
 			_ = os.RemoveAll(dir)
 			return "", nil, nil, verdictFallbackMergeCopy, detail
+		}
+		if err := validateCandidate(dir, pre.prevCompiled, filepath.Join(prevDir, editorGenDirName), nil, "", "", nil); err != nil {
+			_ = os.RemoveAll(dir)
+			detail["validationError"] = truncateStr(err.Error(), 300)
+			return "", nil, nil, verdictFallbackGenerationValidation, detail
 		}
 		detail["contractReuse"] = true
 		return dir, out, stderr, verdictPass, detail
@@ -59,8 +71,6 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	if regBlocked {
 		return "", nil, nil, verdictFallbackRegistrationIDLength, detail
 	}
-	ts := time.Now().UnixNano()
-	mergedDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-merged-%d-%d", os.Getppid(), ts))
 	indexes, ok := loadMergeIndexes(isoCompiled, prevCompiled)
 	if !ok {
 		return "", nil, nil, verdictFallbackEnumIndex, detail
@@ -80,30 +90,28 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	// above (stable registries: identity only; custom return/event IDs:
 	// same-name pairs). The same numeric ID in different spaces is fine
 	// because transformGraph applies the map of the position's space.
-	flat := buildFlatMaps(globalPairs, globalPrevVals, changed)
+	plan, err := indexes.buildRemapPlan(changed)
+	if err != nil {
+		detail["pairMismatch"] = truncateStr(err.Error(), 300)
+		return "", nil, nil, verdictFallbackConflicts, detail
+	}
+	flat := plan.ids
 	// M2 append serving: seed IDs used only by appended members.
 	// Pre-existing members are covered by the pair-derived flat maps
 	// above; appended members have no prev counterpart, so their
 	// type/prop/event IDs seed by resolved name (stable small IDs
 	// identity). Anything left unseeded surfaces as unmapped in
 	// transformGraph and falls back fail-closed.
-	if v := indexes.seedAppendSpaces(changed, flat, globalPrevVals, detail); v != "" {
+	if v := indexes.seedAppendSpaces(changed, plan, globalPrevVals, detail); v != "" {
 		return "", nil, nil, v, detail
 	}
-	// Merged output starts from the previous snapshot byte-identical.
-	if err := copyTreeDir(prevCompiled, mergedDir); err != nil {
-		return "", nil, nil, verdictFallbackMergeCopy, detail
+	files := map[string][]byte{}
+	if v := indexes.planGraphs(changed, added, plan, globalPrevVals, files, detail); v != "" {
+		return "", nil, nil, v, detail
 	}
-	fail := func(verdict string) (string, []byte, []byte, string, map[string]any) {
-		_ = os.RemoveAll(mergedDir)
-		return "", nil, nil, verdict, detail
-	}
-	if v := indexes.transformAndWriteGraphs(changed, added, flat, globalPrevVals, mergedDir, detail); v != "" {
-		return fail(v)
-	}
-	if n, ok := refreshCallers(mergedDir, g2p, changedGIDSet, moves); !ok {
+	if n, ok := refreshCallers(prevCompiled, g2p, changedGIDSet, moves, files); !ok {
 		detail["conflicts"] = "unverified caller position"
-		return fail(verdictFallbackConflicts)
+		return "", nil, nil, verdictFallbackConflicts, detail
 	} else if n > 0 {
 		detail["callerRefsUpdated"] = n
 	}
@@ -111,13 +119,30 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		prevManifest: prevManifest, isoManifest: isoManifest,
 		changedGIDSet: changedGIDSet, added: added,
 		isoCompiled: isoCompiled, prevCompiled: prevCompiled,
-		mergedDir: mergedDir, mapsI: indexes.iso.types, mapsP: indexes.prev.types,
+		mapsI: indexes.iso.types, mapsP: indexes.prev.types,
 		flat: flat, prevEventByID: indexes.prev.events,
 		isoEventByID: indexes.iso.events,
 	}
 	mv, nameMapped := phase.run()
 	if mv != "" {
-		return fail(mv)
+		return "", nil, nil, mv, detail
+	}
+	files[scriptManifestName] = phase.encoded
+	mergedDir, err := os.MkdirTemp(cacheRoot, ".m-")
+	if err != nil {
+		return "", nil, nil, verdictFallbackMergeCopy, detail
+	}
+	fail := func(verdict string) (string, []byte, []byte, string, map[string]any) {
+		_ = os.RemoveAll(mergedDir)
+		return "", nil, nil, verdict, detail
+	}
+	if err := copyTreeDir(prevCompiled, mergedDir); err != nil {
+		return fail(verdictFallbackMergeCopy)
+	}
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(mergedDir, name), data, 0644); err != nil {
+			return fail(verdictFallbackWriteBlob)
+		}
 	}
 	pairInfo := map[string]any{}
 	for sp, m := range globalPairs {
@@ -126,11 +151,24 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 	detail["pairs"] = pairInfo
 	detail["componentNameMapped"] = nameMapped
 	detail["transformed"] = len(changed) + len(added)
+	// Anchor volatile editor IDs (EResKey enums, rerandomized per symbol
+	// generation) to the live generation by unique enum name, in blobs
+	// and manifest alike. Compiler-generated IDs stay in prev space.
+	var volatilePairs map[uint64]uint64
+	if pairs, nFiles := volatileRemapDir(mergedDir, filepath.Join(prevDir, editorGenDirName), egenAbs, files); len(pairs) > 0 {
+		volatilePairs = pairs
+		detail["volatileEnumPairs"] = len(pairs)
+		detail["volatileEnumFiles"] = nFiles
+	}
 	if regRemap {
 		n := remapIDInDir(mergedDir, oldRegID, newRegID)
 		detail["regIDOld"] = oldRegID
 		detail["regIDNew"] = newRegID
 		detail["regIDRemappedFiles"] = n
+	}
+	if err := validateCandidate(mergedDir, prevCompiled, filepath.Join(prevDir, editorGenDirName), files, oldRegID, newRegID, volatileNewSet(volatilePairs)); err != nil {
+		detail["validationError"] = truncateStr(err.Error(), 300)
+		return fail(verdictFallbackGenerationValidation)
 	}
 	return mergedDir, isoOut, isoErr, verdictPass, detail
 }

@@ -146,7 +146,8 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	detail["shardMergeMs"] = time.Since(phase).Milliseconds()
 	phase = time.Now()
 	var unionReason string
-	finalDir, unionReason = unionShardResults(infos, prevManifest, g2p, cacheRoot, hasPrevSC, prevStringCollection, detail)
+	writes := map[string][]byte{}
+	finalDir, unionReason = unionShardResults(infos, prevManifest, g2p, cacheRoot, hasPrevSC, prevStringCollection, writes, detail)
 	if unionReason != "" {
 		return fail(unionReason)
 	}
@@ -154,6 +155,33 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	phase = time.Now()
 	if oracleReason := checkCanonicalOracle(infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
 		return fail(oracleReason)
+	}
+	// Shard merges already volatile-remapped their own blobs and
+	// manifest entries; entries rebuilt from the prev manifest for
+	// untouched graphs still carry prev-generation EResKey IDs.
+	// Rewrite only those (skip shard-owned GIDs) so no pair applies twice.
+	var volatilePairs map[uint64]uint64
+	if pairs := volatileEnumPairs(filepath.Join(prevDir, editorGenDirName), egenAbs); len(pairs) > 0 {
+		volatilePairs = pairs
+		skip := map[string]bool{}
+		for _, info := range infos {
+			for _, gid := range info.plan.ChangedGIDs {
+				skip[gid] = true
+			}
+		}
+		if b, err := os.ReadFile(filepath.Join(finalDir, scriptManifestName)); err == nil {
+			if out := remapVolatileManifestEntries(b, pairs, skip); string(out) != string(b) {
+				writes[scriptManifestName] = out
+				if err := os.WriteFile(filepath.Join(finalDir, scriptManifestName), out, 0o644); err != nil {
+					return fail(verdictFallbackWriteBlob)
+				}
+				detail["volatileEnumPairs"] = len(pairs)
+			}
+		}
+	}
+	if err := validateCandidate(finalDir, infos[0].mergedDir, filepath.Join(prevDir, editorGenDirName), writes, "", "", volatileNewSet(volatilePairs)); err != nil {
+		detail["validationError"] = truncateStr(err.Error(), 300)
+		return fail(verdictFallbackGenerationValidation)
 	}
 	detail["shardOracleMs"] = time.Since(phase).Milliseconds()
 	phase = time.Now()

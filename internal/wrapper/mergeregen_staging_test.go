@@ -21,7 +21,7 @@ import (
 // live symbol) must still fall back.
 
 func regenSymbolJSON(eresID, suffix, compName string) string {
-	return fmt.Sprintf(`{"NameSpace":{"Name":"NS","ID":0},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"ID":14,"Name":%q,"Props":[{"ID":100008,"Name":"Arg0"}]}],"Enums":[{"ID":%s,"Name":"EResKey","Items":[{"Name":"Res0","Value":"fake-res-0"}]}]}}],"reg":"EDITOR_GEN_RESOURCE_REGISTERATION_ID%s"}`+"\n",
+	return fmt.Sprintf(`{"NameSpace":{"Name":"NS","ID":0,"UIDSeed":100010},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"ID":14,"Name":%q,"Props":[{"ID":100008,"Name":"Arg0"}]}],"Enums":[{"ID":%s,"Name":"EResKey","Items":[{"Name":"Res0","Value":"fake-res-0"}]}]}}],"reg":"EDITOR_GEN_RESOURCE_REGISTERATION_ID%s"}`+"\n",
 		compName, eresID, suffix)
 }
 

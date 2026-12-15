@@ -172,10 +172,6 @@ func freshGenOffset() uint64 {
 	return uint64(binary.BigEndian.Uint32(b[:])) % 700000
 }
 
-func graphBlob(sf sourceFile, regID string) []byte {
-	return graphBlobEx(sf, regID, 0, 0, nil, 0, false)
-}
-
 func graphBlobEx(sf sourceFile, regID string, logicTypes int, genOffset uint64, rng *mrand.Rand, appendNamed int, renameAppend bool) []byte {
 	sum := sha256.Sum256(sf.content)
 	hashInt := uint64(binary.BigEndian.Uint32(sum[:4]))
@@ -183,10 +179,11 @@ func graphBlobEx(sf sourceFile, regID string, logicTypes int, genOffset uint64, 
 	caller := &Msg{V: map[int][]any{
 		1: {sf.display + ":OnStart:1:1"},
 		2: {name},
-		3: {uint64(7)},
+		3: {uint64(1014)}, // local-caller tag (REA GetIFuncCallerFuncTypeID); the genuine compiler never emits other bare constants here
 		4: {&Msg{V: map[int][]any{7: {regID}}}},
-		7: {[]uint64{1, 5}},
-		9: {uint64(0)},
+		// No ParamTypes/ReturnType fields: absent is the genuine shape for
+		// a caller with no resolvable signature in the fake symbol, and
+		// the generation validator must not be fed invented type IDs.
 	}}
 	rule := &Msg{V: map[int][]any{
 		1: {uint64(1)},

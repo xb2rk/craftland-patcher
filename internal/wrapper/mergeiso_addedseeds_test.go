@@ -11,7 +11,7 @@ func TestAddedTypeSeeds(t *testing.T) {
 
 	// Stable registry + named custom by name; named-but-absent in prev
 	// stays unseeded without conflict.
-	seeds, conflict := addedTypeSeeds(
+	seeds, conflict := addedTypeSeedsFor("vartype",
 		map[uint64]bool{5: true, 100001: true, 100050: true},
 		isoTypes, prevByName, false, map[uint64]bool{})
 	if conflict {
@@ -29,7 +29,7 @@ func TestAddedTypeSeeds(t *testing.T) {
 
 	// Unnamed custom ID claimed in prev space: hard conflict (identity
 	// seeding would alias a different prev type).
-	if _, conflict := addedTypeSeeds(
+	if _, conflict := addedTypeSeedsFor("vartype",
 		map[uint64]bool{100099: true}, isoTypes, prevByName, false,
 		map[uint64]bool{100099: true}); !conflict {
 		t.Error("unnamed custom id claimed in prev space must conflict")
@@ -37,7 +37,7 @@ func TestAddedTypeSeeds(t *testing.T) {
 
 	// Unnamed custom ID unclaimed: unseeded, no conflict (transform
 	// will report it unmapped and the caller falls back, fail-closed).
-	seeds, conflict = addedTypeSeeds(
+	seeds, conflict = addedTypeSeedsFor("vartype",
 		map[uint64]bool{100099: true}, isoTypes, prevByName, false,
 		map[uint64]bool{100007: true})
 	if conflict {
@@ -48,7 +48,7 @@ func TestAddedTypeSeeds(t *testing.T) {
 	}
 
 	// Ambiguous prev name index + named custom ID: conflict.
-	if _, conflict := addedTypeSeeds(
+	if _, conflict := addedTypeSeedsFor("vartype",
 		map[uint64]bool{100001: true}, isoTypes, prevByName, true,
 		map[uint64]bool{}); !conflict {
 		t.Error("ambiguous prev name index must conflict on named custom ids")

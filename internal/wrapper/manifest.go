@@ -177,25 +177,29 @@ func findBlobKind(dir, rel string, assembly bool) string {
 		if strings.HasSuffix(name, extFCCB) != assembly {
 			continue
 		}
-		s := strings.TrimSuffix(name, extFCCB)
-		for len(s)%4 != 0 {
-			s += "="
-		}
-		dec, err := base64.StdEncoding.DecodeString(s)
-		if err != nil {
-			continue
-		}
-		ds := string(dec)
-		// Blob filenames carry a constant non-base64 prefix before the
-		// base64-encoded path; anchor on the ./ component.
-		if i := strings.Index(ds, "./"); i >= 0 {
-			ds = ds[i:]
-		}
+		ds := blobSourcePath(name)
 		if ds == "./"+rel || ds == rel {
 			return filepath.Join(dir, name)
 		}
 	}
 	return ""
+}
+
+// The blob name contains a compiler prefix before the base64 source path.
+func blobSourcePath(name string) string {
+	s := strings.TrimSuffix(name, extFCCB)
+	for len(s)%4 != 0 {
+		s += "="
+	}
+	b, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return ""
+	}
+	source := string(b)
+	if i := strings.Index(source, "./"); i >= 0 {
+		return source[i:]
+	}
+	return source
 }
 
 // hasUnknownFields reports whether any decoded message in the tree carries schema-less fields.
@@ -280,33 +284,6 @@ func propNameIndex(compiledDir string) map[uint64]string {
 				if pn, ok2 := props[pid]; ok2 {
 					out[pid] = cn + "." + pn
 				}
-			}
-		}
-	}
-	return out
-}
-
-// propIndexByID maps component property IDs to bare property names for
-// one compiled generation. Used only for manifest PartialPropItems
-// remapping, where the component part is carried by the map key.
-func propIndexByID(compiledDir string) map[uint64]string {
-	out := map[uint64]string{}
-	entries, err := os.ReadDir(compiledDir)
-	if err != nil {
-		return out
-	}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), extFCCB) {
-			continue
-		}
-		asm := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
-		tt := msgFirst(asm, assemblyFieldCustomTypeMap)
-		if tt == nil {
-			continue
-		}
-		for _, pr := range msgList(tt, typeTreeFieldCmpProps) {
-			if id, ok := msgVar(pr, typePropFieldID); ok {
-				out[id] = msgStr(pr, typePropFieldName)
 			}
 		}
 	}

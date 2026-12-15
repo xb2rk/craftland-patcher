@@ -102,7 +102,7 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 	mDir, o3, e3, verdict3, _ := mergeFromIso(stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, added, cacheRoot, outBuf, errBuf, detail2)
 	if mDir == "" {
 		detail["stubAttemptVerdict"] = verdict3
-		for _, key := range []string{"conflicts", "conflictGraph", "bodyGroupMismatch", "bodyGroupVerified"} {
+		for _, key := range []string{"conflicts", "conflictGraph", "bodyGroupMismatch", "bodyGroupVerified", "validationError"} {
 			if v, ok := detail2[key]; ok {
 				detail[key] = v
 			}

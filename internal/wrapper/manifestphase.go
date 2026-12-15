@@ -113,7 +113,7 @@ type manifestPhaseCtx struct {
 	added         []string
 	isoCompiled   string
 	prevCompiled  string
-	mergedDir     string
+	encoded       []byte
 	mapsI         GenMaps
 	mapsP         GenMaps
 	flat          flatMaps
@@ -299,9 +299,7 @@ func (c *manifestPhaseCtx) run() (string, int) {
 	if err3 != nil {
 		return verdictFallbackManifestMarshal, r.nameMapped
 	}
-	if err3 := os.WriteFile(filepath.Join(r.c.mergedDir, scriptManifestName), mergedManifestBytes, 0o644); err3 != nil {
-		return verdictFallbackManifestWrite, r.nameMapped
-	}
+	c.encoded = mergedManifestBytes
 	return "", r.nameMapped
 }
 
@@ -335,8 +333,8 @@ func (c *manifestPhaseCtx) buildManifestIndexes() manifestIndexes {
 		}
 		idx.prevEventNameToID[nm] = pid
 	}
-	idx.isoPropByID = propIndexByID(c.isoCompiled)
-	idx.prevPropByID = propIndexByID(c.prevCompiled)
+	idx.isoPropByID = propNameIndex(c.isoCompiled)
+	idx.prevPropByID = propNameIndex(c.prevCompiled)
 	idx.prevPropNameToID = map[string]uint64{}
 	for pid, nm := range idx.prevPropByID {
 		if existing, dup := idx.prevPropNameToID[nm]; dup && existing != pid {
@@ -355,6 +353,8 @@ type manifestRemapper struct {
 	nameMapped              int
 	isoKeys                 map[uint64]string
 	prevKeys                map[uint64]string
+	prevKeyByName           map[string]uint64
+	keyNameAmbiguous        bool
 	keysLoaded              bool
 	partialsLoaded          bool
 	isoPartial, prevPartial partialFields
@@ -365,12 +365,60 @@ func (r *manifestRemapper) remapTypeID(id uint64) (uint64, bool) {
 		return mv, true
 	}
 	nm, hasName := r.c.mapsI.TypeByID[id]
+	if !hasName {
+		// Volatile editor resource-key enums (EResKey*) have no assembly
+		// TypeMap entry and the editor rerandomizes their IDs on every
+		// symbol regeneration (REA regid-permutation §1.4), so numeric
+		// equality across generations is never evidence. The unique
+		// enum name is the stable identity; see remapResourceKeyID.
+		if pid, ok := r.remapResourceKeyID(id); ok {
+			return pid, true
+		}
+		return 0, false
+	}
 	pid, hasPrev := r.idx.prevNameToID[nm]
-	if r.idx.prevNameAmbiguous || !hasName || !hasPrev {
+	if r.idx.prevNameAmbiguous || !hasPrev {
 		return 0, false
 	}
 	r.nameMapped++
 	return pid, true
+}
+
+// loadResourceKeys lazily reads both staged symbols' resource-key enums
+// and inverts the prev side by enum name. resourceKeyIDs already drops
+// IDs and names that are not unique within one generation; the inverse
+// is rebuilt here with the same uniqueness rule.
+func (r *manifestRemapper) loadResourceKeys() {
+	if r.keysLoaded {
+		return
+	}
+	r.isoKeys = resourceKeyIDs(filepath.Join(filepath.Dir(r.c.isoCompiled), "Temp", "UGCLanguage", editorGenDirName))
+	r.prevKeys = resourceKeyIDs(filepath.Join(filepath.Dir(r.c.prevCompiled), editorGenDirName))
+	r.prevKeyByName = map[string]uint64{}
+	for id, name := range r.prevKeys {
+		if old, dup := r.prevKeyByName[name]; dup && old != id {
+			r.keyNameAmbiguous = true
+		}
+		r.prevKeyByName[name] = id
+	}
+	r.keysLoaded = true
+}
+
+// remapResourceKeyID maps a volatile resource-key enum ID from the iso
+// generation to the prev generation by unique enum name. It refuses IDs
+// that are declared types on either side, where name-based type remap
+// (or its absence) is the only admissible evidence.
+func (r *manifestRemapper) remapResourceKeyID(id uint64) (uint64, bool) {
+	if r.c.mapsI.TypeByID[id] != "" || r.c.mapsP.TypeByID[id] != "" {
+		return 0, false
+	}
+	r.loadResourceKeys()
+	name := r.isoKeys[id]
+	if name == "" || r.keyNameAmbiguous {
+		return 0, false
+	}
+	pid, ok := r.prevKeyByName[name]
+	return pid, ok
 }
 
 func (r *manifestRemapper) remapEventID(id uint64) (uint64, bool) {
@@ -426,17 +474,10 @@ func (r *manifestRemapper) remapItems(field string, entryP, entryI map[string]an
 		var mv uint64
 		var ok bool
 		if mode == 0 {
+			// remapTypeID also resolves volatile resource-key enums by
+			// unique enum name (remapResourceKeyID); a changed numeric
+			// ID alone is never accepted as identity.
 			mv, ok = r.remapTypeID(id)
-			if !ok && r.c.mapsI.TypeByID[id] == "" && r.c.mapsP.TypeByID[id] == "" {
-				if !r.keysLoaded {
-					r.isoKeys = resourceKeyIDs(filepath.Join(filepath.Dir(r.c.isoCompiled), "Temp", "UGCLanguage", editorGenDirName))
-					r.prevKeys = resourceKeyIDs(filepath.Join(filepath.Dir(r.c.prevCompiled), editorGenDirName))
-					r.keysLoaded = true
-				}
-				if r.isoKeys[id] != "" && r.isoKeys[id] == r.prevKeys[id] {
-					mv, ok = id, true
-				}
-			}
 		} else {
 			mv, ok = r.remapEventID(id)
 		}
@@ -472,7 +513,7 @@ func (r *manifestRemapper) remapPartialPropItems(entryP, entryI map[string]any) 
 				okAll = false
 				break
 			}
-			if kID < 100000 && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
+			if reserved(kID) && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
 				ids, ok := r.numList(vAny)
 				old, valid := r.numList(ppiP[kStr])
 				if !ok || !valid || u64s(kID) != kStr || !r.stablePartial(kID, ids) || r.sortedIDs(ids) != r.sortedIDs(old) {

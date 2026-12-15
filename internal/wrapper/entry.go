@@ -57,7 +57,7 @@ func Run() int {
 			return defaultRunner().Direct(inv.RealExe, inv.Args, inv.Cwd)
 		}
 	}
-	return runCanonical(inv, mode, defaultRunner(), os.Stdout, os.Stderr)
+	return runProfiled(inv, mode, defaultRunner(), os.Stdout, os.Stderr)
 }
 
 // delegateForMode delegates to the real compiler attached to stdio.
@@ -281,7 +281,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		// SymbolBad is false here by construction (the !bad guard
 		// above); the field is written for v1 meta layout compatibility.
 		meta.fullCompile = hashesComplete
-		storeErr := storeWithRetry(in.CacheDir, meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, normalizedContractHashes(inv.Cwd))
+		storeErr := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, normalizedContractHashes(inv.Cwd))
 		fullSec := round1(time.Since(t0).Seconds())
 		switch {
 		case storeErr != nil:
@@ -347,6 +347,9 @@ func fingerprintPhase(inv Invocation) fingerprintResult {
 		hashes, hashesComplete = fp.FileHashes(inv.InDirs)
 	}
 	key := computeKey(inv.Cwd, inv.Args, hashes)
+	if c := processGeneration.Load(); c != nil {
+		key = c.input(key)
+	}
 	return fingerprintResult{
 		fp: fp, hashes: hashes, complete: hashesComplete,
 		key: key, hashMs: time.Since(hashStart).Milliseconds(),
@@ -431,6 +434,9 @@ func servePhase(inp servePhaseInput) (bool, int) {
 	if decision.Pass {
 		res := serveHit(in, stdout, stderr)
 		if res.Served {
+			if in.Meta.ArchiveSHA == "" && len(key) == 64 && filepath.Base(in.CacheDir) == key {
+				migrateLegacy(in)
+			}
 			logShadowV2(inv.CacheRoot, ShadowV2Record{
 				Key: key, Mode: mode, Verdict: verdictHit, WouldVerdict: verdictHit,
 				Path: "hit", Exit: res.Exit,
@@ -489,6 +495,10 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				gateReasons = append(gateReasons, "merge:replication")
 			}
 		}
+		if c := processGeneration.Load(); mergedDir != "" && c != nil && (!c.compatible(inv.EgenAbs) || !c.unchanged()) {
+			_ = os.RemoveAll(mergedDir)
+			mergedDir, mVerdict = "", "fallback-generation-changed"
+		}
 		if mergedDir != "" {
 			clearCompiledDir(inv.OutAbs)
 			// Prev-space output is consistent only with the snapshot's
@@ -515,8 +525,8 @@ func servePhase(inp servePhaseInput) (bool, int) {
 					}
 				}
 				meta := Meta{
-					verified: verified,
-					Key:      key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
+					verified: verified, parent: generationParent(prevDir),
+					Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
 					Time: time.Now().Format(time.RFC3339), Exit: 0,
 					RegHash:         regFingerprint(inv.Cwd, inv.EgenAbs),
 					CompilerHash:    compilerHashOf(inv.CompilerExe),
@@ -526,7 +536,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				if costKey != "" {
 					recordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
 				}
-				if err := storeWithRetry(in.CacheDir, meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
+				if err := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, mergedDir, inv.EgenAbs, isoOut, isoErr, normalizedContractHashes(inv.Cwd)); err != nil {
 					detail["storeError"] = err.Error()
 					gateReasons = append(gateReasons, "store-failed: "+err.Error())
 					mVerdict = verdictStoreFailed
@@ -554,4 +564,22 @@ func servePhase(inp servePhaseInput) (bool, int) {
 	}
 	decision.Reasons = gateReasons
 	return false, 0
+}
+
+func runProfiled(inv Invocation, mode string, r Runner, stdout, stderr io.Writer) int {
+	if bypassCache(os.Getenv("FCC_BUILD_KIND"), inv.HasFlags) {
+		return runCanonical(inv, mode, r, stdout, stderr)
+	}
+	c, err := newGeneration(inv.CompilerExe, inv.EgenAbs)
+	if err != nil || !processGeneration.CompareAndSwap(nil, c) {
+		reason := "busy_generation"
+		if err != nil {
+			reason = err.Error()
+		}
+		code := r.Direct(inv.RealExe, inv.Args, inv.Cwd)
+		logShadowV2(inv.CacheRoot, ShadowV2Record{Mode: mode, Path: "direct", Verdict: "profile-passthrough", Reasons: []string{reason}, Exit: code})
+		return code
+	}
+	defer processGeneration.CompareAndSwap(c, nil)
+	return runCanonical(inv, mode, r, stdout, stderr)
 }

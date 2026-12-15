@@ -1,7 +1,5 @@
 package wrapper
 
-import "strings"
-
 // graphpair_transform: iso->prev ID-space transform split from
 // graphpair.go (mechanical move; bodies v1-verbatim). Owns flatMaps
 // and transformGraph. Field-17 replication-space handling here is
@@ -260,12 +258,6 @@ func (t *graphTransformer) transformFunc(f *Msg) *Msg {
 			}
 			out.V[num] = nv
 		case funcCallerFieldParams:
-			replSpace := ""
-			if strings.Contains(msgStr(f, funcCallerFieldName), "ReplicationData") {
-				replSpace = "prop"
-			} else if strings.Contains(msgStr(f, funcCallerFieldName), "DispatchEventToEntity") || strings.Contains(msgStr(f, funcCallerFieldName), "BroadcastCustomEvent") {
-				replSpace = "event"
-			}
 			pts := msgPacked(f, funcCallerFieldParamTypes)
 			nv := make([]any, len(vals))
 			for i, x := range vals {
@@ -278,12 +270,7 @@ func (t *graphTransformer) transformFunc(f *Msg) *Msg {
 							en = t.mapsI.TypeByID[dt]
 						}
 					}
-					space := replSpace
-					// Entity, property ID, then payload. An integer payload
-					// can coincidentally equal another property ID.
-					if space == "prop" && len(vals) >= 2 && i != 1 {
-						space = ""
-					}
+					space := operandSpace(f, i)
 					nv[i] = t.transformVV(sub, en, space)
 				} else {
 					nv[i] = x

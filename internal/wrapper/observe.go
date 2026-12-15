@@ -86,16 +86,6 @@ func (o observer) Emit(verdict string, fields map[string]any) {
 	_ = appendJSONLine(filepath.Join(o.CacheRoot, shadowLogName), rec)
 }
 
-// logShadow is the v1-compatible shim (cacheRoot, record-with-verdict).
-// Skeleton deviation: it has no spawn start/lock state, so its records
-// carry no ms/lockMs. Serve-mode records go through observer.Emit and
-// keep the full v1 shape; storeSnapshot's store-failed record uses this
-// shim and therefore lacks ms/lockMs (documented in README).
-func logShadow(cacheRoot string, rec map[string]any) {
-	verdict, _ := rec["verdict"].(string)
-	observer{CacheRoot: cacheRoot}.Emit(verdict, rec)
-}
-
 // shadowLogMaxBytes bounds each shadow log file. At the cap the file
 // is rotated to "<path>.1" (previous backup replaced) before the next
 // append. It is a var so tests can shrink it.
@@ -157,9 +147,6 @@ type ShadowV2Record struct {
 	// restores, so it never sets this).
 	RegTokenRestored bool `json:"regTokenRestored,omitempty"`
 }
-
-// V2ShadowRecord is an alias kept for readability at call sites.
-type V2ShadowRecord = ShadowV2Record
 
 // appendShadowV2 fills default fields (ts, wrapper, key12) and appends
 // one JSON line to <cacheRoot>/shadow-v2.jsonl.

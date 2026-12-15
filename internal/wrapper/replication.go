@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -97,7 +98,7 @@ func verifyReplication(dir string, prior *replicationProof) (result *replication
 		if err != nil {
 			return nil, stats, err
 		}
-		if !bytes.Contains(b, []byte("ReplicationData")) {
+		if !hasPropertyCall(b) {
 			continue
 		}
 		entry, _ := deps[gid].(map[string]any)
@@ -143,10 +144,10 @@ func validateBindings(rel string, b []byte, entry map[string]any, props, types m
 		}
 		for _, v := range ids {
 			if id, ok := v.(float64); ok && id >= 0 && id <= 1<<53-1 && float64(uint64(id)) == id {
-				if allowed[uint64(id)] && id >= 100000 {
+				if allowed[uint64(id)] && !reserved(uint64(id)) {
 					return fmt.Errorf("%s: duplicate partial property %.0f", rel, id)
 				}
-				if !numericOnly && cid >= 100000 && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
+				if !numericOnly && !reserved(uint64(cid)) && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
 					return fmt.Errorf("%s: undefined custom property %.0f", rel, id)
 				}
 				allowed[uint64(id)] = true
@@ -175,10 +176,11 @@ func sameReplication(a, b *Msg, from, to map[uint64]string) bool {
 				return
 			}
 			args := msgList(f, funcCallerFieldParams)
-			if len(args) < 2 {
+			pos := roleOf(f).Position
+			if len(args) <= pos {
 				return
 			}
-			id, ok := msgVar(args[1], varValueFieldInt64Value)
+			id, ok := msgVar(args[pos], varValueFieldInt64Value)
 			if !ok {
 				return
 			}
@@ -200,18 +202,28 @@ func checkReplicationGraph(g *Msg, props map[uint64]string, allowed map[uint64]b
 			return
 		}
 		args := msgList(f, funcCallerFieldParams)
-		if len(args) < 2 {
+		pos := roleOf(f).Position
+		if len(args) <= pos {
 			failure = fmt.Errorf("missing replication operand")
 			return
 		}
-		id, ok := msgVar(args[1], varValueFieldInt64Value)
+		id, ok := msgVar(args[pos], varValueFieldInt64Value)
 		if !ok {
 			failure = fmt.Errorf("unknown replication operand %s", msgStr(f, funcCallerFieldName))
 			return
 		}
-		if int64(id) >= 100000 && !allowed[id] {
+		if int64(id) > 0 && !reserved(id) && !allowed[id] {
 			failure = fmt.Errorf("unbound property %d (%s)", id, props[id])
 		}
 	})
 	return failure
+}
+
+func hasPropertyCall(data []byte) bool {
+	for name, role := range currentRoles() {
+		if role.Space == "prop" && bytes.Contains(data, []byte(name)) {
+			return true
+		}
+	}
+	return false
 }

@@ -37,7 +37,7 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 	writeTestFile(t, filepath.Join(proj, "Assets", "Prefabs", "P.prefab"), "fake prefab\n")
 	writeTestFile(t, filepath.Join(proj, "fcconfig.json"), "{}\n")
 	egenAbs := filepath.Join(proj, "Temp", "UGCLanguage", "editorGen")
-	makeGoodEgen(t, egenAbs, "fake00001")
+	makeStagedEgen(t, egenAbs, "fake00001")
 	compiledLive := filepath.Join(proj, "Temp", "UGCLanguage", "compiled")
 	if err := os.MkdirAll(compiledLive, 0o755); err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		for _, pfx := range []string{"shadow-iso-", "shadow-stub-", "shadow-merged-"} {
+		for _, pfx := range []string{"shadow-iso-", "shadow-stub-", "shadow-merged-", ".m-", ".i-", ".b-", ".c-", ".view-"} {
 			if strings.HasPrefix(e.Name(), pfx) {
 				t.Fatalf("leftover temp dir after merge spawns: %s", e.Name())
 			}

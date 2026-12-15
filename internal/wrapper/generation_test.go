@@ -1,0 +1,239 @@
+package wrapper
+
+import (
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+)
+
+func TestInstalledGeneration(t *testing.T) {
+	exe := os.Getenv("FC_TEST_COMPILER")
+	if exe == "" {
+		t.Skip("set FC_TEST_COMPILER")
+	}
+	for _, key := range []string{"FC_TEST_PROJECT", "FC_GRAPH_PROJECT"} {
+		root := os.Getenv(key)
+		if root == "" {
+			t.Skip("set " + key)
+		}
+		c, err := newGeneration(exe, filepath.Join(root, "Temp/UGCLanguage/editorGen"))
+		if err != nil {
+			t.Fatal(key, err)
+		}
+		count := 0
+		for _, a := range c.registry.APIs {
+			if len(a.Signatures) > 0 {
+				count++
+			}
+		}
+		t.Log(key, c.profile.Version, c.symbol.Seed, len(c.registry.Types), len(c.registry.APIs), count, len(c.registry.Roles))
+		if len(c.registry.Types) == 0 || count == 0 {
+			t.Fatal("incomplete harvest")
+		}
+	}
+}
+
+func generationFixture(t *testing.T) runFixture {
+	t.Helper()
+	t.Setenv("FCC_BUILD_KIND", "preview")
+	f := baseRunFixture(t, false)
+	root := filepath.Dir(f.inv.CompilerExe)
+	writeTestFile(t, filepath.Join(root, "StdLibrary.fcc"), "func Announce(value EventID, data Map<int, List<object>>)\nfunc Display(s object) string\n")
+	writeTestFile(t, filepath.Join(root, "BuiltinSymbol.json"), `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object"},{"ID":8,"Name":"string"},{"ID":10,"Name":"Alias"},{"ID":10,"Name":"Alias2"}],"APIs":[{"Name":"Announce","ID":16},{"Name":"Display","ID":16}]}}]}`)
+	writeTestFile(t, filepath.Join(f.inv.EgenAbs, editorGenSymbolName), strings.Replace(goodSymbolJSON("AAA111"), `"Name":"NS"`, `"Name":"NS","UIDSeed":825`, 1))
+	tc, _, _, err := readToolchain(f.inv.CompilerExe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := profiles
+	profiles = append(profiles, compatibility{Toolchain: tc, Floor: 800, Adapter: "fcc-v1", Schema: "fixture", Roles: map[string]operandRole{"Announce": {Space: "event", Position: 0}}})
+	t.Cleanup(func() { profiles = old })
+	return f
+}
+func TestGenerationIdentity(t *testing.T) {
+	f := generationFixture(t)
+	c, err := newGeneration(f.inv.CompilerExe, f.inv.EgenAbs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !processGeneration.CompareAndSwap(nil, c) {
+		t.Fatal("busy")
+	}
+	defer processGeneration.CompareAndSwap(c, nil)
+	if !protectedID(824) || protectedID(825) || reserved(824) || !reserved(799) || stableOperand("event", 16) {
+		t.Fatal("seed or namespace confusion")
+	}
+	if !ownerMatches(10, "Alias") || !ownerMatches(10, "Alias2") || ownerMatches(10, "Other") || ownerMatches(8, "Alias") {
+		t.Fatal("owner alias mismatch")
+	}
+	if len(c.registry.TypeAliases[10]) != 2 || scalarNames()[10] != "" {
+		t.Fatal("ambiguous alias selected")
+	}
+	call := func(name string) *Msg {
+		return msgOf(map[int][]any{funcCallerFieldName: {"Invoke " + name}, funcCallerFieldType: {uint64(16)}, funcCallerFieldReturnType: {uint64(8)}, funcCallerFieldParams: {&Msg{}}})
+	}
+	if id, _ := builtinCall(call("Display")); id != 16 {
+		t.Fatal("signature not resolved")
+	}
+	if id, _ := builtinCall(call("Announce")); id != 0 {
+		t.Fatal("operand call used as scalar")
+	}
+	if operandSpace(call("Announce"), 0) != "event" || operandSpace(call("Announce"), 1) != "" || operandSpace(call("AnnounceOther"), 0) != "" {
+		t.Fatal("bad role")
+	}
+	if sigs := c.registry.APIs[apiKey(16, "Announce")].Signatures; len(sigs) != 1 || len(sigs[0].Params) != 2 || sigs[0].Params[1] != "Map<int,List<object>>" {
+		t.Fatal("generic parameter split", sigs)
+	}
+	changed := *c
+	changed.symbol.Seed++
+	if changed.input("same") == c.input("same") {
+		t.Fatal("seed omitted from key")
+	}
+}
+func TestGenerationGate(t *testing.T) {
+	f := generationFixture(t)
+	runner := &fakeRunner{}
+	run := func() {
+		if code := runProfiled(f.inv, modeServe, runner, io.Discard, io.Discard); code != 0 {
+			t.Fatal(code)
+		}
+	}
+	run()
+	run()
+	if runner.captureCalls != 1 || runner.directCalls != 0 {
+		t.Fatal("expected full then HIT", runner)
+	}
+	dir, m, ok := latestProfileFixture(t, f)
+	if !ok || m.Generation == nil || m.Generation.ID == "" || m.Generation.EffectiveSeed != 825 {
+		t.Fatal("missing record", m)
+	}
+	writeTestFile(t, filepath.Join(dir, registryFile), "tampered")
+	run()
+	if runner.captureCalls != 2 {
+		t.Fatal("served modified registry", runner)
+	}
+	_, next, ok := latestProfileFixture(t, f)
+	if !ok || next.Generation.ID == m.Generation.ID {
+		t.Fatal("generation reused")
+	}
+}
+func latestProfileFixture(t *testing.T, f runFixture) (string, Meta, bool) {
+	c, err := newGeneration(f.inv.CompilerExe, f.inv.EgenAbs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !processGeneration.CompareAndSwap(nil, c) {
+		t.Fatal("busy")
+	}
+	defer processGeneration.CompareAndSwap(c, nil)
+	return latestPrevSnapshot(f.inv.CacheRoot, f.inv.Cwd, "")
+}
+func TestGenerationDrift(t *testing.T) {
+	for _, file := range []string{"StdLibrary.fcc", "BuiltinSymbol.json", realExePrimaryName} {
+		t.Run(file, func(t *testing.T) {
+			f := generationFixture(t)
+			p := filepath.Join(filepath.Dir(f.inv.CompilerExe), file)
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st, err := os.Stat(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b[0] ^= 1
+			if err = os.WriteFile(p, b, 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err = os.Chtimes(p, st.ModTime(), st.ModTime()); err != nil {
+				t.Fatal(err)
+			}
+			runner := &fakeRunner{directCode: 17}
+			if status := runProfiled(f.inv, modeServe, runner, io.Discard, io.Discard); status != 17 || runner.directCalls != 1 || runner.captureCalls != 0 {
+				t.Fatal("unknown toolchain was cached", runner)
+			}
+		})
+	}
+}
+
+// Inventory only. Never promote a new toolchain just because it parsed.
+func TestProfileCandidates(t *testing.T) {
+	exe := os.Getenv("FC_TEST_COMPILER")
+	if exe == "" {
+		t.Skip("set FC_TEST_COMPILER")
+	}
+	tc, files, mirror, err := readToolchain(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := harvestRegistry(files, mirror, compatibility{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roles []string
+	withDecl, ambiguous := 0, 0
+	for _, a := range r.APIs {
+		if len(a.Signatures) > 0 {
+			withDecl++
+		}
+		for _, d := range a.Signatures {
+			for i, p := range d.Params {
+				if p == "EventID" {
+					roles = append(roles, a.Owner+"."+d.Name+"["+u64s(uint64(i))+"]")
+				}
+			}
+		}
+	}
+	for _, names := range r.TypeAliases {
+		if len(names) > 1 {
+			ambiguous++
+		}
+	}
+	sort.Strings(roles)
+	t.Logf("source %+v, libraries=%d types=%d ambiguous=%d APIs=%d withDeclaration=%d", tc, len(files), len(r.TypeAliases), ambiguous, len(r.APIs), withDecl)
+	t.Log("EventID candidates (require graph witness)", roles)
+}
+func TestGenerationChangedWhileCompiling(t *testing.T) {
+	f := generationFixture(t)
+	run := &fakeRunner{captureHook: func() { writeTestFile(t, filepath.Join(f.inv.ExeDir, "late.fcc"), "func Changed()") }}
+	if runProfiled(f.inv, modeServe, run, io.Discard, io.Discard) != 0 || run.captureCalls != 1 {
+		t.Fatal("compile failed")
+	}
+	entries, err := os.ReadDir(f.inv.CacheRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if _, ok := loadMeta(filepath.Join(f.inv.CacheRoot, entry.Name())); ok {
+			t.Fatal("published stale baseline")
+		}
+	}
+}
+func TestGenerationUntrustedRole(t *testing.T) {
+	f := generationFixture(t)
+	p := profiles[len(profiles)-1]
+	_, files, mirror, err := readToolchain(f.inv.CompilerExe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["StdLibrary.fcc"] = []byte("func Announce(value int, data EventID)")
+	if _, err = harvestRegistry(files, mirror, p); err == nil {
+		t.Fatal("accepted changed role position")
+	}
+}
+func TestGenerationSeedIsolation(t *testing.T) {
+	f := generationFixture(t)
+	r := &fakeRunner{}
+	for _, seed := range []string{"825", "826", "826"} {
+		writeTestFile(t, filepath.Join(f.inv.EgenAbs, editorGenSymbolName), strings.Replace(goodSymbolJSON("AAA111"), `"Name":"NS"`, `"Name":"NS","UIDSeed":`+seed, 1))
+		if runProfiled(f.inv, modeServe, r, io.Discard, io.Discard) != 0 {
+			t.Fatal("run failed")
+		}
+	}
+	if r.captureCalls != 2 || r.directCalls != 0 {
+		t.Fatal("seed change must invalidate once", r)
+	}
+}

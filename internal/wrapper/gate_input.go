@@ -209,8 +209,9 @@ func (in *GateInput) remapPair() (string, string, bool, bool) {
 // buildGateInput loads the snapshot meta for inv's key and pre-fills
 // paths. bad is the post-entry-wait symbol state computed by the caller.
 func buildGateInput(inv Invocation, key string, hashes map[string]string, hashesComplete, bad bool) *GateInput {
-	cacheDir := filepath.Join(inv.CacheRoot, key)
+	cacheDir := snapshotPath(inv.CacheRoot, key)
 	meta, ok := loadMeta(cacheDir)
+	ok = ok && meta.Key == key && compatibleSnapshot(cacheDir, meta)
 	return &GateInput{
 		Cwd:            inv.Cwd,
 		CacheRoot:      inv.CacheRoot,
@@ -247,7 +248,7 @@ func compilerHashOKForDir(prevDir, realExe string) bool {
 	if !ok {
 		return false
 	}
-	return compilerHashGateOK(pm, realExe)
+	return compatibleSnapshot(prevDir, pm) && compilerHashGateOK(pm, realExe)
 }
 
 // regInputOK checks the registrable-input fingerprint, REA two-part

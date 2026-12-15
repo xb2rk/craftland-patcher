@@ -131,7 +131,6 @@ const (
 	realExePrimaryName  = "fccompile_external.real.exe"
 	realExeFallbackName = "fccompile.exe"
 
-	snapshotStageSuffix = ".stage" // v1 suffix, kept for parity of leftover names
 	// snapshotOldPrefix is prepended to the ".old-<timestamp>" suffix
 	// used when parking the previous cache dir during storeSnapshot.
 	snapshotOldPrefix = ".old-"

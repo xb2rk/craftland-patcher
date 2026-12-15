@@ -30,13 +30,14 @@ func loadMergeIndexes(isoDir, prevDir string) (*mergeIndexes, bool) {
 
 // changedInfo is one changed graph's paired-walk outcome.
 type changedInfo struct {
-	bodyPairs  flatMaps
-	rel        string
-	isoG       *Msg
-	prevG      *Msg
-	isoPath    string
-	appendOnly bool
-	delta      interfaceDelta
+	bodyPairs    flatMaps
+	observations []idObservation
+	rel          string
+	isoG         *Msg
+	prevG        *Msg
+	isoPath      string
+	appendOnly   bool
+	delta        interfaceDelta
 }
 
 // collectChangedPairs runs the paired walks over changed files
@@ -88,13 +89,22 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 		if hasUnknownFields(gi) {
 			return nil, nil, nil, nil, verdictFallbackUnknownField
 		}
-		pairs, prevVals, conflicts := collectPairs(gi, ga, idx.iso.types, idx.iso.props, idx.iso.events)
+		var observations []idObservation
+		pairs, prevVals, conflicts := walkPairsFull(gi, ga, idx.iso.types, idx.prev.types, idx.iso.props, idx.prev.props, idx.iso.events, idx.prev.events, true, nil, &observations)
 		var bodyPairs flatMaps
-		if len(conflicts) > 0 && strings.HasPrefix(conflicts[0], "subcaller group size mismatch") {
-			detail["bodyGroupMismatch"] = truncateStr(rel+" "+conflicts[0], 300)
+		bodyMismatch := ""
+		for _, c := range conflicts {
+			if strings.HasPrefix(c, "subcaller group size mismatch") || strings.HasPrefix(c, "subcaller canonical mismatch") {
+				bodyMismatch = c
+				break
+			}
+		}
+		if bodyMismatch != "" {
+			detail["bodyGroupMismatch"] = truncateStr(rel+" "+bodyMismatch, 300)
 			if !delta.hasChanges() && interfaceSetsEqual(gi, ga) {
 				bodyPairs = flatMaps{}
-				pairs, prevVals, conflicts = walkPairs(gi, ga, idx.iso.types, idx.iso.props, idx.iso.events, bodyPairs)
+				observations = nil
+				pairs, prevVals, conflicts = walkPairsFull(gi, ga, idx.iso.types, idx.prev.types, idx.iso.props, idx.prev.props, idx.iso.events, idx.prev.events, true, bodyPairs, &observations)
 			}
 		}
 		if len(conflicts) > 0 {
@@ -127,7 +137,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 				globalPrevVals[sp][v] = true
 			}
 		}
-		changed = append(changed, changedInfo{rel: rel, isoG: gi, prevG: ga, isoPath: pg, appendOnly: isAppend, delta: delta, bodyPairs: bodyPairs})
+		changed = append(changed, changedInfo{rel: rel, isoG: gi, prevG: ga, isoPath: pg, appendOnly: isAppend, delta: delta, bodyPairs: bodyPairs, observations: observations})
 	}
 	return changed, moves, globalPairs, globalPrevVals, ""
 }

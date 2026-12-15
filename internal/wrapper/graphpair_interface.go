@@ -93,7 +93,7 @@ func typeNameOf(maps GenMaps, id uint64) (string, bool) {
 	if n, ok := maps.TypeByID[id]; ok {
 		return n, true
 	}
-	n, ok := builtinScalarTypeNames[id]
+	n, ok := scalarNames()[id]
 	return n, ok
 }
 
@@ -105,7 +105,7 @@ func prevTypeIDForName(maps GenMaps, name string) uint64 {
 			return pid
 		}
 	}
-	for pid, nm := range builtinScalarTypeNames {
+	for pid, nm := range scalarNames() {
 		if nm == name {
 			return pid
 		}

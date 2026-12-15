@@ -140,7 +140,7 @@ func TestTransformGraphField17PropSpace(t *testing.T) {
 		}
 		return msgOf(map[int][]any{
 			funcCallerFieldName:   {"Entity.GetReplicationData"},
-			funcCallerFieldParams: {param},
+			funcCallerFieldParams: {&Msg{}, param},
 		})
 	}
 	// 55 is a known iso prop ID (remapped), 77 is unknown (passes through).
@@ -151,7 +151,7 @@ func TestTransformGraphField17PropSpace(t *testing.T) {
 		map[uint64]string{55: "Comp.prop"},
 		nil)
 	params := msgList(msgList(out, graphFieldFunctions)[0], funcCallerFieldParams)
-	vals := params[0].V[varValueFieldInt64Value]
+	vals := params[1].V[varValueFieldInt64Value]
 	if vals[0] != uint64(66) || vals[1] != uint64(77) {
 		t.Errorf("field17 values = %v, want [66 77]", vals)
 	}

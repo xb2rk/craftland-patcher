@@ -92,7 +92,7 @@ func moveCallerRefs(m *Msg, schema string, moves map[string]memberMove) (int, bo
 
 // Only rewrite callers in the private merged copy. Any unmatched raw
 // occurrence (including opaque fields or literals) blocks the merge.
-func refreshCallers(dir string, paths map[string]string, changed map[string]bool, moves map[string]memberMove) (int, bool) {
+func refreshCallers(dir string, paths map[string]string, changed map[string]bool, moves map[string]memberMove, files map[string][]byte) (int, bool) {
 	if len(moves) == 0 {
 		return 0, true
 	}
@@ -135,9 +135,7 @@ func refreshCallers(dir string, paths map[string]string, changed map[string]bool
 		if !ok || n != expected || hasUnknownFields(g) {
 			return 0, false
 		}
-		if err := os.WriteFile(path, wrapBlob(encodeMsg(g, "Graph")), 0644); err != nil {
-			return 0, false
-		}
+		files[gid] = wrapBlob(encodeMsg(g, "Graph"))
 		total += n
 	}
 	return total, true

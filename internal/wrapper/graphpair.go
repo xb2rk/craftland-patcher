@@ -2,7 +2,6 @@ package wrapper
 
 import (
 	"strconv"
-	"strings"
 )
 
 // graphpair: paired-walk ID mapping (collectPairs) and iso->prev graph
@@ -26,28 +25,61 @@ type pairWalker struct {
 	prevVals     map[string]map[uint64]bool
 	conflicts    []string
 	evidence     flatMaps
+	observations *[]idObservation
 	mapsI        GenMaps
 	isoPropByID  map[uint64]string
 	isoEventByID map[uint64]string
-	isoG, prevG  *Msg
-	vi2, va2     map[string]*Msg
-	fi2, fa2     map[string]*Msg
+	// Prev-generation indexes, present only on the walkPairsFull path.
+	// They enable canonical-subtree matching in pairSubs/collectRulePairs;
+	// legacy collectPairs callers (oracle/tests) keep positional pairing.
+	mapsP           GenMaps
+	prevPropByID    map[uint64]string
+	prevEventByID   map[uint64]string
+	hasPrevMaps     bool
+	isoEnumsByName  map[string]EnumInfo
+	prevEnumsByName map[string]EnumInfo
+	isoG, prevG     *Msg
+	vi2, va2        map[string]*Msg
+	fi2, fa2        map[string]*Msg
 }
 
 type rulePair struct{ iso, prev *Msg }
 
 // A non-nil evidence map records only observed correspondences, including
 // identities. A changed subcaller group contributes no positional evidence.
-func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string, evidence flatMaps) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+	return walkPairsFull(isoG, prevG, mapsI, GenMaps{}, isoPropByID, nil, isoEventByID, nil, false, evidence, observations...)
+}
+
+// walkPairsFull is walkPairs with both generations' indexes attached.
+// With hasPrev set, same-name subcaller/rule groups are matched by
+// canonical subtree first; positional pairing survives only as the
+// evidence-mode fallback for edited bodies (see pairSubs).
+func walkPairsFull(isoG, prevG *Msg, mapsI, mapsP GenMaps, isoPropByID, prevPropByID, isoEventByID, prevEventByID map[uint64]string, hasPrev bool, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	w := &pairWalker{
-		pairs:        map[string]pairSpace{},
-		prevVals:     map[string]map[uint64]bool{},
-		evidence:     evidence,
-		mapsI:        mapsI,
-		isoPropByID:  isoPropByID,
-		isoEventByID: isoEventByID,
-		isoG:         isoG,
-		prevG:        prevG,
+		pairs:         map[string]pairSpace{},
+		prevVals:      map[string]map[uint64]bool{},
+		evidence:      evidence,
+		mapsI:         mapsI,
+		isoPropByID:   isoPropByID,
+		isoEventByID:  isoEventByID,
+		mapsP:         mapsP,
+		prevPropByID:  prevPropByID,
+		prevEventByID: prevEventByID,
+		hasPrevMaps:   hasPrev,
+		isoG:          isoG,
+		prevG:         prevG,
+	}
+	if hasPrev {
+		if m, ok := enumIndexByName(mapsI); ok {
+			w.isoEnumsByName = m
+		}
+		if m, ok := enumIndexByName(mapsP); ok {
+			w.prevEnumsByName = m
+		}
+	}
+	if len(observations) != 0 {
+		w.observations = observations[0]
 	}
 	w.vi2, w.va2 = w.byID(isoG, graphFieldVariables), w.byID(prevG, graphFieldVariables)
 	for k := range w.vi2 {
@@ -55,7 +87,7 @@ func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[ui
 			x := w.vi2[k]
 			if a, ok1 := msgVar(x, varDefFieldTypeID); ok1 {
 				if b, ok2 := msgVar(y, varDefFieldTypeID); ok2 {
-					w.addPair("vartype", a, b, "Var.TypeID")
+					w.addPair("vartype", a, b, "Var "+k+"/TypeID")
 				}
 			}
 			en := ""
@@ -70,7 +102,7 @@ func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[ui
 	w.fi2, w.fa2 = w.byID(isoG, graphFieldFunctions), w.byID(prevG, graphFieldFunctions)
 	for k := range w.fi2 {
 		if y, ok := w.fa2[k]; ok {
-			w.walkFunc(w.fi2[k], y, "Func")
+			w.walkFunc(w.fi2[k], y, "Func "+k)
 		}
 	}
 	// Rename pass (full-incremental): members unmatched by normalized
@@ -107,6 +139,9 @@ func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[ui
 }
 
 func (w *pairWalker) addPair(space string, iv, fv uint64, path string) {
+	if w.observations != nil {
+		*w.observations = append(*w.observations, idObservation{space, iv, fv, path})
+	}
 	if w.prevVals[space] == nil {
 		w.prevVals[space] = map[uint64]bool{}
 	}
@@ -217,7 +252,7 @@ func (w *pairWalker) walkFunc(fi, ff *Msg, path string) {
 	}
 	for i, x := range msgPacked(fi, funcCallerFieldParamTypes) {
 		if ylist := msgPacked(ff, funcCallerFieldParamTypes); i < len(ylist) {
-			w.addPair("defparam", x, ylist[i], path+"/ParamTypes")
+			w.addPair("defparam", x, ylist[i], path+"/ParamTypes/"+strconv.Itoa(i))
 		}
 	}
 	for i, x := range msgList(fi, funcCallerFieldDefParamInfos) {
@@ -227,20 +262,14 @@ func (w *pairWalker) walkFunc(fi, ff *Msg, path string) {
 		y := msgList(ff, funcCallerFieldDefParamInfos)[i]
 		if a, ok1 := msgVar(x, funcDefParamFieldType); ok1 {
 			if b, ok2 := msgVar(y, funcDefParamFieldType); ok2 {
-				w.addPair("defparam", a, b, path+"/DefParam.Type")
+				w.addPair("defparam", a, b, path+"/DefParam.Type/"+strconv.Itoa(i))
 			}
 		}
 		if a, ok1 := msgVar(x, funcDefParamFieldOutType); ok1 {
 			if b, ok2 := msgVar(y, funcDefParamFieldOutType); ok2 {
-				w.addPair("defparam", a, b, path+"/DefParam.OutType")
+				w.addPair("defparam", a, b, path+"/DefParam.OutType/"+strconv.Itoa(i))
 			}
 		}
-	}
-	replSpace := ""
-	if strings.Contains(msgStr(fi, funcCallerFieldName), "ReplicationData") {
-		replSpace = "prop"
-	} else if strings.Contains(msgStr(fi, funcCallerFieldName), "DispatchEventToEntity") || strings.Contains(msgStr(fi, funcCallerFieldName), "BroadcastCustomEvent") {
-		replSpace = "event"
 	}
 	pts := msgPacked(fi, funcCallerFieldParamTypes)
 	for i, x := range msgList(fi, funcCallerFieldParams) {
@@ -256,7 +285,7 @@ func (w *pairWalker) walkFunc(fi, ff *Msg, path string) {
 			}
 		}
 		w.walkVV(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", en)
-		if replSpace == "prop" {
+		if replSpace := operandSpace(fi, i); replSpace == "prop" {
 			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "prop", w.isoPropByID)
 		} else if replSpace == "event" {
 			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "event", w.isoEventByID)
@@ -283,10 +312,97 @@ func (w *pairWalker) pairSubs(listI, listF []*Msg, path string) {
 			}
 			continue
 		}
-		for idx := range listI2 {
-			w.walkFunc(listI2[idx], listF2[idx], path+"/Sub")
+		if !w.hasPrevMaps {
+			for idx := range listI2 {
+				w.walkFunc(listI2[idx], listF2[idx], path+"/Sub")
+			}
+			continue
+		}
+		isoKeys := make([]string, len(listI2))
+		for i, f := range listI2 {
+			isoKeys[i] = w.matchKey(f, true)
+		}
+		prevKeys := make([]string, len(listF2))
+		for i, f := range listF2 {
+			prevKeys[i] = w.matchKey(f, false)
+		}
+		matched, remI, remF := canonicalMatchKeys(isoKeys, prevKeys)
+		for _, pr := range matched {
+			w.walkFunc(listI2[pr[0]], listF2[pr[1]], path+"/Sub")
+		}
+		if w.evidence != nil {
+			// Body-edit evidence mode: edited bodies have no canonical
+			// counterpart; relative order within the remainder is the
+			// only admissible witness, and the remap plan's declaration
+			// checks arbitrate the harvested pairs.
+			for k := range remI {
+				w.walkFunc(listI2[remI[k]], listF2[remF[k]], path+"/Sub")
+			}
+		} else if len(remI) > 0 {
+			w.conflicts = append(w.conflicts, "subcaller canonical mismatch for "+nm+" at "+path+" unmatched="+strconv.Itoa(len(remI)))
 		}
 	}
+}
+
+// matchKey renders a caller in its own generation's name space for
+// cross-generation subtree matching. Unnamed type IDs render as "#<n>"
+// per generation, so they are stripped: identical bodies whose only
+// difference is generation-local numbering still match, while literal
+// or named-type differences keep keys distinct.
+func (w *pairWalker) matchKey(f *Msg, iso bool) string {
+	var s string
+	if iso {
+		s = canonFuncStr(f, w.mapsI, w.isoEnumsByName, w.isoPropByID, w.isoEventByID, nil)
+	} else {
+		s = canonFuncStr(f, w.mapsP, w.prevEnumsByName, w.prevPropByID, w.prevEventByID, nil)
+	}
+	return stripUnnamedIDs(s)
+}
+
+func stripUnnamedIDs(s string) string {
+	var b []byte
+	for i := 0; i < len(s); i++ {
+		if s[i] == '#' {
+			b = append(b, '#')
+			for i+1 < len(s) && s[i+1] >= '0' && s[i+1] <= '9' {
+				i++
+			}
+			continue
+		}
+		b = append(b, s[i])
+	}
+	return string(b)
+}
+
+// canonicalMatchKeys pairs indices whose keys are equal and unique on
+// both sides. Remainders keep their original relative order.
+func canonicalMatchKeys(isoKeys, prevKeys []string) (matched [][2]int, remI, remF []int) {
+	isoCount := map[string]int{}
+	for _, k := range isoKeys {
+		isoCount[k]++
+	}
+	prevCount := map[string]int{}
+	prevIndex := map[string]int{}
+	for j, k := range prevKeys {
+		prevCount[k]++
+		prevIndex[k] = j
+	}
+	usedF := map[int]bool{}
+	for i, k := range isoKeys {
+		j, ok := prevIndex[k]
+		if !ok || isoCount[k] != 1 || prevCount[k] != 1 {
+			remI = append(remI, i)
+			continue
+		}
+		matched = append(matched, [2]int{i, j})
+		usedF[j] = true
+	}
+	for j := range prevKeys {
+		if !usedF[j] {
+			remF = append(remF, j)
+		}
+	}
+	return matched, remI, remF
 }
 
 func (w *pairWalker) byID(dec *Msg, field int) map[string]*Msg {
@@ -412,8 +528,45 @@ func (w *pairWalker) collectRulePairs() []rulePair {
 				w.conflicts = append(w.conflicts, "rule group size mismatch for "+nm)
 				continue
 			}
-			for idx := range listI {
-				rpairs = append(rpairs, rulePair{listI[idx], listF[idx]})
+			if !w.hasPrevMaps {
+				for idx := range listI {
+					rpairs = append(rpairs, rulePair{listI[idx], listF[idx]})
+				}
+				continue
+			}
+			ruleKey := func(r *Msg, iso bool) string {
+				c := msgFirst(r, ruleFieldCallerData)
+				if c == nil {
+					return ""
+				}
+				evName := ""
+				if id, ok := msgVar(r, ruleFieldEventType); ok {
+					if iso {
+						evName = w.isoEventByID[id]
+					} else {
+						evName = w.prevEventByID[id]
+					}
+				}
+				return evName + "|" + w.matchKey(c, iso)
+			}
+			isoKeys := make([]string, len(listI))
+			for i, r := range listI {
+				isoKeys[i] = ruleKey(r, true)
+			}
+			prevKeys := make([]string, len(listF))
+			for i, r := range listF {
+				prevKeys[i] = ruleKey(r, false)
+			}
+			matched, remI, remF := canonicalMatchKeys(isoKeys, prevKeys)
+			for _, pr := range matched {
+				rpairs = append(rpairs, rulePair{listI[pr[0]], listF[pr[1]]})
+			}
+			if w.evidence != nil {
+				for k := range remI {
+					rpairs = append(rpairs, rulePair{listI[remI[k]], listF[remF[k]]})
+				}
+			} else if len(remI) > 0 {
+				w.conflicts = append(w.conflicts, "rule canonical mismatch for "+nm)
 			}
 		}
 	}

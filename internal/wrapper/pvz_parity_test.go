@@ -14,6 +14,10 @@ import (
 // source project. The returned tree belongs to the current test.
 func compileProjectCopy(t *testing.T, cwd string) string {
 	t.Helper()
+	return compileEditedCopy(t, cwd, nil)
+}
+func compileEditedCopy(t *testing.T, cwd string, edit func(string)) string {
+	t.Helper()
 	if os.Getenv("FC_TEST_COMPILER") == "" {
 		t.Fatal("set FC_TEST_COMPILER to the genuine compiler")
 	}
@@ -58,6 +62,9 @@ func compileProjectCopy(t *testing.T, cwd string) string {
 	}
 	copyTempFCConfig(cwd, dir)
 	eg := "Temp/UGCLanguage/editorGen"
+	if edit != nil {
+		edit(dir)
+	}
 	prepRoot(dir, filepath.Join(dir, eg))
 	cmd := exec.Command(os.Getenv("FC_TEST_COMPILER"), "-i", "Assets", "-o", "compiled", "-e", eg, "-s", eg+"/EditorGenSymbol.json", "-g", "-bnd", defaultBoundary)
 	cmd.Dir = dir

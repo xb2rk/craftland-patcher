@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync/atomic"
-	"time"
 )
 
 // shardMerged is one shard's merged result carried into the union
@@ -106,7 +104,7 @@ func regRemapAgreement(infos []shardMerged) (string, string, string) {
 // (disjoint by partition), prev StringCollection bytes written
 // explicitly, and the final manifest rebuilt from prev ScriptDepend
 // plus each shard's remapped entries. Returns (finalDir, failReason).
-func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map[string]string, cacheRoot string, hasPrevSC bool, prevStringCollection []byte, detail map[string]any) (string, string) {
+func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map[string]string, cacheRoot string, hasPrevSC bool, prevStringCollection []byte, writes map[string][]byte, detail map[string]any) (string, string) {
 	finalDir := ""
 	// Union the per-shard prev-space results. The final dir starts as a
 	// copy of shard 0's merged dir (prev blobs byte-identical plus its
@@ -114,9 +112,10 @@ func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map
 	// shards contribute only their own changed blobs, which are disjoint
 	// by partition. The manifest is rebuilt from prev by copying each
 	// shard's remapped ScriptDepend entries for its own GIDs.
-	ts := time.Now().UnixNano()
-	seq := atomic.AddUint64(&parallelIsoDirSeq, 1)
-	finalDir = filepath.Join(cacheRoot, fmt.Sprintf("shadow-merged-%d-%d-%d", os.Getppid(), ts, seq))
+	finalDir, stageErr := os.MkdirTemp(cacheRoot, ".m-")
+	if stageErr != nil {
+		return "", verdictFallbackMergeCopy
+	}
 	if err := copyTreeDir(infos[0].mergedDir, finalDir); err != nil {
 		return finalDir, verdictFallbackMergeCopy
 	}
@@ -147,6 +146,7 @@ func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map
 			if err2 != nil {
 				return finalDir, "blob-read:" + rel
 			}
+			writes[filepath.Base(src)] = data
 			if err := os.WriteFile(filepath.Join(finalDir, filepath.Base(src)), data, 0o644); err != nil {
 				return finalDir, verdictFallbackWriteBlob
 			}
@@ -202,6 +202,7 @@ func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map
 	if err3 != nil {
 		return finalDir, verdictFallbackManifestMarshal
 	}
+	writes[scriptManifestName] = mergedManifestBytes
 	if err := os.WriteFile(filepath.Join(finalDir, scriptManifestName), mergedManifestBytes, 0o644); err != nil {
 		return finalDir, verdictFallbackManifestWrite
 	}

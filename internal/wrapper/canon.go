@@ -12,10 +12,6 @@ import (
 // wrapper/stubshadow.go (v1) per
 // docs/audits/v2-wrapper-design.md section 1.1 (stub.go canon role);
 // mechanically split out of stubserve.go, bodies v1-verbatim.
-// replSpaceOfFunc is deliberately NOT unified with the inline
-// field-17 replication-space copies in collectPairs/transformGraph
-// (graphpair.go): the three copies are kept symmetric by construction
-// and documented as such in the merge port.
 
 // reprVarLocal renders a varint field for canonical comparison (dash when absent).
 func reprVarLocal(m *Msg, f int) string {
@@ -181,21 +177,9 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 	return strings.Join(parts, ";")
 }
 
-// replSpaceOfFunc reports the field-17 ID space of a call: prop, event, or empty for literal/slot values.
-func replSpaceOfFunc(f *Msg) string {
-	nm := msgStr(f, funcCallerFieldName)
-	if strings.Contains(nm, "ReplicationData") {
-		return "prop"
-	}
-	if strings.Contains(nm, "DispatchEventToEntity") || strings.Contains(nm, "BroadcastCustomEvent") {
-		return "event"
-	}
-	return ""
-}
-
 // canonFuncStr renders a FuncCaller canonically: normalised member IDs, resolved type names, recursed params.
 func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
-	replSpace := replSpaceOfFunc(f)
+
 	defs := msgList(f, funcCallerFieldDefParamInfos)
 	var defStrs []string
 	for _, d := range defs {
@@ -220,7 +204,7 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 				}
 			}
 		}
-		params = append(params, canonVarValueStr(p, maps, enumsByName, propNames, eventNames, ctx, replSpace, typeTr))
+		params = append(params, canonVarValueStr(p, maps, enumsByName, propNames, eventNames, ctx, operandSpace(f, i), typeTr))
 	}
 	var subs []string
 	for _, s := range msgList(f, funcCallerFieldSubCallerData) {

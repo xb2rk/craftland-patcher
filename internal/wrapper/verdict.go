@@ -10,8 +10,8 @@ package wrapper
 // checked with strings.HasPrefix in v1 tryMergeServe are intentionally
 // not constants here: they match whole families of verdicts below
 // (and any future fallback-manifest-* verdict) by prefix. Merge-serve
-// is not ported in the skeleton, but the full contract is carried so
-// shadow-v2 records and future merge code use identical strings.
+// (mergeiso*.go) and serve (serve.go) emit these strings today; keep
+// the spellings identical across every path that can produce them.
 const (
 	verdictHit            = "HIT"
 	verdictPass           = "PASS"
@@ -51,6 +51,7 @@ const (
 	verdictFallbackPairNameMismatch         = "fallback-pair-name-mismatch"
 	verdictFallbackEnumMissing              = "fallback-enum-missing"
 	verdictFallbackEnumPairMismatch         = "fallback-enum-pair-mismatch"
+	verdictFallbackGenerationValidation     = "fallback-generation-validation"
 	verdictFallbackUnmapped                 = "fallback-unmapped"
 	verdictFallbackWriteBlob                = "fallback-write-blob"
 	verdictFallbackManifestCopy             = "fallback-manifest-copy"

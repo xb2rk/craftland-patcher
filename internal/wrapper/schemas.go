@@ -9,7 +9,9 @@ package wrapper
 // These constants exist so that call sites in merge.go / serve.go /
 // stubshadow.go read as names instead of bare numbers. If the compiler
 // renumbers a field, Schemas and the matching constant here must be
-// changed together; TestSchemaFieldConstants guards that pairing.
+// changed together; TestReplayCompilerSchema (replay_schema_test.go)
+// checks the Schemas table against the descriptors embedded in the
+// pinned compiler binary.
 //
 // Naming: <message>Field<FieldName as in Schemas>.
 

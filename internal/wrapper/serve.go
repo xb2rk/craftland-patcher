@@ -98,6 +98,19 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	oldID, newID, doRemap, _ := in.remapPair()
 	tokenRestore := in.regTokenRestoreEligible()
 	res := ServeResult{DoRemap: doRemap, OldID: oldID, NewID: newID}
+	if in.Meta.GraphSeal != "" && in.Meta.ArchiveSHA != "" {
+		tmp, err := os.MkdirTemp(in.CacheRoot, ".g-")
+		if err != nil {
+			return ServeResult{Reasons: []string{"hit:archive-stage"}}
+		}
+		defer os.RemoveAll(tmp)
+		if err = unpackCompiled(in.CacheDir, tmp, in.Meta, nil); err != nil {
+			return ServeResult{Reasons: []string{"hit:archive"}}
+		}
+		copyIn := *in
+		copyIn.SnapCompiled = tmp
+		in = &copyIn
+	}
 	if in.Meta.GraphSeal != "" {
 		seal, err := graphSeal(in.Meta.Key, in.SnapCompiled, in.SnapEgen)
 		if err != nil || in.Meta.Key != in.Key || seal != in.Meta.GraphSeal {
@@ -141,7 +154,12 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 		res.RegTokenRestored = tokenRestore
 	}
 	clearCompiledDir(in.OutAbs)
-	err := copyTreeWithRemap(in.SnapCompiled, in.OutAbs, remap)
+	var err error
+	if in.Meta.ArchiveSHA != "" && in.Meta.GraphSeal == "" {
+		err = unpackCompiled(in.CacheDir, in.OutAbs, in.Meta, remap)
+	} else {
+		err = copyTreeWithRemap(in.SnapCompiled, in.OutAbs, remap)
+	}
 	if remap != nil {
 		res.RemapFiles = remap.count
 	}

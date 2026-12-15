@@ -1,0 +1,47 @@
+[
+  {
+    "Toolchain": {
+      "Compiler": "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970",
+      "Libraries": "6daf714ca9a9eb829550e645f57c04103309d81a49543b396e8ed630bcad7781",
+      "Mirror": "142394332799b9277b770c22bdd787c1340672a19fb35ede7daf1c059c39c419"
+    },
+    "Version": "1.13.1",
+    "Schema": "ffd4403990204662c4682a7d27657abd5f4c032a12071c1967ae7f0a4283f2c4",
+    "Adapter": "fcc-v1",
+    "Floor": 100000,
+    "Roles": {
+      "DispatchEvent": {
+        "Space": "event",
+        "Position": 0
+      },
+      "DispatchEventWithPlatform": {
+        "Space": "event",
+        "Position": 0
+      },
+      "DispatchEventWithPlatform_Deprecated": {
+        "Space": "event",
+        "Position": 0
+      },
+      "DispatchCustomEvent": {
+        "Space": "event",
+        "Position": 0
+      },
+      "DispatchEventToEntity": {
+        "Space": "event",
+        "Position": 0
+      },
+      "BroadcastCustomEvent": {
+        "Space": "event",
+        "Position": 0
+      },
+      "GetReplicationData": {
+        "Space": "prop",
+        "Position": 1
+      },
+      "SetReplicationData": {
+        "Space": "prop",
+        "Position": 1
+      }
+    }
+  }
+]

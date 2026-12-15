@@ -112,17 +112,13 @@ func scanGraphIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEvent
 			addAll("defparam", d, funcDefParamFieldType)
 			addAll("defparam", d, funcDefParamFieldOutType)
 		}
-		rs := replSpaceOfFunc(f)
-		if rs == "prop" {
-			for _, p2 := range msgList(f, funcCallerFieldParams) {
+		for i, p2 := range msgList(f, funcCallerFieldParams) {
+			switch operandSpace(f, i) {
+			case "prop":
 				collect17(p2, "prop", isoPropByID)
-			}
-		} else if rs == "event" {
-			for _, p2 := range msgList(f, funcCallerFieldParams) {
+			case "event":
 				collect17(p2, "event", isoEventByID)
 			}
-		}
-		for _, p2 := range msgList(f, funcCallerFieldParams) {
 			walkVV(p2)
 		}
 		for _, s2 := range msgList(f, funcCallerFieldSubCallerData) {
@@ -158,11 +154,11 @@ func scanGraphIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEvent
 //     (fail-closed rather than allocating a guessed prev number).
 //
 // The second result reports a hard conflict.
-func addedTypeSeeds(ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
+func addedTypeSeedsFor(space string, ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
 	seeds := map[uint64]uint64{}
 	for id := range ids {
 		switch {
-		case id < 100000 || int64(id) < 0:
+		case stableOperand(space, id):
 			seeds[id] = id
 		default:
 			if nm, ok := isoTypeByID[id]; ok {

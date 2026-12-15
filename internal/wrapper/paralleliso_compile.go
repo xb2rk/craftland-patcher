@@ -8,20 +8,18 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
-
-var parallelIsoDirSeq uint64
 
 // stageAndCompileFullShard stages one shard's full isolated compile:
 // the shard closure staged real (no stubbing) plus contracts,
 // Libraries, fcconfig.json and its own editorGen copy, mirroring the
 // sequential full-iso staging in tryMergeServe. Caller owns isoDir cleanup.
 func stageAndCompileFullShard(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure map[string]bool, g2p map[string]string) (string, string, []byte, []byte, float64, error) {
-	ts := time.Now().UnixNano()
-	seq := atomic.AddUint64(&parallelIsoDirSeq, 1)
-	isoDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-iso-%d-%d-%d", os.Getppid(), ts, seq))
+	isoDir, stageErr := os.MkdirTemp(cacheRoot, ".i-")
+	if stageErr != nil {
+		return "", "", nil, nil, 0, stageErr
+	}
 	for gid := range closure {
 		rel := g2p[gid]
 		if rel == "" {

@@ -67,7 +67,7 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 				"contract FakeContract {\n  int x = 1\n}\n")
 			writeTestFile(t, filepath.Join(proj, "fcconfig.json"), "{}\n")
 			egenAbs := filepath.Join(proj, "Temp", "UGCLanguage", "editorGen")
-			makeGoodEgen(t, egenAbs, "fake00001")
+			makeStagedEgen(t, egenAbs, "fake00001")
 			compiledLive := filepath.Join(proj, "Temp", "UGCLanguage", "compiled")
 			if err := os.MkdirAll(compiledLive, 0o755); err != nil {
 				t.Fatal(err)

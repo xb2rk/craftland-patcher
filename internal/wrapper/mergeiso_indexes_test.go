@@ -16,7 +16,11 @@ func TestMergeIndexSpaces(t *testing.T) {
 	if v := idx.validatePairSpaces(nil, pairs, detail); v != "" {
 		t.Fatal(v, detail)
 	}
-	flat := buildFlatMaps(pairs, nil, nil)
+	plan, err := idx.buildRemapPlan([]changedInfo{{rel: "fixture.fcg", observations: []idObservation{{"prop", 100873, 100882, "operand"}, {"event", 100873, 100911, "operand"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := plan.ids
 	if flat["prop"][100873] != 100882 || flat["event"][100873] != 100911 {
 		t.Fatal(flat)
 	}

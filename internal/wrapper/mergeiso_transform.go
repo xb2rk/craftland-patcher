@@ -1,22 +1,19 @@
 package wrapper
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 )
 
-// transformAndWriteGraphs transforms each changed graph (and each
-// added graph, seeding its IDs by name first) into prev space and
-// writes the blobs into mergedDir. A non-empty return is a terminal
-// verdict; the caller removes mergedDir and returns via its fail path.
-func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []string, flat flatMaps, globalPrevVals map[string]map[uint64]bool, mergedDir string, detail map[string]any) string {
+// planGraphs prepares the transformed blobs before writing a candidate.
+func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, files map[string][]byte, detail map[string]any) string {
+	flat := plan.ids
 	for _, ch := range changed {
 		mapping := flat
 		if ch.bodyPairs != nil {
 			prevIDs := invokeIDs(ch.prevG)
 			for name, id := range invokeIDs(ch.isoG) {
-				if id == 0 || id >= 100000 || prevIDs[name] != id || flat["sigtype"][id] != id {
+				if id == 0 || !reserved(id) || prevIDs[name] != id || flat["sigtype"][id] != id {
 					continue
 				}
 				if _, ok := ch.bodyPairs["sigtype"][id]; !ok {
@@ -26,7 +23,10 @@ func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []
 					ch.bodyPairs["sigtype"][id] = id
 				}
 			}
-			seedBuiltinCalls(ch, idx.prev.dir, flat)
+			if err := seedBuiltinCalls(ch, idx.prev.dir, plan); err != nil {
+				detail["pairMismatch"] = err.Error()
+				return verdictFallbackConflicts
+			}
 			if !ch.bodyPairs.agreesWith(flat) {
 				detail["conflictGraph"] = ch.rel
 				return verdictFallbackConflicts
@@ -76,27 +76,16 @@ func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []
 			return verdictFallbackBlobMissing
 		}
 		data := wrapBlob(encodeMsg(out, "Graph"))
-		if err := os.WriteFile(filepath.Join(mergedDir, filepath.Base(pp)), data, 0o644); err != nil {
-			return verdictFallbackWriteBlob
-		}
+		files[filepath.Base(pp)] = data
 	}
 	if len(added) > 0 {
 		prevTypeByName, prevTypeAmbiguous := indexIDsByName(idx.prev.types.TypeByID)
 		prevEventByName, prevEventAmbiguous := indexIDsByName(idx.prev.events)
 		prevPropByName, prevPropAmbiguous := indexIDsByName(idx.prev.props)
-		addFlatSeed := func(space string, iv, fv uint64) bool {
-			m := flat[space]
-			if m == nil {
-				m = map[uint64]uint64{}
-				flat[space] = m
-			}
-			if existing, ok := m[iv]; ok && existing != fv {
-				return false
-			}
-			m[iv] = fv
-			return true
-		}
 		for _, rel := range added {
+			addFlatSeed := func(space string, iv, fv uint64) bool {
+				return plan.add(space, iv, fv, rel+" added declaration") == nil
+			}
 			pi := findBlobKind(idx.iso.dir, rel, false)
 			if pi == "" {
 				return verdictFallbackBlobMissing
@@ -109,7 +98,7 @@ func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []
 			collectGraphSpaceIDs(gi, sets, idx.iso.props, idx.iso.events)
 			conflict := false
 			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
-				seeds, bad := addedTypeSeeds(sets[sp], idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
+				seeds, bad := addedTypeSeedsFor(sp, sets[sp], idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
 				if bad {
 					conflict = true
 				}
@@ -120,7 +109,7 @@ func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []
 				}
 			}
 			for id := range sets["rtype"] {
-				if id < 100000 || int64(id) < 0 {
+				if stableOperand("rtype", id) {
 					if !addFlatSeed("rtype", id, id) {
 						conflict = true
 					}
@@ -139,7 +128,7 @@ func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []
 				}
 			}
 			for id := range sets["event"] {
-				if id < 100000 || int64(id) < 0 {
+				if stableOperand("event", id) {
 					if !addFlatSeed("event", id, id) {
 						conflict = true
 					}
@@ -199,9 +188,7 @@ func (idx *mergeIndexes) transformAndWriteGraphs(changed []changedInfo, added []
 				return verdictFallbackUnmapped
 			}
 			data := wrapBlob(encodeMsg(out, "Graph"))
-			if err := os.WriteFile(filepath.Join(mergedDir, filepath.Base(pi)), data, 0o644); err != nil {
-				return verdictFallbackWriteBlob
-			}
+			files[filepath.Base(pi)] = data
 		}
 	}
 	return ""

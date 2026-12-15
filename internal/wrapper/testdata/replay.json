@@ -1,0 +1,40 @@
+[
+  {
+    "project": "dig",
+    "name": "comment",
+    "file": "Assets/Scripts/Configs/GlobalConfig.fcg",
+    "after": "\n// G5 comment-only\n",
+    "route": "graph-only"
+  },
+  {
+    "project": "pvz",
+    "name": "inventory",
+    "file": "Assets/Scripts/UI/Server_UIInventory.fcg",
+    "before": "HandleGridItemClicked(slotIndex, isDoubleClick)",
+    "after": "HandleGridItemClicked(slotIndex + 1, isDoubleClick)",
+    "route": "merge"
+  },
+  {
+    "project": "pvz",
+    "name": "teleport",
+    "file": "Assets/Scripts/Player/Server_PlayerTeleport.fcg",
+    "before": "    var center Vector2 = GridMath.GetGardenCenterPosition(gardenIndex)",
+    "after": "    LogInfo(\"Something is going on with the garden index: \" + gardenIndex)\n\n    var center Vector2 = GridMath.GetGardenCenterPosition(gardenIndex)",
+    "route": "merge",
+    "extra": [
+      {
+        "before": "_TELEPORT_COOLDOWN_MS int = 50000",
+        "after": "_TELEPORT_COOLDOWN_MS int = 60000"
+      }
+    ]
+  },
+  {
+    "project": "pvz",
+    "name": "teleport-symbol-regen",
+    "file": "Assets/Scripts/Player/Server_PlayerTeleport.fcg",
+    "before": "    var center Vector2 = GridMath.GetGardenCenterPosition(gardenIndex)",
+    "after": "    LogInfo(\"regen check: \" + gardenIndex)\n\n    var center Vector2 = GridMath.GetGardenCenterPosition(gardenIndex)",
+    "route": "merge",
+    "regenSymbol": true
+  }
+]

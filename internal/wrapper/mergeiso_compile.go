@@ -3,7 +3,6 @@ package wrapper
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,7 +35,7 @@ func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]stri
 		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
 			semantic := false
 			switch v {
-			case verdictFallbackCanonMismatch, verdictFallbackInterfaceChanged, verdictFallbackUnknownField, verdictFallbackConflicts, verdictFallbackPairUnstable, verdictFallbackPairNameMismatch, verdictFallbackEnumMissing, verdictFallbackEnumPairMismatch, verdictFallbackUnmapped, verdictFallbackAssemblyChanged:
+			case verdictFallbackGenerationValidation, verdictFallbackCanonMismatch, verdictFallbackInterfaceChanged, verdictFallbackUnknownField, verdictFallbackConflicts, verdictFallbackPairUnstable, verdictFallbackPairNameMismatch, verdictFallbackEnumMissing, verdictFallbackEnumPairMismatch, verdictFallbackUnmapped, verdictFallbackAssemblyChanged:
 				semantic = true
 			}
 			if strings.HasPrefix(v, "fallback-manifest-") || strings.HasPrefix(v, "fallback-transform-") {
@@ -88,8 +87,10 @@ func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]stri
 // caller owns isoDir cleanup (it must live across mergeFromIso). A
 // non-empty verdict is terminal.
 func (pre *preGateResult) runIsolatedCompile(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail map[string]any) (string, string, map[string]any, []byte, []byte, string) {
-	ts := time.Now().UnixNano()
-	isoDir := filepath.Join(pre.cacheRoot, fmt.Sprintf("shadow-iso-%d-%d", os.Getppid(), ts))
+	isoDir, stageErr := os.MkdirTemp(pre.cacheRoot, ".i-")
+	if stageErr != nil {
+		return "", "", nil, nil, nil, verdictFallbackMergeCopy
+	}
 	for gid := range pre.closure {
 		rel := pre.g2p[gid]
 		if rel == "" {

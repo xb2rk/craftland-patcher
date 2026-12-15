@@ -219,7 +219,7 @@ func TestRunServeFullFallbackStores(t *testing.T) {
 		t.Fatalf("serve without snapshot must full-compile once via Capture: code=%d calls=%+v", code, fr)
 	}
 	// A snapshot was stored for this key and loads with a good meta.
-	cacheDir := filepath.Join(f.inv.CacheRoot, f.key)
+	cacheDir := snapshotPath(f.inv.CacheRoot, f.key)
 	meta, ok := loadMeta(cacheDir)
 	if !ok {
 		t.Fatal("full path must store a snapshot")
@@ -285,7 +285,7 @@ func TestRunShadowGateFailWouldVerdict(t *testing.T) {
 
 func assertFullNoStoreBadSymbol(t *testing.T, f runFixture) {
 	t.Helper()
-	if _, err := os.Stat(filepath.Join(f.inv.CacheRoot, f.key)); !os.IsNotExist(err) {
+	if _, err := os.Stat(snapshotPath(f.inv.CacheRoot, f.key)); !os.IsNotExist(err) {
 		t.Fatalf("bad-symbol full compile must NOT store a snapshot (stat err=%v)", err)
 	}
 	recs := readJSONLines(t, filepath.Join(f.inv.CacheRoot, shadowV2LogName))
@@ -352,7 +352,7 @@ func TestRunServeFullBadSymbolRecoversOnRecheckStores(t *testing.T) {
 	if code != 0 || fr.captureCalls != 1 {
 		t.Fatalf("code=%d calls=%+v", code, fr)
 	}
-	meta, ok := loadMeta(filepath.Join(f.inv.CacheRoot, f.key))
+	meta, ok := loadMeta(snapshotPath(f.inv.CacheRoot, f.key))
 	if !ok || meta.SymbolBad {
 		t.Fatalf("recovered symbol must store a good snapshot: meta=%+v ok=%v", meta, ok)
 	}

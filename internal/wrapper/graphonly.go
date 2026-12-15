@@ -111,14 +111,14 @@ func checkGraphOnly(dir, original string, remap *copyRemap) (replicationStats, e
 			if !bytes.Equal(expected, b) {
 				return stats, fmt.Errorf("%s: unexpected graph bytes", rel)
 			}
-			if !bytes.Equal(src, b) && (bytes.Contains(src, []byte("ReplicationData")) || bytes.Contains(b, []byte("ReplicationData"))) {
+			if !bytes.Equal(src, b) && (hasPropertyCall(src) || hasPropertyCall(b)) {
 				before, after := decodeMsg(unwrapBlob(src), "Graph"), decodeMsg(unwrapBlob(b), "Graph")
 				if before == nil || after == nil || !sameReplication(before, after, nil, nil) {
 					return stats, fmt.Errorf("%s: registration changed replication", rel)
 				}
 			}
 		}
-		if !bytes.Contains(b, []byte("ReplicationData")) {
+		if !hasPropertyCall(b) {
 			continue
 		}
 		entry, _ := deps[gid].(map[string]any)

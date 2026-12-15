@@ -464,7 +464,7 @@ func TestRunServeMergeEligibilityBadPrev(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(f.inv.CacheRoot, contractsNormalizedName)); err == nil {
 		t.Fatal("contracts file must live inside the snapshot dir, not the cache root")
 	}
-	if _, err := os.Stat(filepath.Join(f.inv.CacheRoot, f.key, contractsNormalizedName)); err != nil {
+	if _, err := os.Stat(filepath.Join(snapshotPath(f.inv.CacheRoot, f.key), contractsNormalizedName)); err != nil {
 		t.Fatalf("full store must write contracts-normalized.json: %v", err)
 	}
 }

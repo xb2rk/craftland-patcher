@@ -2,13 +2,11 @@ package wrapper
 
 import (
 	"bytes"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"time"
 )
 
@@ -100,18 +98,15 @@ func trimStubImports(stub string) string {
 	return strings.Join(lines, nlStr)
 }
 
-// stubDirSeq makes stub staging dirs unique when parallel shard workers
-// stage concurrently (paralleliso.go); UnixNano alone can collide.
-var stubDirSeq uint64
-
 // stageAndCompileStub stages an isolated compile where every dependency
 // graph except the changed ones is replaced by a signature-only stub, then
 // runs the real compiler. The caller owns stubDir cleanup. On compile
 // failure the returned buffers hold compiler output and err is non-nil.
 func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail map[string]any) (string, string, []byte, []byte, float64, error) {
-	ts := time.Now().UnixNano()
-	seq := atomic.AddUint64(&stubDirSeq, 1)
-	stubDir := filepath.Join(cacheRoot, fmt.Sprintf("shadow-stub-%d-%d-%d", os.Getppid(), ts, seq))
+	stubDir, stageErr := os.MkdirTemp(cacheRoot, ".b-")
+	if stageErr != nil {
+		return "", "", nil, nil, 0, stageErr
+	}
 	enumTypes := scanEnumTypes([]string{filepath.Join(cwd, assetsDirName), egenAbs})
 	slim := detail != nil && len(added) == 0 && len(changedGIDSet) > 0 && os.Getenv("FCC_STUB_SLIM") != "0"
 	var queue []string
