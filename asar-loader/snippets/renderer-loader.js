@@ -163,12 +163,18 @@
         }
         _log("renderer: ready (" + _mods.length + " module(s) considered, wr=" + !!_api.wr + ")");
         // Re-report on the next tick: by then the FE logger Init has
-        // replaced console.* with its queueing versions, so this line
-        // also reaches the FE log file (the immediate line above,
-        // emitted from the capture callback before entry execution,
-        // only ever reaches the pre-Init console).
+        // replaced console.* with its queueing versions. Route through
+        // console.userLog when present (queue type "info"), because
+        // console.log queue entries (type "log") never reach the FE
+        // log file - the transport drops them (verified on 2026-12-15:
+        // zero [patchmod] lines in a full day of FE logs while the
+        // loader demonstrably ran). The immediate line above, emitted
+        // from the capture callback before entry execution, only ever
+        // reaches the pre-Init console.
         setTimeout(function () {
-          _log("renderer: ready (" + _mods.length + " module(s) considered, wr=" + !!_api.wr + ")");
+          var _ready = "renderer: ready (" + _mods.length + " module(s) considered, wr=" + !!_api.wr + ")";
+          if (typeof console.userLog === "function") console.userLog("[patchmod] " + _ready);
+          else _log(_ready);
         }, 0);
       } catch (e) {
         _log("renderer loader error (stock behavior): " + (e && e.message));

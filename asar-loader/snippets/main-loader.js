@@ -122,9 +122,13 @@
     }
     _log("main: ready (" + _mods.length + " module(s) considered)");
     // Re-report on the next tick so the line also lands in the FE log
-    // file after logger Init replaces console.* (see renderer snippet).
+    // file after logger Init replaces console.* (see renderer snippet
+    // for why userLog routing is needed: type "log" queue entries are
+    // dropped by the FE transport, type "info" ones are not).
     setTimeout(function () {
-      _log("main: ready (" + _mods.length + " module(s) considered)");
+      var _ready = "main: ready (" + _mods.length + " module(s) considered)";
+      if (typeof console.userLog === "function") console.userLog("[patchmod] " + _ready);
+      else _log(_ready);
     }, 0);
   } catch (e) {
     try {

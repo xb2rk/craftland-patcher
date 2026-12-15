@@ -17,6 +17,18 @@ declare namespace NodeJS {
   }
 }
 
+interface Console {
+  // FE logger extensions installed by the FE log Init (common~EGD
+  // logger module): queueing log methods whose entries reach the FE
+  // log file (types info/warn/error). Plain console.log queue
+  // entries (type "log") are dropped by the FE transport, so code
+  // that must land in the file routes through userLog when present.
+  // Absent before Init runs; always check defensively.
+  userLog(...args: any[]): void;
+  userLogWarning(...args: any[]): void;
+  userLogError(...args: any[]): void;
+}
+
 /**
  * The `api` object the bootstrap snippets hand to every external
  * module (`module.exports = function (api) { ... }`). Renderer and
