@@ -112,12 +112,6 @@ func defaultRunner() execRunner {
 	return execRunner{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
 }
 
-// delegateCapture runs the real compiler capturing output (v1
-// signature, kept).
-func delegateCapture(realExe string, args []string, cwd string) (int, []byte, []byte) {
-	return defaultRunner().Capture(realExe, args, cwd)
-}
-
 type rootPrep struct {
 	path    string
 	existed bool

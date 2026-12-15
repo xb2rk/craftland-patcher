@@ -114,12 +114,20 @@ func TestDefaultRunnerAndDelegateWrappers(t *testing.T) {
 	if code := delegateDirect("fcwrap-definitely-missing-binary-xyz", nil, "."); code != 1 {
 		t.Errorf("delegateDirect missing binary exit = %d, want 1", code)
 	}
-	code, out, errb := delegateCapture(exe, args, ".")
+	// Capture with the same quiet helper: exit code and empty copies,
+	// with stdout/stderr passed through to the runner's streams (the
+	// v1 capturing wrapper's behaviour, now via execRunner directly).
+	var liveOut, liveErr bytes.Buffer
+	capRunner := execRunner{Stdout: &liveOut, Stderr: &liveErr, Stdin: strings.NewReader("")}
+	code, out, errb := capRunner.Capture(exe, args, ".")
 	if code != 0 {
-		t.Errorf("delegateCapture exit = %d, want 0", code)
+		t.Errorf("Capture exit = %d, want 0", code)
 	}
-	if out != nil || errb != nil {
-		t.Errorf("delegateCapture copies = (%q,%q), want empty payloads", out, errb)
+	if len(out) != 0 || len(errb) != 0 {
+		t.Errorf("Capture copies = (%q,%q), want empty payloads", out, errb)
+	}
+	if liveOut.Len() != 0 || liveErr.Len() != 0 {
+		t.Errorf("Capture live streams = (%q,%q), want empty payloads", liveOut.String(), liveErr.String())
 	}
 }
 

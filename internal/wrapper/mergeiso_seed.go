@@ -103,3 +103,41 @@ func indexIDsByName(names map[uint64]string) (map[string]uint64, bool) {
 	}
 	return ids, ambiguous
 }
+
+// addedTypeSeeds computes iso->prev seeds for custom type IDs used by
+// a newly added graph (no prev counterpart to pair against):
+//   - stable-registry IDs (< 100000, or negative sentinels) seed identity;
+//   - named custom IDs (>= 100000) seed by resolved name — identity
+//     seeding would silently alias a different prev type when the
+//     numbering drifted between generations;
+//   - unnamed custom IDs seed nothing: if the number is already
+//     claimed in prev space that is a hard conflict, otherwise the
+//     transform reports the ID unmapped and the caller falls back
+//     (fail-closed rather than allocating a guessed prev number).
+//
+// The second result reports a hard conflict.
+func addedTypeSeedsFor(ctx *generationContext, space string, ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
+	seeds := map[uint64]uint64{}
+	for id := range ids {
+		switch {
+		case ctx.stableOperand(space, id):
+			seeds[id] = id
+		default:
+			if nm, ok := isoTypeByID[id]; ok {
+				if prevTypeAmbiguous {
+					return nil, true
+				}
+				if pid, ok2 := prevTypeByName[nm]; ok2 {
+					seeds[id] = pid
+				}
+				// Named but absent in prev: leave unseeded so the
+				// transform reports it unmapped (fallback), rather
+				// than keeping an iso number that may mean a
+				// different type in prev space.
+			} else if prevSpaceVals[id] {
+				return nil, true
+			}
+		}
+	}
+	return seeds, false
+}

@@ -332,7 +332,7 @@ func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
 // field-17 values pass through unchanged. Anything that cannot be
 // mapped is collected in the returned unmapped list (the caller then
 // falls back to a full compile). Field numbers here mirror Schemas
-// in wire.go and must change with the compiler protocol.
+// in internal/compwire and must change with the compiler protocol.
 func transformGraph(ctx *generationContext, isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID map[uint64]string) (*Msg, []string) {
 	tr := &graphTransformer{
 		ctx: ctx, flat: flat, mapsI: mapsI, propByID: propByID, eventByID: eventByID,

@@ -5,7 +5,7 @@
 package wrapper
 
 // Protobuf field numbers per message type, derived from the Schemas
-// table in wire.go (which remains the source of truth for decoding).
+// table in internal/compwire (Schemas there remains the source of truth for decoding; Msg and its accessors live in message.go).
 // These constants exist so that call sites in merge.go / serve.go /
 // stubshadow.go read as names instead of bare numbers. If the compiler
 // renumbers a field, Schemas and the matching constant here must be
