@@ -10,10 +10,12 @@ import (
 	"testing"
 )
 
-func TestPVZCleanReplication(t *testing.T) {
-	cwd := os.Getenv("FC_TEST_PROJECT")
-	if cwd == "" {
-		t.Skip("optional PVZ integration")
+// compileProjectCopy keeps generated files and editorGen changes off the
+// source project. The returned tree belongs to the current test.
+func compileProjectCopy(t *testing.T, cwd string) string {
+	t.Helper()
+	if os.Getenv("FC_TEST_COMPILER") == "" {
+		t.Fatal("set FC_TEST_COMPILER to the genuine compiler")
 	}
 	dir := t.TempDir()
 	err := filepath.WalkDir(filepath.Join(cwd, "Assets"), func(p string, e os.DirEntry, err error) error {
@@ -62,6 +64,29 @@ func TestPVZCleanReplication(t *testing.T) {
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, truncateStr(string(b), 400))
 	}
+	return dir
+}
+
+func TestCleanGraphOnlySnapshot(t *testing.T) {
+	project := os.Getenv("FC_GRAPH_PROJECT")
+	if project == "" {
+		t.Skip("optional graph-only full compile")
+	}
+	dir := compileProjectCopy(t, project)
+	hashes, complete := fileHashes(dir, []string{"Assets"})
+	if !complete || !graphOnlyOutput(filepath.Join(dir, "compiled"), hashes) {
+		t.Fatal("expected a complete graph-only project")
+	}
+	checkGraphSnapshot(t, filepath.Join(dir, "compiled"), filepath.Join(dir, "Temp/UGCLanguage/editorGen"))
+}
+
+func TestPVZCleanReplication(t *testing.T) {
+	cwd := os.Getenv("FC_TEST_PROJECT")
+	if cwd == "" {
+		t.Skip("optional PVZ integration")
+	}
+	dir := compileProjectCopy(t, cwd)
+	eg := "Temp/UGCLanguage/editorGen"
 	clean := filepath.Join(dir, "compiled")
 	if err := validateReplication(clean); err != nil {
 		t.Fatal(err)

@@ -64,7 +64,11 @@ func TestGraphOnlySnapshot(t *testing.T) {
 	if root == "" {
 		t.Skip("requires compiled and editorGen directories")
 	}
-	src, egen := filepath.Join(root, "compiled"), filepath.Join(root, "editorGen")
+	checkGraphSnapshot(t, filepath.Join(root, "compiled"), filepath.Join(root, "editorGen"))
+}
+
+func checkGraphSnapshot(t *testing.T, src, egen string) {
+	t.Helper()
 	stats, err := checkGraphOnly(src, "", nil)
 	if err != nil || stats.Checked == 0 {
 		t.Fatal(stats, err)

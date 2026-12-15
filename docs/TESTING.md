@@ -7,6 +7,31 @@ go run ./cmd/crafttool verify --skip-asar
 go run ./cmd/crafttool verify            # thêm các bước cần stock (asar build/verify, harness)
 ```
 
+## Kiểm tra wrapper với project thật
+
+Chạy `npm ci` để bật bước kiểm tra kiểu JavaScript trong `verify`. Các test Go
+dùng compiler giả dựng binary trong thư mục tạm riêng. Với compiler thật,
+chạy thêm các test sau trong một cửa sổ PowerShell riêng. Đặt `$pvz` và
+`$dig` là đường dẫn gốc của mỗi project. Đợi Studio build xong để snapshot
+PVZ không thay đổi trong lúc đọc.
+
+```powershell
+$env:FC_TEST_COMPILER = Join-Path $env:LOCALAPPDATA 'Programs/Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.real.exe'
+$env:FC_TEST_PROJECT = $pvz
+$env:FC_TEST_FULL = Join-Path $pvz 'Temp/UGCLanguage/compiled'
+$env:FC_GRAPH_PROJECT = $dig
+$env:FC_GRAPH_ROOT = Join-Path $dig 'Temp/UGCLanguage'
+go test ./internal/wrapper -count=1 -v -run '^Test(PVZCleanReplication|ReplicationProofPVZ|GraphOnlySnapshot|CleanGraphOnlySnapshot)$'
+```
+
+- PVZ dùng bảng tên từ assembly. So sánh tham chiếu thuộc tính sau thay đổi
+  chỉ thêm comment vào `CustomConfig.fcc` với full compile. Test proof kiểm tra
+  dùng lại kết quả xác thực từng graph khi dữ liệu không đổi.
+- DigAPet chỉ có graph. Dùng `FC_GRAPH_ROOT` để kiểm tra snapshot hiện có và
+  `FC_GRAPH_PROJECT` để compile sạch trong thư mục tạm. Không gán snapshot này
+  cho `FC_TEST_FULL` vì thiếu bảng tên. Test kiểm tra binding số, khôi phục
+  cache, đổi registration ID và từ chối snapshot hỏng.
+
 ## Bản đồ test theo tầng
 
 | Tầng                         | Lệnh / file                                                                         | Phủ cái gì                                                                                                                                                                                                                                                                                                                                                                                                                                  |

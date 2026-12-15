@@ -1,8 +1,8 @@
-# fcwrap2 — wrapper v2 (the production-line wrapper; v1 archived)
+# fcwrap — compiler cache wrapper v2
 
 The v2 reimplementation of the `fccompile` cache wrapper, structured per
-`docs/history/audits/v2-wrapper-design.md`, living in `wrapper/` (own
-module `fcwrap2`). It implements the full path: discover → indexed
+`docs/history/audits/v2-wrapper-design.md`, lives in `internal/wrapper`
+with its entry point in `cmd/fcwrap`. The flow is discover → indexed
 fingerprint → per-project lock → HIT gate pipeline → HIT serve /
 merge-serve (stub or isolated compile + paired transform into prev
 space) / full-compile+store → shadow logs. Parallel iso-compile for
@@ -162,13 +162,29 @@ rather than restoring first), and the optional REA hardening --
 canonicalizing ERes IDs by name in the compiler input before
 compiling -- is not implemented.
 
+## Source map
+
+All paths below are relative to `internal/wrapper`.
+
+| Stage | Files |
+| --- | --- |
+| Ordered HIT decisions | `gates.go`, `gate_input.go`, `gate_symbol.go` |
+| Incremental orchestration and isolated compile | `mergeiso.go`, `mergeiso_pre.go`, `mergeiso_compile.go` |
+| Pair collection and interface comparison | `mergeiso_pairs.go`, `graphpair.go`, `graphpair_interface.go` |
+| Validate mappings and seed appended IDs | `mergeiso_validate.go`, `mergeiso_scan.go`, `mergeiso_seed.go` |
+| Write previous-space graphs and manifest | `mergeiso_transform.go`, `graphpair_transform.go`, `manifestphase.go` |
+| Parallel staging, merge and canonical verification | `paralleliso.go`, `paralleliso_plan.go`, `paralleliso_compile.go`, `paralleliso_merge.go`, `paralleliso_verify.go` |
+| Cache integrity | `store.go`, `serve.go`, `replication.go`, `graphonly.go` |
+
 ## Build & test
 
+Run from the repository root. See [integration tests](../docs/TESTING.md)
+for full compiler and graph-only snapshot checks.
+
 ```bat
-cd wrapper
-go vet ./...
-go test ./...
-go build -o fccompile-wrapper.exe .
+go vet ./internal/wrapper
+go test ./internal/wrapper
+go build -o wrapper/fccompile-wrapper.exe ./cmd/fcwrap
 ```
 
 ## Extension guide (how to grow this module without touching the orchestrator)
@@ -226,7 +242,7 @@ editor after changing it.
 ```bat
 :: staging: v2 exe + real compiler side by side (hardlink avoids a copy)
 mkdir C:\stage-fcwrap2
-go build -o C:\stage-fcwrap2\fccompile-wrapper.exe .
+go build -o C:\stage-fcwrap2\fccompile-wrapper.exe ./cmd/fcwrap
 mklink /H C:\stage-fcwrap2\fccompile_external.real.exe <dir-of-real-fccompile>\fccompile_external.real.exe
 
 :: manual shadow spawn in a project dir (canonical shape):

@@ -1,0 +1,42 @@
+package wrapper
+
+import "testing"
+
+func TestMergeIndexSpaces(t *testing.T) {
+	// The same isolated ID denotes a property and an unrelated event.
+	idx := mergeIndexes{
+		iso:  generationIndex{props: map[uint64]string{100873: "ZombieStateComp._Owner"}, events: map[uint64]string{100873: "Spawn"}},
+		prev: generationIndex{props: map[uint64]string{100882: "ZombieStateComp._Owner"}, events: map[uint64]string{100911: "Spawn"}},
+	}
+	pairs := map[string]map[uint64]map[uint64]bool{
+		"prop":  {100873: {100882: true}},
+		"event": {100873: {100911: true}},
+	}
+	detail := map[string]any{}
+	if v := idx.validatePairSpaces(nil, pairs, detail); v != "" {
+		t.Fatal(v, detail)
+	}
+	flat := buildFlatMaps(pairs, nil, nil)
+	if flat["prop"][100873] != 100882 || flat["event"][100873] != 100911 {
+		t.Fatal(flat)
+	}
+	for _, bad := range []map[uint64]string{{100882: "Other._Owner"}, nil} {
+		idx.prev.props = bad
+		if v := idx.validatePairSpaces(nil, pairs, detail); v != verdictFallbackPairNameMismatch {
+			t.Fatal(v, detail)
+		}
+	}
+}
+
+func TestIndexIDsByName(t *testing.T) {
+	ids, bad := indexIDsByName(map[uint64]string{0: "zero", 100873: "owner"})
+	if bad || len(ids) != 2 || ids["owner"] != 100873 {
+		t.Fatal(ids, bad)
+	}
+	if _, bad = indexIDsByName(map[uint64]string{0: "owner", 100873: "owner"}); !bad {
+		t.Fatal("duplicate name accepted")
+	}
+	if ids, bad = indexIDsByName(nil); bad || ids == nil || len(ids) != 0 {
+		t.Fatal("expected initialized empty index")
+	}
+}

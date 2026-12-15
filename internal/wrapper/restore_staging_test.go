@@ -40,34 +40,8 @@ import (
 // identical across seeds and only the generation token moves --
 // exactly the editor-regeneration shape the restore path exists for.
 func TestRestoreServeStagingWithFakeCompilerDrift(t *testing.T) {
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	fakeDir := filepath.Join(wd, "..", "..", "cmd", "fakefc")
-	fakeExe := filepath.Join(fakeDir, "fccompile_external.real.exe")
-	if _, err := os.Stat(fakeExe); err != nil {
-		build := exec.Command("go", "build", "-o", fakeExe, ".")
-		build.Dir = fakeDir
-		if out, berr := build.CombinedOutput(); berr != nil {
-			t.Fatalf("fake compiler missing and build failed: %v\n%s", berr, out)
-		}
-	}
-	stage := t.TempDir()
-	wrapperExe := filepath.Join(stage, "fccompile-wrapper.exe")
-	build := exec.Command("go", "build", "-o", wrapperExe, "./cmd/fcwrap")
-	build.Dir = filepath.Join(wd, "..", "..") // repo root (module craftland)
-	if out, berr := build.CombinedOutput(); berr != nil {
-		t.Fatalf("build v2 wrapper: %v\n%s", berr, out)
-	}
-	fakeBytes, err := os.ReadFile(fakeExe)
-	if err != nil {
-		t.Fatal(err)
-	}
+	stage, wrapperExe := stageTestCompilers(t)
 	stagedFake := filepath.Join(stage, realExePrimaryName)
-	if err := os.WriteFile(stagedFake, fakeBytes, 0o755); err != nil {
-		t.Fatal(err)
-	}
 
 	proj := filepath.Join(stage, "proj")
 	writeTestFile(t, filepath.Join(proj, "Assets", "Scripts", "Client_A.fcg"),

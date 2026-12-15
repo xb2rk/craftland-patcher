@@ -47,32 +47,9 @@ type parallelScenarioResult struct {
 }
 
 func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
-	wd, err := os.Getwd()
+	stageRoot, wrapperExe := stageTestCompilers(t)
+	fakeBytes, err := os.ReadFile(filepath.Join(stageRoot, realExePrimaryName))
 	if err != nil {
-		t.Fatal(err)
-	}
-	fakeDir := filepath.Join(wd, "..", "..", "cmd", "fakefc")
-	fakeExe := filepath.Join(fakeDir, "fccompile_external.real.exe")
-	if _, err := os.Stat(fakeExe); err != nil {
-		build := exec.Command("go", "build", "-o", fakeExe, ".")
-		build.Dir = fakeDir
-		if out, berr := build.CombinedOutput(); berr != nil {
-			t.Fatalf("fake compiler missing and build failed: %v\n%s", berr, out)
-		}
-	}
-	stageRoot := t.TempDir()
-	wrapperExe := filepath.Join(stageRoot, "fccompile-wrapper.exe")
-	build := exec.Command("go", "build", "-o", wrapperExe, "./cmd/fcwrap")
-	build.Dir = filepath.Join(wd, "..", "..") // repo root (module craftland)
-	if out, berr := build.CombinedOutput(); berr != nil {
-		t.Fatalf("build v2 wrapper: %v\n%s", berr, out)
-	}
-	fakeBytes, err := os.ReadFile(fakeExe)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The wrapper resolves the real compiler beside its own exe.
-	if err := os.WriteFile(filepath.Join(stageRoot, realExePrimaryName), fakeBytes, 0o755); err != nil {
 		t.Fatal(err)
 	}
 

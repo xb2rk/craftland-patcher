@@ -1,0 +1,186 @@
+package wrapper
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// tryEarlyServeAttempts runs the adaptive skip check, then the
+// parallel-iso and stub-slice attempts. handled=true means the
+// caller must return (dir, out, isoErr, verdict) immediately;
+// handled=false falls through to the full isolated compile.
+func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail map[string]any) (bool, string, []byte, []byte, string) {
+	k := bucket(len(pre.closure), len(pre.added) > 0)
+	if os.Getenv("FCC_ADAPTIVE") != "0" && history(pre.cacheRoot, cwd).avoid(k, time.Now().Unix()) {
+		detail["skipReason"] = "adaptive-" + k
+		return true, "", nil, nil, "fallback-adaptive"
+	}
+	detail["costBucket"] = k
+	if parallelIsoEnabled() {
+		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, prevDir, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.changedGIDs, pre.added, detail); okP {
+			return true, mergedDirP, outP, errP, verdictP
+		}
+		// detail["parallelIsoFallback"] records why; fall through to the
+		// sequential stub/full isolated compile below.
+	}
+	if stubServeEnabled() {
+		if mergedDirS, outS, errS, verdictS, okS := tryStubServeAttempt(cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.changedGIDs, pre.added, prevDir, pre.prevManifest, detail); okS {
+			return true, mergedDirS, outS, errS, verdictS
+		}
+		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
+			semantic := false
+			switch v {
+			case verdictFallbackCanonMismatch, verdictFallbackInterfaceChanged, verdictFallbackUnknownField, verdictFallbackConflicts, verdictFallbackPairUnstable, verdictFallbackPairNameMismatch, verdictFallbackEnumMissing, verdictFallbackEnumPairMismatch, verdictFallbackUnmapped, verdictFallbackAssemblyChanged:
+				semantic = true
+			}
+			if strings.HasPrefix(v, "fallback-manifest-") || strings.HasPrefix(v, "fallback-transform-") {
+				semantic = true
+			}
+			// Added-graph stub seeding gap: the stub generation
+			// allocates custom IDs for builtin return types that
+			// its sliced TypeMap cannot name, so added-graph
+			// seeding leaves them unmapped. That is a stub artifact,
+			// not a semantic change — retry via the full isolated
+			// compile below, whose generation resolves the names.
+			if v == verdictFallbackUnmapped {
+				if s, _ := detail["stubUnmappedSample"].(string); strings.HasPrefix(s, "rtype ") {
+					semantic = false
+					detail["stubRetryFullIsoForRtype"] = true
+				}
+			}
+			if semantic {
+				detail["stubSkipFullIso"] = true
+				return true, "", nil, nil, v
+			}
+		}
+		if se, _ := detail["stubServeErr"].(string); se != "" {
+			if skipLargeRetry(len(pre.closure), se) {
+				detail["stubSkipFullIso"] = true
+				detail["skipReason"] = "large-closure-stringcollection"
+				return true, "", nil, nil, verdictFallbackStringCollection
+			}
+			skip := strings.Contains(se, "does not exist")
+			if !skip {
+				for _, rel := range append(append([]string{}, pre.modified...), pre.added...) {
+					if strings.Contains(se, rel) {
+						skip = true
+						break
+					}
+				}
+			}
+			if skip {
+				detail["stubSkipFullIso"] = true
+				return true, "", nil, nil, verdictFallbackIsolatedFailed
+			}
+		}
+	}
+	return false, "", nil, nil, ""
+}
+
+// runIsolatedCompile stages the closure subset, runs the real
+// compiler in isolation, and checks the StringCollection. The
+// caller owns isoDir cleanup (it must live across mergeFromIso). A
+// non-empty verdict is terminal.
+func (pre *preGateResult) runIsolatedCompile(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail map[string]any) (string, string, map[string]any, []byte, []byte, string) {
+	ts := time.Now().UnixNano()
+	isoDir := filepath.Join(pre.cacheRoot, fmt.Sprintf("shadow-iso-%d-%d", os.Getppid(), ts))
+	for gid := range pre.closure {
+		rel := pre.g2p[gid]
+		if rel == "" {
+			continue
+		}
+		src := filepath.Join(cwd, filepath.FromSlash(strings.TrimPrefix(rel, "./")))
+		dst := filepath.Join(isoDir, filepath.FromSlash(strings.TrimPrefix(rel, "./")))
+		_ = os.MkdirAll(filepath.Dir(dst), 0o755)
+		if data, err2 := os.ReadFile(src); err2 == nil {
+			_ = os.WriteFile(dst, data, 0o644)
+		}
+	}
+	for _, rel := range pre.added {
+		src := filepath.Join(cwd, filepath.FromSlash(rel))
+		dst := filepath.Join(isoDir, filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(dst), 0o755)
+		if data, err2 := os.ReadFile(src); err2 == nil {
+			_ = os.WriteFile(dst, data, 0o644)
+		}
+	}
+	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return nil
+		}
+		low := strings.ToLower(e.Name())
+		if strings.HasSuffix(low, ".fcc") || strings.HasSuffix(low, ".fcgt") {
+			rel, _ := filepath.Rel(cwd, p)
+			dst := filepath.Join(isoDir, rel)
+			_ = os.MkdirAll(filepath.Dir(dst), 0o755)
+			if data, err2 := os.ReadFile(p); err2 == nil {
+				_ = os.WriteFile(dst, data, 0o644)
+			}
+		}
+		return nil
+	})
+	// The compiler reads project-root inputs (Libraries, fcconfig.json) in a
+	// full compile; mirror them into the isolated staging dir.
+	_ = copyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(isoDir, librariesDirName))
+	if data, err2 := os.ReadFile(filepath.Join(cwd, fcConfigName)); err2 == nil {
+		_ = os.WriteFile(filepath.Join(isoDir, fcConfigName), data, 0o644)
+	}
+	copyTempFCConfig(cwd, isoDir)
+	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", editorGenDirName)
+	_ = copyTreeDir(pre.compileEgen, isoEgen)
+	created := prepRoot(isoDir, isoEgen)
+	bnd := vals["-bnd"]
+	if bnd == "" {
+		bnd = defaultBoundary
+	}
+	isoArgs := []string{"-i", assetsDirName, "-o", compiledDirName, "-e", "Temp/UGCLanguage/" + editorGenDirName, "-s", "Temp/UGCLanguage/" + editorGenDirName + "/" + editorGenSymbolName, "-g", "-bnd", bnd}
+	if hasFlags["-d"] {
+		isoArgs = append(isoArgs, "-d")
+	}
+	t0 := time.Now()
+	ctx := context.Background()
+	if stubServeEnabled() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, isoRetryLimit)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, realExe, isoArgs...)
+	cmd.Dir = isoDir
+	var isoOut, isoErr bytes.Buffer
+	cmd.Stdout = &isoOut
+	cmd.Stderr = &isoErr
+	runErr := runCompiler(cmd)
+	if runErr != nil && ctx.Err() == context.DeadlineExceeded {
+		detail["isoRetryTimeoutMs"] = isoRetryLimit.Milliseconds()
+	}
+	isoSec := time.Since(t0).Seconds()
+	cleanRoot(created)
+	detail["isoSec"] = round1(isoSec)
+	if runErr != nil {
+		detail["isoErr"] = truncateStr(isoErr.String()+isoOut.String(), 300)
+		return isoDir, "", nil, nil, nil, verdictFallbackIsolatedFailed
+	}
+	if os.Getenv(envStubShadow) == "1" {
+		runStubShadow(cwd, vals, hasFlags, egenAbs, filepath.Join(isoDir, compiledDirName), realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.added, detail)
+	}
+	isoCompiled := filepath.Join(isoDir, compiledDirName)
+	isoManifest, err2 := loadManifest(filepath.Join(isoCompiled, scriptManifestName))
+	if err2 != nil {
+		return isoDir, "", nil, nil, nil, verdictFallbackIsoManifestLoad
+	}
+	if pb, err3 := os.ReadFile(filepath.Join(pre.prevCompiled, stringCollectionName)); err3 == nil {
+		ib, err4 := os.ReadFile(filepath.Join(isoCompiled, stringCollectionName))
+		mode := sameCollection(pb, ib)
+		detail["isoCollection"] = mode
+		if err4 != nil || mode == "different" {
+			return isoDir, "", nil, nil, nil, verdictFallbackStringCollection
+		}
+	}
+	return isoDir, isoCompiled, isoManifest, isoOut.Bytes(), isoErr.Bytes(), ""
+}
