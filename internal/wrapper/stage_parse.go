@@ -30,23 +30,6 @@ func isSpaceByte(b byte) bool {
 	return b == ' ' || b == 9 || b == 13 || b == 10
 }
 
-// skipStringAt returns the index just past the string literal starting at i (len(text) if unterminated).
-func skipStringAt(text string, i int) int {
-	j := i + 1
-	n := len(text)
-	for j < n {
-		if text[j] == 92 {
-			j += 2
-			continue
-		}
-		if text[j] == '"' {
-			return j + 1
-		}
-		j++
-	}
-	return n
-}
-
 // stripComments delegates to the shared parser in internal/gen; the
 // frozen contract (newlines preserved) is documented there.
 func stripComments(text string) string {
@@ -60,7 +43,7 @@ func matchBraceAt(text string, i int) int {
 	for i < n {
 		c := text[i]
 		if c == '"' {
-			i = skipStringAt(text, i)
+			i = gen.SkipStringAt(text, i)
 			continue
 		}
 		if c == '{' {

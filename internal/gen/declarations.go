@@ -74,7 +74,7 @@ func StripComments(text string) string {
 	for i < n {
 		c := text[i]
 		if c == '"' {
-			j := skipStringAt(text, i)
+			j := SkipStringAt(text, i)
 			b.WriteString(text[i:j])
 			i = j
 			continue
@@ -110,7 +110,12 @@ func StripComments(text string) string {
 	}
 	return b.String()
 }
-func skipStringAt(text string, i int) int {
+
+// SkipStringAt returns the index just past the closing quote of the
+// string literal starting at i (text[i] is assumed to be '"'), skipping
+// the byte after each backslash escape; it returns len(text) if the
+// literal is unterminated.
+func SkipStringAt(text string, i int) int {
 	j := i + 1
 	n := len(text)
 	for j < n {

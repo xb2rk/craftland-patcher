@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"craftland/internal/gen"
 )
 
 // stage: stub generation and stub staging for merge-serve — makeStubGen
@@ -395,7 +397,7 @@ func parseStubMember(clean string, i, bodyEnd int, lineOf func(int) int, enumTyp
 		for j < bodyEnd {
 			c := clean[j]
 			if c == '"' {
-				j = skipStringAt(clean, j)
+				j = gen.SkipStringAt(clean, j)
 				continue
 			}
 			if c == '(' {
@@ -456,7 +458,7 @@ func parseStubMember(clean string, i, bodyEnd int, lineOf func(int) int, enumTyp
 	for j < bodyEnd {
 		c := clean[j]
 		if c == '"' {
-			j = skipStringAt(clean, j)
+			j = gen.SkipStringAt(clean, j)
 			continue
 		}
 		if c == '{' {

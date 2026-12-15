@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"craftland/internal/gen"
 )
 
 // Unit tests for the pure FCG text parsers in stage.go. These helpers were
@@ -45,11 +47,11 @@ func TestSkipStringAtAndMatchBraceAt(t *testing.T) {
 	q := string(rune(34))
 	bs := string(rune(92))
 	text := q + "a" + bs + q + "b" + q + " tail"
-	if got := skipStringAt(text, 0); got != 6 {
-		t.Errorf("skipStringAt escaped-quote = %d, want 6", got)
+	if got := gen.SkipStringAt(text, 0); got != 6 {
+		t.Errorf("SkipStringAt escaped-quote = %d, want 6", got)
 	}
-	if got := skipStringAt(q+"abc", 0); got != 4 {
-		t.Errorf("skipStringAt unterminated = %d, want len 4", got)
+	if got := gen.SkipStringAt(q+"abc", 0); got != 4 {
+		t.Errorf("SkipStringAt unterminated = %d, want len 4", got)
 	}
 	if got := matchBraceAt("{ a { b } c }", 0); got != 12 {
 		t.Errorf("matchBraceAt nested = %d, want 12", got)

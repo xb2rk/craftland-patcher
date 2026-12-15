@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"craftland/internal/gen"
 )
 
 // merge: remaining merge-gate helpers — mergeEligibility (the v1 run()
@@ -81,7 +83,7 @@ func normalizedContractHash(cwd, rel string) string {
 			i++
 			continue
 		}
-		end := skipStringAt(src, i)
+		end := gen.SkipStringAt(src, i)
 		quoted.WriteString(src[i:end])
 		quoted.WriteByte(0)
 		i = end
