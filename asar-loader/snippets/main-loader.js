@@ -121,6 +121,11 @@
       }
     }
     _log("main: ready (" + _mods.length + " module(s) considered)");
+    // Re-report on the next tick so the line also lands in the FE log
+    // file after logger Init replaces console.* (see renderer snippet).
+    setTimeout(function () {
+      _log("main: ready (" + _mods.length + " module(s) considered)");
+    }, 0);
   } catch (e) {
     try {
       console.log("[patchmod] main loader error (stock behavior): " + (e && e.message));

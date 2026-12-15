@@ -162,6 +162,14 @@
           }
         }
         _log("renderer: ready (" + _mods.length + " module(s) considered, wr=" + !!_api.wr + ")");
+        // Re-report on the next tick: by then the FE logger Init has
+        // replaced console.* with its queueing versions, so this line
+        // also reaches the FE log file (the immediate line above,
+        // emitted from the capture callback before entry execution,
+        // only ever reaches the pre-Init console).
+        setTimeout(function () {
+          _log("renderer: ready (" + _mods.length + " module(s) considered, wr=" + !!_api.wr + ")");
+        }, 0);
       } catch (e) {
         _log("renderer loader error (stock behavior): " + (e && e.message));
       }
