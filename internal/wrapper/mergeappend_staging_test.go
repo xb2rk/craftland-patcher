@@ -152,7 +152,7 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 					t.Fatalf("%s: blob for %s missing (canon)", sc.name, rel)
 				}
 				g := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
-				return canonGraphStr(g, genMaps(compiledLive), propNameIndex(compiledLive), eventIndexByID(compiledLive))
+				return canonGraphStr(processGeneration.Load(), g, genMaps(compiledLive), propNameIndex(compiledLive), eventIndexByID(compiledLive))
 			}
 
 			run("baseline", baseEnv)

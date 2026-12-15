@@ -22,7 +22,7 @@ type shardMerged struct {
 // precomputes each shard graph's canonical form in prev space.
 // addedTempDirs lists merged dirs created (for caller cleanup even
 // on failure); a non-empty reason is a fail() reason.
-func mergeShards(plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail map[string]any) ([]shardMerged, []string, string) {
+func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail map[string]any) ([]shardMerged, []string, string) {
 	addedTempDirs := []string{}
 	var infos []shardMerged
 	for i, plan := range plans {
@@ -68,7 +68,7 @@ func mergeShards(plans []isoShardPlan, results []shardCompileResult, shardManife
 					}
 				}
 			}
-			isoCanon[rel] = canonGraphStrTr(gi, mapsI, propI, evI, typeTr)
+			isoCanon[rel] = canonGraphStrTr(ctx, gi, mapsI, propI, evI, typeTr)
 		}
 		mManifest, err2 := loadManifest(filepath.Join(mDir, scriptManifestName))
 		if err2 != nil {

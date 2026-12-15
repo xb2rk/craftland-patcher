@@ -22,7 +22,7 @@ func TestAccountReplay(t *testing.T) {
 			t.Fatal("missing graph")
 		}
 		s := map[string]int{}
-		scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
 			if id, _ := msgVar(f, funcCallerFieldType); id == 1050 {
 				s[msgStr(f, funcCallerFieldName)]++
 			}
@@ -62,7 +62,7 @@ func TestAccountReplay(t *testing.T) {
 	}
 	got := decodeMsg(unwrapBlob(readFileBytes(findBlobKind(merged, rel, false))), "Graph")
 	canon := func(g *Msg, dir string) string {
-		return canonGraphStr(g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
+		return canonGraphStr(processGeneration.Load(), g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
 	}
 	a, b := canon(got, merged), canon(want, filepath.Join(full, compiledDirName))
 	if a != b {

@@ -66,7 +66,7 @@ func resolveTypeIDTr(maps GenMaps, id uint64, tr map[uint64]uint64) string {
 }
 
 // canonVarValueStr renders a VarValue in name space (IDs resolved) for cross-generation comparison.
-func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, enumCtx, replSpace string, typeTr map[uint64]uint64) string {
+func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, enumCtx, replSpace string, typeTr map[uint64]uint64) string {
 	if v == nil {
 		return "nil"
 	}
@@ -132,7 +132,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 			var sub []string
 			for _, x := range vals {
 				if sm, ok := x.(*Msg); ok {
-					sub = append(sub, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
+					sub = append(sub, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
@@ -140,7 +140,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 			var sub []string
 			for _, x := range vals {
 				if sm, ok := x.(*Msg); ok {
-					sub = append(sub, canonFuncStr(sm, maps, enumsByName, propNames, eventNames, typeTr))
+					sub = append(sub, canonFuncStr(genCtx, sm, maps, enumsByName, propNames, eventNames, typeTr))
 				}
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
@@ -154,12 +154,12 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 				var ks, vs []string
 				for _, e := range mv.V[mapValueFieldKeys] {
 					if sm, ok2 := e.(*Msg); ok2 {
-						ks = append(ks, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
+						ks = append(ks, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 					}
 				}
 				for _, e := range mv.V[mapValueFieldValues] {
 					if sm, ok2 := e.(*Msg); ok2 {
-						vs = append(vs, canonVarValueStr(sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
+						vs = append(vs, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 					}
 				}
 				sub = append(sub, "K["+strings.Join(ks, ";")+"]V["+strings.Join(vs, ";")+"]")
@@ -173,7 +173,7 @@ func canonVarValueStr(v *Msg, maps GenMaps, enumsByName map[string]EnumInfo, pro
 }
 
 // canonFuncStr renders a FuncCaller canonically: normalised member IDs, resolved type names, recursed params.
-func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
+func canonFuncStr(genCtx *generationContext, f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
 
 	defs := msgList(f, funcCallerFieldDefParamInfos)
 	var defStrs []string
@@ -199,11 +199,11 @@ func canonFuncStr(f *Msg, maps GenMaps, enumsByName map[string]EnumInfo, propNam
 				}
 			}
 		}
-		params = append(params, canonVarValueStr(p, maps, enumsByName, propNames, eventNames, ctx, operandSpace(f, i), typeTr))
+		params = append(params, canonVarValueStr(genCtx, p, maps, enumsByName, propNames, eventNames, ctx, genCtx.operandSpace(f, i), typeTr))
 	}
 	var subs []string
 	for _, s := range msgList(f, funcCallerFieldSubCallerData) {
-		subs = append(subs, canonFuncStr(s, maps, enumsByName, propNames, eventNames, typeTr))
+		subs = append(subs, canonFuncStr(genCtx, s, maps, enumsByName, propNames, eventNames, typeTr))
 	}
 	typeName := "-"
 	if v, ok := msgVar(f, funcCallerFieldType); ok {
@@ -383,15 +383,15 @@ func canonPrevMembersPreserved(prevCanon, newCanon string) bool {
 }
 
 // canonGraphStr renders a whole graph canonically (sorted lines) for equality checks.
-func canonGraphStr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string) string {
-	return canonGraphStrTr(g, maps, propNames, eventNames, nil)
+func canonGraphStr(genCtx *generationContext, g *Msg, maps GenMaps, propNames, eventNames map[uint64]string) string {
+	return canonGraphStrTr(genCtx, g, maps, propNames, eventNames, nil)
 }
 
 // canonGraphStrTr is canonGraphStr with a cross-generation type-ID
 // translation applied to unnamed type IDs (see resolveTypeIDTr). The
 // parallel-iso oracle renders shard graphs through it so unnamed
 // logic-type numbers compare in prev-generation space.
-func canonGraphStrTr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
+func canonGraphStrTr(genCtx *generationContext, g *Msg, maps GenMaps, propNames, eventNames map[uint64]string, typeTr map[uint64]uint64) string {
 	enumsByName, okE := enumIndexByName(maps)
 	if !okE {
 		enumsByName = map[string]EnumInfo{}
@@ -408,7 +408,7 @@ func canonGraphStrTr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]stri
 		}
 		valStr := "none"
 		if fv := msgFirst(v, varDefFieldValue); fv != nil {
-			valStr = canonVarValueStr(fv, maps, enumsByName, propNames, eventNames, ctx, "", typeTr)
+			valStr = canonVarValueStr(genCtx, fv, maps, enumsByName, propNames, eventNames, ctx, "", typeTr)
 		}
 		key := normMemberID(msgStr(v, varDefFieldID)) + "|" + msgStr(v, varDefFieldName)
 		varLines[key] = tn + "=" + valStr
@@ -416,7 +416,7 @@ func canonGraphStrTr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]stri
 	funcLines := map[string]string{}
 	for _, f := range msgList(g, graphFieldFunctions) {
 		key := normMemberID(msgStr(f, funcCallerFieldID)) + "|" + msgStr(f, funcCallerFieldName)
-		funcLines[key] = canonFuncStr(f, maps, enumsByName, propNames, eventNames, typeTr)
+		funcLines[key] = canonFuncStr(genCtx, f, maps, enumsByName, propNames, eventNames, typeTr)
 	}
 	var ruleLines []string
 	for _, r := range msgList(g, graphFieldRules) {
@@ -427,7 +427,7 @@ func canonGraphStrTr(g *Msg, maps GenMaps, propNames, eventNames map[uint64]stri
 		}
 		cs := ""
 		if caller := msgFirst(r, ruleFieldCallerData); caller != nil {
-			cs = canonFuncStr(caller, maps, enumsByName, propNames, eventNames, typeTr)
+			cs = canonFuncStr(genCtx, caller, maps, enumsByName, propNames, eventNames, typeTr)
 		}
 		ruleLines = append(ruleLines, en+"|"+cs)
 	}

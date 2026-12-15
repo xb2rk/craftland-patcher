@@ -12,10 +12,10 @@ import (
 // A body edit may introduce a built-in overload not present in the old
 // graph. Require an independent witness in the same compiler generation.
 // A return of -2 is the compiler sentinel on void calls. Never use it as a scalar.
-func builtinCall(f *Msg) (uint64, string) {
+func builtinCall(ctx *generationContext, f *Msg) (uint64, string) {
 	id, _ := msgVar(f, funcCallerFieldType)
 	name := msgStr(f, funcCallerFieldName)
-	if id == 0 || !reserved(id) || !strings.HasPrefix(name, "Invoke ") || replSpaceOfFunc(f) != "" {
+	if id == 0 || !ctx.reservedID(id) || !strings.HasPrefix(name, "Invoke ") || ctx.roleOf(f).Space != "" {
 		return 0, ""
 	}
 	ret, _ := msgVar(f, funcCallerFieldReturnType)
@@ -25,7 +25,7 @@ func builtinCall(f *Msg) (uint64, string) {
 		if id == ^uint64(1) {
 			return "void"
 		}
-		return scalarNames()[id]
+		return ctx.scalarNames()[id]
 	}
 	result := typeName(ret)
 	if result == "" {
@@ -65,22 +65,23 @@ func builtinCall(f *Msg) (uint64, string) {
 }
 
 func seedBuiltinCalls(ch changedInfo, dir string, plan *remapPlan) error {
+	ctx := processGeneration.Load()
 	flat := plan.ids
 	local := ch.bodyPairs["sigtype"]
 	need := map[uint64]map[string]bool{}
 
 	returns := map[uint64]map[uint64]bool{}
-	scanGraphIDs(ch.isoG, nil, nil, nil, func(f *Msg) {
-		id, s := builtinCall(f)
+	scanGraphIDs(ctx, ch.isoG, nil, nil, nil, func(f *Msg) {
+		id, s := builtinCall(ctx, f)
 		if id == 0 {
 			return
 		}
 		ret, _ := msgVar(f, funcCallerFieldReturnType)
-		known := processGeneration.Load() != nil
+		known := ctx != nil
 		if ret == ^uint64(1) && !known {
 			return
 		}
-		if known && ret != 0 && scalarNames()[ret] != "" && ch.bodyPairs["rtype"][ret] == 0 {
+		if known && ret != 0 && ctx.scalarNames()[ret] != "" && ch.bodyPairs["rtype"][ret] == 0 {
 			if returns[id] == nil {
 				returns[id] = map[uint64]bool{}
 			}
@@ -134,12 +135,12 @@ func seedBuiltinCalls(ch changedInfo, dir string, plan *remapPlan) error {
 		if g == nil {
 			return nil
 		}
-		scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+		scanGraphIDs(ctx, g, nil, nil, nil, func(f *Msg) {
 			raw, _ := msgVar(f, funcCallerFieldType)
 			if need[raw] == nil {
 				return
 			}
-			id, s := builtinCall(f)
+			id, s := builtinCall(ctx, f)
 			if _, ok := need[id][s]; ok {
 				need[id][s] = false
 			}

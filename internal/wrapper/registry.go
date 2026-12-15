@@ -214,24 +214,6 @@ func (c *generationContext) ownerMatches(owner uint64, name string) bool {
 	return slices.Contains(c.registry.TypeAliases[owner], name)
 }
 
-func scalarNames() map[uint64]string { return processGeneration.Load().scalarNames() }
-
-func currentRoles() map[string]operandRole { return processGeneration.Load().roles() }
-
-func roleOf(f *Msg) operandRole { return processGeneration.Load().roleOf(f) }
-
-func operandSpace(f *Msg, i int) string { return processGeneration.Load().operandSpace(f, i) }
-
-func replSpaceOfFunc(f *Msg) string { return roleOf(f).Space }
-
-func reserved(id uint64) bool { return processGeneration.Load().reservedID(id) }
-
-func stableOperand(space string, id uint64) bool {
-	return processGeneration.Load().stableOperand(space, id)
-}
-
-func protectedID(id uint64) bool { return processGeneration.Load().protectedID(id) }
-
 func ownerMatches(owner uint64, name string) bool {
 	return processGeneration.Load().ownerMatches(owner, name)
 }

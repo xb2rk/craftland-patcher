@@ -159,7 +159,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 // checkCanonicalOracle applies the three canonical checks over the
 // unioned result (blob set, per-graph canonical equality, manifest
 // canonical projection). Returns a fail reason or "".
-func checkCanonicalOracle(infos []shardMerged, finalDir, prevCompiled string, prevManifest map[string]any, mapsP GenMaps, prevPropNames, prevEventByID map[uint64]string, cacheRoot string) string {
+func checkCanonicalOracle(ctx *generationContext, infos []shardMerged, finalDir, prevCompiled string, prevManifest map[string]any, mapsP GenMaps, prevPropNames, prevEventByID map[uint64]string, cacheRoot string) string {
 	// ---- canonical oracle (never raw bytes across generations) ----
 	// 1) Blob set: parallel output must contain exactly the prev files
 	// (added graphs are excluded from partitioning by construction).
@@ -177,7 +177,7 @@ func checkCanonicalOracle(infos []shardMerged, finalDir, prevCompiled string, pr
 				return "canon-blob-missing:" + rel
 			}
 			gf := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
-			canonFinal := canonGraphStr(gf, mapsP, prevPropNames, prevEventByID)
+			canonFinal := canonGraphStr(ctx, gf, mapsP, prevPropNames, prevEventByID)
 			if canonFinal != info.isoCanon[rel] {
 				dumpCanonDebug(cacheRoot, rel, canonFinal, info.isoCanon[rel])
 				return "canon-mismatch:" + rel

@@ -35,7 +35,7 @@ func (r replayIndex) graph(g *Msg) string {
 		}
 	}
 	if len(anchors) > 0 {
-		scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
 			id, _ := msgVar(f, funcCallerFieldReturnType)
 			if _, ok := anchors[id]; ok {
 				anchors[id] = append(anchors[id], "use:"+msgStr(f, funcCallerFieldID)+"|"+msgStr(f, funcCallerFieldName))
@@ -54,14 +54,14 @@ func (r replayIndex) graph(g *Msg) string {
 		for _, node := range msgList(g, field) {
 			one := &Msg{V: map[int][]any{field: {node}}}
 			var extra strings.Builder
-			scanGraphIDs(one, nil, nil, nil, func(f *Msg) {
+			scanGraphIDs(processGeneration.Load(), one, nil, nil, nil, func(f *Msg) {
 				fmt.Fprintf(&extra, "%q(", msgStr(f, funcCallerFieldName))
 				for _, id := range msgPacked(f, funcCallerFieldParamTypes) {
 					fmt.Fprintf(&extra, "%q,", replayName(r.types.TypeByID, id))
 				}
 				extra.WriteByte(')')
 			})
-			lines = append(lines, fmt.Sprintf("%d %s %s", field, canonGraphStr(one, r.types, r.props, r.events), extra.String()))
+			lines = append(lines, fmt.Sprintf("%d %s %s", field, canonGraphStr(processGeneration.Load(), one, r.types, r.props, r.events), extra.String()))
 		}
 	}
 	sort.Strings(lines)
@@ -266,7 +266,7 @@ func replayMutations(t *testing.T, d string) {
 		for _, v := range msgList(g, graphFieldRules) {
 			change("event", v, ruleFieldEventType, nil)
 		}
-		scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
 			name := msgStr(f, funcCallerFieldName)
 			id, _ := msgVar(f, funcCallerFieldType)
 			if calls[name] == nil {

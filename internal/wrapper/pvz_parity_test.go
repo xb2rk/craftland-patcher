@@ -117,8 +117,8 @@ func TestPVZCleanReplication(t *testing.T) {
 				continue
 			}
 			g := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(d, gid))), "Graph")
-			scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
-				if replSpaceOfFunc(f) != "prop" {
+			scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
+				if processGeneration.Load().roleOf(f).Space != "prop" {
 					return
 				}
 				args := msgList(f, funcCallerFieldParams)
@@ -203,7 +203,7 @@ func TestPVZCleanReplication(t *testing.T) {
 						t.Fatal("missing graph", tc.file)
 					}
 					graph := decodeMsg(unwrapBlob(readFileBytes(path)), "Graph")
-					return canonGraphStr(graph, genMaps(base), propNameIndex(base), eventIndexByID(base))
+					return canonGraphStr(processGeneration.Load(), graph, genMaps(base), propNameIndex(base), eventIndexByID(base))
 				}
 				want := canonical(expected)
 				if want == canonical(clean) {

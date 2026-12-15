@@ -103,7 +103,7 @@ func TestTransformGraphTypeSpacesAndUnmapped(t *testing.T) {
 		"enum:MyEnum": {7: 9},
 	}
 	mapsI := GenMaps{TypeByID: map[uint64]string{100: "MyEnum"}}
-	out, unmapped := transformGraph(iso, flat, mapsI, nil, nil)
+	out, unmapped := transformGraph(processGeneration.Load(), iso, flat, mapsI, nil, nil)
 	vars := msgList(out, graphFieldVariables)
 	if len(vars) != 1 {
 		t.Fatalf("transformed variables = %d, want 1", len(vars))
@@ -146,7 +146,7 @@ func TestTransformGraphField17PropSpace(t *testing.T) {
 	}
 	// 55 is a known iso prop ID (remapped), 77 is unknown (passes through).
 	iso := msgOf(map[int][]any{graphFieldFunctions: {mkCall(55, 77)}})
-	out, unmapped := transformGraph(iso,
+	out, unmapped := transformGraph(processGeneration.Load(), iso,
 		flatMaps{"prop": {55: 66}},
 		GenMaps{},
 		map[uint64]string{55: "Comp.prop"},
@@ -160,7 +160,7 @@ func TestTransformGraphField17PropSpace(t *testing.T) {
 		t.Errorf("unexpected unmapped: %v", unmapped)
 	}
 	// Known prop ID without a flat mapping must be reported unmapped.
-	_, unmapped2 := transformGraph(iso, flatMaps{}, GenMaps{},
+	_, unmapped2 := transformGraph(processGeneration.Load(), iso, flatMaps{}, GenMaps{},
 		map[uint64]string{55: "Comp.prop"}, nil)
 	if !strings.Contains(strings.Join(unmapped2, ";"), "prop 55") {
 		t.Errorf("expected unmapped prop 55, got %v", unmapped2)
@@ -174,7 +174,7 @@ func TestInterfaceAppendOnly(t *testing.T) {
 		if msgStr(prev, graphFieldID) != msgStr(iso, graphFieldID) || msgStr(prev, graphFieldName) != msgStr(iso, graphFieldName) {
 			return false, 0
 		}
-		d := computeInterfaceDelta(prev, iso, GenMaps{}, GenMaps{})
+		d := computeInterfaceDelta(processGeneration.Load(), prev, iso, GenMaps{}, GenMaps{})
 		return len(d.appendedKeys) > 0 && !d.hasDeleteOrRename(), len(d.appendedKeys)
 	}
 	mkGraph := func(vars []string, funcs []string) *Msg {

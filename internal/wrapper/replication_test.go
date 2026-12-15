@@ -33,8 +33,8 @@ func TestReplicationPayload(t *testing.T) {
 	f := &Msg{V: map[int][]any{funcCallerFieldName: {"Invoke SetReplicationData"}, funcCallerFieldParams: {&Msg{}, value(100873), value(100873)}}}
 	g := &Msg{V: map[int][]any{graphFieldFunctions: {f}}}
 	iso := map[uint64]string{100873: "ZombieStateComp._Owner"}
-	out, missing := transformGraph(g, flatMaps{"prop": {100873: 100604}}, GenMaps{}, iso, nil)
-	if len(missing) != 0 || !sameReplication(g, out, iso, map[uint64]string{100604: iso[100873]}) || sameReplication(g, out, iso, map[uint64]string{100604: "ZombieStateComp.ZombieEID"}) {
+	out, missing := transformGraph(processGeneration.Load(), g, flatMaps{"prop": {100873: 100604}}, GenMaps{}, iso, nil)
+	if len(missing) != 0 || !sameReplication(processGeneration.Load(), g, out, iso, map[uint64]string{100604: iso[100873]}) || sameReplication(processGeneration.Load(), g, out, iso, map[uint64]string{100604: "ZombieStateComp.ZombieEID"}) {
 		t.Fatal("property remap")
 	}
 	args := msgList(msgList(out, graphFieldFunctions)[0], funcCallerFieldParams)
@@ -48,7 +48,7 @@ func TestReplicationProperty(t *testing.T) {
 		arg := &Msg{V: map[int][]any{varValueFieldInt64Value: {id}}}
 		f := &Msg{V: map[int][]any{funcCallerFieldName: {"Invoke GetReplicationData"}, funcCallerFieldParams: {&Msg{}, arg}}}
 		g := &Msg{V: map[int][]any{graphFieldFunctions: {f}}}
-		err := checkReplicationGraph(g, map[uint64]string{100604: "ZombieStateComp._Owner"}, map[uint64]bool{100604: true})
+		err := checkReplicationGraph(processGeneration.Load(), g, map[uint64]string{100604: "ZombieStateComp._Owner"}, map[uint64]bool{100604: true})
 		if id == 100604 && err != nil || id == 100873 && (err == nil || !strings.Contains(err.Error(), "100873")) {
 			t.Fatalf("%d: %v", id, err)
 		}

@@ -102,8 +102,8 @@ func validateGenerationBindings(dir, editorGen string, volatileNew map[uint64]bo
 		if err := validateGraphSignatures(data, types, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
-		if hasPropertyCall(data) {
-			if err := validateGraphProps(rel, data, entry, props, types.TypeByID); err != nil {
+		if hasPropertyCall(ctx, data) {
+			if err := validateGraphProps(ctx, rel, data, entry, props, types.TypeByID); err != nil {
 				return err
 			}
 		}
@@ -283,7 +283,7 @@ func validateGraphEvents(data []byte, events map[uint64]string, ctx *generationC
 		}
 	}
 	var err error
-	scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+	scanGraphIDs(ctx, g, nil, nil, nil, func(f *Msg) {
 		role := ctx.roleOf(f)
 		args := msgList(f, funcCallerFieldParams)
 		if err == nil && role.Space == "event" && role.Position < len(args) {

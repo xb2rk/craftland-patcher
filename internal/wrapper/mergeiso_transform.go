@@ -11,9 +11,9 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 	for _, ch := range changed {
 		mapping := flat
 		if ch.bodyPairs != nil {
-			prevIDs := invokeIDs(ch.prevG)
-			for name, id := range invokeIDs(ch.isoG) {
-				if id == 0 || !reserved(id) || prevIDs[name] != id || flat["sigtype"][id] != id {
+			prevIDs := invokeIDs(idx.ctx, ch.prevG)
+			for name, id := range invokeIDs(idx.ctx, ch.isoG) {
+				if id == 0 || !idx.ctx.reservedID(id) || prevIDs[name] != id || flat["sigtype"][id] != id {
 					continue
 				}
 				if _, ok := ch.bodyPairs["sigtype"][id]; !ok {
@@ -33,8 +33,8 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 			}
 			mapping = ch.bodyPairs
 		}
-		out, unmapped := transformGraph(ch.isoG, mapping, idx.iso.types, idx.iso.props, idx.iso.events)
-		if !sameReplication(ch.isoG, out, idx.iso.props, idx.prev.props) {
+		out, unmapped := transformGraph(idx.ctx, ch.isoG, mapping, idx.iso.types, idx.iso.props, idx.iso.events)
+		if !sameReplication(idx.ctx, ch.isoG, out, idx.iso.props, idx.prev.props) {
 			detail["conflictGraph"] = ch.rel
 			return verdictFallbackCanonMismatch
 		}
@@ -48,8 +48,8 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 		}
 		if ch.bodyPairs != nil {
 			tr, ok := mapping.canonicalTypes()
-			expected := canonGraphStrTr(ch.isoG, idx.iso.types, idx.iso.props, idx.iso.events, tr)
-			if !ok || expected != canonGraphStr(out, idx.prev.types, idx.prev.props, idx.prev.events) {
+			expected := canonGraphStrTr(idx.ctx, ch.isoG, idx.iso.types, idx.iso.props, idx.iso.events, tr)
+			if !ok || expected != canonGraphStr(idx.ctx, out, idx.prev.types, idx.prev.props, idx.prev.events) {
 				detail["conflictGraph"] = ch.rel
 				return verdictFallbackCanonMismatch
 			}
@@ -62,11 +62,11 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 			// (that is the edit being served). Deleted members'
 			// lines are dropped from the expectation and renamed
 			// members' keys rewritten to their new names first.
-			prevCanon := canonGraphStr(ch.prevG, idx.prev.types, idx.prev.props, idx.prev.events)
+			prevCanon := canonGraphStr(idx.ctx, ch.prevG, idx.prev.types, idx.prev.props, idx.prev.events)
 			if ch.delta.hasDeleteOrRename() {
 				prevCanon = canonAdjustForDelta(prevCanon, ch.delta)
 			}
-			newCanon := canonGraphStr(out, idx.prev.types, idx.prev.props, idx.prev.events)
+			newCanon := canonGraphStr(idx.ctx, out, idx.prev.types, idx.prev.props, idx.prev.events)
 			if !canonPrevMembersPreserved(prevCanon, newCanon) {
 				return verdictFallbackCanonMismatch
 			}
@@ -95,10 +95,10 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 				return verdictFallbackUnknownField
 			}
 			sets := map[string]map[uint64]bool{}
-			collectGraphSpaceIDs(gi, sets, idx.iso.props, idx.iso.events)
+			collectGraphSpaceIDs(idx.ctx, gi, sets, idx.iso.props, idx.iso.events)
 			conflict := false
 			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
-				seeds, bad := addedTypeSeedsFor(sp, sets[sp], idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
+				seeds, bad := addedTypeSeedsFor(idx.ctx, sp, sets[sp], idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
 				if bad {
 					conflict = true
 				}
@@ -109,7 +109,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 				}
 			}
 			for id := range sets["rtype"] {
-				if stableOperand("rtype", id) {
+				if idx.ctx.stableOperand("rtype", id) {
 					if !addFlatSeed("rtype", id, id) {
 						conflict = true
 					}
@@ -128,7 +128,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 				}
 			}
 			for id := range sets["event"] {
-				if stableOperand("event", id) {
+				if idx.ctx.stableOperand("event", id) {
 					if !addFlatSeed("event", id, id) {
 						conflict = true
 					}
@@ -178,8 +178,8 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 			if conflict {
 				return verdictFallbackConflicts
 			}
-			out, unmapped := transformGraph(gi, flat, idx.iso.types, idx.iso.props, idx.iso.events)
-			if !sameReplication(gi, out, idx.iso.props, idx.prev.props) {
+			out, unmapped := transformGraph(idx.ctx, gi, flat, idx.iso.types, idx.iso.props, idx.iso.events)
+			if !sameReplication(idx.ctx, gi, out, idx.iso.props, idx.prev.props) {
 				detail["conflictGraph"] = rel
 				return verdictFallbackCanonMismatch
 			}

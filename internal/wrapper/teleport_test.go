@@ -75,7 +75,7 @@ func TestTeleportReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	canon := func(g *Msg, dir string) string {
-		return canonGraphStr(g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
+		return canonGraphStr(processGeneration.Load(), g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
 	}
 	if canon(read(merged), merged) != canon(want, q) {
 		x, y := canon(read(merged), merged), canon(want, q)

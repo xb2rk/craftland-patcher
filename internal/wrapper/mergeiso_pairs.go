@@ -14,10 +14,16 @@ type generationIndex struct {
 	enums         map[string]EnumInfo
 }
 
-type mergeIndexes struct{ iso, prev generationIndex }
+type mergeIndexes struct {
+	iso, prev generationIndex
+	// ctx is the pinned generation context captured at index load
+	// (the single global read on this path); all registry accessors
+	// below take it explicitly instead of re-reading the pin.
+	ctx *generationContext
+}
 
 func loadMergeIndexes(isoDir, prevDir string) (*mergeIndexes, bool) {
-	idx := &mergeIndexes{}
+	idx := &mergeIndexes{ctx: processGeneration.Load()}
 	idx.iso.dir, idx.prev.dir = isoDir, prevDir
 	idx.iso.types, idx.prev.types = genMaps(isoDir), genMaps(prevDir)
 	idx.iso.props, idx.prev.props = propNameIndex(isoDir), propNameIndex(prevDir)
@@ -66,7 +72,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 			return nil, nil, nil, nil, verdictFallbackConflicts
 		}
 		isAppend := false
-		delta := computeInterfaceDelta(ga, gi, idx.iso.types, idx.prev.types)
+		delta := computeInterfaceDelta(idx.ctx, ga, gi, idx.iso.types, idx.prev.types)
 		if !interfaceSetsEqual(gi, ga) || len(delta.retypes) > 0 {
 			// Classification is always recorded in shadow detail.
 			// Append-only growth serves under M2 (docs/M2-DESIGN.md);

@@ -17,7 +17,7 @@ func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan
 				var fv uint64
 				var seeded bool
 				switch {
-				case stableOperand(sp, id):
+				case idx.ctx.stableOperand(sp, id):
 					fv, seeded = id, true
 				default:
 					nm, ok := isoByID[id]
@@ -51,9 +51,9 @@ func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan
 				prevPropByName, prevPropAmbiguous = indexIDsByName(idx.prev.props)
 			}
 			setsI := map[string]map[uint64]bool{}
-			collectGraphSpaceIDs(ch.isoG, setsI, idx.iso.props, idx.iso.events)
+			collectGraphSpaceIDs(idx.ctx, ch.isoG, setsI, idx.iso.props, idx.iso.events)
 			setsP := map[string]map[uint64]bool{}
-			collectGraphSpaceIDs(ch.prevG, setsP, idx.prev.props, idx.prev.events)
+			collectGraphSpaceIDs(idx.ctx, ch.prevG, setsP, idx.prev.props, idx.prev.events)
 			diffOf := func(sp string) map[uint64]bool {
 				out := map[uint64]bool{}
 				for id := range setsI[sp] {
@@ -64,7 +64,7 @@ func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan
 				return out
 			}
 			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
-				seeds, bad := addedTypeSeedsFor(sp, diffOf(sp), idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
+				seeds, bad := addedTypeSeedsFor(idx.ctx, sp, diffOf(sp), idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
 				if bad {
 					detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
 					return verdictFallbackConflicts

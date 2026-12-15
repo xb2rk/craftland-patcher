@@ -88,11 +88,11 @@ func TestProjectParallelAB(t *testing.T) {
 				actual[rel] = "unchanged"
 				continue
 			}
-			if !sameReplication(decodeMsg(data, "Graph"), decodeMsg(before, "Graph"), props, baselineProps) {
+			if !sameReplication(processGeneration.Load(), decodeMsg(data, "Graph"), decodeMsg(before, "Graph"), props, baselineProps) {
 				t.Fatalf("replication mismatch %s", rel)
 			}
 
-			actual[rel] = canonGraphStr(decodeMsg(data, "Graph"), maps, props, events)
+			actual[rel] = canonGraphStr(processGeneration.Load(), decodeMsg(data, "Graph"), maps, props, events)
 			if raw, ok := refRaw[rel]; !ok {
 				refRaw[rel] = data
 			} else if !bytes.Equal(raw, data) {

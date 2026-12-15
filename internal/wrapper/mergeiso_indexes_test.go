@@ -5,7 +5,7 @@ import "testing"
 func TestMergeIndexSpaces(t *testing.T) {
 	pinLegacyProfile(t)
 	// The same isolated ID denotes a property and an unrelated event.
-	idx := mergeIndexes{
+	idx := mergeIndexes{ctx: processGeneration.Load(),
 		iso:  generationIndex{props: map[uint64]string{100873: "ZombieStateComp._Owner"}, events: map[uint64]string{100873: "Spawn"}},
 		prev: generationIndex{props: map[uint64]string{100882: "ZombieStateComp._Owner"}, events: map[uint64]string{100911: "Spawn"}},
 	}

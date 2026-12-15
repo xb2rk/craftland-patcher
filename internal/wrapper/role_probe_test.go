@@ -45,7 +45,7 @@ func TestEventRoleProbe(t *testing.T) {
 	if len(expected) == 0 {
 		t.Fatal("no event dispatch roles")
 	}
-	scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+	scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
 		name := msgStr(f, funcCallerFieldName)
 		if expected[name] {
 			id, _ := msgVar(f, funcCallerFieldType)

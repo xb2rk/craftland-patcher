@@ -126,7 +126,7 @@ type manifestPhaseCtx struct {
 // the caller maps a non-empty verdict through its fail closure.
 func (c *manifestPhaseCtx) run() (string, int) {
 	idx := c.buildManifestIndexes()
-	r := &manifestRemapper{c: c, idx: idx}
+	r := &manifestRemapper{c: c, idx: idx, genCtx: processGeneration.Load()}
 	// Manifest: keep the snapshot's, except changed graphs' ScriptDepend
 	// entries. Every ID-bearing field of those entries must remap from the
 	// isolated generation into the snapshot generation and still describe
@@ -350,6 +350,7 @@ func (c *manifestPhaseCtx) buildManifestIndexes() manifestIndexes {
 type manifestRemapper struct {
 	c                       *manifestPhaseCtx
 	idx                     manifestIndexes
+	genCtx                  *generationContext
 	nameMapped              int
 	isoKeys                 map[uint64]string
 	prevKeys                map[uint64]string
@@ -358,6 +359,15 @@ type manifestRemapper struct {
 	keysLoaded              bool
 	partialsLoaded          bool
 	isoPartial, prevPartial partialFields
+}
+
+// genContext returns the explicitly threaded generation context,
+// falling back to the process pin for direct constructions (tests).
+func (r *manifestRemapper) genContext() *generationContext {
+	if r.genCtx != nil {
+		return r.genCtx
+	}
+	return processGeneration.Load()
 }
 
 func (r *manifestRemapper) remapTypeID(id uint64) (uint64, bool) {
@@ -513,7 +523,7 @@ func (r *manifestRemapper) remapPartialPropItems(entryP, entryI map[string]any) 
 				okAll = false
 				break
 			}
-			if reserved(kID) && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
+			if r.genContext().reservedID(kID) && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
 				ids, ok := r.numList(vAny)
 				old, valid := r.numList(ppiP[kStr])
 				if !ok || !valid || u64s(kID) != kStr || !r.stablePartial(kID, ids) || r.sortedIDs(ids) != r.sortedIDs(old) {

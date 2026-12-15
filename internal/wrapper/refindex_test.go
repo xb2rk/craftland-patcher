@@ -48,7 +48,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 		[]*Msg{deltaVar("Assets/G.fcg:4:2", "A"), deltaVar("Assets/G.fcg:5:2", "Beta")},
 		[]*Msg{deltaFunc("Assets/G.fcg:7:7", "Foo"), deltaFunc("Assets/G.fcg:9:7", "Bar")},
 	)
-	d := computeInterfaceDelta(prev, iso, GenMaps{}, GenMaps{})
+	d := computeInterfaceDelta(processGeneration.Load(), prev, iso, GenMaps{}, GenMaps{})
 	if len(d.appendedKeys) != 1 || !strings.HasSuffix(d.appendedKeys[0], "|Bar") {
 		t.Fatalf("appended = %v, want [..|Bar]", d.appendedKeys)
 	}
@@ -66,7 +66,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 		[]*Msg{deltaVar("Assets/G.fcg:4:2", "A")},
 		[]*Msg{deltaFunc("Assets/G.fcg:7:7", "Foo")},
 	)
-	d2 := computeInterfaceDelta(prev, isoDel, GenMaps{}, GenMaps{})
+	d2 := computeInterfaceDelta(processGeneration.Load(), prev, isoDel, GenMaps{}, GenMaps{})
 	if len(d2.deletedKeys) != 1 || !strings.HasSuffix(d2.deletedKeys[0], "|B") {
 		t.Fatalf("deletedKeys = %v", d2.deletedKeys)
 	}
@@ -77,7 +77,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 		t.Fatalf("delete-only delta polluted: %+v", d2)
 	}
 
-	d3 := computeInterfaceDelta(prev, prev, GenMaps{}, GenMaps{})
+	d3 := computeInterfaceDelta(processGeneration.Load(), prev, prev, GenMaps{}, GenMaps{})
 	if d3.hasChanges() {
 		t.Fatalf("identical graphs must have empty delta: %+v", d3)
 	}
@@ -92,7 +92,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 	retyped.V[varDefFieldTypeID] = []any{uint64(6)}
 	isoRt := deltaGraph([]*Msg{retyped}, []*Msg{})
 	prevRt := deltaGraph([]*Msg{deltaVar("Assets/G.fcg:4:2", "A")}, []*Msg{})
-	d4 := computeInterfaceDelta(prevRt, isoRt, mapsI, mapsP)
+	d4 := computeInterfaceDelta(processGeneration.Load(), prevRt, isoRt, mapsI, mapsP)
 	if len(d4.retypes) != 1 || d4.retypes[0].OldTypeName != "IntT" || d4.retypes[0].NewTypeName != "StrT" {
 		t.Fatalf("retypes = %+v, want one IntT->StrT", d4.retypes)
 	}
@@ -110,7 +110,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 	}
 	prevB := deltaGraph([]*Msg{mkVar(3)}, []*Msg{})
 	isoB := deltaGraph([]*Msg{mkVar(5)}, []*Msg{})
-	d6 := computeInterfaceDelta(prevB, isoB, GenMaps{}, GenMaps{})
+	d6 := computeInterfaceDelta(processGeneration.Load(), prevB, isoB, GenMaps{}, GenMaps{})
 	if len(d6.retypes) != 1 || d6.retypes[0].OldTypeName != "int" || d6.retypes[0].NewTypeName != "string" {
 		t.Fatalf("builtin retypes = %+v, want int->string", d6.retypes)
 	}
@@ -127,7 +127,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 		[]*Msg{deltaVar("Assets/G.fcg:4:2", "A"), deltaVar("Assets/G.fcg:9:2", "Beta")},
 		[]*Msg{deltaFunc("Assets/G.fcg:7:7", "Foo")},
 	)
-	d5 := computeInterfaceDelta(prev, isoDrift, mapsP, mapsP)
+	d5 := computeInterfaceDelta(processGeneration.Load(), prev, isoDrift, mapsP, mapsP)
 	foundDrift := false
 	for _, r := range d5.renames {
 		if r.Drifted && r.OldName == "B" && r.NewName == "Beta" && r.RawID == "Assets/G.fcg:5:2" {
@@ -155,7 +155,7 @@ func TestFuncRetypeClassificationAndCanon(t *testing.T) {
 	}
 	prev := deltaGraph(nil, []*Msg{mkFunc(3, 5, 3, 5)})
 	iso := deltaGraph(nil, []*Msg{mkFunc(5, 3, 5, 3)})
-	d := computeInterfaceDelta(prev, iso, GenMaps{}, GenMaps{})
+	d := computeInterfaceDelta(processGeneration.Load(), prev, iso, GenMaps{}, GenMaps{})
 	kinds := map[string]bool{}
 	for _, rt := range d.retypes {
 		kinds[rt.Kind+"/"+rt.NewTypeName] = true

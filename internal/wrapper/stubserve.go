@@ -21,6 +21,7 @@ import (
 // records timing plus a canonical equivalence verdict in detail. It never
 // influences the served output and never updates the iso cost stats.
 func runStubShadow(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail map[string]any) {
+	ctx := processGeneration.Load()
 	defer func() {
 		if r := recover(); r != nil {
 			detail["stubErr"] = fmt.Sprintf("panic %v", r)
@@ -52,8 +53,8 @@ func runStubShadow(cwd string, vals map[string]string, hasFlags map[string]bool,
 		}
 		gi := decodeMsg(unwrapBlob(readFileBytes(pi)), "Graph")
 		gs := decodeMsg(unwrapBlob(readFileBytes(ps)), "Graph")
-		ci := canonGraphStr(gi, mapsI, propI, evI)
-		cs := canonGraphStr(gs, mapsS, propS, evS)
+		ci := canonGraphStr(ctx, gi, mapsI, propI, evI)
+		cs := canonGraphStr(ctx, gs, mapsS, propS, evS)
 		if ci != cs {
 			allEqual = false
 			detail["stubDiff"] = rel + " canon mismatch"

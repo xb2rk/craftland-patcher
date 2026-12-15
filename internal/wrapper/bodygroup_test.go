@@ -85,7 +85,7 @@ func TestCallerMovesOnlyKnownReference(t *testing.T) {
 func TestInvokeIDsRejectOverload(t *testing.T) {
 	a, b := deltaFunc("A", "Invoke Foo"), deltaFunc("B", "Invoke Foo")
 	b.V[funcCallerFieldType] = []any{uint64(7)}
-	if invokeIDs(deltaGraph(nil, []*Msg{a, b}))["Invoke Foo"] != 0 {
+	if invokeIDs(processGeneration.Load(), deltaGraph(nil, []*Msg{a, b}))["Invoke Foo"] != 0 {
 		t.Fatal("ambiguous invoke")
 	}
 }
@@ -96,7 +96,7 @@ func TestLineShiftIsNotRename(t *testing.T) {
 			varDef(a, "one", 39), varDef(b, "two", 40),
 		}})
 	}
-	if d := computeInterfaceDelta(g("g:1:2", "g:2:2"), g("g:2:2", "g:3:2"), GenMaps{}, GenMaps{}); d.hasChanges() {
+	if d := computeInterfaceDelta(processGeneration.Load(), g("g:1:2", "g:2:2"), g("g:2:2", "g:3:2"), GenMaps{}, GenMaps{}); d.hasChanges() {
 		t.Fatalf("line shift classified as change: %+v", d)
 	}
 }
@@ -120,11 +120,11 @@ func TestBodyGroupRequiresObservedPairs(t *testing.T) {
 		if len(conflicts) > 0 || !m.agreesWith(flatMaps{"sigtype": {10: 11, 11: 11}}) {
 			t.Fatal(m, conflicts)
 		}
-		out, missing := transformGraph(iso, m, GenMaps{}, nil, nil)
+		out, missing := transformGraph(processGeneration.Load(), iso, m, GenMaps{}, nil, nil)
 		if (len(missing) == 0) != (id == 10) {
 			t.Fatal(id, missing)
 		}
-		if id == 10 && canonGraphStrTr(iso, GenMaps{}, nil, nil, m["sigtype"]) != canonGraphStr(out, GenMaps{}, nil, nil) {
+		if id == 10 && canonGraphStrTr(processGeneration.Load(), iso, GenMaps{}, nil, nil, m["sigtype"]) != canonGraphStr(processGeneration.Load(), out, GenMaps{}, nil, nil) {
 			t.Fatal("body changed")
 		}
 	}

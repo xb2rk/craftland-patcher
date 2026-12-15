@@ -208,7 +208,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 				t.Fatalf("%s: blob for %s missing after merge", name, rel)
 			}
 			g := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
-			canonByRel[rel] = canonGraphStr(g, mapsNow, propNow, evNow)
+			canonByRel[rel] = canonGraphStr(processGeneration.Load(), g, mapsNow, propNow, evNow)
 		}
 		// Untouched graph blob must stay byte-identical to baseline;
 		// changed graph blobs must differ from baseline.
@@ -338,7 +338,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 						}
 					}
 				}
-				got = canonGraphStrTr(parG, mapsPar, propPar, evPar, tr)
+				got = canonGraphStrTr(processGeneration.Load(), parG, mapsPar, propPar, evPar, tr)
 			}
 		}
 		if got != want {

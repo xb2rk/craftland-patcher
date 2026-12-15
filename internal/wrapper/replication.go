@@ -59,6 +59,7 @@ func saveProof(dir string, p *replicationProof) {
 	}
 }
 func verifyReplication(dir string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
+	ctx := processGeneration.Load()
 	start := time.Now()
 	defer func() { stats.Ms = time.Since(start).Milliseconds() }()
 	manifest, err := loadManifest(filepath.Join(dir, scriptManifestName))
@@ -94,7 +95,7 @@ func verifyReplication(dir string, prior *replicationProof) (result *replication
 		if err != nil {
 			return nil, stats, err
 		}
-		if !hasPropertyCall(b) {
+		if !hasPropertyCall(ctx, b) {
 			continue
 		}
 		entry, _ := deps[gid].(map[string]any)
@@ -113,17 +114,17 @@ func verifyReplication(dir string, prior *replicationProof) (result *replication
 			props = propNameIndex(dir)
 			types = genMaps(dir).TypeByID
 		}
-		if err := validateGraphProps(rel, b, entry, props, types); err != nil {
+		if err := validateGraphProps(ctx, rel, b, entry, props, types); err != nil {
 			return nil, stats, err
 		}
 	}
 	return proof, stats, nil
 }
-func validateGraphProps(rel string, b []byte, entry map[string]any, props, types map[uint64]string) error {
-	return validateBindings(rel, b, entry, props, types, false)
+func validateGraphProps(ctx *generationContext, rel string, b []byte, entry map[string]any, props, types map[uint64]string) error {
+	return validateBindings(ctx, rel, b, entry, props, types, false)
 }
 
-func validateBindings(rel string, b []byte, entry map[string]any, props, types map[uint64]string, numericOnly bool) error {
+func validateBindings(ctx *generationContext, rel string, b []byte, entry map[string]any, props, types map[uint64]string, numericOnly bool) error {
 	partial, valid := entry["PartialPropItems"].(map[string]any)
 	if !valid && entry["PartialPropItems"] != nil {
 		return fmt.Errorf("%s: invalid partial property table", rel)
@@ -140,10 +141,10 @@ func validateBindings(rel string, b []byte, entry map[string]any, props, types m
 		}
 		for _, v := range ids {
 			if id, ok := v.(float64); ok && id >= 0 && id <= 1<<53-1 && float64(uint64(id)) == id {
-				if allowed[uint64(id)] && !reserved(uint64(id)) {
+				if allowed[uint64(id)] && !ctx.reservedID(uint64(id)) {
 					return fmt.Errorf("%s: duplicate partial property %.0f", rel, id)
 				}
-				if !numericOnly && !reserved(uint64(cid)) && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
+				if !numericOnly && !ctx.reservedID(uint64(cid)) && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
 					return fmt.Errorf("%s: undefined custom property %.0f", rel, id)
 				}
 				allowed[uint64(id)] = true
@@ -156,7 +157,7 @@ func validateBindings(rel string, b []byte, entry map[string]any, props, types m
 	if g == nil {
 		return fmt.Errorf("%s: unreadable graph", rel)
 	}
-	if err := checkReplicationGraph(g, props, allowed); err != nil {
+	if err := checkReplicationGraph(ctx, g, props, allowed); err != nil {
 		return fmt.Errorf("%s: %w", rel, err)
 	}
 	return nil
@@ -164,15 +165,15 @@ func validateBindings(rel string, b []byte, entry map[string]any, props, types m
 
 // Compare ordered symbolic operands, including cases where a wrong ID
 // happens to be another valid property of the same graph.
-func sameReplication(a, b *Msg, from, to map[uint64]string) bool {
+func sameReplication(ctx *generationContext, a, b *Msg, from, to map[uint64]string) bool {
 	refs := func(g *Msg, names map[uint64]string) []string {
 		var result []string
-		scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
-			if replSpaceOfFunc(f) != "prop" {
+		scanGraphIDs(ctx, g, nil, nil, nil, func(f *Msg) {
+			if ctx.roleOf(f).Space != "prop" {
 				return
 			}
 			args := msgList(f, funcCallerFieldParams)
-			pos := roleOf(f).Position
+			pos := ctx.roleOf(f).Position
 			if len(args) <= pos {
 				return
 			}
@@ -191,14 +192,14 @@ func sameReplication(a, b *Msg, from, to map[uint64]string) bool {
 	return slices.Equal(refs(a, from), refs(b, to))
 }
 
-func checkReplicationGraph(g *Msg, props map[uint64]string, allowed map[uint64]bool) error {
+func checkReplicationGraph(ctx *generationContext, g *Msg, props map[uint64]string, allowed map[uint64]bool) error {
 	var failure error
-	scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
-		if failure != nil || replSpaceOfFunc(f) != "prop" {
+	scanGraphIDs(ctx, g, nil, nil, nil, func(f *Msg) {
+		if failure != nil || ctx.roleOf(f).Space != "prop" {
 			return
 		}
 		args := msgList(f, funcCallerFieldParams)
-		pos := roleOf(f).Position
+		pos := ctx.roleOf(f).Position
 		if len(args) <= pos {
 			failure = fmt.Errorf("missing replication operand")
 			return
@@ -208,15 +209,15 @@ func checkReplicationGraph(g *Msg, props map[uint64]string, allowed map[uint64]b
 			failure = fmt.Errorf("unknown replication operand %s", msgStr(f, funcCallerFieldName))
 			return
 		}
-		if int64(id) > 0 && !reserved(id) && !allowed[id] {
+		if int64(id) > 0 && !ctx.reservedID(id) && !allowed[id] {
 			failure = fmt.Errorf("unbound property %d (%s)", id, props[id])
 		}
 	})
 	return failure
 }
 
-func hasPropertyCall(data []byte) bool {
-	for name, role := range currentRoles() {
+func hasPropertyCall(ctx *generationContext, data []byte) bool {
+	for name, role := range ctx.roles() {
 		if role.Space == "prop" && bytes.Contains(data, []byte(name)) {
 			return true
 		}

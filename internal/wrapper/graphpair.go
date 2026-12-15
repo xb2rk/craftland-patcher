@@ -36,6 +36,7 @@ type pairWalker struct {
 	prevPropByID    map[uint64]string
 	prevEventByID   map[uint64]string
 	hasPrevMaps     bool
+	ctx             *generationContext
 	isoEnumsByName  map[string]EnumInfo
 	prevEnumsByName map[string]EnumInfo
 	isoG, prevG     *Msg
@@ -57,6 +58,7 @@ func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[ui
 // evidence-mode fallback for edited bodies (see pairSubs).
 func walkPairsFull(isoG, prevG *Msg, mapsI, mapsP GenMaps, isoPropByID, prevPropByID, isoEventByID, prevEventByID map[uint64]string, hasPrev bool, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	w := &pairWalker{
+		ctx:           processGeneration.Load(),
 		pairs:         map[string]pairSpace{},
 		prevVals:      map[string]map[uint64]bool{},
 		evidence:      evidence,
@@ -285,7 +287,7 @@ func (w *pairWalker) walkFunc(fi, ff *Msg, path string) {
 			}
 		}
 		w.walkVV(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", en)
-		if replSpace := operandSpace(fi, i); replSpace == "prop" {
+		if replSpace := w.ctx.operandSpace(fi, i); replSpace == "prop" {
 			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "prop", w.isoPropByID)
 		} else if replSpace == "event" {
 			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "event", w.isoEventByID)
@@ -352,9 +354,9 @@ func (w *pairWalker) pairSubs(listI, listF []*Msg, path string) {
 func (w *pairWalker) matchKey(f *Msg, iso bool) string {
 	var s string
 	if iso {
-		s = canonFuncStr(f, w.mapsI, w.isoEnumsByName, w.isoPropByID, w.isoEventByID, nil)
+		s = canonFuncStr(w.ctx, f, w.mapsI, w.isoEnumsByName, w.isoPropByID, w.isoEventByID, nil)
 	} else {
-		s = canonFuncStr(f, w.mapsP, w.prevEnumsByName, w.prevPropByID, w.prevEventByID, nil)
+		s = canonFuncStr(w.ctx, f, w.mapsP, w.prevEnumsByName, w.prevPropByID, w.prevEventByID, nil)
 	}
 	return stripUnnamedIDs(s)
 }

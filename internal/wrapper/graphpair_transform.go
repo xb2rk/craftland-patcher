@@ -43,6 +43,7 @@ func (m flatMaps) agreesWith(global flatMaps) bool {
 // graphTransformer carries the flat iso->prev maps and accumulates
 // unmapped IDs during one transformGraph call.
 type graphTransformer struct {
+	ctx       *generationContext
 	flat      flatMaps
 	mapsI     GenMaps
 	propByID  map[uint64]string
@@ -270,7 +271,7 @@ func (t *graphTransformer) transformFunc(f *Msg) *Msg {
 							en = t.mapsI.TypeByID[dt]
 						}
 					}
-					space := operandSpace(f, i)
+					space := t.ctx.operandSpace(f, i)
 					nv[i] = t.transformVV(sub, en, space)
 				} else {
 					nv[i] = x
@@ -402,9 +403,9 @@ func (t *graphTransformer) transform(isoG *Msg) (*Msg, []string) {
 // mapped is collected in the returned unmapped list (the caller then
 // falls back to a full compile). Field numbers here mirror Schemas
 // in wire.go and must change with the compiler protocol.
-func transformGraph(isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID map[uint64]string) (*Msg, []string) {
+func transformGraph(ctx *generationContext, isoG *Msg, flat flatMaps, mapsI GenMaps, propByID, eventByID map[uint64]string) (*Msg, []string) {
 	tr := &graphTransformer{
-		flat: flat, mapsI: mapsI, propByID: propByID, eventByID: eventByID,
+		ctx: ctx, flat: flat, mapsI: mapsI, propByID: propByID, eventByID: eventByID,
 		tmSig: flat["sigtype"], tmRet: flat["rtype"], tmDef: flat["defparam"],
 		tmVar: flat["vartype"], tmEv: flat["event"],
 	}

@@ -7,15 +7,15 @@ import (
 // collectGraphSpaceIDs gathers generation-local ID values used by a graph
 // per position space, for seeding identity/name maps when transforming a
 // newly added graph that has no previous counterpart.
-func collectGraphSpaceIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEventByID map[uint64]string) {
-	scanGraphIDs(g, sets, isoPropByID, isoEventByID, nil)
+func collectGraphSpaceIDs(ctx *generationContext, g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEventByID map[uint64]string) {
+	scanGraphIDs(ctx, g, sets, isoPropByID, isoEventByID, nil)
 }
 
 // A missing signature may use identity only when the same Invoke name
 // has exactly that one ID in both graphs. The merge also checks flat.
-func invokeIDs(g *Msg) map[string]uint64 {
+func invokeIDs(ctx *generationContext, g *Msg) map[string]uint64 {
 	ids := map[string]uint64{}
-	scanGraphIDs(g, nil, nil, nil, func(f *Msg) {
+	scanGraphIDs(ctx, g, nil, nil, nil, func(f *Msg) {
 		name := msgStr(f, funcCallerFieldName)
 		if !strings.HasPrefix(name, "Invoke ") {
 			return
@@ -29,7 +29,7 @@ func invokeIDs(g *Msg) map[string]uint64 {
 	return ids
 }
 
-func scanGraphIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEventByID map[uint64]string, visit func(*Msg)) {
+func scanGraphIDs(ctx *generationContext, g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEventByID map[uint64]string, visit func(*Msg)) {
 	add := func(space string, id uint64) {
 		if sets == nil {
 			return
@@ -113,7 +113,7 @@ func scanGraphIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEvent
 			addAll("defparam", d, funcDefParamFieldOutType)
 		}
 		for i, p2 := range msgList(f, funcCallerFieldParams) {
-			switch operandSpace(f, i) {
+			switch ctx.operandSpace(f, i) {
 			case "prop":
 				collect17(p2, "prop", isoPropByID)
 			case "event":
@@ -154,11 +154,11 @@ func scanGraphIDs(g *Msg, sets map[string]map[uint64]bool, isoPropByID, isoEvent
 //     (fail-closed rather than allocating a guessed prev number).
 //
 // The second result reports a hard conflict.
-func addedTypeSeedsFor(space string, ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
+func addedTypeSeedsFor(ctx *generationContext, space string, ids map[uint64]bool, isoTypeByID map[uint64]string, prevTypeByName map[string]uint64, prevTypeAmbiguous bool, prevSpaceVals map[uint64]bool) (map[uint64]uint64, bool) {
 	seeds := map[uint64]uint64{}
 	for id := range ids {
 		switch {
-		case stableOperand(space, id):
+		case ctx.stableOperand(space, id):
 			seeds[id] = id
 		default:
 			if nm, ok := isoTypeByID[id]; ok {

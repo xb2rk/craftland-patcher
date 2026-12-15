@@ -68,6 +68,7 @@ func graphSeal(key, compiled, egen string) (string, error) {
 }
 
 func checkGraphOnly(dir, original string, remap *copyRemap) (replicationStats, error) {
+	ctx := processGeneration.Load()
 	var stats replicationStats
 	m, err := loadManifest(filepath.Join(dir, scriptManifestName))
 	if err != nil {
@@ -111,20 +112,20 @@ func checkGraphOnly(dir, original string, remap *copyRemap) (replicationStats, e
 			if !bytes.Equal(expected, b) {
 				return stats, fmt.Errorf("%s: unexpected graph bytes", rel)
 			}
-			if !bytes.Equal(src, b) && (hasPropertyCall(src) || hasPropertyCall(b)) {
+			if !bytes.Equal(src, b) && (hasPropertyCall(ctx, src) || hasPropertyCall(ctx, b)) {
 				before, after := decodeMsg(unwrapBlob(src), "Graph"), decodeMsg(unwrapBlob(b), "Graph")
-				if before == nil || after == nil || !sameReplication(before, after, nil, nil) {
+				if before == nil || after == nil || !sameReplication(ctx, before, after, nil, nil) {
 					return stats, fmt.Errorf("%s: registration changed replication", rel)
 				}
 			}
 		}
-		if !hasPropertyCall(b) {
+		if !hasPropertyCall(ctx, b) {
 			continue
 		}
 		entry, _ := deps[gid].(map[string]any)
 		// Built-in-only calls may have no dependency row. An empty
 		// allowlist still rejects every custom operand.
-		if err := validateBindings(rel, b, entry, nil, nil, true); err != nil {
+		if err := validateBindings(ctx, rel, b, entry, nil, nil, true); err != nil {
 			return stats, err
 		}
 		stats.Checked++

@@ -54,16 +54,16 @@ func TestBuiltinCallSignature(t *testing.T) {
 	makeCall := func(id, ret uint64, name string) *Msg {
 		return msgOf(map[int][]any{funcCallerFieldType: {id}, funcCallerFieldName: {name}, funcCallerFieldReturnType: {ret}})
 	}
-	id, s := builtinCall(makeCall(1050, 7, "Invoke Length"))
+	id, s := builtinCall(processGeneration.Load(), makeCall(1050, 7, "Invoke Length"))
 	if id != 1050 || s == "" {
 		t.Fatal("missing built-in")
 	}
 	for _, c := range []*Msg{makeCall(100001, 7, "Invoke Length"), makeCall(1050, 100001, "Invoke Length"), makeCall(1050, 7, "User Length"), makeCall(1050, 7, "Invoke GetReplicationData")} {
-		if k, _ := builtinCall(c); k != 0 {
+		if k, _ := builtinCall(processGeneration.Load(), c); k != 0 {
 			t.Fatal("unsafe signature admitted")
 		}
 	}
-	if _, s2 := builtinCall(makeCall(1050, 8, "Invoke Length")); s2 == s {
+	if _, s2 := builtinCall(processGeneration.Load(), makeCall(1050, 8, "Invoke Length")); s2 == s {
 		t.Fatal("return type ignored")
 	}
 }

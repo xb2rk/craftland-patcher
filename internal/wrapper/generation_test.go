@@ -63,25 +63,25 @@ func TestGenerationIdentity(t *testing.T) {
 		t.Fatal("busy")
 	}
 	defer processGeneration.CompareAndSwap(c, nil)
-	if !protectedID(824) || protectedID(825) || reserved(824) || !reserved(799) || stableOperand("event", 16) {
+	if !c.protectedID(824) || c.protectedID(825) || c.reservedID(824) || !c.reservedID(799) || c.stableOperand("event", 16) {
 		t.Fatal("seed or namespace confusion")
 	}
-	if !ownerMatches(10, "Alias") || !ownerMatches(10, "Alias2") || ownerMatches(10, "Other") || ownerMatches(8, "Alias") {
+	if !c.ownerMatches(10, "Alias") || !c.ownerMatches(10, "Alias2") || c.ownerMatches(10, "Other") || c.ownerMatches(8, "Alias") {
 		t.Fatal("owner alias mismatch")
 	}
-	if len(c.registry.TypeAliases[10]) != 2 || scalarNames()[10] != "" {
+	if len(c.registry.TypeAliases[10]) != 2 || c.scalarNames()[10] != "" {
 		t.Fatal("ambiguous alias selected")
 	}
 	call := func(name string) *Msg {
 		return msgOf(map[int][]any{funcCallerFieldName: {"Invoke " + name}, funcCallerFieldType: {uint64(16)}, funcCallerFieldReturnType: {uint64(8)}, funcCallerFieldParams: {&Msg{}}})
 	}
-	if id, _ := builtinCall(call("Display")); id != 16 {
+	if id, _ := builtinCall(processGeneration.Load(), call("Display")); id != 16 {
 		t.Fatal("signature not resolved")
 	}
-	if id, _ := builtinCall(call("Announce")); id != 0 {
+	if id, _ := builtinCall(processGeneration.Load(), call("Announce")); id != 0 {
 		t.Fatal("operand call used as scalar")
 	}
-	if operandSpace(call("Announce"), 0) != "event" || operandSpace(call("Announce"), 1) != "" || operandSpace(call("AnnounceOther"), 0) != "" {
+	if c.operandSpace(call("Announce"), 0) != "event" || c.operandSpace(call("Announce"), 1) != "" || c.operandSpace(call("AnnounceOther"), 0) != "" {
 		t.Fatal("bad role")
 	}
 	if sigs := c.registry.APIs[apiKey(16, "Announce")].Signatures; len(sigs) != 1 || len(sigs[0].Params) != 2 || sigs[0].Params[1] != "Map<int,List<object>>" {

@@ -131,7 +131,7 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	}
 	detail["shardIndexMs"] = time.Since(phase).Milliseconds()
 	phase = time.Now()
-	infos, addedTemps, mergeReason := mergeShards(plans, results, shardManifests, prevDir, egenAbs, prevManifest, g2p, cacheRoot, prevCompiled, detail)
+	infos, addedTemps, mergeReason := mergeShards(processGeneration.Load(), plans, results, shardManifests, prevDir, egenAbs, prevManifest, g2p, cacheRoot, prevCompiled, detail)
 	tempDirs = append(tempDirs, addedTemps...)
 	if mergeReason != "" {
 		return fail(mergeReason)
@@ -153,7 +153,7 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	}
 	detail["shardUnionMs"] = time.Since(phase).Milliseconds()
 	phase = time.Now()
-	if oracleReason := checkCanonicalOracle(infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
+	if oracleReason := checkCanonicalOracle(processGeneration.Load(), infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
 		return fail(oracleReason)
 	}
 	// Shard merges already volatile-remapped their own blobs and

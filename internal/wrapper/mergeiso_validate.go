@@ -38,8 +38,8 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 				ni, okI := idx.iso.types.TypeByID[iv]
 				np, okP := idx.prev.types.TypeByID[fv]
 				if retypePairs[sp+"/"+u64s(iv)+"/"+u64s(fv)] {
-					_, namedI := typeNameOf(idx.iso.types, iv)
-					_, namedP := typeNameOf(idx.prev.types, fv)
+					_, namedI := typeNameOf(idx.ctx, idx.iso.types, iv)
+					_, namedP := typeNameOf(idx.ctx, idx.prev.types, fv)
 					if !(namedI && namedP) {
 						detail["pairMismatch"] = fmt.Sprintf("%s retype iso %d -> prev %d (unnamed side)", sp, iv, fv)
 						return verdictFallbackPairNameMismatch
@@ -60,12 +60,12 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 					// No unpinned relaxation: production always pins a generation
 					// before merging, and an unpinned caller must fail the
 					// positional allowance rather than bypass it.
-					if !okI && !okP && !protectedID(iv) && !protectedID(fv) {
+					if !okI && !okP && !idx.ctx.protectedID(iv) && !idx.ctx.protectedID(fv) {
 						continue
 					}
 				}
 				switch {
-				case protectedID(iv) || protectedID(fv):
+				case idx.ctx.protectedID(iv) || idx.ctx.protectedID(fv):
 					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> prev %d (stable registry)", sp, iv, fv)
 					return verdictFallbackPairUnstable
 				case okI && okP && ni != np:
@@ -84,15 +84,15 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 	for iv, fvs := range globalPairs["rtype"] {
 		for fv := range fvs {
 			if retypePairs["rtype/"+u64s(iv)+"/"+u64s(fv)] {
-				if _, namedI := typeNameOf(idx.iso.types, iv); namedI {
-					if _, namedP := typeNameOf(idx.prev.types, fv); namedP {
+				if _, namedI := typeNameOf(idx.ctx, idx.iso.types, iv); namedI {
+					if _, namedP := typeNameOf(idx.ctx, idx.prev.types, fv); namedP {
 						continue
 					}
 				}
 			}
 			ni, okI := idx.iso.types.TypeByID[iv]
 			np, okP := idx.prev.types.TypeByID[fv]
-			if protectedID(iv) || protectedID(fv) {
+			if idx.ctx.protectedID(iv) || idx.ctx.protectedID(fv) {
 				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d -> prev %d (stable registry)", iv, fv)
 				return verdictFallbackPairUnstable
 			}
@@ -112,7 +112,7 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 		for fv := range fvs {
 			ni, okI := idx.iso.events[iv]
 			np, okP := idx.prev.events[fv]
-			if protectedID(iv) || protectedID(fv) {
+			if idx.ctx.protectedID(iv) || idx.ctx.protectedID(fv) {
 				detail["pairMismatch"] = fmt.Sprintf("event iso %d -> prev %d (stable registry)", iv, fv)
 				return verdictFallbackPairUnstable
 			}
