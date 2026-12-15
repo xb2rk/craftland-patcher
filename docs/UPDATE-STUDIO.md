@@ -36,6 +36,10 @@ Các lỗi neo thường gặp và cách xử lý (spec-builder mục 4):
 
 README gốc (mục quy trình cập nhật, bước 3) chỉ đường: trích lại vùng code tương ứng bằng **marker đặc trưng** — các chuỗi đã chứng minh hữu ích gồm `[GameDataSplitter]`, `load cache`, `Send UpdateResourceByData` — rồi viết lại chuỗi thay thế giữ nguyên ngữ nghĩa. `find` phải là chuỗi con nguyên văn trong file stock mới (lấy từ file stock đã trích, không phỏng đoán theo trí nhớ), đủ ngữ cảnh để xuất hiện đúng 1 lần, và `replace` phải hợp lệ tại đúng vị trí đó (statement vs expression). Patch thay cả file (`replace_file`, điển hình là Tier-3 trên chunk `common~EGD`) thì phải vá lại Tier-1/Tier-3 trên chunk mới theo [atlas-patch.md](../asar-patches/reports/atlas-patch.md) và [atlas-tier3-ACCEPTANCE.md](../asar-patches/reports/atlas-tier3-ACCEPTANCE.md) — đây là phần tốn công nhất khi nâng cấp lớn.
 
+### Cập nhật 2026-12-15 — đường dẫn spec nay resolve theo chunk identity
+
+Từ các commit 6e90a4f/f56c596, `path` trong spec dùng dạng `chunk:<id>` (resolve từ webpack runtime map đọc trong chính stock, xung đột map là lỗi build) hoặc `name:<entry>` cho các entry chunk (editorview/gameview/index), thay vì tên file chứa hash. Hệ quả cho ngày cập nhật: đổi hash tên chunk một mình không còn làm vỡ spec nào; test `TestBuildCandidateRenamedChunkHashes` là diễn tập cho trường hợp này. Neo vẫn phải đúng occurrence trong chunk đã resolve, và các cổng B1/B7 (signatures dispositions, anchor lint) cùng strict-dupes trong production build sẽ chỉ đúng module/anchor lệch. Bản tĩnh của `startup-cache`, `cache-uptodate-fix`, `audio-skip` đã chuyển sang loader patchmod (xem APP-ASAR-REFACTOR-PLAN ASAR-P3/P4); khi neo trong các module đó lệch, sửa trong `asar-loader/modules/` và đối chiếu `signatures.json` thay vì sửa chuỗi trong chunk.
+
 ## Bước 2 — Kiểm tra tĩnh trước đóng gói
 
 Thứ tự các lớp kiểm tra (mỗi lớp xanh mới đi tiếp):

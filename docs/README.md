@@ -3,6 +3,8 @@
 Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ trang này; tài liệu lịch sử
 đóng băng nằm ở [`history/`](history/) và không còn được cập nhật.
 
+[Kế hoạch refactor toàn repo](architecture/CODEBASE-REFACTOR-PLAN.md) ghi ranh giới package, danh sách file và gate của bốn đợt.
+
 ## Hiện hành (đọc để bảo trì / vận hành)
 
 | Tài liệu                                                                 | Nội dung                                                                                                        |
@@ -11,6 +13,7 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 | [TOOLING-MIGRATION.md](TOOLING-MIGRATION.md)                             | Đối chiếu script Python cũ với lệnh Go                                                                          |
 | [ANALYZE.md](ANALYZE.md)                                                 | Phân tích log bằng crafttool                                                                                    |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                                       | Kiến trúc hệ thống: luồng compile HIT/MERGE/FULL, đóng gói, các chốt an toàn                                    |
+| [architecture/APP-ASAR-REFACTOR-PLAN.md](architecture/APP-ASAR-REFACTOR-PLAN.md) | Ke hoach refactor app.asar theo dot P0-P7 sau REA audit (active-set, loader, chunk-id, fingerprint) |
 | [FEATURE-MAP.md](FEATURE-MAP.md)                                         | Mỗi tính năng/patch: vì sao tồn tại → ở đâu trong code → test nào bảo vệ                                        |
 | [GLOSSARY.md](GLOSSARY.md)                                               | Thuật ngữ Craftland Studio / wrapper dùng chung trong docs và code                                              |
 | [SPEC-INVENTORY.md](SPEC-INVENTORY.md)                                   | Kiểm kê toàn bộ asar patch-spec: trạng thái từng spec                                                           |

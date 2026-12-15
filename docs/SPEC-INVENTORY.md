@@ -2,6 +2,8 @@
 
 Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement deu co neo (find) va ban thay the (replace) nguyen van. Builder khang dinh find xuat hien dung so lan ghi trong spec (thuong la 1); lech neo => builder dung ngay, khong ap dung mot phan. Chi tiet ly do tung dot nam o docs/history/measurements/PHASE1-2-MEASUREMENT.md (muc tuong ung) va docs/history/ADDENDUM-2026-12-11.md.
 
+> Cập nhật 2026-12-15: startup-cache, cache-uptodate-fix và audio-skip đã chuyển sang loader patchmod (xem APP-ASAR-REFACTOR-PLAN ASAR-P3/P4) và chuyển vào specs/superseded/; các mục chi tiết bên dưới cho ba spec này nay là lịch sử, bản đang chạy là module tương ứng trong asar-loader/modules/.
+
 ## Spec da loai (specs/superseded/)
 
 - cache-diagnostic.spec.json: DIAGNOSTIC ONLY: log [CACHEDIAG] lines for atlas/pck cache-server requests (stat before/after, sampled checksum, range/if-none-match headers). Serve semantics unchanged.
@@ -9,7 +11,7 @@ Tai lieu nay doi chieu 1-1 voi cac file specs/*.json trong repo: moi replacement
 - cache-ram.spec.json: Cache-server RAM cache (TTL 60s, Cache-only)
 - cache-server.spec.json: background.js: RAM cache __cc TTL 60s + immutable header; exclude /ld/ /cache/ /temp/ /packages/ from RAM, /atlas/ from immutable
 - server-tuning.spec.json: Cache-server keep-alive timeouts (avoid connection churn between bursts)
-- pvr-parallel.spec.json (moved 2026-12-11 evening): parallel per-platform PVR crunch races on the shared H0 encoder, corrupting atlas PVR output (GIF atlas renders white in game). Removed from active builds; see measurement section 53.
+- pvr-parallel.spec.json: khôi phục 2026-12-11 tối (REA parallel-safety Q1 + mục 54/63): mỗi nền tảng spawn tiến trình crunch riêng, không tranh encoder dùng chung; spec đang active ở specs/ gốc.
 - gif-png-material.spec.json (added 2026-12-11 evening): editor GIF material loads PNG instead of PVR (LoadImage cannot decode PVR; UI-apply rendered white). See measurement section 54.
 
 ## atlas-skip
