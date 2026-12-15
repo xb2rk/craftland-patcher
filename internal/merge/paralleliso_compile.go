@@ -35,6 +35,9 @@ type shardCompileResult struct {
 // order). Each shard stages in its own temp dir with its own editorGen
 // copy inside stageAndCompileStub/stageAndCompileFullShard.
 func compileShardsConcurrently(opts Options, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, plans []isoShardPlan, g2p map[string]string, useStub bool) []shardCompileResult {
+	if workers < 1 {
+		workers = 1 // never deadlock on an unbuffered jobs channel
+	}
 	results := make([]shardCompileResult, len(plans))
 	jobs := make(chan int)
 	var wg sync.WaitGroup

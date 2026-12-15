@@ -16,8 +16,14 @@ import (
 // sets (docs/audits/v2-wrapper-design.md section 4 and
 // docs/audits/compiler-incremental-research.md section 3.4, "M4").
 //
-// Opt-in only: FCC_V2_PARALLEL_ISO=1 (config.go). Default OFF keeps the
-// sequential stub/full isolated compile in tryMergeServe untouched.
+// FROZEN (refactor P5, 2026-12-15): this feature is opt-in only
+// (FCC_V2_PARALLEL_ISO=1 via runtimecfg) and defaults OFF. It is
+// kept compiling and staging-tested but receives NO new investment
+// until an A/B on a real project (PVZ) proves a wall-clock win over
+// the sequential stub path. Do not extend it casually; any change
+// here must re-run paralleliso_staging_test.go and the PVZ parity
+// gate. Default OFF keeps the sequential stub/full isolated compile
+// in tryMergeServe untouched.
 // When enabled, the changed-graph set is partitioned into connected
 // components over transitive ScriptDepend reachability between changed
 // graphs. Components are compiled in separate OS processes concurrently
