@@ -29,23 +29,23 @@ func TestReleaseNeverServes(t *testing.T) {
 func TestAdaptiveCooldown(t *testing.T) {
 	h := adaptiveHistory{Buckets: map[string]sample{}}
 	k := bucket(187, false)
-	h.observe("", 30000, false, 10)
-	h.observe(k, 1000, true, 20)
-	if h.avoid(k, 21) {
+	h.Observe("", 30000, false, 10)
+	h.Observe(k, 1000, true, 20)
+	if h.Avoid(k, 21) {
 		t.Fatal("one failure")
 	}
-	h.observe(k, 1500, true, 30)
-	if !h.avoid(k, 31) || h.avoid(k, 631) || h.avoid(bucket(2, false), 31) || h.avoid(bucket(187, true), 31) {
+	h.Observe(k, 1500, true, 30)
+	if !h.Avoid(k, 31) || h.Avoid(k, 631) || h.Avoid(bucket(2, false), 31) || h.Avoid(bucket(187, true), 31) {
 		t.Fatal(h)
 	}
-	h.observe(k, 100, false, 632)
-	if h.avoid(k, 633) {
+	h.Observe(k, 100, false, 632)
+	if h.Avoid(k, 633) {
 		t.Fatal(h)
 	}
 	for i := 0; i < 2; i++ {
-		h.observe("medium", 32000, false, 50)
+		h.Observe("medium", 32000, false, 50)
 	}
-	if !h.avoid("medium", 51) {
+	if !h.Avoid("medium", 51) {
 		t.Fatal("expensive merge")
 	}
 }

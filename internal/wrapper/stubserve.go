@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/merge"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -52,8 +53,8 @@ func runStubShadow(ctx *generationContext, cwd string, vals map[string]string, h
 		}
 		gi := decodeMsg(unwrapBlob(readFileBytes(pi)), "Graph")
 		gs := decodeMsg(unwrapBlob(readFileBytes(ps)), "Graph")
-		ci := canonGraphStr(ctx, gi, mapsI, propI, evI)
-		cs := canonGraphStr(ctx, gs, mapsS, propS, evS)
+		ci := merge.CanonGraphStr(ctx, gi, mapsI, propI, evI)
+		cs := merge.CanonGraphStr(ctx, gs, mapsS, propS, evS)
 		if ci != cs {
 			allEqual = false
 			detail["stubDiff"] = rel + " canon mismatch"
@@ -99,7 +100,9 @@ func tryStubServeAttempt(ctx *generationContext, cwd string, vals map[string]str
 	for k, v := range detail {
 		detail2[k] = v
 	}
-	mDir, o3, e3, verdict3, _, ids3 := mergeFromIso(ctx, stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, added, cacheRoot, outBuf, errBuf, detail2)
+	innerOpts := defaultMergeOptions()
+	innerOpts.StubAttempt = nil
+	mDir, o3, e3, verdict3, _, ids3 := merge.MergeFromIso(ctx, innerOpts, stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, added, cacheRoot, outBuf, errBuf, detail2)
 	if mDir == "" {
 		detail["stubAttemptVerdict"] = verdict3
 		for _, key := range []string{"conflicts", "conflictGraph", "bodyGroupMismatch", "bodyGroupVerified", "validationError"} {
@@ -128,11 +131,4 @@ func tryStubServeAttempt(ctx *generationContext, cwd string, vals map[string]str
 	detail["stubServe"] = true
 	detail["stubSec"] = round1(stubSec)
 	return mDir, o3, e3, verdict3, ids3, true
-}
-
-// stubServeEnabled reports whether the stub-isolated compile is the
-// primary merge path. Enabled by default; set FCC_STUB_SERVE=0 to fall
-// back to full isolated compiles only.
-func stubServeEnabled() bool {
-	return os.Getenv(envStubServe) != "0"
 }

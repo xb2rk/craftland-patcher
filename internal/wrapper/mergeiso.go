@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/store"
 	"craftland/internal/strutil"
 	"os"
@@ -62,121 +63,17 @@ func tryMergeServeTyped(ctx *generation.Context, cwd string, vals map[string]str
 		detail["contractReuse"] = true
 		return dir, out, stderr, verdictPass, detail, regRemapIDs{}
 	}
-	if handled, dir, outB, errB, verdict, ids := pre.tryEarlyServeAttempts(ctx, cwd, vals, hasFlags, realExe, prevDir, detail); handled {
+	opts := defaultMergeOptions()
+	preM := merge.PreGateResult{Modified: pre.modified, Added: pre.added, CompileEgen: pre.compileEgen, PrevCompiled: pre.prevCompiled, PrevManifest: pre.prevManifest, G2p: pre.g2p, ChangedGIDs: pre.changedGIDs, ChangedGIDSet: pre.changedGIDSet, Closure: pre.closure, CacheRoot: pre.cacheRoot}
+	if handled, dir, outB, errB, verdict, ids := merge.TryEarlyServeAttempts(ctx, opts, &preM, cwd, vals, hasFlags, realExe, prevDir, detail); handled {
 		return dir, outB, errB, verdict, detail, ids
 	}
-	isoDir, isoCompiled, isoManifest, isoOutB, isoErrB, isoVerdict := pre.runIsolatedCompile(ctx, cwd, vals, hasFlags, egenAbs, realExe, detail)
+	isoDir, isoCompiled, isoManifest, isoOutB, isoErrB, isoVerdict := merge.RunIsolatedCompile(ctx, opts, &preM, cwd, vals, hasFlags, egenAbs, realExe, detail)
 	if isoDir != "" {
 		defer os.RemoveAll(isoDir)
 	}
 	if isoVerdict != "" {
 		return "", nil, nil, isoVerdict, detail, regRemapIDs{}
 	}
-	return mergeFromIso(ctx, isoCompiled, isoManifest, prevDir, pre.compileEgen, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.added, pre.cacheRoot, isoOutB, isoErrB, detail)
-}
-
-// mergeFromIso is the core prev-space merge: paired walks, gates, ID remapping and manifest rewrite; any doubt returns a fallback verdict.
-func mergeFromIso(ctx *generation.Context, isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any, regRemapIDs) {
-	prevCompiled := filepath.Join(prevDir, generation.CompiledDirName)
-	oldRegID, newRegID, regRemap, regBlocked := generation.RegistrationRemapPair(filepath.Join(prevDir, generation.EditorGenDirName), egenAbs)
-	if regBlocked {
-		return "", nil, nil, verdictFallbackRegistrationIDLength, detail, regRemapIDs{}
-	}
-	indexes, ok := loadMergeIndexes(ctx, isoCompiled, prevCompiled)
-	if !ok {
-		return "", nil, nil, verdictFallbackEnumIndex, detail, regRemapIDs{}
-	}
-	// Paired walks over changed files: interface + assembly gates, ID pairs.
-	changed, moves, globalPairs, globalPrevVals, verdict := indexes.collectChangedPairs(modified, detail)
-	if verdict != "" {
-		return "", nil, nil, verdict, detail, regRemapIDs{}
-	}
-	if v := checkFullIncrementalRefGate(changed, prevCompiled, g2p, detail); v != "" {
-		return "", nil, nil, v, detail, regRemapIDs{}
-	}
-	if v := indexes.validatePairSpaces(changed, globalPairs, detail); v != "" {
-		return "", nil, nil, v, detail, regRemapIDs{}
-	}
-	// Per-space iso->prev maps for graph transforms. Spaces were validated
-	// above (stable registries: identity only; custom return/event IDs:
-	// same-name pairs). The same numeric ID in different spaces is fine
-	// because transformGraph applies the map of the position's space.
-	plan, err := indexes.buildRemapPlan(changed)
-	if err != nil {
-		detail["pairMismatch"] = strutil.TruncateStr(err.Error(), 300)
-		return "", nil, nil, verdictFallbackConflicts, detail, regRemapIDs{}
-	}
-	flat := plan.ids
-	// M2 append serving: seed IDs used only by appended members.
-	// Pre-existing members are covered by the pair-derived flat maps
-	// above; appended members have no prev counterpart, so their
-	// type/prop/event IDs seed by resolved name (stable small IDs
-	// identity). Anything left unseeded surfaces as unmapped in
-	// transformGraph and falls back fail-closed.
-	if v := indexes.seedAppendSpaces(changed, plan, globalPrevVals, detail); v != "" {
-		return "", nil, nil, v, detail, regRemapIDs{}
-	}
-	files := map[string][]byte{}
-	if v := indexes.planGraphs(changed, added, plan, globalPrevVals, files, detail); v != "" {
-		return "", nil, nil, v, detail, regRemapIDs{}
-	}
-	if n, ok := refreshCallers(prevCompiled, g2p, changedGIDSet, moves, files); !ok {
-		detail["conflicts"] = "unverified caller position"
-		return "", nil, nil, verdictFallbackConflicts, detail, regRemapIDs{}
-	} else if n > 0 {
-		detail["callerRefsUpdated"] = n
-	}
-	phase := &manifestPhaseCtx{
-		prevManifest: prevManifest, isoManifest: isoManifest,
-		changedGIDSet: changedGIDSet, added: added,
-		isoCompiled: isoCompiled, prevCompiled: prevCompiled,
-		mapsI: indexes.iso.types, mapsP: indexes.prev.types,
-		flat: flat, prevEventByID: indexes.prev.events,
-		isoEventByID: indexes.iso.events, genCtx: ctx,
-	}
-	mv, nameMapped := phase.run()
-	if mv != "" {
-		return "", nil, nil, mv, detail, regRemapIDs{}
-	}
-	files[scriptManifestName] = phase.Encoded
-	mergedDir, err := os.MkdirTemp(cacheRoot, ".m-")
-	if err != nil {
-		return "", nil, nil, verdictFallbackMergeCopy, detail, regRemapIDs{}
-	}
-	fail := func(verdict string) (string, []byte, []byte, string, map[string]any, regRemapIDs) {
-		_ = os.RemoveAll(mergedDir)
-		return "", nil, nil, verdict, detail, regRemapIDs{}
-	}
-	if err := store.CopyTreeDir(prevCompiled, mergedDir); err != nil {
-		return fail(verdictFallbackMergeCopy)
-	}
-	for name, data := range files {
-		if err := os.WriteFile(filepath.Join(mergedDir, name), data, 0644); err != nil {
-			return fail(verdictFallbackWriteBlob)
-		}
-	}
-	pairInfo := map[string]any{}
-	for sp, m := range globalPairs {
-		pairInfo[sp] = len(m)
-	}
-	detail["pairs"] = pairInfo
-	detail["componentNameMapped"] = nameMapped
-	detail["transformed"] = len(changed) + len(added)
-	// The manifest remapper targets the snapshot resource IDs by name.
-	// Keep that namespace in all blobs served with the preserved symbol.
-	regIDs := regRemapIDs{}
-	if regRemap {
-		n := store.RemapIDInDir(mergedDir, oldRegID, newRegID)
-		regIDs = regRemapIDs{Old: oldRegID, New: newRegID}
-		// detail keys kept for observability (logged via mergeFields
-		// in entry.go); regIDs is the typed carrier to staging.
-		detail["regIDOld"] = oldRegID
-		detail["regIDNew"] = newRegID
-		detail["regIDRemappedFiles"] = n
-	}
-	if err := validateCandidate(mergedDir, prevCompiled, filepath.Join(prevDir, generation.EditorGenDirName), files, oldRegID, newRegID, ctx); err != nil {
-		detail["validationError"] = strutil.TruncateStr(err.Error(), 300)
-		return fail(verdictFallbackGenerationValidation)
-	}
-	return mergedDir, isoOut, isoErr, verdictPass, detail, regIDs
+	return merge.MergeFromIso(ctx, opts, isoCompiled, isoManifest, prevDir, pre.compileEgen, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.added, pre.cacheRoot, isoOutB, isoErrB, detail)
 }

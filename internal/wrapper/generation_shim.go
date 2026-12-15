@@ -11,8 +11,9 @@ import (
 
 // Meta-coupled generation helpers that stay wrapper-side: seal
 // needs *Meta (the wrapper store type), compatibleSnapshot and
-// generationParent read Meta/loadMeta, and seedBuiltinCalls adapts
-// the wrapper remap plan to generation.BuiltinPlan. Everything else
+// generationParent read Meta/loadMeta. (seedBuiltinCalls adapted
+// the remap plan for the merge engine; it now lives in
+// internal/merge with the remap plan itself.) Everything else
 // generation-shaped lives in internal/generation (see genalias.go).
 
 // sealContext pins the sealed generation record into m and writes
@@ -57,18 +58,4 @@ func generationParent(dir string) string {
 		return m.Generation.ID
 	}
 	return ""
-}
-
-// builtinPlanAdapter exposes the wrapper remap plan through
-// generation.BuiltinPlan for SeedBuiltinCalls.
-type builtinPlanAdapter struct{ plan *remapPlan }
-
-func (a builtinPlanAdapter) Add(space string, from, to uint64, origin string) error {
-	return a.plan.add(space, from, to, origin)
-}
-
-func (a builtinPlanAdapter) IDs() map[string]map[uint64]uint64 { return a.plan.ids }
-
-func seedBuiltinCalls(ctx *generationContext, ch changedInfo, dir string, plan *remapPlan) error {
-	return generation.SeedBuiltinCalls(ctx, ch.bodyPairs, ch.isoG, ch.rel, dir, builtinPlanAdapter{plan})
 }

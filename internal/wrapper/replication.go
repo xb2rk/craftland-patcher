@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
+
+	"craftland/internal/generation"
 )
 
 // A proof covers the exact assemblies, graph bytes and manifest dependencies.
@@ -119,31 +120,5 @@ func verifyReplication(ctx *generationContext, dir string, prior *replicationPro
 	return proof, stats, nil
 }
 
-// Compare ordered symbolic operands, including cases where a wrong ID
-// happens to be another valid property of the same graph.
-func sameReplication(ctx *generationContext, a, b *Msg, from, to map[uint64]string) bool {
-	refs := func(g *Msg, names map[uint64]string) []string {
-		var result []string
-		scanGraphIDs(ctx, g, nil, nil, nil, func(f *Msg) {
-			if ctx.RoleOf(f).Space != "prop" {
-				return
-			}
-			args := msgList(f, funcCallerFieldParams)
-			pos := ctx.RoleOf(f).Position
-			if len(args) <= pos {
-				return
-			}
-			id, ok := msgVar(args[pos], varValueFieldInt64Value)
-			if !ok {
-				return
-			}
-			name := names[id]
-			if name == "" {
-				name = "#" + u64s(id)
-			}
-			result = append(result, msgStr(f, funcCallerFieldName)+":"+name)
-		})
-		return result
-	}
-	return slices.Equal(refs(a, from), refs(b, to))
-}
+// sameReplication single-sources to generation.SameReplication.
+var sameReplication = generation.SameReplication

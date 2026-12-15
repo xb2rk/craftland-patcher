@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"craftland/internal/merge"
 	"craftland/internal/store"
 )
 
@@ -531,7 +532,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			mergedDir, mVerdict = "", "fallback-generation-changed"
 		}
 		if mergedDir != "" {
-			symbolDir, err := stageMergeSymbol(ctx, inv.CacheRoot, filepath.Join(prevDir, editorGenDirName), mergedDir, regIDs)
+			symbolDir, err := merge.StageMergeSymbol(ctx, inv.CacheRoot, filepath.Join(prevDir, editorGenDirName), mergedDir, regIDs)
 			if err == nil {
 				defer os.RemoveAll(symbolDir)
 			}
