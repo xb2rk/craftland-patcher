@@ -126,6 +126,34 @@ func TestResolveRealExe(t *testing.T) {
 	}
 }
 
+func TestProfiledSiblingCompiler(t *testing.T) {
+	exeDir := t.TempDir()
+	content := []byte("fake-real-compiler")
+	seedPath := filepath.Join(exeDir, "seed.bin")
+	writeTestFile(t, seedPath, string(content))
+	sha := compilerHashOf(seedPath)
+	if sha == "" {
+		t.Fatal("hash of fixture failed")
+	}
+	name := "fccompile_external_" + sha[:8] + ".exe"
+	path := filepath.Join(exeDir, name)
+	if err := os.WriteFile(path, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := profiledSiblingCompiler(exeDir, map[string]bool{sha: true}); !ok || got != path {
+		t.Fatalf("profiled sibling = (%q,%v), want (%q,true)", got, ok, path)
+	}
+	if _, ok := profiledSiblingCompiler(exeDir, map[string]bool{"0000000000000000000000000000000000000000000000000000000000000000": true}); ok {
+		t.Fatal("unreviewed hash accepted")
+	}
+	if err := os.Rename(path, filepath.Join(exeDir, "fccompile_external_deadbeef.exe")); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := profiledSiblingCompiler(exeDir, map[string]bool{sha: true}); ok {
+		t.Fatal("suffix/hash mismatch accepted")
+	}
+}
+
 func TestResolveCacheRootEnv(t *testing.T) {
 	abs := t.TempDir()
 	t.Setenv(envCacheDir, abs)

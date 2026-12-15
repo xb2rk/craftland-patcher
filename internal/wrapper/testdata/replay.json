@@ -23,8 +23,8 @@
     "route": "merge",
     "extra": [
       {
-        "before": "_TELEPORT_COOLDOWN_MS int = 50000",
-        "after": "_TELEPORT_COOLDOWN_MS int = 60000"
+        "before": "_TELEPORT_COOLDOWN_MS int = 3000",
+        "after": "_TELEPORT_COOLDOWN_MS int = 5000"
       }
     ]
   },

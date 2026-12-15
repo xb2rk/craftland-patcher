@@ -3,6 +3,8 @@ package wrapper
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -97,15 +99,67 @@ func resolveRealExe(exeDir string) (string, bool) {
 		}
 		return filepath.Join(exeDir, realExePrimaryName), false
 	}
+	return findSiblingCompiler(exeDir)
+}
+
+// findSiblingCompiler resolves the genuine compiler beside the wrapper:
+// the classic primary name, then a hash-suffixed sibling
+// (fccompile_external_<sha256[0:8]>.exe) whose content hash is a
+// reviewed profile toolchain, then the legacy fallback name.
+func findSiblingCompiler(exeDir string) (string, bool) {
 	primary := filepath.Join(exeDir, realExePrimaryName)
 	if _, err := os.Stat(primary); err == nil {
 		return primary, true
+	}
+	accepted := map[string]bool{}
+	for _, p := range profiles {
+		if p.Toolchain.Compiler != "" {
+			accepted[p.Toolchain.Compiler] = true
+		}
+	}
+	if found, ok := profiledSiblingCompiler(exeDir, accepted); ok {
+		return found, true
 	}
 	fallback := filepath.Join(exeDir, realExeFallbackName)
 	if _, err := os.Stat(fallback); err == nil {
 		return fallback, true
 	}
 	return primary, false
+}
+
+var shaSuffixedExeRe = regexp.MustCompile(`^fccompile_external_([0-9a-f]{8})\.exe$`)
+
+// profiledSiblingCompiler finds a hash-suffixed compiler sibling whose
+// content hash carries the suffix as its first 8 hex digests and, when
+// accepted is non-empty, is a reviewed profile toolchain hash.
+func profiledSiblingCompiler(exeDir string, accepted map[string]bool) (string, bool) {
+	entries, err := os.ReadDir(exeDir)
+	if err != nil {
+		return "", false
+	}
+	var names []string
+	for _, e := range entries {
+		if shaSuffixedExeRe.MatchString(e.Name()) {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		path := filepath.Join(exeDir, name)
+		sha := compilerHashOf(path)
+		if sha == "" {
+			continue
+		}
+		suffix := shaSuffixedExeRe.FindStringSubmatch(name)[1]
+		if !strings.HasPrefix(sha, suffix) {
+			continue
+		}
+		if len(accepted) > 0 && !accepted[sha] {
+			continue
+		}
+		return path, true
+	}
+	return "", false
 }
 
 // realExePath locates the real compiler beside this wrapper executable
@@ -120,15 +174,8 @@ func realExePath() string {
 // primary (named so missing-compiler errors match). Executor overrides
 // deliberately do not affect this path.
 func siblingCompilerPath(exeDir string) string {
-	primary := filepath.Join(exeDir, realExePrimaryName)
-	if _, err := os.Stat(primary); err == nil {
-		return primary
-	}
-	fallback := filepath.Join(exeDir, realExeFallbackName)
-	if _, err := os.Stat(fallback); err == nil {
-		return fallback
-	}
-	return primary
+	path, _ := findSiblingCompiler(exeDir)
+	return path
 }
 
 // resolveCacheRoot mirrors v1 exactly: FCC_CACHE_DIR when absolute,
