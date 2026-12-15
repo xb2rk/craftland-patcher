@@ -1,6 +1,6 @@
 {
   "name": "craftland-patcher-tooling",
-  "version": "2.0.12-rc.3",
+  "version": "2.0.12-rc.4",
   "description": "Tooling for patching Craftland Studio (Free Fire UGC): Go fccompile wrapper, ASAR patch specs and loader modules.",
   "private": true,
   "engines": {
