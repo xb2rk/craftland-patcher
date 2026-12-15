@@ -5,6 +5,7 @@ import (
 	"io"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -136,7 +137,7 @@ func ContextSnippet(text, needle string, before, after, limit int) string {
 		if r := []rune(short); len(r) > 40 {
 			short = string(r[:40])
 		}
-		return fmt.Sprintf("offset=-1 (needle %s not found)", pyRepr(short))
+		return fmt.Sprintf("offset=-1 (needle %s not found)", quoteStr(short))
 	}
 	lo := idx - before
 	if lo < 0 {
@@ -464,14 +465,14 @@ func PrintDuplicateReport(out io.Writer, results []DupResult, rfRecords []DupRep
 			continue
 		}
 		fmt.Fprintf(out, "WARN DUPLICATE-FOUND-UNPATCHED [%s] %s#%d count=%d distinctive_literals=%s\n",
-			r.SpecID, r.Path, r.Index, r.ExpectedCount, pyReprList(r.DistinctiveLiterals))
-		fmt.Fprintf(out, "    find[:110]=%s\n", pyRepr(string([]rune(r.Find)[:minIntRunes(r.Find, 110)])))
+			r.SpecID, r.Path, r.Index, r.ExpectedCount, quoteList(r.DistinctiveLiterals))
+		fmt.Fprintf(out, "    find[:110]=%s\n", quoteStr(string([]rune(r.Find)[:minIntRunes(r.Find, 110)])))
 		for _, c := range r.Candidates {
 			tag := "UNPATCHED"
 			if len(c.CoveredBy) > 0 {
 				tag = "covered_by=" + strings.Join(c.CoveredBy, ",")
 			}
-			fmt.Fprintf(out, "    candidate %s matched=%s exact=%v %s\n", c.Chunk, pyReprList(c.MatchedLiterals), c.Exact, tag)
+			fmt.Fprintf(out, "    candidate %s matched=%s exact=%v %s\n", c.Chunk, quoteList(c.MatchedLiterals), c.Exact, tag)
 			fmt.Fprintf(out, "      %s\n", c.Evidence)
 		}
 	}
@@ -491,7 +492,7 @@ func PrintDuplicateReport(out io.Writer, results []DupResult, rfRecords []DupRep
 			cand = "-"
 		}
 		fmt.Fprintf(out, "  [%s] %s#%d %s (%s) lits=%s other_chunks=%s\n",
-			r.SpecID, r.Path, r.Index, r.Disposition, r.Reason, pyReprList(r.RawLiterals), cand)
+			r.SpecID, r.Path, r.Index, r.Disposition, r.Reason, quoteList(r.RawLiterals), cand)
 	}
 	for _, rf := range rfRecords {
 		fmt.Fprintf(out, "  [%s] %s skip:replace_file (no find scan)\n", rf.SpecID, rf.Path)
@@ -506,40 +507,14 @@ func minIntRunes(s string, n int) int {
 	return n
 }
 
-// pyRepr renders a string approximately like Python repr() (single
-// quotes preferred). Report output is for humans; dispositions, not
-// quoting style, are the contract.
-func pyRepr(s string) string {
-	var b strings.Builder
-	b.WriteByte('\'')
-	for _, r := range s {
-		switch r {
-		case '\'':
-			b.WriteString(`\'`)
-		case '\\':
-			b.WriteString(`\\`)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if r < 0x20 || r == 0x7f {
-				fmt.Fprintf(&b, `\x%02x`, r)
-			} else {
-				b.WriteRune(r)
-			}
-		}
-	}
-	b.WriteByte('\'')
-	return b.String()
-}
+// quoteStr renders a string with Go %q quoting. Report output is
+// for humans; dispositions, not quoting style, are the contract.
+func quoteStr(s string) string { return strconv.Quote(s) }
 
-func pyReprList(items []string) string {
+func quoteList(items []string) string {
 	parts := make([]string, len(items))
 	for i, s := range items {
-		parts[i] = pyRepr(s)
+		parts[i] = quoteStr(s)
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
 }

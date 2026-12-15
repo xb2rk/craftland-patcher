@@ -298,7 +298,7 @@ func Audit(project, archivePath, baseline string, out io.Writer) error {
 	}
 	var parts []string
 	for _, t := range order {
-		parts = append(parts, fmt.Sprintf("%s: %d", pyStr(t), counts[t]))
+		parts = append(parts, fmt.Sprintf("%s: %d", quoteStr(t), counts[t]))
 	}
 	fmt.Fprintf(out, "Assets {%s}\n", strings.Join(parts, ", "))
 
@@ -333,7 +333,7 @@ func Audit(project, archivePath, baseline string, out io.Writer) error {
 			}
 			var sp []string
 			for _, r := range sample {
-				sp = append(sp, fmt.Sprintf("(%s, %s)", pyStr(r[0]), pyStr(r[1])))
+				sp = append(sp, fmt.Sprintf("(%s, %s)", quoteStr(r[0]), quoteStr(r[1])))
 			}
 			return fmt.Errorf("review %d removed assets, sample [%s]", len(removed), strings.Join(sp, ", "))
 		}
@@ -365,7 +365,7 @@ func Audit(project, archivePath, baseline string, out io.Writer) error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("package references missing %s", pyReprList(missing))
+		return fmt.Errorf("package references missing %s", quoteList(missing))
 	}
 	fmt.Fprintf(out, "Release envelopes and package references verified %d\n", len(packages))
 	if archivePath != "" {
@@ -375,16 +375,12 @@ func Audit(project, archivePath, baseline string, out io.Writer) error {
 	return nil
 }
 
-func pyStr(s string) string {
-	// Minimal Python-repr approximation for report messages.
-	r := strings.NewReplacer(`\`, `\\`, `'`, `\'`)
-	return "'" + r.Replace(s) + "'"
-}
+func quoteStr(s string) string { return strconv.Quote(s) }
 
-func pyReprList(items []string) string {
+func quoteList(items []string) string {
 	parts := make([]string, len(items))
 	for i, s := range items {
-		parts[i] = pyStr(s)
+		parts[i] = quoteStr(s)
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
 }

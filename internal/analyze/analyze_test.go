@@ -105,7 +105,7 @@ func TestVerifyGIFHUD(t *testing.T) {
 	if !strings.Contains(out.String(), "PVR load-cache fetches in window: 1") {
 		t.Fatalf("pvr count wrong:\n%s", out.String())
 	}
-	if !strings.Contains(out.String(), "'HIT': 1") {
+	if !strings.Contains(out.String(), `"HIT"=1`) {
 		t.Fatalf("verdicts wrong:\n%s", out.String())
 	}
 

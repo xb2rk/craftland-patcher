@@ -355,11 +355,11 @@ func AnalyzeBuildLogs(paths []string, jsonOut string, out io.Writer, errOut io.W
 		fmt.Fprintf(out, "== %s (%d lines, %d spawns, build-game-lines=%d)\n",
 			filepath.Base(p), r.Lines, r.Spawns, r.BuildGameLinesInFileLog)
 		for _, seg := range r.Segments {
-			dur := "None"
+			dur := "-"
 			if seg.DurS != nil {
 				dur = seg.DurS.String()
 			}
-			code := "None"
+			code := "-"
 			if seg.Code != nil {
 				code = *seg.Code
 			}
@@ -402,30 +402,18 @@ func AnalyzeBuildLogs(paths []string, jsonOut string, out io.Writer, errOut io.W
 }
 
 func marshalResults(results []FileResult) ([]byte, error) {
-	// Build via ordered objects then re-indent for stable formatting.
-	var buf strings.Builder
-	buf.WriteString("[")
-	for i, r := range results {
-		if i > 0 {
-			buf.WriteString(",")
-		}
-		b, err := marshalOrdered([]fieldKV{
-			{"file", r.File},
-			{"lines", r.Lines},
-			{"spawns", r.Spawns},
-			{"build_game_lines_in_file_log", r.BuildGameLinesInFileLog},
-			{"signatures", orderedSigObject(r.Signatures)},
-			{"segments", r.Segments},
-		})
-		if err != nil {
-			return nil, err
-		}
-		buf.Write(b)
+	// FileResult.MarshalJSON already produces the ordered objects;
+	// marshal the slice (guarding nil -> "[]") and re-indent.
+	if results == nil {
+		results = []FileResult{}
 	}
-	buf.WriteString("]")
+	raw, err := json.Marshal(results)
+	if err != nil {
+		return nil, err
+	}
 	var pretty bytes.Buffer
-	if err := json.Indent(&pretty, []byte(buf.String()), "", "  "); err != nil {
-		return []byte(buf.String()), nil
+	if err := json.Indent(&pretty, raw, "", "  "); err != nil {
+		return raw, nil
 	}
 	return pretty.Bytes(), nil
 }

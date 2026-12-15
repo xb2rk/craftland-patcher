@@ -189,7 +189,7 @@ func PrintDuplicateGateReport(out io.Writer, results []DupResult, allow []DupAll
 		unpatched, uncovered, uncovered-len(bad), len(bad))
 	for _, w := range bad {
 		fmt.Fprintf(out, "  DUP-UNALLOWED [%s] %s#%d candidate=%s (%s) exact=%v matched=%s\n",
-			w.SpecID, w.Path, w.Index, w.CandidateAddress, w.CandidateLeaf, w.Exact, pyReprList(w.MatchedLiterals))
+			w.SpecID, w.Path, w.Index, w.CandidateAddress, w.CandidateLeaf, w.Exact, quoteList(w.MatchedLiterals))
 	}
 	return len(bad)
 }

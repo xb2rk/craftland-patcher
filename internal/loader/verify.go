@@ -116,12 +116,12 @@ func VerifyAnchors(opts AnchorsOptions) error {
 				failures++
 			}
 			fmt.Fprintf(out, "%s %s  target_count=%d expected=%d global_js_count=%d hits=%s\n",
-				status, path, targetCount, expected, global, pyHits(hits))
+				status, path, targetCount, expected, global, hitsStr(hits))
 			findPreview := r.Find
 			if runes := []rune(findPreview); len(runes) > 110 {
 				findPreview = string(runes[:110])
 			}
-			fmt.Fprintf(out, "     find: %s\n", pyReprString(findPreview))
+			fmt.Fprintf(out, "     find: %s\n", quoteStr(findPreview))
 		}
 	}
 	fmt.Fprintln(out, "\nINFO catalog (design-doc anchors not in prototype spec; non-fatal):")
@@ -135,7 +135,7 @@ func VerifyAnchors(opts AnchorsOptions) error {
 				global += c
 			}
 		}
-		fmt.Fprintf(out, "  INFO %-28s global_js_count=%d hits=%s\n", label, global, pyHits(hits))
+		fmt.Fprintf(out, "  INFO %-28s global_js_count=%d hits=%s\n", label, global, hitsStr(hits))
 	}
 	fmt.Fprintln(out, "")
 	if failures > 0 {
@@ -145,10 +145,10 @@ func VerifyAnchors(opts AnchorsOptions) error {
 	return nil
 }
 
-func pyHits(hits [][2]any) string {
+func hitsStr(hits [][2]any) string {
 	parts := make([]string, len(hits))
 	for i, h := range hits {
-		parts[i] = fmt.Sprintf("(%s, %v)", pyReprString(h[0].(string)), h[1])
+		parts[i] = fmt.Sprintf("(%s, %v)", quoteStr(h[0].(string)), h[1])
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
 }
@@ -356,7 +356,7 @@ func VerifyCandidate(opts VerifyOptions) error {
 	sort.Strings(sortedExpected)
 	record(fmt.Sprintf("leaf diff == expected %d leaves", len(sortedExpected)),
 		equalStrings(differing, sortedExpected) && len(sParsed.Leaves) == len(cParsed.Leaves),
-		fmt.Sprintf("differing=%s", pyStringList(differing)))
+		fmt.Sprintf("differing=%s", quoteList(differing)))
 
 	for _, le := range leafExpects {
 		text := string(cBlobs[le.leaf])
@@ -372,7 +372,7 @@ func VerifyCandidate(opts VerifyOptions) error {
 		}
 		detail := fmt.Sprintf("all %d strings present", len(le.strings))
 		if len(missing) > 0 {
-			detail = "missing=" + pyStringList(missing)
+			detail = "missing=" + quoteList(missing)
 		}
 		record(fmt.Sprintf("%s DISABLE/manifest strings in %s", le.label, le.leaf), len(missing) == 0, detail)
 	}
@@ -391,14 +391,14 @@ func VerifyCandidate(opts VerifyOptions) error {
 			if len(shown) > 3 {
 				shown = shown[:3]
 			}
-			hits = append(hits, fmt.Sprintf("%s in %s", pyReprString(string(marker)), pyStringList(shown)))
+			hits = append(hits, fmt.Sprintf("%s in %s", quoteStr(string(marker)), quoteList(shown)))
 		}
 	}
 	markerNames := make([]string, len(externalMarkers))
 	for i, m := range externalMarkers {
 		markerNames[i] = string(m)
 	}
-	extDetail := fmt.Sprintf("markers %s absent from all %d leaves", pyStringList(markerNames), len(cBlobs))
+	extDetail := fmt.Sprintf("markers %s absent from all %d leaves", quoteList(markerNames), len(cBlobs))
 	if len(hits) > 0 {
 		extDetail = strings.Join(hits, "; ")
 	}
@@ -512,10 +512,10 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
-func pyStringList(items []string) string {
+func quoteList(items []string) string {
 	parts := make([]string, len(items))
 	for i, s := range items {
-		parts[i] = pyReprString(s)
+		parts[i] = quoteStr(s)
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
 }

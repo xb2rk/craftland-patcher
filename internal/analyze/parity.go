@@ -1,7 +1,7 @@
 // Package analyze holds the ported tools/ diagnostic reporters
 // (shadow parity, FE build-log timing, GIF/HUD verification). These
-// are read-only analysis tools; output formats intentionally mirror
-// the Python originals so before/after comparisons stay one command.
+// are read-only analysis tools; report text is for humans (Go %q
+// quoting, no Python-repr emulation).
 package analyze
 
 import (
@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -23,7 +24,7 @@ var fullVerdicts = map[string]bool{
 // FamV1 classifies a v1 verdict into hit/pass/full/delegate/unknown.
 func FamV1(verdict *string) string {
 	if verdict == nil {
-		return "unknown:None"
+		return "unknown:null"
 	}
 	v := *verdict
 	switch {
@@ -46,7 +47,7 @@ func FamV1(verdict *string) string {
 func FamV2(would *string) string {
 	if would == nil || *would == "" {
 		if would == nil {
-			return "unknown:None"
+			return "unknown:null"
 		}
 		return "unknown:"
 	}
@@ -113,38 +114,23 @@ func strOrNil(rec jsonRecord, key string) any {
 	return nil
 }
 
-func pyValueRepr(v any) string {
+func valueStr(v any) string {
 	switch t := v.(type) {
 	case nil:
-		return "None"
+		return "null"
 	case string:
-		return pyRepr(t)
+		return strconv.Quote(t)
 	default:
 		return fmt.Sprintf("%v", t)
 	}
 }
 
-func pyRepr(s string) string {
-	var b strings.Builder
-	b.WriteByte('\'')
-	for _, r := range s {
-		switch r {
-		case '\'':
-			b.WriteString(`\'`)
-		case '\\':
-			b.WriteString(`\\`)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('\'')
-	return b.String()
-}
+func quoteStr(s string) string { return strconv.Quote(s) }
 
-func pyTuple(items ...any) string {
+func tupleStr(items ...any) string {
 	parts := make([]string, len(items))
 	for i, it := range items {
-		parts[i] = pyValueRepr(it)
+		parts[i] = valueStr(it)
 	}
 	return "(" + strings.Join(parts, ", ") + ")"
 }
@@ -209,7 +195,7 @@ func ParityReport(cacheRoot, since string, out io.Writer) int {
 	for _, k := range keys {
 		a1, a2 := g1[k], g2[k]
 		if len(a1) != len(a2) {
-			divergences = append(divergences, pyTuple(k, "COUNT", fmt.Sprintf("v1=%d v2=%d", len(a1), len(a2))))
+			divergences = append(divergences, tupleStr(k, "COUNT", fmt.Sprintf("v1=%d v2=%d", len(a1), len(a2))))
 		}
 		n := min(len(a1), len(a2))
 		for i := 0; i < n; i++ {
@@ -235,7 +221,7 @@ func ParityReport(cacheRoot, since string, out io.Writer) int {
 					}
 					reasons = strings.Join(ss, ",")
 				}
-				divergences = append(divergences, pyTuple(
+				divergences = append(divergences, tupleStr(
 					tsOf(a1[i])+" "+k,
 					strOrNil(a1[i], "verdict"),
 					strOrNil(a2[i], "wouldVerdict"),

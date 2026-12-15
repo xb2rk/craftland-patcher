@@ -56,7 +56,7 @@ func (c *orderedCounter) add(k string) {
 func (c *orderedCounter) dictRepr() string {
 	var parts []string
 	for _, k := range c.order {
-		parts = append(parts, fmt.Sprintf("%s: %d", pyRepr(k), c.counts[k]))
+		parts = append(parts, fmt.Sprintf("%s=%d", quoteStr(k), c.counts[k]))
 	}
 	return "{" + strings.Join(parts, ", ") + "}"
 }
@@ -182,7 +182,7 @@ func VerifyGIFHUD(opts GifHUDOptions) int {
 				t = ts[:8]
 			}
 			if t >= since {
-				v := "None"
+				v := "(missing)"
 				if s, ok := rec["verdict"].(string); ok {
 					v = s
 				}

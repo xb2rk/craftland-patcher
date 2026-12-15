@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"craftland/internal/pathutil"
@@ -59,40 +60,20 @@ func IsInside(path, parent string) bool {
 	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
 
-func pyReprValue(v any) string {
+func valueStr(v any) string {
 	switch t := v.(type) {
 	case nil:
-		return "None"
+		return "null"
 	case string:
-		return pyReprString(t)
+		return strconv.Quote(t)
 	case json.Number:
 		return t.String()
-	case bool:
-		if t {
-			return "True"
-		}
-		return "False"
 	default:
 		return fmt.Sprintf("%v", t)
 	}
 }
 
-func pyReprString(s string) string {
-	var b strings.Builder
-	b.WriteByte('\'')
-	for _, r := range s {
-		switch r {
-		case '\'':
-			b.WriteString(`\'`)
-		case '\\':
-			b.WriteString(`\\`)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('\'')
-	return b.String()
-}
+func quoteStr(s string) string { return strconv.Quote(s) }
 
 type syncPlanEntry struct {
 	rel, src, dst string
@@ -177,7 +158,7 @@ func SyncPatchmods(opts SyncOptions) error {
 			name = name[i+1:]
 		}
 		if "modules/"+name != normalized || !jsSet[name] {
-			return usageErr("manifest module file %s has no matching modules/%s in source", pyReprString(f), name)
+			return usageErr("manifest module file %s has no matching modules/%s in source", quoteStr(f), name)
 		}
 	}
 	listedNameSet := map[string]bool{}
@@ -243,7 +224,7 @@ func SyncPatchmods(opts SyncOptions) error {
 		modulesList = "(none)"
 	}
 	fmt.Fprintf(out, "  source:      %s (manifest version=%s stockPackage=%s modules=%s)\n",
-		sourceRoot, pyReprValue(manifest["version"]), pyReprValue(manifest["stockPackage"]), modulesList)
+		sourceRoot, valueStr(manifest["version"]), valueStr(manifest["stockPackage"]), modulesList)
 	fmt.Fprintf(out, "  destination: %s\n", destRoot)
 	liveSuffix := ""
 	if IsInside(destRoot, liveInstall) {
