@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"testing"
 	"time"
 )
@@ -301,4 +302,13 @@ func TestFpIndexParallelMatchesPlain(t *testing.T) {
 	if got := defaultWorkers(); got < 1 || got > 8 {
 		t.Fatalf("defaultWorkers = %d, want 1..8", got)
 	}
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }

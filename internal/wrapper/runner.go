@@ -112,12 +112,6 @@ func defaultRunner() execRunner {
 	return execRunner{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
 }
 
-// delegateDirect runs the real compiler attached directly to our stdio
-// (v1 signature, kept).
-func delegateDirect(realExe string, args []string, cwd string) int {
-	return defaultRunner().Direct(realExe, args, cwd)
-}
-
 // delegateCapture runs the real compiler capturing output (v1
 // signature, kept).
 func delegateCapture(realExe string, args []string, cwd string) (int, []byte, []byte) {
@@ -210,13 +204,6 @@ func waitStableEgen(egenAbs string) {
 		}
 		time.Sleep(waitStableEgenPoll)
 	}
-}
-
-// fullCompile compiles through the default runner: prepRoot, captured
-// delegate, retry on "new file stream error" with 1s/2.5s backoff,
-// cleanRoot (v1 port).
-func fullCompile(realExe string, args []string, cwd, egenAbs string) (int, []byte, []byte) {
-	return fullCompileWithRunner(defaultRunner(), realExe, args, cwd, egenAbs)
 }
 
 // fullCompileWithRunner is fullCompile over an explicit Runner

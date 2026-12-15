@@ -279,11 +279,6 @@ func hashCandidatesParallel(cands []candidateFile, workers int) (map[string]stri
 // parallel-hashed with no persistent index. Signature and semantics
 // are v1's (complete=false on any read failure); the map keys are
 // identical to v1's, so computeKey output is unchanged.
-func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
-	cands, complete := collectInputFiles(cwd, inDirs)
-	hashes, _, hashOK := hashCandidatesParallel(cands, defaultWorkers())
-	return hashes, complete && hashOK
-}
 
 // Fingerprinter computes input hashes through the persistent index:
 // stat every candidate, reuse index hashes whose (size, mtimeNs)

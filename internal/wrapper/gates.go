@@ -63,8 +63,7 @@ var hitGateDefs = []gateDef{
 	}},
 	// 1.0.20: bad snapshot always blocks (no allowance); see snapSymbolServeOK.
 	{"hit.symbol-bad-snapshot", "hit:symbol-bad-snapshot", func(in *GateInput) bool {
-		_, _, doRemap, _ := in.remapPair()
-		return snapSymbolServeOK(in.snapBadNow(), in.Meta.SymbolBad, in.Bad, in.sameGenNow(), doRemap)
+		return snapSymbolServeOK(in.snapBadNow())
 	}},
 	{"hit.egen-fingerprint", "hit:egen-fingerprint", func(in *GateInput) bool {
 		if in.sameGenNow() {

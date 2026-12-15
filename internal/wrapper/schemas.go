@@ -21,7 +21,6 @@ const (
 	graphFieldVariables = 3
 	graphFieldFunctions = 4
 	graphFieldName      = 5
-	graphFieldDeclare   = 6
 )
 
 const (
@@ -55,23 +54,13 @@ const (
 )
 
 const (
-	varValueFieldIsList          = 1
-	varValueFieldListValue       = 2
-	varValueFieldFuncValue       = 3
-	varValueFieldBoolValue       = 4
-	varValueFieldIntValue        = 5
-	varValueFieldFloatValue      = 6
-	varValueFieldStringValue     = 7
-	varValueFieldVector3Value    = 8
-	varValueFieldEntityRefValue  = 9
-	varValueFieldQuaternionValue = 10
-	varValueFieldVector2Value    = 11
-	varValueFieldLocStringValue  = 12
-	varValueFieldIsMap           = 13
-	varValueFieldMapValue        = 14
-	varValueFieldIsFuncPoint     = 15
-	varValueFieldIsInt64         = 16
-	varValueFieldInt64Value      = 17
+	varValueFieldListValue   = 2
+	varValueFieldFuncValue   = 3
+	varValueFieldIntValue    = 5
+	varValueFieldStringValue = 7
+	varValueFieldMapValue    = 14
+	varValueFieldIsInt64     = 16
+	varValueFieldInt64Value  = 17
 )
 
 const (
@@ -80,11 +69,9 @@ const (
 )
 
 const (
-	assemblyFieldCustomTypeMap      = 1
-	assemblyFieldCustomEnumData     = 2
-	assemblyFieldCustomEventData    = 3
-	assemblyFieldCustomAPIData      = 4
-	assemblyFieldOriginalScriptPath = 5
+	assemblyFieldCustomTypeMap   = 1
+	assemblyFieldCustomEnumData  = 2
+	assemblyFieldCustomEventData = 3
 )
 
 const (
@@ -94,37 +81,30 @@ const (
 )
 
 const (
-	ugcTypeFieldDeclare       = 1
 	ugcTypeFieldBaseTypeIDs   = 2
 	ugcTypeFieldAcceptTypeIDs = 3
 	ugcTypeFieldID            = 4
 	ugcTypeFieldName          = 5
 	ugcTypeFieldGenericsID    = 6
 	ugcTypeFieldT0ID          = 7
-	ugcTypeFieldAttributes    = 8
 	ugcTypeFieldT1ID          = 9
 )
 
 const (
-	typePropFieldID           = 1
-	typePropFieldType         = 2
-	typePropFieldDefaultValue = 3
-	typePropFieldAttributes   = 4
-	typePropFieldName         = 5
+	typePropFieldID   = 1
+	typePropFieldType = 2
+	typePropFieldName = 5
 )
 
 const (
-	typeCompFieldID                 = 1
-	typeCompFieldProps              = 2
-	typeCompFieldAddables           = 3
-	typeCompFieldMutuallyExclusives = 4
+	typeCompFieldID    = 1
+	typeCompFieldProps = 2
 )
 
 const (
-	enumTypeFieldTypeID     = 1
-	enumTypeFieldItemTypeID = 2
-	enumTypeFieldItemData   = 3
-	enumTypeFieldName       = 4
+	enumTypeFieldTypeID   = 1
+	enumTypeFieldItemData = 3
+	enumTypeFieldName     = 4
 )
 
 const (
@@ -133,23 +113,15 @@ const (
 )
 
 const (
-	customEventFieldID        = 1
-	customEventFieldName      = 2
-	customEventFieldArgsType  = 3
-	customEventFieldAttribute = 4
-	customEventFieldArgsName  = 5
+	customEventFieldID       = 1
+	customEventFieldName     = 2
+	customEventFieldArgsType = 3
 )
 
 const (
-	customAPIFieldAttribute  = 1
-	customAPIFieldID         = 2
-	customAPIFieldName       = 3
-	customAPIFieldArgs       = 4
 	customAPIFieldReturnType = 5
 )
 
 const (
-	customParamFieldIsOut = 1
-	customParamFieldType  = 2
-	customParamFieldName  = 3
+	customParamFieldType = 2
 )

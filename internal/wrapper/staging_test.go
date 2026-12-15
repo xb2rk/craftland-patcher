@@ -3,6 +3,7 @@ package wrapper
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,4 +56,30 @@ func stageTestCompilers(t *testing.T) (stage, wrapperExe string) {
 func makeStagedEgen(t *testing.T, dir, suffix string) {
 	makeGoodEgen(t, dir, suffix)
 	writeTestFile(t, filepath.Join(dir, editorGenSymbolName), strings.Replace(goodSymbolJSON(suffix), `"Name":"NS"`, `"Name":"NS","UIDSeed":100010`, 1))
+}
+
+// serveHitDirs is a convenience wrapper building a minimal GateInput
+// from explicit dirs (used by tests and simple callers). The caller
+// must have already established that serving is safe (gates passed);
+// serveHit still applies its own defenses (bad snapshot symbol,
+// non-restorable token mismatch when a stored token is supplied) and
+// the remap-length logic via registrationRemapPair.
+func serveHitDirs(cacheDir, outAbs, egenAbs string, meta Meta, stdout, stderr io.Writer) ServeResult {
+	in := &GateInput{
+		CacheDir:     cacheDir,
+		Key:          meta.Key,
+		EgenAbs:      egenAbs,
+		OutAbs:       outAbs,
+		SnapEgen:     filepath.Join(cacheDir, editorGenDirName),
+		SnapCompiled: filepath.Join(cacheDir, compiledDirName),
+		Meta:         meta,
+		MetaOK:       true,
+	}
+	return serveHit(in, stdout, stderr)
+}
+
+func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
+	cands, complete := collectInputFiles(cwd, inDirs)
+	hashes, _, hashOK := hashCandidatesParallel(cands, defaultWorkers())
+	return hashes, complete && hashOK
 }

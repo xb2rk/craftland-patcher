@@ -198,23 +198,3 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	res.Exit = in.Meta.Exit
 	return res
 }
-
-// serveHitDirs is a convenience wrapper building a minimal GateInput
-// from explicit dirs (used by tests and simple callers). The caller
-// must have already established that serving is safe (gates passed);
-// serveHit still applies its own defenses (bad snapshot symbol,
-// non-restorable token mismatch when a stored token is supplied) and
-// the remap-length logic via registrationRemapPair.
-func serveHitDirs(cacheDir, outAbs, egenAbs string, meta Meta, stdout, stderr io.Writer) ServeResult {
-	in := &GateInput{
-		CacheDir:     cacheDir,
-		Key:          meta.Key,
-		EgenAbs:      egenAbs,
-		OutAbs:       outAbs,
-		SnapEgen:     filepath.Join(cacheDir, editorGenDirName),
-		SnapCompiled: filepath.Join(cacheDir, compiledDirName),
-		Meta:         meta,
-		MetaOK:       true,
-	}
-	return serveHit(in, stdout, stderr)
-}

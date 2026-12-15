@@ -58,10 +58,6 @@ func saveProof(dir string, p *replicationProof) {
 		_ = os.Rename(f.Name(), filepath.Join(dir, proofFile))
 	}
 }
-func validateReplication(dir string) error {
-	_, _, err := verifyReplication(dir, nil)
-	return err
-}
 func verifyReplication(dir string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
 	start := time.Now()
 	defer func() { stats.Ms = time.Since(start).Milliseconds() }()

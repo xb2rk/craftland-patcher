@@ -84,15 +84,9 @@ func inspectSymbol(egenAbs string) symbolState {
 // generation matches and no remap is needed -- serving graphs
 // compiled from an incomplete registration generation leaves HUD
 // assets unregistered at runtime. So this returns !snapBad
-// regardless of the other inputs. The extra parameters are retained
-// for call-site/table compatibility and are deliberately ignored;
-// remove them together with the call site when the gate table is
-// next reshaped.
-func snapSymbolServeOK(snapBad, metaBad, curBad, sameGen, wouldRemap bool) bool {
-	_ = metaBad
-	_ = curBad
-	_ = sameGen
-	_ = wouldRemap
+// regardless of any other input, so the predicate takes only
+// snapBad.
+func snapSymbolServeOK(snapBad bool) bool {
 	return !snapBad
 }
 

@@ -321,22 +321,15 @@ func TestSymbolBad(t *testing.T) {
 // bad snapshots never do, whatever the other inputs are.
 func TestSnapSymbolServeOKTable(t *testing.T) {
 	cases := []struct {
-		snapBad, metaBad, curBad, sameGen, wouldRemap bool
-		want                                          bool
+		snapBad bool
+		want    bool
 	}{
-		{false, false, false, false, false, true}, // good snapshot always ok
-		{false, true, true, false, true, true},
-		{true, true, false, true, false, false}, // ex-allowance combo: blocks since 1.0.20
-		{true, false, false, true, false, false},
-		{true, true, true, true, false, false},
-		{true, true, false, false, false, false},
-		{true, true, false, true, true, false},
+		{false, true}, // good snapshot always serves
+		{true, false}, // bad snapshot never serves (1.0.20)
 	}
 	for i, tc := range cases {
-		got := snapSymbolServeOK(tc.snapBad, tc.metaBad, tc.curBad, tc.sameGen, tc.wouldRemap)
-		if got != tc.want {
-			t.Fatalf("case %d: snapSymbolServeOK(%v,%v,%v,%v,%v) = %v want %v",
-				i, tc.snapBad, tc.metaBad, tc.curBad, tc.sameGen, tc.wouldRemap, got, tc.want)
+		if got := snapSymbolServeOK(tc.snapBad); got != tc.want {
+			t.Fatalf("case %d: snapSymbolServeOK(%v) = %v want %v", i, tc.snapBad, got, tc.want)
 		}
 	}
 }

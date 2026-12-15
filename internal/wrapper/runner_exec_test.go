@@ -122,3 +122,16 @@ func TestDefaultRunnerAndDelegateWrappers(t *testing.T) {
 		t.Errorf("delegateCapture copies = (%q,%q), want empty payloads", out, errb)
 	}
 }
+
+// delegateDirect runs the real compiler attached directly to our stdio
+// (v1 signature, kept).
+func delegateDirect(realExe string, args []string, cwd string) int {
+	return defaultRunner().Direct(realExe, args, cwd)
+}
+
+// fullCompile compiles through the default runner: prepRoot, captured
+// delegate, retry on "new file stream error" with 1s/2.5s backoff,
+// cleanRoot (v1 port).
+func fullCompile(realExe string, args []string, cwd, egenAbs string) (int, []byte, []byte) {
+	return fullCompileWithRunner(defaultRunner(), realExe, args, cwd, egenAbs)
+}

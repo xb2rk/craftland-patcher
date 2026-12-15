@@ -200,9 +200,6 @@ func latestPrevSnapshot(cacheRoot, cwd, excludeKey string) (string, Meta, bool) 
 // storeSnapshot stores a snapshot with one retry: freshly written
 // compiler outputs can be momentarily locked by antivirus scanners.
 // Production uses storeWithRetry to report one terminal verdict.
-func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
-	return storeWithRetry(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) == nil
-}
 
 func storeWithRetry(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) error {
 	if err := storeSnapshotOnce(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm); err == nil {
@@ -396,11 +393,3 @@ func pruneSnapshots(cacheRoot, cwd, excludeDir string, keep int) {
 }
 
 // sortedKeys is a small determinism helper for tests/callers.
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}

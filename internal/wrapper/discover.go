@@ -73,26 +73,6 @@ func buildFlagSpecIndex() map[string]flagSpec {
 	return m
 }
 
-// valueFlags mirrors v1's inline map exactly (including the
-// "-elog": false quirk: -elog delegates via the token check before the
-// value-flag branch is ever reached). Kept as data for parity checks;
-// discover() parses from flagSpecs, which encodes the same decisions.
-var valueFlags = map[string]bool{
-	"-i": true, "-o": true, "-e": true, "-s": true,
-	"-bnd": true, "-c": false, "-agent": true, "-session": true, "-elog": false,
-}
-
-// delegateTokens are the bare tokens that delegate immediately (v1).
-var delegateTokens = map[string]bool{
-	"-h": true, "--help": true, "-help": true, "-ver": true,
-	"-agent": true, "-session": true, "-elog": true,
-}
-
-// boolFlags are the allowed bare flags recorded in HasFlags (v1).
-var boolFlags = map[string]bool{
-	"-d": true, "-g": true, "-k": true, "-m": true, "-beta": true,
-}
-
 // executorOverride (ldflags -X main.executorOverride=<path>) redirects
 // execution to an alternate binary (shadow-parity soak: chain v1 as
 // executor). Empty = sibling resolution as in production. Hashing

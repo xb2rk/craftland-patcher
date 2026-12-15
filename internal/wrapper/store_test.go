@@ -172,3 +172,7 @@ func TestStoreSnapshotGenerationToken(t *testing.T) {
 		t.Fatalf("explicit GenerationToken overwritten: %q", loaded2.GenerationToken)
 	}
 }
+
+func storeSnapshot(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) bool {
+	return storeWithRetry(cacheDir, meta, hashes, outAbs, egenAbs, outBuf, errBuf, contractNorm) == nil
+}
