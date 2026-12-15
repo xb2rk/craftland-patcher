@@ -49,7 +49,17 @@ const context = {
   },
 };
 vm.runInNewContext(probe, context);
-context.__fcFocusProbe();
+assert.equal(context.__fcFocusProbe("publish"), undefined);
+assert.equal(context.__fcFocusProbe("build"), undefined);
+assert.equal(events.length, 0);
+const traceId = context.__fcFocusProbe("preview");
+assert.equal(events[0].traceId, traceId);
+assert.match(traceId, /^0-1000-1$/);
+context.__fcCompilerMark(traceId, "spawn", { wrapperPid: 23 });
+assert.equal(events.at(-1).wrapperPid, 23);
+assert.equal(events.at(-1).phase, "compiler.spawn");
+assert.equal(events.at(-1).traceId, traceId);
+assert(editor.includes("FCC_TRACE_ID:fcTrace"));
 now += 1000;
 tick();
 frame();
@@ -67,4 +77,63 @@ assert.equal(events.at(-1).focused, true);
 now += 180001;
 tick();
 assert(cleared);
-console.log("PASS RC3 focus, visibility, frame gap and build markers");
+
+// Execute the actual patched method with a child that streams diagnostics.
+// No Studio process is launched by this test.
+const { EventEmitter } = require("node:events");
+const { PassThrough } = require("node:stream");
+const method = cut(
+  editor,
+  "async _CallCompilerInternal(e,t,a,r,i){",
+  "GetGraphIdFromScriptGfile(e)",
+);
+async function checkChild(kind, code, flags = []) {
+  const child = Object.assign(new EventEmitter(), {
+    pid: 1234,
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
+  const log = [];
+  const sandbox = {
+    ...context,
+    console: { userLog() {}, error() {} },
+    f: { V: { Get: () => ({ AddLog: (msg) => log.push(msg) }) } },
+    _: {},
+    oG: { spawn: () => child },
+    AV: { ComplierLogBoundary: "----" },
+    co: { CI: /never-matches/ },
+    mi: { FY: {} },
+    Ha: { rW: "ok", eo: Error },
+    J: { $t: () => "compile error" },
+  };
+  const helper = vm.runInNewContext(`({${method}})`, sandbox);
+  helper.RefreshManifest = async () => log.push("read");
+  const env = { FCC_BUILD_KIND: kind, FCC_TRACE_ID: traceId };
+  events.length = 0;
+  const result = helper._CallCompilerInternal("fc", flags, { env }, "dir", () => {});
+  child.stdout.write("one");
+  child.stderr.write("two");
+  child.emit("exit", code);
+  const answer = await result;
+  assert.equal(answer === "ok", code === 0);
+  assert.deepEqual(log, code === 0 ? ["one", "two", "read"] : ["one", "two"]);
+  const phases = ["request", "spawn", "firstOutput", "exit"];
+  if (!code) phases.push("manifest");
+  const traced = (kind === "preview" || kind === "editor") && !flags.includes("-c");
+  assert.deepEqual(
+    events.map((e) => e.phase),
+    traced ? phases.map((s) => "compiler." + s) : [],
+  );
+  assert(events.every((e) => e.traceId === traceId));
+}
+(async () => {
+  await checkChild("preview", 0);
+  await checkChild("editor", 1);
+  await checkChild("build", 0);
+  await checkChild("publish", 0);
+  await checkChild("preview", 0, ["-c"]);
+  console.log("PASS focus, visibility, frame gap and correlated compiler markers");
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

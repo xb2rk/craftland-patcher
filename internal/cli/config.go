@@ -26,7 +26,7 @@ func parallelFlags(fs *flag.FlagSet) func() (runtimecfg.Options, error) {
 }
 
 func updateConfig(o runtimecfg.Options, execute bool) error {
-	if o.Parallel == nil && o.Workers == nil {
+	if o.Parallel == nil && o.Workers == nil && o.CPUPolicy == nil && o.GCTrace == nil {
 		return nil
 	}
 	path, err := runtimecfg.Path()
@@ -43,6 +43,12 @@ func updateConfig(o runtimecfg.Options, execute bool) error {
 	if o.Workers != nil {
 		cfg.Workers = o.Workers
 	}
+	if o.CPUPolicy != nil {
+		cfg.CPUPolicy = o.CPUPolicy
+	}
+	if o.GCTrace != nil {
+		cfg.GCTrace = o.GCTrace
+	}
 	if err = cfg.Validate(); err != nil {
 		return err
 	}
@@ -55,10 +61,18 @@ func updateConfig(o runtimecfg.Options, execute bool) error {
 
 func configSet(args []string) int {
 	if len(args) != 2 {
-		return fail("usage: crafttool config set parallel true|false / workers 1..4")
+		return fail("usage: crafttool config set parallel true|false / workers 1..4 / cpu-policy system|auto|performance / gc-trace true|false")
 	}
 	var o runtimecfg.Options
 	switch args[0] {
+	case "cpu-policy":
+		o.CPUPolicy = &args[1]
+	case "gc-trace":
+		b, err := strconv.ParseBool(args[1])
+		if err != nil {
+			return fail("invalid gc-trace value")
+		}
+		o.GCTrace = &b
 	case "parallel":
 		b, err := strconv.ParseBool(args[1])
 		if err != nil {
@@ -100,6 +114,7 @@ func configShow(args []string) int {
 		w = strconv.Itoa(*o.Workers)
 	}
 	enabled, n := runtimecfg.Effective(false, runtimecfg.MaxWorkers)
+	fmt.Printf("cpu-policy=%s gc-trace=%t\n", o.CPU(), o.TraceGC())
 	fmt.Printf("%s\nuser: parallel=%s workers=%s\nwith stock defaults and environment: parallel=%t workers=%d\n", path, p, w, enabled, n)
 	return 0
 }

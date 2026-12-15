@@ -22,6 +22,19 @@ func analyzeParity(args []string) int {
 	return analyze.ParityReport(root, *since, os.Stdout)
 }
 
+func analyzeFocus(args []string) int {
+	fs := flag.NewFlagSet("analyze focus", flag.ContinueOnError)
+	dir := fs.String("dir", os.TempDir(), "directory containing Studio and compiler JSONL")
+	limit := fs.Int("limit", 10, "latest builds")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return 2
+	}
+	if err := analyze.FocusReport(*dir, *limit, os.Stdout); err != nil {
+		return fail("%v", err)
+	}
+	return 0
+}
+
 func analyzeBuildLog(args []string) int {
 	fs := flag.NewFlagSet("analyze build-log", flag.ContinueOnError)
 	jsonOut := fs.String("json", "", "also write machine-readable JSON to this path")

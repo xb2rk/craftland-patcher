@@ -7,4 +7,4 @@ import (
 	"time"
 )
 
-func profileCompiler(int, time.Time) func(*os.ProcessState) { return nil }
+func profileCompiler(int, time.Time, *childPerf) func(*os.ProcessState) { return nil }

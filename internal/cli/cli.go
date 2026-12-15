@@ -17,7 +17,7 @@ type command struct {
 // The same ordered list drives dispatch and help.
 var commands = []command{
 	{"config show", "show user settings and environment overrides", configShow},
-	{"config set", "set parallel true|false or workers 1..4", configSet},
+	{"config set", "set cpu-policy system|auto|performance, gc-trace, parallel or workers", configSet},
 	{"clean", "remove generated output (--dry-run, --all)", runClean},
 	{"asar validate", "validate patch specs (--specs-dir)", asarValidate},
 	{"asar list", "list specs with deny-list markers", asarList},
@@ -35,7 +35,7 @@ var commands = []command{
 	{"explain", "tail shadow-v2 decisions (--key12, -n)", runExplain},
 	{"build", "build wrapper + ASAR (--parallel, --workers 1..4)", runBuild},
 	{"publish", "publish artifacts to the live install (dry-run default)", runPublish},
-	{"install", "install pinned serve build (--execute, --parallel, --workers)", runInstall},
+	{"install", "install pinned serve build (--execute, --parallel, --workers, --cpu-policy)", runInstall},
 	{"accept logs", "FE log pattern counts + registration suffix check", acceptLogs},
 	{"accept packages", "snapshot/compare Cache packages+Atlas inventory", acceptPackages},
 	{"accept cow-test", "generate the copy-on-write test", acceptCowTest},
@@ -43,6 +43,7 @@ var commands = []command{
 	{"fixture", "bootstrap a clean project fixture (--execute)", runFixture},
 	{"spawn", "staged compile (--parallel, --workers 1..4)", runSpawn},
 	{"analyze parity", "shadow v1/v2 parity report (--since, --cache-root)", analyzeParity},
+	{"analyze focus", "correlate renderer and compiler events (--dir, --limit)", analyzeFocus},
 	{"analyze build-log", "FE log spawn timings + signatures (--json)", analyzeBuildLog},
 	{"analyze gif-hud", "GIF/HUD outcome verification (--since, --project)", analyzeGifHud},
 }

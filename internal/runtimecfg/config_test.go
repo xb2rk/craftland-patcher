@@ -20,7 +20,7 @@ func TestOptions(t *testing.T) {
 		os.Unsetenv(key)
 	}
 	b, n := true, 2
-	if err := Save(path, Options{&b, &n}); err != nil {
+	if err := Save(path, Options{Parallel: &b, Workers: &n}); err != nil {
 		t.Fatal(err)
 	}
 	if on, w := Effective(false, 4); on != (runtime.NumCPU() > 1) || w != min(2, runtime.NumCPU()) {

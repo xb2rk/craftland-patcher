@@ -27,12 +27,15 @@ func TestConfigCLI(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("dry run wrote configuration")
 	}
-	for _, args := range [][]string{{"config", "set", "workers", "2"}, {"config", "set", "parallel", "true"}, {"config", "show"}} {
+	for _, args := range [][]string{{"config", "set", "cpu-policy", "auto"}, {"config", "set", "gc-trace", "true"}, {"config", "set", "workers", "2"}, {"config", "set", "parallel", "true"}, {"config", "show"}} {
 		if Run(args, "test") != 0 {
 			t.Fatal(args)
 		}
 	}
 	cfg, err := runtimecfg.Load(path)
+	if Run([]string{"config", "set", "cpu-policy", "bogus"}, "test") == 0 || cfg.CPU() != "auto" || !cfg.TraceGC() {
+		t.Fatal("invalid or lost CPU/GC settings")
+	}
 	if err != nil || cfg.Workers == nil || *cfg.Workers != 2 || cfg.Parallel == nil || !*cfg.Parallel {
 		t.Fatal(err, cfg)
 	}

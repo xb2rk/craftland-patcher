@@ -28,19 +28,62 @@ type Runner interface {
 // one wrapper process per request, so this resets per spawn.
 var launches atomic.Int32
 
+// Correlation only. Never use a trace token as a path or cache key.
+func traceID() string {
+	id := os.Getenv("FCC_TRACE_ID")
+	if len(id) > 64 || os.Getenv("FCC_PERF_TRACE") == "0" || os.Getenv("FCC_FOCUS_TRACE") == "0" {
+		return ""
+	}
+	for _, c := range id {
+		if (c < '0' || c > '9') && c != '-' {
+			return ""
+		}
+	}
+	return id
+}
+
 // runCompiler runs cmd and counts successful process starts.
 func runCompiler(cmd *exec.Cmd) error {
+	return runChild(cmd, false)
+}
+
+func runChild(cmd *exec.Cmd, full bool) error {
+	eligible := editorChild(os.Getenv("FCC_BUILD_KIND"), cmd.Args[1:])
+	var perf childPerf
+	if full && eligible {
+		perf.prepare(cmd)
+	}
 	start := time.Now()
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	launches.Add(1)
-	finish := profileCompiler(cmd.Process.Pid, start)
+	var finish func(*os.ProcessState)
+	if eligible {
+		finish = profileCompiler(cmd.Process.Pid, start, &perf)
+	}
 	err := cmd.Wait()
+	if perf.gc != nil {
+		if flushErr := perf.gc.flush(); err == nil {
+			err = flushErr
+		}
+	}
 	if finish != nil {
 		finish(cmd.ProcessState)
 	}
 	return err
+}
+
+func editorChild(kind string, args []string) bool {
+	if kind != "editor" && kind != "preview" {
+		return false
+	}
+	for _, arg := range args {
+		if arg == "-c" || strings.HasPrefix(arg, "-c=") || arg == "--c" || strings.HasPrefix(arg, "--c=") {
+			return false
+		}
+	}
+	return true
 }
 
 // execRunner is the production Runner. Nil fields default to the
@@ -98,7 +141,7 @@ func (r execRunner) Capture(realExe string, args []string, cwd string) (int, []b
 	cmd.Stdout = io.MultiWriter(r.stdout(), &outBuf)
 	cmd.Stderr = io.MultiWriter(r.stderr(), &errBuf)
 	code := 0
-	if err := runCompiler(cmd); err != nil {
+	if err := runChild(cmd, true); err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
 			code = ee.ExitCode()
 		} else {

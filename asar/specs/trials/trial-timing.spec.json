@@ -8,12 +8,32 @@
       "replacements": [
         {
           "find": "(()=>{var e={106:(e,t,a)=>{",
-          "replace": "globalThis.__fcTrialTime=function(phase,start,ok,types){try{const end=Date.now(),line=JSON.stringify({phase,start,end,ms:end-start,ok,types});try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc-trial-build.jsonl'),line+'\\n')}catch{console.info('[fc-trial]',line)}}catch{}};\n(()=>{\nif(typeof window==='undefined'||typeof document==='undefined'||globalThis.__fcFocusProbe||globalThis.process?.env?.FCC_FOCUS_TRACE==='0')return;\nlet timer,until=0,last=0,frame=0,waiting=false,prior;\nconst report=(event,extra={})=>{try{const now=Date.now(),p=globalThis.process,cpu=p?.cpuUsage?.();\nglobalThis.__fcTrialTime('focus.'+event,now,true,{pid:p?.pid,hidden:document.hidden,focused:document.hasFocus(),rss:p?.memoryUsage?.().rss,cpuUs:cpu&&prior?cpu.user+cpu.system-prior.user-prior.system:undefined,...extra});prior=cpu}catch{}};\nconst tick=()=>{const now=Date.now(),gap=now-last;\nif(now>until){clearInterval(timer);timer=null;report('end',{gap});return}\nreport('sample',{gap,frameAge:now-frame});last=now;\nif(!waiting&&window.requestAnimationFrame){waiting=true;window.requestAnimationFrame(()=>{frame=Date.now();waiting=false})}};\nglobalThis.__fcFocusProbe=()=>{const now=Date.now();until=now+180000;if(!timer){last=frame=now;prior=null;timer=setInterval(tick,1000)}report('start')};\nfor(const event of ['focus','blur'])window.addEventListener(event,()=>{if(timer)report(event)});\ndocument.addEventListener('visibilitychange',()=>{if(timer)report('visibility')});\n})();\n(()=>{var e={106:(e,t,a)=>{",
+          "replace": "globalThis.__fcTrialTime=function(phase,start,ok,types){try{const end=Date.now(),line=JSON.stringify({phase,start,end,ms:end-start,ok,types,pid:globalThis.process?.pid});try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc-trial-build.jsonl'),line+'\\n')}catch{console.info('[fc-trial]',line)}}catch{}};\n(()=>{\nif(typeof window==='undefined'||typeof document==='undefined'||globalThis.__fcFocusProbe||globalThis.process?.env?.FCC_FOCUS_TRACE==='0')return;\nlet sequence=0,timer,until=0,last=0,frame=0,waiting=false,prior;\nconst report=(event,extra={})=>{try{const now=Date.now(),p=globalThis.process,cpu=p?.cpuUsage?.();\nglobalThis.__fcTrialTime('focus.'+event,now,true,{pid:p?.pid,hidden:document.hidden,focused:document.hasFocus(),rss:p?.memoryUsage?.().rss,cpuUs:cpu&&prior?cpu.user+cpu.system-prior.user-prior.system:undefined,...extra});prior=cpu}catch{}};\nconst tick=()=>{const now=Date.now(),gap=now-last;\nif(now>until){clearInterval(timer);timer=null;report('end',{gap});return}\nreport('sample',{gap,frameAge:now-frame});last=now;\nif(!waiting&&window.requestAnimationFrame){waiting=true;window.requestAnimationFrame(()=>{frame=Date.now();waiting=false})}};\nglobalThis.__fcFocusProbe=(kind='editor')=>{if(kind!=='editor'&&kind!=='preview')return;try{const now=Date.now();until=now+180000;if(!timer){last=frame=now;prior=null;timer=setInterval(tick,1000)}const traceId=[globalThis.process?.pid||0,now,++sequence].join('-');report('start',{kind,traceId});return traceId}catch{}};\nglobalThis.__fcCompilerMark=(traceId,event,extra)=>{if(!traceId)return;try{globalThis.__fcTrialTime('compiler.'+event,Date.now(),true,{traceId,focused:document.hasFocus(),hidden:document.hidden,...extra})}catch{}};\nfor(const event of ['focus','blur'])window.addEventListener(event,()=>{if(timer)report(event)});\ndocument.addEventListener('visibilitychange',()=>{if(timer)report('visibility')});\n})();\n(()=>{var e={106:(e,t,a)=>{",
           "count": 1
         },
         {
           "find": "try{await this.GenerateEditorLib()}catch(_){return console.error(_),Promise.resolve(_)}",
-          "replace": "globalThis.__fcFocusProbe?.();const fcStart=Date.now();try{await this.GenerateEditorLib()}catch(_){globalThis.__fcTrialTime('EditorGen',fcStart,false);return console.error(_),Promise.resolve(_)}globalThis.__fcTrialTime('EditorGen',fcStart,true);",
+          "replace": "const fcTrace=globalThis.__fcFocusProbe?.(fcMode);const fcStart=Date.now();try{await this.GenerateEditorLib()}catch(_){globalThis.__fcTrialTime('EditorGen',fcStart,false,{traceId:fcTrace});return console.error(_),Promise.resolve(_)}globalThis.__fcTrialTime('EditorGen',fcStart,true,{traceId:fcTrace});",
+          "count": 1
+        },
+        {
+          "find": "this.LogComplierVersion.bind(this));if(g===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),this.cachedFccDataAssembly=null",
+          "replace": "this.LogComplierVersion.bind(this));globalThis.__fcCompilerMark?.(fcTrace,'resolved',{success:g===Ha.rW});if(g===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),globalThis.__fcCompilerMark?.(fcTrace,'ready'),this.cachedFccDataAssembly=null",
+          "count": 1
+        },
+        {
+          "find": "let o;try{o=(0,oG.spawn)(e,t,a)}catch(l){return console.error(l),Promise.resolve(Ha.zj)}if(!o)return Promise.resolve(Ha.zj);o.stdout.setEncoding(\"utf8\")",
+          "replace": "const fcKind=a?.env?.FCC_BUILD_KIND,fcId=(fcKind==='preview'||fcKind==='editor')&&!t.includes('-c')?a.env.FCC_TRACE_ID:undefined,fcMark=(event,extra)=>globalThis.__fcCompilerMark?.(fcId,event,extra);let o,fcFirst=false;fcMark('request');try{o=(0,oG.spawn)(e,t,a)}catch(l){fcMark('spawnFailed');return console.error(l),Promise.resolve(Ha.zj)}if(!o){fcMark('spawnFailed');return Promise.resolve(Ha.zj)}fcMark('spawn',{wrapperPid:o.pid});o.stdout.setEncoding(\"utf8\")",
+          "count": 1
+        },
+        {
+          "find": "const s=(e,t)=>{const a=e.split(AV.ComplierLogBoundary).filter((e=>e.trim()))",
+          "replace": "const s=(e,t)=>{if(!fcFirst){fcFirst=true;fcMark(\"firstOutput\")}const a=e.split(AV.ComplierLogBoundary).filter((e=>e.trim()))",
+          "count": 1
+        },
+        {
+          "find": "o.on(\"exit\",(async t=>{console.userLog(`fccompile exited with code ${t}`),i(),0===t?(await this.RefreshManifest(r),e(Ha.rW))",
+          "replace": "o.on(\"exit\",(async t=>{fcMark(\"exit\",{code:t,wrapperPid:o.pid});console.userLog(`fccompile exited with code ${t}`),i(),0===t?(await this.RefreshManifest(r),fcMark(\"manifest\"),e(Ha.rW))",
           "count": 1
         }
       ]

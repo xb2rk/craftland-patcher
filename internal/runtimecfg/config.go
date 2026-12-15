@@ -16,8 +16,10 @@ const WorkersEnv = "FCC_V2_PARALLEL_WORKERS"
 
 // Nil fields inherit the build defaults.
 type Options struct {
-	Parallel *bool `json:"parallel,omitempty"`
-	Workers  *int  `json:"workers,omitempty"`
+	GCTrace   *bool   `json:"gcTrace,omitempty"`
+	CPUPolicy *string `json:"cpuPolicy,omitempty"`
+	Parallel  *bool   `json:"parallel,omitempty"`
+	Workers   *int    `json:"workers,omitempty"`
 }
 
 func Path() (string, error) {
@@ -29,11 +31,35 @@ func Path() (string, error) {
 }
 
 func (o Options) Validate() error {
+	if o.CPUPolicy != nil && !ValidCPU(*o.CPUPolicy) {
+		return fmt.Errorf("cpu-policy must be system, auto or performance")
+	}
 	if o.Workers != nil && (*o.Workers < 1 || *o.Workers > MaxWorkers) {
 		return fmt.Errorf("workers must be 1..%d", MaxWorkers)
 	}
 	return nil
 }
+
+func ValidCPU(s string) bool { return s == "system" || s == "auto" || s == "performance" }
+
+// CPU settings never require the runtime configuration to exist.
+func Current() Options {
+	if path, err := Path(); err == nil {
+		if o, err := Load(path); err == nil {
+			return o
+		}
+	}
+	return Options{}
+}
+
+func (o Options) CPU() string {
+	if o.CPUPolicy != nil {
+		return *o.CPUPolicy
+	}
+	return "system"
+}
+
+func (o Options) TraceGC() bool { return o.GCTrace != nil && *o.GCTrace }
 
 func Load(path string) (Options, error) {
 	var o Options

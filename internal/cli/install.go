@@ -19,12 +19,18 @@ func runInstall(args []string) int {
 	}
 	fs := flag.NewFlagSet("install", flag.ContinueOnError)
 	options := parallelFlags(fs)
+	cpu := fs.String("cpu-policy", "", "preview full compiles only: system, auto or performance")
 	execute := fs.Bool("execute", false, "actually install (default: build + checks only)")
 	studioFlag := fs.String("studio-dir", "", "Craftland Studio dir (default: env/default install)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	settings, err := options()
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "cpu-policy" {
+			settings.CPUPolicy = cpu
+		}
+	})
 	if err != nil {
 		return fail("%v", err)
 	}
