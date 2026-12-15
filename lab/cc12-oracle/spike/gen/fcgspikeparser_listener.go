@@ -37,6 +37,9 @@ type FCGSpikeParserListener interface {
 	// EnterIndex is called when entering the index production.
 	EnterIndex(c *IndexContext)
 
+	// EnterOutVar is called when entering the outVar production.
+	EnterOutVar(c *OutVarContext)
+
 	// EnterOutVarArgExpr is called when entering the outVarArgExpr production.
 	EnterOutVarArgExpr(c *OutVarArgExprContext)
 
@@ -90,6 +93,9 @@ type FCGSpikeParserListener interface {
 
 	// ExitIndex is called when exiting the index production.
 	ExitIndex(c *IndexContext)
+
+	// ExitOutVar is called when exiting the outVar production.
+	ExitOutVar(c *OutVarContext)
 
 	// ExitOutVarArgExpr is called when exiting the outVarArgExpr production.
 	ExitOutVarArgExpr(c *OutVarArgExprContext)

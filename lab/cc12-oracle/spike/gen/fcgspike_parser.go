@@ -15,138 +15,144 @@ var _ = reflect.Copy
 var _ = strconv.Itoa
 
 var parserATN = []uint16{
-	3, 24715, 42794, 33075, 47597, 16764, 15335, 30598, 22884, 3, 131, 281,
+	3, 24715, 42794, 33075, 47597, 16764, 15335, 30598, 22884, 3, 131, 292,
 	4, 2, 9, 2, 4, 3, 9, 3, 4, 4, 9, 4, 4, 5, 9, 5, 4, 6, 9, 6, 4, 7, 9, 7,
 	4, 8, 9, 8, 4, 9, 9, 9, 4, 10, 9, 10, 4, 11, 9, 11, 4, 12, 9, 12, 4, 13,
 	9, 13, 4, 14, 9, 14, 4, 15, 9, 15, 4, 16, 9, 16, 4, 17, 9, 17, 4, 18, 9,
-	18, 4, 19, 9, 19, 3, 2, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-	3, 3, 3, 3, 3, 3, 7, 3, 51, 10, 3, 12, 3, 14, 3, 54, 11, 3, 3, 3, 3, 3,
-	3, 3, 3, 3, 3, 3, 5, 3, 61, 10, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+	18, 4, 19, 9, 19, 4, 20, 9, 20, 3, 2, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3, 3,
+	3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 7, 3, 53, 10, 3, 12, 3, 14, 3, 56, 11,
+	3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 63, 10, 3, 3, 3, 3, 3, 3, 3, 3,
 	3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
 	3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-	3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 7, 3, 99, 10, 3, 12, 3, 14, 3, 102,
-	11, 3, 5, 3, 104, 10, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-	3, 3, 3, 3, 3, 3, 7, 3, 117, 10, 3, 12, 3, 14, 3, 120, 11, 3, 3, 3, 3,
-	3, 7, 3, 124, 10, 3, 12, 3, 14, 3, 127, 11, 3, 3, 4, 3, 4, 3, 5, 3, 5,
-	3, 5, 3, 5, 3, 5, 3, 5, 3, 5, 3, 5, 3, 5, 5, 5, 140, 10, 5, 3, 6, 3, 6,
+	3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 3, 100, 10, 3, 3, 3, 3,
+	3, 3, 3, 5, 3, 105, 10, 3, 7, 3, 107, 10, 3, 12, 3, 14, 3, 110, 11, 3,
+	5, 3, 112, 10, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+	7, 3, 123, 10, 3, 12, 3, 14, 3, 126, 11, 3, 3, 3, 3, 3, 5, 3, 130, 10,
+	3, 7, 3, 132, 10, 3, 12, 3, 14, 3, 135, 11, 3, 3, 4, 3, 4, 3, 5, 3, 5,
+	3, 5, 3, 5, 3, 5, 3, 5, 3, 5, 3, 5, 3, 5, 5, 5, 148, 10, 5, 3, 6, 3, 6,
 	3, 6, 3, 6, 3, 6, 3, 6, 3, 6, 3, 6, 3, 6, 3, 6, 3, 6, 3, 6, 3, 6, 3, 6,
-	3, 6, 3, 6, 3, 6, 5, 6, 159, 10, 6, 3, 7, 5, 7, 162, 10, 7, 3, 7, 3, 7,
+	3, 6, 3, 6, 3, 6, 5, 6, 167, 10, 6, 3, 7, 5, 7, 170, 10, 7, 3, 7, 3, 7,
 	3, 8, 3, 8, 3, 8, 3, 8, 3, 8, 3, 9, 3, 9, 3, 10, 3, 10, 3, 11, 3, 11, 3,
-	11, 3, 11, 3, 12, 3, 12, 3, 12, 3, 13, 3, 13, 3, 13, 3, 13, 3, 13, 5, 13,
-	187, 10, 13, 3, 13, 3, 13, 3, 13, 3, 13, 7, 13, 193, 10, 13, 12, 13, 14,
-	13, 196, 11, 13, 5, 13, 198, 10, 13, 3, 13, 3, 13, 3, 14, 3, 14, 3, 14,
-	3, 14, 7, 14, 206, 10, 14, 12, 14, 14, 14, 209, 11, 14, 5, 14, 211, 10,
-	14, 3, 14, 3, 14, 3, 15, 3, 15, 3, 15, 3, 15, 3, 15, 3, 15, 3, 15, 3, 15,
-	3, 15, 7, 15, 224, 10, 15, 12, 15, 14, 15, 227, 11, 15, 5, 15, 229, 10,
-	15, 3, 15, 3, 15, 3, 16, 3, 16, 3, 16, 3, 16, 3, 16, 3, 17, 3, 17, 3, 17,
-	3, 17, 5, 17, 242, 10, 17, 3, 18, 3, 18, 3, 18, 5, 18, 247, 10, 18, 3,
-	18, 3, 18, 3, 19, 3, 19, 3, 19, 3, 19, 3, 19, 7, 19, 256, 10, 19, 12, 19,
-	14, 19, 259, 11, 19, 3, 19, 3, 19, 5, 19, 263, 10, 19, 3, 19, 3, 19, 3,
-	19, 3, 19, 3, 19, 7, 19, 270, 10, 19, 12, 19, 14, 19, 273, 11, 19, 3, 19,
-	3, 19, 5, 19, 277, 10, 19, 5, 19, 279, 10, 19, 3, 19, 2, 3, 4, 20, 2, 4,
-	6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 2, 10, 3,
-	2, 101, 104, 4, 2, 97, 98, 105, 105, 3, 2, 103, 104, 3, 2, 79, 84, 3, 2,
-	106, 109, 9, 2, 17, 17, 19, 19, 45, 45, 51, 51, 55, 56, 58, 58, 62, 62,
-	4, 2, 62, 62, 122, 122, 3, 2, 44, 58, 2, 322, 2, 38, 3, 2, 2, 2, 4, 60,
-	3, 2, 2, 2, 6, 128, 3, 2, 2, 2, 8, 139, 3, 2, 2, 2, 10, 158, 3, 2, 2, 2,
-	12, 161, 3, 2, 2, 2, 14, 165, 3, 2, 2, 2, 16, 170, 3, 2, 2, 2, 18, 172,
-	3, 2, 2, 2, 20, 174, 3, 2, 2, 2, 22, 178, 3, 2, 2, 2, 24, 186, 3, 2, 2,
-	2, 26, 201, 3, 2, 2, 2, 28, 214, 3, 2, 2, 2, 30, 232, 3, 2, 2, 2, 32, 241,
-	3, 2, 2, 2, 34, 246, 3, 2, 2, 2, 36, 278, 3, 2, 2, 2, 38, 39, 5, 4, 3,
-	2, 39, 40, 7, 2, 2, 3, 40, 3, 3, 2, 2, 2, 41, 42, 8, 3, 1, 2, 42, 43, 7,
-	63, 2, 2, 43, 44, 5, 4, 3, 2, 44, 45, 7, 64, 2, 2, 45, 61, 3, 2, 2, 2,
-	46, 47, 7, 63, 2, 2, 47, 52, 5, 22, 12, 2, 48, 49, 7, 69, 2, 2, 49, 51,
-	5, 22, 12, 2, 50, 48, 3, 2, 2, 2, 51, 54, 3, 2, 2, 2, 52, 50, 3, 2, 2,
-	2, 52, 53, 3, 2, 2, 2, 53, 55, 3, 2, 2, 2, 54, 52, 3, 2, 2, 2, 55, 56,
-	7, 64, 2, 2, 56, 61, 3, 2, 2, 2, 57, 61, 5, 6, 4, 2, 58, 59, 9, 2, 2, 2,
-	59, 61, 5, 4, 3, 17, 60, 41, 3, 2, 2, 2, 60, 46, 3, 2, 2, 2, 60, 57, 3,
-	2, 2, 2, 60, 58, 3, 2, 2, 2, 61, 125, 3, 2, 2, 2, 62, 63, 12, 11, 2, 2,
-	63, 64, 9, 3, 2, 2, 64, 124, 5, 4, 3, 12, 65, 66, 12, 10, 2, 2, 66, 67,
-	9, 4, 2, 2, 67, 124, 5, 4, 3, 11, 68, 69, 12, 9, 2, 2, 69, 70, 5, 32, 17,
-	2, 70, 71, 5, 4, 3, 10, 71, 124, 3, 2, 2, 2, 72, 73, 12, 8, 2, 2, 73, 74,
-	7, 99, 2, 2, 74, 124, 5, 4, 3, 9, 75, 76, 12, 7, 2, 2, 76, 77, 7, 100,
-	2, 2, 77, 124, 5, 4, 3, 8, 78, 79, 12, 6, 2, 2, 79, 80, 7, 96, 2, 2, 80,
-	124, 5, 4, 3, 7, 81, 82, 12, 5, 2, 2, 82, 83, 9, 5, 2, 2, 83, 124, 5, 4,
-	3, 6, 84, 85, 12, 4, 2, 2, 85, 86, 7, 78, 2, 2, 86, 124, 5, 4, 3, 5, 87,
-	88, 12, 3, 2, 2, 88, 89, 7, 77, 2, 2, 89, 124, 5, 4, 3, 4, 90, 91, 12,
-	16, 2, 2, 91, 92, 7, 39, 2, 2, 92, 124, 5, 34, 18, 2, 93, 94, 12, 15, 2,
-	2, 94, 103, 7, 63, 2, 2, 95, 100, 5, 4, 3, 2, 96, 97, 7, 69, 2, 2, 97,
-	99, 5, 4, 3, 2, 98, 96, 3, 2, 2, 2, 99, 102, 3, 2, 2, 2, 100, 98, 3, 2,
-	2, 2, 100, 101, 3, 2, 2, 2, 101, 104, 3, 2, 2, 2, 102, 100, 3, 2, 2, 2,
-	103, 95, 3, 2, 2, 2, 103, 104, 3, 2, 2, 2, 104, 105, 3, 2, 2, 2, 105, 124,
-	7, 64, 2, 2, 106, 107, 12, 14, 2, 2, 107, 108, 7, 72, 2, 2, 108, 124, 5,
-	18, 10, 2, 109, 110, 12, 13, 2, 2, 110, 124, 5, 20, 11, 2, 111, 112, 12,
-	12, 2, 2, 112, 113, 7, 81, 2, 2, 113, 118, 5, 34, 18, 2, 114, 115, 7, 69,
-	2, 2, 115, 117, 5, 34, 18, 2, 116, 114, 3, 2, 2, 2, 117, 120, 3, 2, 2,
-	2, 118, 116, 3, 2, 2, 2, 118, 119, 3, 2, 2, 2, 119, 121, 3, 2, 2, 2, 120,
-	118, 3, 2, 2, 2, 121, 122, 7, 83, 2, 2, 122, 124, 3, 2, 2, 2, 123, 62,
-	3, 2, 2, 2, 123, 65, 3, 2, 2, 2, 123, 68, 3, 2, 2, 2, 123, 72, 3, 2, 2,
-	2, 123, 75, 3, 2, 2, 2, 123, 78, 3, 2, 2, 2, 123, 81, 3, 2, 2, 2, 123,
-	84, 3, 2, 2, 2, 123, 87, 3, 2, 2, 2, 123, 90, 3, 2, 2, 2, 123, 93, 3, 2,
-	2, 2, 123, 106, 3, 2, 2, 2, 123, 109, 3, 2, 2, 2, 123, 111, 3, 2, 2, 2,
-	124, 127, 3, 2, 2, 2, 125, 123, 3, 2, 2, 2, 125, 126, 3, 2, 2, 2, 126,
-	5, 3, 2, 2, 2, 127, 125, 3, 2, 2, 2, 128, 129, 5, 8, 5, 2, 129, 7, 3, 2,
-	2, 2, 130, 140, 5, 10, 6, 2, 131, 140, 7, 40, 2, 2, 132, 140, 7, 41, 2,
-	2, 133, 140, 5, 24, 13, 2, 134, 140, 5, 26, 14, 2, 135, 140, 5, 28, 15,
-	2, 136, 140, 5, 30, 16, 2, 137, 140, 5, 18, 10, 2, 138, 140, 5, 14, 8,
-	2, 139, 130, 3, 2, 2, 2, 139, 131, 3, 2, 2, 2, 139, 132, 3, 2, 2, 2, 139,
-	133, 3, 2, 2, 2, 139, 134, 3, 2, 2, 2, 139, 135, 3, 2, 2, 2, 139, 136,
-	3, 2, 2, 2, 139, 137, 3, 2, 2, 2, 139, 138, 3, 2, 2, 2, 140, 9, 3, 2, 2,
-	2, 141, 159, 5, 12, 7, 2, 142, 159, 7, 110, 2, 2, 143, 159, 7, 111, 2,
-	2, 144, 159, 7, 112, 2, 2, 145, 159, 7, 113, 2, 2, 146, 159, 7, 114, 2,
-	2, 147, 159, 7, 115, 2, 2, 148, 159, 7, 116, 2, 2, 149, 159, 7, 117, 2,
-	2, 150, 159, 7, 118, 2, 2, 151, 159, 7, 119, 2, 2, 152, 159, 7, 120, 2,
-	2, 153, 159, 7, 121, 2, 2, 154, 159, 7, 122, 2, 2, 155, 159, 7, 59, 2,
-	2, 156, 159, 7, 60, 2, 2, 157, 159, 7, 61, 2, 2, 158, 141, 3, 2, 2, 2,
-	158, 142, 3, 2, 2, 2, 158, 143, 3, 2, 2, 2, 158, 144, 3, 2, 2, 2, 158,
-	145, 3, 2, 2, 2, 158, 146, 3, 2, 2, 2, 158, 147, 3, 2, 2, 2, 158, 148,
-	3, 2, 2, 2, 158, 149, 3, 2, 2, 2, 158, 150, 3, 2, 2, 2, 158, 151, 3, 2,
-	2, 2, 158, 152, 3, 2, 2, 2, 158, 153, 3, 2, 2, 2, 158, 154, 3, 2, 2, 2,
-	158, 155, 3, 2, 2, 2, 158, 156, 3, 2, 2, 2, 158, 157, 3, 2, 2, 2, 159,
-	11, 3, 2, 2, 2, 160, 162, 7, 104, 2, 2, 161, 160, 3, 2, 2, 2, 161, 162,
-	3, 2, 2, 2, 162, 163, 3, 2, 2, 2, 163, 164, 9, 6, 2, 2, 164, 13, 3, 2,
-	2, 2, 165, 166, 7, 43, 2, 2, 166, 167, 7, 63, 2, 2, 167, 168, 5, 34, 18,
-	2, 168, 169, 7, 64, 2, 2, 169, 15, 3, 2, 2, 2, 170, 171, 9, 7, 2, 2, 171,
-	17, 3, 2, 2, 2, 172, 173, 5, 16, 9, 2, 173, 19, 3, 2, 2, 2, 174, 175, 7,
-	67, 2, 2, 175, 176, 5, 4, 3, 2, 176, 177, 7, 68, 2, 2, 177, 21, 3, 2, 2,
-	2, 178, 179, 7, 42, 2, 2, 179, 180, 5, 18, 10, 2, 180, 23, 3, 2, 2, 2,
-	181, 182, 7, 55, 2, 2, 182, 183, 7, 81, 2, 2, 183, 184, 5, 34, 18, 2, 184,
-	185, 7, 83, 2, 2, 185, 187, 3, 2, 2, 2, 186, 181, 3, 2, 2, 2, 186, 187,
-	3, 2, 2, 2, 187, 188, 3, 2, 2, 2, 188, 197, 7, 65, 2, 2, 189, 194, 5, 4,
-	3, 2, 190, 191, 7, 69, 2, 2, 191, 193, 5, 4, 3, 2, 192, 190, 3, 2, 2, 2,
-	193, 196, 3, 2, 2, 2, 194, 192, 3, 2, 2, 2, 194, 195, 3, 2, 2, 2, 195,
-	198, 3, 2, 2, 2, 196, 194, 3, 2, 2, 2, 197, 189, 3, 2, 2, 2, 197, 198,
-	3, 2, 2, 2, 198, 199, 3, 2, 2, 2, 199, 200, 7, 66, 2, 2, 200, 25, 3, 2,
-	2, 2, 201, 210, 7, 63, 2, 2, 202, 207, 5, 4, 3, 2, 203, 204, 7, 69, 2,
-	2, 204, 206, 5, 4, 3, 2, 205, 203, 3, 2, 2, 2, 206, 209, 3, 2, 2, 2, 207,
-	205, 3, 2, 2, 2, 207, 208, 3, 2, 2, 2, 208, 211, 3, 2, 2, 2, 209, 207,
-	3, 2, 2, 2, 210, 202, 3, 2, 2, 2, 210, 211, 3, 2, 2, 2, 211, 212, 3, 2,
-	2, 2, 212, 213, 7, 64, 2, 2, 213, 27, 3, 2, 2, 2, 214, 228, 7, 65, 2, 2,
-	215, 216, 5, 4, 3, 2, 216, 217, 7, 71, 2, 2, 217, 225, 5, 4, 3, 2, 218,
-	219, 7, 69, 2, 2, 219, 220, 5, 4, 3, 2, 220, 221, 7, 71, 2, 2, 221, 222,
-	5, 4, 3, 2, 222, 224, 3, 2, 2, 2, 223, 218, 3, 2, 2, 2, 224, 227, 3, 2,
-	2, 2, 225, 223, 3, 2, 2, 2, 225, 226, 3, 2, 2, 2, 226, 229, 3, 2, 2, 2,
-	227, 225, 3, 2, 2, 2, 228, 215, 3, 2, 2, 2, 228, 229, 3, 2, 2, 2, 229,
-	230, 3, 2, 2, 2, 230, 231, 7, 66, 2, 2, 231, 29, 3, 2, 2, 2, 232, 233,
-	7, 57, 2, 2, 233, 234, 7, 63, 2, 2, 234, 235, 9, 8, 2, 2, 235, 236, 7,
-	64, 2, 2, 236, 31, 3, 2, 2, 2, 237, 238, 7, 81, 2, 2, 238, 242, 7, 81,
-	2, 2, 239, 240, 7, 83, 2, 2, 240, 242, 7, 83, 2, 2, 241, 237, 3, 2, 2,
-	2, 241, 239, 3, 2, 2, 2, 242, 33, 3, 2, 2, 2, 243, 244, 5, 18, 10, 2, 244,
-	245, 7, 72, 2, 2, 245, 247, 3, 2, 2, 2, 246, 243, 3, 2, 2, 2, 246, 247,
-	3, 2, 2, 2, 247, 248, 3, 2, 2, 2, 248, 249, 5, 36, 19, 2, 249, 35, 3, 2,
-	2, 2, 250, 262, 9, 9, 2, 2, 251, 252, 7, 81, 2, 2, 252, 257, 5, 34, 18,
-	2, 253, 254, 7, 69, 2, 2, 254, 256, 5, 34, 18, 2, 255, 253, 3, 2, 2, 2,
-	256, 259, 3, 2, 2, 2, 257, 255, 3, 2, 2, 2, 257, 258, 3, 2, 2, 2, 258,
-	260, 3, 2, 2, 2, 259, 257, 3, 2, 2, 2, 260, 261, 7, 83, 2, 2, 261, 263,
-	3, 2, 2, 2, 262, 251, 3, 2, 2, 2, 262, 263, 3, 2, 2, 2, 263, 279, 3, 2,
-	2, 2, 264, 276, 5, 18, 10, 2, 265, 266, 7, 81, 2, 2, 266, 271, 5, 34, 18,
-	2, 267, 268, 7, 69, 2, 2, 268, 270, 5, 34, 18, 2, 269, 267, 3, 2, 2, 2,
-	270, 273, 3, 2, 2, 2, 271, 269, 3, 2, 2, 2, 271, 272, 3, 2, 2, 2, 272,
-	274, 3, 2, 2, 2, 273, 271, 3, 2, 2, 2, 274, 275, 7, 83, 2, 2, 275, 277,
-	3, 2, 2, 2, 276, 265, 3, 2, 2, 2, 276, 277, 3, 2, 2, 2, 277, 279, 3, 2,
-	2, 2, 278, 250, 3, 2, 2, 2, 278, 264, 3, 2, 2, 2, 279, 37, 3, 2, 2, 2,
-	26, 52, 60, 100, 103, 118, 123, 125, 139, 158, 161, 186, 194, 197, 207,
-	210, 225, 228, 241, 246, 257, 262, 271, 276, 278,
+	11, 3, 11, 3, 12, 3, 12, 3, 12, 3, 13, 3, 13, 3, 13, 3, 14, 3, 14, 3, 14,
+	3, 14, 3, 14, 5, 14, 198, 10, 14, 3, 14, 3, 14, 3, 14, 3, 14, 7, 14, 204,
+	10, 14, 12, 14, 14, 14, 207, 11, 14, 5, 14, 209, 10, 14, 3, 14, 3, 14,
+	3, 15, 3, 15, 3, 15, 3, 15, 7, 15, 217, 10, 15, 12, 15, 14, 15, 220, 11,
+	15, 5, 15, 222, 10, 15, 3, 15, 3, 15, 3, 16, 3, 16, 3, 16, 3, 16, 3, 16,
+	3, 16, 3, 16, 3, 16, 3, 16, 7, 16, 235, 10, 16, 12, 16, 14, 16, 238, 11,
+	16, 5, 16, 240, 10, 16, 3, 16, 3, 16, 3, 17, 3, 17, 3, 17, 3, 17, 3, 17,
+	3, 18, 3, 18, 3, 18, 3, 18, 5, 18, 253, 10, 18, 3, 19, 3, 19, 3, 19, 5,
+	19, 258, 10, 19, 3, 19, 3, 19, 3, 20, 3, 20, 3, 20, 3, 20, 3, 20, 7, 20,
+	267, 10, 20, 12, 20, 14, 20, 270, 11, 20, 3, 20, 3, 20, 5, 20, 274, 10,
+	20, 3, 20, 3, 20, 3, 20, 3, 20, 3, 20, 7, 20, 281, 10, 20, 12, 20, 14,
+	20, 284, 11, 20, 3, 20, 3, 20, 5, 20, 288, 10, 20, 5, 20, 290, 10, 20,
+	3, 20, 2, 3, 4, 21, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28,
+	30, 32, 34, 36, 38, 2, 10, 3, 2, 101, 104, 4, 2, 97, 98, 105, 105, 3, 2,
+	103, 104, 3, 2, 79, 84, 3, 2, 106, 109, 9, 2, 17, 17, 19, 19, 45, 45, 51,
+	51, 55, 56, 58, 58, 62, 62, 4, 2, 62, 62, 122, 122, 3, 2, 44, 58, 2, 334,
+	2, 40, 3, 2, 2, 2, 4, 62, 3, 2, 2, 2, 6, 136, 3, 2, 2, 2, 8, 147, 3, 2,
+	2, 2, 10, 166, 3, 2, 2, 2, 12, 169, 3, 2, 2, 2, 14, 173, 3, 2, 2, 2, 16,
+	178, 3, 2, 2, 2, 18, 180, 3, 2, 2, 2, 20, 182, 3, 2, 2, 2, 22, 186, 3,
+	2, 2, 2, 24, 189, 3, 2, 2, 2, 26, 197, 3, 2, 2, 2, 28, 212, 3, 2, 2, 2,
+	30, 225, 3, 2, 2, 2, 32, 243, 3, 2, 2, 2, 34, 252, 3, 2, 2, 2, 36, 257,
+	3, 2, 2, 2, 38, 289, 3, 2, 2, 2, 40, 41, 5, 4, 3, 2, 41, 42, 7, 2, 2, 3,
+	42, 3, 3, 2, 2, 2, 43, 44, 8, 3, 1, 2, 44, 45, 7, 63, 2, 2, 45, 46, 5,
+	4, 3, 2, 46, 47, 7, 64, 2, 2, 47, 63, 3, 2, 2, 2, 48, 49, 7, 63, 2, 2,
+	49, 54, 5, 24, 13, 2, 50, 51, 7, 69, 2, 2, 51, 53, 5, 24, 13, 2, 52, 50,
+	3, 2, 2, 2, 53, 56, 3, 2, 2, 2, 54, 52, 3, 2, 2, 2, 54, 55, 3, 2, 2, 2,
+	55, 57, 3, 2, 2, 2, 56, 54, 3, 2, 2, 2, 57, 58, 7, 64, 2, 2, 58, 63, 3,
+	2, 2, 2, 59, 63, 5, 6, 4, 2, 60, 61, 9, 2, 2, 2, 61, 63, 5, 4, 3, 12, 62,
+	43, 3, 2, 2, 2, 62, 48, 3, 2, 2, 2, 62, 59, 3, 2, 2, 2, 62, 60, 3, 2, 2,
+	2, 63, 133, 3, 2, 2, 2, 64, 65, 12, 11, 2, 2, 65, 66, 9, 3, 2, 2, 66, 132,
+	5, 4, 3, 12, 67, 68, 12, 10, 2, 2, 68, 69, 9, 4, 2, 2, 69, 132, 5, 4, 3,
+	11, 70, 71, 12, 9, 2, 2, 71, 72, 5, 34, 18, 2, 72, 73, 5, 4, 3, 10, 73,
+	132, 3, 2, 2, 2, 74, 75, 12, 8, 2, 2, 75, 76, 7, 99, 2, 2, 76, 132, 5,
+	4, 3, 9, 77, 78, 12, 7, 2, 2, 78, 79, 7, 100, 2, 2, 79, 132, 5, 4, 3, 8,
+	80, 81, 12, 6, 2, 2, 81, 82, 7, 96, 2, 2, 82, 132, 5, 4, 3, 7, 83, 84,
+	12, 5, 2, 2, 84, 85, 9, 5, 2, 2, 85, 132, 5, 4, 3, 6, 86, 87, 12, 4, 2,
+	2, 87, 88, 7, 78, 2, 2, 88, 132, 5, 4, 3, 5, 89, 90, 12, 3, 2, 2, 90, 91,
+	7, 77, 2, 2, 91, 132, 5, 4, 3, 4, 92, 93, 12, 18, 2, 2, 93, 94, 7, 39,
+	2, 2, 94, 132, 5, 36, 19, 2, 95, 96, 12, 15, 2, 2, 96, 111, 7, 63, 2, 2,
+	97, 100, 5, 24, 13, 2, 98, 100, 5, 4, 3, 2, 99, 97, 3, 2, 2, 2, 99, 98,
+	3, 2, 2, 2, 100, 108, 3, 2, 2, 2, 101, 104, 7, 69, 2, 2, 102, 105, 5, 24,
+	13, 2, 103, 105, 5, 4, 3, 2, 104, 102, 3, 2, 2, 2, 104, 103, 3, 2, 2, 2,
+	105, 107, 3, 2, 2, 2, 106, 101, 3, 2, 2, 2, 107, 110, 3, 2, 2, 2, 108,
+	106, 3, 2, 2, 2, 108, 109, 3, 2, 2, 2, 109, 112, 3, 2, 2, 2, 110, 108,
+	3, 2, 2, 2, 111, 99, 3, 2, 2, 2, 111, 112, 3, 2, 2, 2, 112, 113, 3, 2,
+	2, 2, 113, 132, 7, 64, 2, 2, 114, 129, 12, 13, 2, 2, 115, 116, 7, 72, 2,
+	2, 116, 130, 5, 18, 10, 2, 117, 130, 5, 20, 11, 2, 118, 119, 7, 81, 2,
+	2, 119, 124, 5, 36, 19, 2, 120, 121, 7, 69, 2, 2, 121, 123, 5, 36, 19,
+	2, 122, 120, 3, 2, 2, 2, 123, 126, 3, 2, 2, 2, 124, 122, 3, 2, 2, 2, 124,
+	125, 3, 2, 2, 2, 125, 127, 3, 2, 2, 2, 126, 124, 3, 2, 2, 2, 127, 128,
+	7, 83, 2, 2, 128, 130, 3, 2, 2, 2, 129, 115, 3, 2, 2, 2, 129, 117, 3, 2,
+	2, 2, 129, 118, 3, 2, 2, 2, 130, 132, 3, 2, 2, 2, 131, 64, 3, 2, 2, 2,
+	131, 67, 3, 2, 2, 2, 131, 70, 3, 2, 2, 2, 131, 74, 3, 2, 2, 2, 131, 77,
+	3, 2, 2, 2, 131, 80, 3, 2, 2, 2, 131, 83, 3, 2, 2, 2, 131, 86, 3, 2, 2,
+	2, 131, 89, 3, 2, 2, 2, 131, 92, 3, 2, 2, 2, 131, 95, 3, 2, 2, 2, 131,
+	114, 3, 2, 2, 2, 132, 135, 3, 2, 2, 2, 133, 131, 3, 2, 2, 2, 133, 134,
+	3, 2, 2, 2, 134, 5, 3, 2, 2, 2, 135, 133, 3, 2, 2, 2, 136, 137, 5, 8, 5,
+	2, 137, 7, 3, 2, 2, 2, 138, 148, 5, 10, 6, 2, 139, 148, 7, 40, 2, 2, 140,
+	148, 7, 41, 2, 2, 141, 148, 5, 26, 14, 2, 142, 148, 5, 28, 15, 2, 143,
+	148, 5, 30, 16, 2, 144, 148, 5, 32, 17, 2, 145, 148, 5, 18, 10, 2, 146,
+	148, 5, 14, 8, 2, 147, 138, 3, 2, 2, 2, 147, 139, 3, 2, 2, 2, 147, 140,
+	3, 2, 2, 2, 147, 141, 3, 2, 2, 2, 147, 142, 3, 2, 2, 2, 147, 143, 3, 2,
+	2, 2, 147, 144, 3, 2, 2, 2, 147, 145, 3, 2, 2, 2, 147, 146, 3, 2, 2, 2,
+	148, 9, 3, 2, 2, 2, 149, 167, 5, 12, 7, 2, 150, 167, 7, 110, 2, 2, 151,
+	167, 7, 111, 2, 2, 152, 167, 7, 112, 2, 2, 153, 167, 7, 113, 2, 2, 154,
+	167, 7, 114, 2, 2, 155, 167, 7, 115, 2, 2, 156, 167, 7, 116, 2, 2, 157,
+	167, 7, 117, 2, 2, 158, 167, 7, 118, 2, 2, 159, 167, 7, 119, 2, 2, 160,
+	167, 7, 120, 2, 2, 161, 167, 7, 121, 2, 2, 162, 167, 7, 122, 2, 2, 163,
+	167, 7, 59, 2, 2, 164, 167, 7, 60, 2, 2, 165, 167, 7, 61, 2, 2, 166, 149,
+	3, 2, 2, 2, 166, 150, 3, 2, 2, 2, 166, 151, 3, 2, 2, 2, 166, 152, 3, 2,
+	2, 2, 166, 153, 3, 2, 2, 2, 166, 154, 3, 2, 2, 2, 166, 155, 3, 2, 2, 2,
+	166, 156, 3, 2, 2, 2, 166, 157, 3, 2, 2, 2, 166, 158, 3, 2, 2, 2, 166,
+	159, 3, 2, 2, 2, 166, 160, 3, 2, 2, 2, 166, 161, 3, 2, 2, 2, 166, 162,
+	3, 2, 2, 2, 166, 163, 3, 2, 2, 2, 166, 164, 3, 2, 2, 2, 166, 165, 3, 2,
+	2, 2, 167, 11, 3, 2, 2, 2, 168, 170, 7, 104, 2, 2, 169, 168, 3, 2, 2, 2,
+	169, 170, 3, 2, 2, 2, 170, 171, 3, 2, 2, 2, 171, 172, 9, 6, 2, 2, 172,
+	13, 3, 2, 2, 2, 173, 174, 7, 43, 2, 2, 174, 175, 7, 63, 2, 2, 175, 176,
+	5, 36, 19, 2, 176, 177, 7, 64, 2, 2, 177, 15, 3, 2, 2, 2, 178, 179, 9,
+	7, 2, 2, 179, 17, 3, 2, 2, 2, 180, 181, 5, 16, 9, 2, 181, 19, 3, 2, 2,
+	2, 182, 183, 7, 67, 2, 2, 183, 184, 5, 4, 3, 2, 184, 185, 7, 68, 2, 2,
+	185, 21, 3, 2, 2, 2, 186, 187, 7, 42, 2, 2, 187, 188, 7, 38, 2, 2, 188,
+	23, 3, 2, 2, 2, 189, 190, 5, 22, 12, 2, 190, 191, 5, 18, 10, 2, 191, 25,
+	3, 2, 2, 2, 192, 193, 7, 55, 2, 2, 193, 194, 7, 81, 2, 2, 194, 195, 5,
+	36, 19, 2, 195, 196, 7, 83, 2, 2, 196, 198, 3, 2, 2, 2, 197, 192, 3, 2,
+	2, 2, 197, 198, 3, 2, 2, 2, 198, 199, 3, 2, 2, 2, 199, 208, 7, 65, 2, 2,
+	200, 205, 5, 4, 3, 2, 201, 202, 7, 69, 2, 2, 202, 204, 5, 4, 3, 2, 203,
+	201, 3, 2, 2, 2, 204, 207, 3, 2, 2, 2, 205, 203, 3, 2, 2, 2, 205, 206,
+	3, 2, 2, 2, 206, 209, 3, 2, 2, 2, 207, 205, 3, 2, 2, 2, 208, 200, 3, 2,
+	2, 2, 208, 209, 3, 2, 2, 2, 209, 210, 3, 2, 2, 2, 210, 211, 7, 66, 2, 2,
+	211, 27, 3, 2, 2, 2, 212, 221, 7, 63, 2, 2, 213, 218, 5, 4, 3, 2, 214,
+	215, 7, 69, 2, 2, 215, 217, 5, 4, 3, 2, 216, 214, 3, 2, 2, 2, 217, 220,
+	3, 2, 2, 2, 218, 216, 3, 2, 2, 2, 218, 219, 3, 2, 2, 2, 219, 222, 3, 2,
+	2, 2, 220, 218, 3, 2, 2, 2, 221, 213, 3, 2, 2, 2, 221, 222, 3, 2, 2, 2,
+	222, 223, 3, 2, 2, 2, 223, 224, 7, 64, 2, 2, 224, 29, 3, 2, 2, 2, 225,
+	239, 7, 65, 2, 2, 226, 227, 5, 4, 3, 2, 227, 228, 7, 71, 2, 2, 228, 236,
+	5, 4, 3, 2, 229, 230, 7, 69, 2, 2, 230, 231, 5, 4, 3, 2, 231, 232, 7, 71,
+	2, 2, 232, 233, 5, 4, 3, 2, 233, 235, 3, 2, 2, 2, 234, 229, 3, 2, 2, 2,
+	235, 238, 3, 2, 2, 2, 236, 234, 3, 2, 2, 2, 236, 237, 3, 2, 2, 2, 237,
+	240, 3, 2, 2, 2, 238, 236, 3, 2, 2, 2, 239, 226, 3, 2, 2, 2, 239, 240,
+	3, 2, 2, 2, 240, 241, 3, 2, 2, 2, 241, 242, 7, 66, 2, 2, 242, 31, 3, 2,
+	2, 2, 243, 244, 7, 57, 2, 2, 244, 245, 7, 63, 2, 2, 245, 246, 9, 8, 2,
+	2, 246, 247, 7, 64, 2, 2, 247, 33, 3, 2, 2, 2, 248, 249, 7, 81, 2, 2, 249,
+	253, 7, 81, 2, 2, 250, 251, 7, 83, 2, 2, 251, 253, 7, 83, 2, 2, 252, 248,
+	3, 2, 2, 2, 252, 250, 3, 2, 2, 2, 253, 35, 3, 2, 2, 2, 254, 255, 5, 18,
+	10, 2, 255, 256, 7, 72, 2, 2, 256, 258, 3, 2, 2, 2, 257, 254, 3, 2, 2,
+	2, 257, 258, 3, 2, 2, 2, 258, 259, 3, 2, 2, 2, 259, 260, 5, 38, 20, 2,
+	260, 37, 3, 2, 2, 2, 261, 273, 9, 9, 2, 2, 262, 263, 7, 81, 2, 2, 263,
+	268, 5, 36, 19, 2, 264, 265, 7, 69, 2, 2, 265, 267, 5, 36, 19, 2, 266,
+	264, 3, 2, 2, 2, 267, 270, 3, 2, 2, 2, 268, 266, 3, 2, 2, 2, 268, 269,
+	3, 2, 2, 2, 269, 271, 3, 2, 2, 2, 270, 268, 3, 2, 2, 2, 271, 272, 7, 83,
+	2, 2, 272, 274, 3, 2, 2, 2, 273, 262, 3, 2, 2, 2, 273, 274, 3, 2, 2, 2,
+	274, 290, 3, 2, 2, 2, 275, 287, 5, 18, 10, 2, 276, 277, 7, 81, 2, 2, 277,
+	282, 5, 36, 19, 2, 278, 279, 7, 69, 2, 2, 279, 281, 5, 36, 19, 2, 280,
+	278, 3, 2, 2, 2, 281, 284, 3, 2, 2, 2, 282, 280, 3, 2, 2, 2, 282, 283,
+	3, 2, 2, 2, 283, 285, 3, 2, 2, 2, 284, 282, 3, 2, 2, 2, 285, 286, 7, 83,
+	2, 2, 286, 288, 3, 2, 2, 2, 287, 276, 3, 2, 2, 2, 287, 288, 3, 2, 2, 2,
+	288, 290, 3, 2, 2, 2, 289, 261, 3, 2, 2, 2, 289, 275, 3, 2, 2, 2, 290,
+	39, 3, 2, 2, 2, 29, 54, 62, 99, 104, 108, 111, 124, 129, 131, 133, 147,
+	166, 169, 197, 205, 208, 218, 221, 236, 239, 252, 257, 268, 273, 282, 287,
+	289,
 }
 var literalNames = []string{
 	"", "'define'", "'alias'", "'enum'", "'tuple'", "'abstract'", "'component'",
@@ -189,9 +195,9 @@ var symbolicNames = []string{
 
 var ruleNames = []string{
 	"sourceExpr", "expression", "primaryExpr", "operand", "basicLit", "integer",
-	"typeofExpr", "general_identifier_token", "qualifiedIdent", "index", "outVarArgExpr",
-	"listV", "tupleV", "mapV", "locStrV", "expressionBitShiftOp", "domainType",
-	"type_",
+	"typeofExpr", "general_identifier_token", "qualifiedIdent", "index", "outVar",
+	"outVarArgExpr", "listV", "tupleV", "mapV", "locStrV", "expressionBitShiftOp",
+	"domainType", "type_",
 }
 
 type FCGSpikeParser struct {
@@ -369,14 +375,15 @@ const (
 	FCGSpikeParserRULE_general_identifier_token = 7
 	FCGSpikeParserRULE_qualifiedIdent           = 8
 	FCGSpikeParserRULE_index                    = 9
-	FCGSpikeParserRULE_outVarArgExpr            = 10
-	FCGSpikeParserRULE_listV                    = 11
-	FCGSpikeParserRULE_tupleV                   = 12
-	FCGSpikeParserRULE_mapV                     = 13
-	FCGSpikeParserRULE_locStrV                  = 14
-	FCGSpikeParserRULE_expressionBitShiftOp     = 15
-	FCGSpikeParserRULE_domainType               = 16
-	FCGSpikeParserRULE_type_                    = 17
+	FCGSpikeParserRULE_outVar                   = 10
+	FCGSpikeParserRULE_outVarArgExpr            = 11
+	FCGSpikeParserRULE_listV                    = 12
+	FCGSpikeParserRULE_tupleV                   = 13
+	FCGSpikeParserRULE_mapV                     = 14
+	FCGSpikeParserRULE_locStrV                  = 15
+	FCGSpikeParserRULE_expressionBitShiftOp     = 16
+	FCGSpikeParserRULE_domainType               = 17
+	FCGSpikeParserRULE_type_                    = 18
 )
 
 // ISourceExprContext is an interface to support dynamic dispatch.
@@ -476,11 +483,11 @@ func (p *FCGSpikeParser) SourceExpr() (localctx ISourceExprContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(36)
+		p.SetState(38)
 		p.expression(0)
 	}
 	{
-		p.SetState(37)
+		p.SetState(39)
 		p.Match(FCGSpikeParserEOF)
 	}
 
@@ -786,64 +793,64 @@ func (p *FCGSpikeParser) expression(_p int) (localctx IExpressionContext) {
 	var _alt int
 
 	p.EnterOuterAlt(localctx, 1)
-	p.SetState(58)
+	p.SetState(60)
 	p.GetErrorHandler().Sync(p)
 	switch p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 1, p.GetParserRuleContext()) {
 	case 1:
 		{
-			p.SetState(40)
+			p.SetState(42)
 			p.Match(FCGSpikeParserL_PAREN)
 		}
 		{
-			p.SetState(41)
+			p.SetState(43)
 			p.expression(0)
 		}
 		{
-			p.SetState(42)
+			p.SetState(44)
 			p.Match(FCGSpikeParserR_PAREN)
 		}
 
 	case 2:
 		{
-			p.SetState(44)
+			p.SetState(46)
 			p.Match(FCGSpikeParserL_PAREN)
 		}
 		{
-			p.SetState(45)
+			p.SetState(47)
 			p.OutVarArgExpr()
 		}
-		p.SetState(50)
+		p.SetState(52)
 		p.GetErrorHandler().Sync(p)
 		_la = p.GetTokenStream().LA(1)
 
 		for _la == FCGSpikeParserCOMMA {
 			{
-				p.SetState(46)
+				p.SetState(48)
 				p.Match(FCGSpikeParserCOMMA)
 			}
 			{
-				p.SetState(47)
+				p.SetState(49)
 				p.OutVarArgExpr()
 			}
 
-			p.SetState(52)
+			p.SetState(54)
 			p.GetErrorHandler().Sync(p)
 			_la = p.GetTokenStream().LA(1)
 		}
 		{
-			p.SetState(53)
+			p.SetState(55)
 			p.Match(FCGSpikeParserR_PAREN)
 		}
 
 	case 3:
 		{
-			p.SetState(55)
+			p.SetState(57)
 			p.PrimaryExpr()
 		}
 
 	case 4:
 		{
-			p.SetState(56)
+			p.SetState(58)
 			_la = p.GetTokenStream().LA(1)
 
 			if !(((_la-99)&-(0x1f+1)) == 0 && ((1<<uint((_la-99)))&((1<<(FCGSpikeParserEXCLAMATION-99))|(1<<(FCGSpikeParserBIT_NOT-99))|(1<<(FCGSpikeParserPLUS-99))|(1<<(FCGSpikeParserMINUS-99)))) != 0) {
@@ -854,15 +861,15 @@ func (p *FCGSpikeParser) expression(_p int) (localctx IExpressionContext) {
 			}
 		}
 		{
-			p.SetState(57)
-			p.expression(15)
+			p.SetState(59)
+			p.expression(10)
 		}
 
 	}
 	p.GetParserRuleContext().SetStop(p.GetTokenStream().LT(-1))
-	p.SetState(123)
+	p.SetState(131)
 	p.GetErrorHandler().Sync(p)
-	_alt = p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 6, p.GetParserRuleContext())
+	_alt = p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 9, p.GetParserRuleContext())
 
 	for _alt != 2 && _alt != antlr.ATNInvalidAltNumber {
 		if _alt == 1 {
@@ -870,19 +877,19 @@ func (p *FCGSpikeParser) expression(_p int) (localctx IExpressionContext) {
 				p.TriggerExitRuleEvent()
 			}
 			_prevctx = localctx
-			p.SetState(121)
+			p.SetState(129)
 			p.GetErrorHandler().Sync(p)
-			switch p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 5, p.GetParserRuleContext()) {
+			switch p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 8, p.GetParserRuleContext()) {
 			case 1:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(60)
+				p.SetState(62)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 9)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 9)", ""))
 				}
 				{
-					p.SetState(61)
+					p.SetState(63)
 					_la = p.GetTokenStream().LA(1)
 
 					if !(((_la-95)&-(0x1f+1)) == 0 && ((1<<uint((_la-95)))&((1<<(FCGSpikeParserDIV-95))|(1<<(FCGSpikeParserMOD-95))|(1<<(FCGSpikeParserSTAR-95)))) != 0) {
@@ -893,20 +900,20 @@ func (p *FCGSpikeParser) expression(_p int) (localctx IExpressionContext) {
 					}
 				}
 				{
-					p.SetState(62)
+					p.SetState(64)
 					p.expression(10)
 				}
 
 			case 2:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(63)
+				p.SetState(65)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 8)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 8)", ""))
 				}
 				{
-					p.SetState(64)
+					p.SetState(66)
 					_la = p.GetTokenStream().LA(1)
 
 					if !(_la == FCGSpikeParserPLUS || _la == FCGSpikeParserMINUS) {
@@ -917,88 +924,88 @@ func (p *FCGSpikeParser) expression(_p int) (localctx IExpressionContext) {
 					}
 				}
 				{
-					p.SetState(65)
+					p.SetState(67)
 					p.expression(9)
 				}
 
 			case 3:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(66)
+				p.SetState(68)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 7)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 7)", ""))
 				}
 				{
-					p.SetState(67)
+					p.SetState(69)
 					p.ExpressionBitShiftOp()
 				}
 				{
-					p.SetState(68)
+					p.SetState(70)
 					p.expression(8)
 				}
 
 			case 4:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(70)
+				p.SetState(72)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 6)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 6)", ""))
 				}
 				{
-					p.SetState(71)
+					p.SetState(73)
 					p.Match(FCGSpikeParserAND)
 				}
 				{
-					p.SetState(72)
+					p.SetState(74)
 					p.expression(7)
 				}
 
 			case 5:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(73)
+				p.SetState(75)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 5)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 5)", ""))
 				}
 				{
-					p.SetState(74)
+					p.SetState(76)
 					p.Match(FCGSpikeParserXOR)
 				}
 				{
-					p.SetState(75)
+					p.SetState(77)
 					p.expression(6)
 				}
 
 			case 6:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(76)
+				p.SetState(78)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 4)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 4)", ""))
 				}
 				{
-					p.SetState(77)
+					p.SetState(79)
 					p.Match(FCGSpikeParserOR)
 				}
 				{
-					p.SetState(78)
+					p.SetState(80)
 					p.expression(5)
 				}
 
 			case 7:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(79)
+				p.SetState(81)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 3)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 3)", ""))
 				}
 				{
-					p.SetState(80)
+					p.SetState(82)
 					_la = p.GetTokenStream().LA(1)
 
 					if !(((_la-77)&-(0x1f+1)) == 0 && ((1<<uint((_la-77)))&((1<<(FCGSpikeParserEQUALS-77))|(1<<(FCGSpikeParserNOT_EQUALS-77))|(1<<(FCGSpikeParserLESS-77))|(1<<(FCGSpikeParserLESS_OR_EQUALS-77))|(1<<(FCGSpikeParserGREATER-77))|(1<<(FCGSpikeParserGREATER_OR_EQUALS-77)))) != 0) {
@@ -1009,182 +1016,207 @@ func (p *FCGSpikeParser) expression(_p int) (localctx IExpressionContext) {
 					}
 				}
 				{
-					p.SetState(81)
+					p.SetState(83)
 					p.expression(4)
 				}
 
 			case 8:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(82)
+				p.SetState(84)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 2)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 2)", ""))
 				}
 				{
-					p.SetState(83)
+					p.SetState(85)
 					p.Match(FCGSpikeParserLOGICAL_AND)
 				}
 				{
-					p.SetState(84)
+					p.SetState(86)
 					p.expression(3)
 				}
 
 			case 9:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(85)
+				p.SetState(87)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 1)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 1)", ""))
 				}
 				{
-					p.SetState(86)
+					p.SetState(88)
 					p.Match(FCGSpikeParserLOGICAL_OR)
 				}
 				{
-					p.SetState(87)
+					p.SetState(89)
 					p.expression(2)
 				}
 
 			case 10:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(88)
+				p.SetState(90)
 
-				if !(p.Precpred(p.GetParserRuleContext(), 14)) {
-					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 14)", ""))
+				if !(p.Precpred(p.GetParserRuleContext(), 16)) {
+					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 16)", ""))
 				}
 				{
-					p.SetState(89)
+					p.SetState(91)
 					p.Match(FCGSpikeParserAS)
 				}
 				{
-					p.SetState(90)
+					p.SetState(92)
 					p.DomainType()
 				}
 
 			case 11:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(91)
+				p.SetState(93)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 13)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 13)", ""))
 				}
 				{
-					p.SetState(92)
+					p.SetState(94)
 					p.Match(FCGSpikeParserL_PAREN)
 				}
-				p.SetState(101)
+				p.SetState(109)
 				p.GetErrorHandler().Sync(p)
 				_la = p.GetTokenStream().LA(1)
 
-				if _la == FCGSpikeParserELEMENT || _la == FCGSpikeParserFROM || (((_la-38)&-(0x1f+1)) == 0 && ((1<<uint((_la-38)))&((1<<(FCGSpikeParserTHISENTITY-38))|(1<<(FCGSpikeParserGLOBALENTITY-38))|(1<<(FCGSpikeParserTYPEOF-38))|(1<<(FCGSpikeParserTYPE-38))|(1<<(FCGSpikeParserCOLOR-38))|(1<<(FCGSpikeParserLIST-38))|(1<<(FCGSpikeParserMAP-38))|(1<<(FCGSpikeParserLOC_STRING-38))|(1<<(FCGSpikeParserENTITY-38))|(1<<(FCGSpikeParserTRUE-38))|(1<<(FCGSpikeParserFALSE-38))|(1<<(FCGSpikeParserNIL_LIT-38))|(1<<(FCGSpikeParserIDENTIFIER-38))|(1<<(FCGSpikeParserL_PAREN-38))|(1<<(FCGSpikeParserL_CURLY-38)))) != 0) || (((_la-99)&-(0x1f+1)) == 0 && ((1<<uint((_la-99)))&((1<<(FCGSpikeParserEXCLAMATION-99))|(1<<(FCGSpikeParserBIT_NOT-99))|(1<<(FCGSpikeParserPLUS-99))|(1<<(FCGSpikeParserMINUS-99))|(1<<(FCGSpikeParserDECIMAL_LIT-99))|(1<<(FCGSpikeParserBINARY_LIT-99))|(1<<(FCGSpikeParserOCTAL_LIT-99))|(1<<(FCGSpikeParserHEX_LIT-99))|(1<<(FCGSpikeParserCOLOR_HEX_LIT-99))|(1<<(FCGSpikeParserFLOAT_LIT-99))|(1<<(FCGSpikeParserDECIMAL_FLOAT_LIT-99))|(1<<(FCGSpikeParserHEX_FLOAT_LIT-99))|(1<<(FCGSpikeParserIMAGINARY_LIT-99))|(1<<(FCGSpikeParserRUNE_LIT-99))|(1<<(FCGSpikeParserBYTE_VALUE-99))|(1<<(FCGSpikeParserOCTAL_BYTE_VALUE-99))|(1<<(FCGSpikeParserHEX_BYTE_VALUE-99))|(1<<(FCGSpikeParserLITTLE_U_VALUE-99))|(1<<(FCGSpikeParserBIG_U_VALUE-99))|(1<<(FCGSpikeParserRAW_STRING_LIT-99))|(1<<(FCGSpikeParserINTERPRETED_STRING_LIT-99)))) != 0) {
-					{
-						p.SetState(93)
-						p.expression(0)
+				if _la == FCGSpikeParserELEMENT || _la == FCGSpikeParserFROM || (((_la-38)&-(0x1f+1)) == 0 && ((1<<uint((_la-38)))&((1<<(FCGSpikeParserTHISENTITY-38))|(1<<(FCGSpikeParserGLOBALENTITY-38))|(1<<(FCGSpikeParserOUT-38))|(1<<(FCGSpikeParserTYPEOF-38))|(1<<(FCGSpikeParserTYPE-38))|(1<<(FCGSpikeParserCOLOR-38))|(1<<(FCGSpikeParserLIST-38))|(1<<(FCGSpikeParserMAP-38))|(1<<(FCGSpikeParserLOC_STRING-38))|(1<<(FCGSpikeParserENTITY-38))|(1<<(FCGSpikeParserTRUE-38))|(1<<(FCGSpikeParserFALSE-38))|(1<<(FCGSpikeParserNIL_LIT-38))|(1<<(FCGSpikeParserIDENTIFIER-38))|(1<<(FCGSpikeParserL_PAREN-38))|(1<<(FCGSpikeParserL_CURLY-38)))) != 0) || (((_la-99)&-(0x1f+1)) == 0 && ((1<<uint((_la-99)))&((1<<(FCGSpikeParserEXCLAMATION-99))|(1<<(FCGSpikeParserBIT_NOT-99))|(1<<(FCGSpikeParserPLUS-99))|(1<<(FCGSpikeParserMINUS-99))|(1<<(FCGSpikeParserDECIMAL_LIT-99))|(1<<(FCGSpikeParserBINARY_LIT-99))|(1<<(FCGSpikeParserOCTAL_LIT-99))|(1<<(FCGSpikeParserHEX_LIT-99))|(1<<(FCGSpikeParserCOLOR_HEX_LIT-99))|(1<<(FCGSpikeParserFLOAT_LIT-99))|(1<<(FCGSpikeParserDECIMAL_FLOAT_LIT-99))|(1<<(FCGSpikeParserHEX_FLOAT_LIT-99))|(1<<(FCGSpikeParserIMAGINARY_LIT-99))|(1<<(FCGSpikeParserRUNE_LIT-99))|(1<<(FCGSpikeParserBYTE_VALUE-99))|(1<<(FCGSpikeParserOCTAL_BYTE_VALUE-99))|(1<<(FCGSpikeParserHEX_BYTE_VALUE-99))|(1<<(FCGSpikeParserLITTLE_U_VALUE-99))|(1<<(FCGSpikeParserBIG_U_VALUE-99))|(1<<(FCGSpikeParserRAW_STRING_LIT-99))|(1<<(FCGSpikeParserINTERPRETED_STRING_LIT-99)))) != 0) {
+					p.SetState(97)
+					p.GetErrorHandler().Sync(p)
+
+					switch p.GetTokenStream().LA(1) {
+					case FCGSpikeParserOUT:
+						{
+							p.SetState(95)
+							p.OutVarArgExpr()
+						}
+
+					case FCGSpikeParserELEMENT, FCGSpikeParserFROM, FCGSpikeParserTHISENTITY, FCGSpikeParserGLOBALENTITY, FCGSpikeParserTYPEOF, FCGSpikeParserTYPE, FCGSpikeParserCOLOR, FCGSpikeParserLIST, FCGSpikeParserMAP, FCGSpikeParserLOC_STRING, FCGSpikeParserENTITY, FCGSpikeParserTRUE, FCGSpikeParserFALSE, FCGSpikeParserNIL_LIT, FCGSpikeParserIDENTIFIER, FCGSpikeParserL_PAREN, FCGSpikeParserL_CURLY, FCGSpikeParserEXCLAMATION, FCGSpikeParserBIT_NOT, FCGSpikeParserPLUS, FCGSpikeParserMINUS, FCGSpikeParserDECIMAL_LIT, FCGSpikeParserBINARY_LIT, FCGSpikeParserOCTAL_LIT, FCGSpikeParserHEX_LIT, FCGSpikeParserCOLOR_HEX_LIT, FCGSpikeParserFLOAT_LIT, FCGSpikeParserDECIMAL_FLOAT_LIT, FCGSpikeParserHEX_FLOAT_LIT, FCGSpikeParserIMAGINARY_LIT, FCGSpikeParserRUNE_LIT, FCGSpikeParserBYTE_VALUE, FCGSpikeParserOCTAL_BYTE_VALUE, FCGSpikeParserHEX_BYTE_VALUE, FCGSpikeParserLITTLE_U_VALUE, FCGSpikeParserBIG_U_VALUE, FCGSpikeParserRAW_STRING_LIT, FCGSpikeParserINTERPRETED_STRING_LIT:
+						{
+							p.SetState(96)
+							p.expression(0)
+						}
+
+					default:
+						panic(antlr.NewNoViableAltException(p, nil, nil, nil, nil, nil))
 					}
-					p.SetState(98)
+					p.SetState(106)
 					p.GetErrorHandler().Sync(p)
 					_la = p.GetTokenStream().LA(1)
 
 					for _la == FCGSpikeParserCOMMA {
 						{
-							p.SetState(94)
+							p.SetState(99)
 							p.Match(FCGSpikeParserCOMMA)
 						}
-						{
-							p.SetState(95)
-							p.expression(0)
+						p.SetState(102)
+						p.GetErrorHandler().Sync(p)
+
+						switch p.GetTokenStream().LA(1) {
+						case FCGSpikeParserOUT:
+							{
+								p.SetState(100)
+								p.OutVarArgExpr()
+							}
+
+						case FCGSpikeParserELEMENT, FCGSpikeParserFROM, FCGSpikeParserTHISENTITY, FCGSpikeParserGLOBALENTITY, FCGSpikeParserTYPEOF, FCGSpikeParserTYPE, FCGSpikeParserCOLOR, FCGSpikeParserLIST, FCGSpikeParserMAP, FCGSpikeParserLOC_STRING, FCGSpikeParserENTITY, FCGSpikeParserTRUE, FCGSpikeParserFALSE, FCGSpikeParserNIL_LIT, FCGSpikeParserIDENTIFIER, FCGSpikeParserL_PAREN, FCGSpikeParserL_CURLY, FCGSpikeParserEXCLAMATION, FCGSpikeParserBIT_NOT, FCGSpikeParserPLUS, FCGSpikeParserMINUS, FCGSpikeParserDECIMAL_LIT, FCGSpikeParserBINARY_LIT, FCGSpikeParserOCTAL_LIT, FCGSpikeParserHEX_LIT, FCGSpikeParserCOLOR_HEX_LIT, FCGSpikeParserFLOAT_LIT, FCGSpikeParserDECIMAL_FLOAT_LIT, FCGSpikeParserHEX_FLOAT_LIT, FCGSpikeParserIMAGINARY_LIT, FCGSpikeParserRUNE_LIT, FCGSpikeParserBYTE_VALUE, FCGSpikeParserOCTAL_BYTE_VALUE, FCGSpikeParserHEX_BYTE_VALUE, FCGSpikeParserLITTLE_U_VALUE, FCGSpikeParserBIG_U_VALUE, FCGSpikeParserRAW_STRING_LIT, FCGSpikeParserINTERPRETED_STRING_LIT:
+							{
+								p.SetState(101)
+								p.expression(0)
+							}
+
+						default:
+							panic(antlr.NewNoViableAltException(p, nil, nil, nil, nil, nil))
 						}
 
-						p.SetState(100)
+						p.SetState(108)
 						p.GetErrorHandler().Sync(p)
 						_la = p.GetTokenStream().LA(1)
 					}
 
 				}
 				{
-					p.SetState(103)
+					p.SetState(111)
 					p.Match(FCGSpikeParserR_PAREN)
 				}
 
 			case 12:
 				localctx = NewExpressionContext(p, _parentctx, _parentState)
 				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(104)
-
-				if !(p.Precpred(p.GetParserRuleContext(), 12)) {
-					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 12)", ""))
-				}
-				{
-					p.SetState(105)
-					p.Match(FCGSpikeParserDOT)
-				}
-				{
-					p.SetState(106)
-					p.QualifiedIdent()
-				}
-
-			case 13:
-				localctx = NewExpressionContext(p, _parentctx, _parentState)
-				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(107)
+				p.SetState(112)
 
 				if !(p.Precpred(p.GetParserRuleContext(), 11)) {
 					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 11)", ""))
 				}
-				{
-					p.SetState(108)
-					p.Index()
-				}
-
-			case 14:
-				localctx = NewExpressionContext(p, _parentctx, _parentState)
-				p.PushNewRecursionContext(localctx, _startState, FCGSpikeParserRULE_expression)
-				p.SetState(109)
-
-				if !(p.Precpred(p.GetParserRuleContext(), 10)) {
-					panic(antlr.NewFailedPredicateException(p, "p.Precpred(p.GetParserRuleContext(), 10)", ""))
-				}
-				{
-					p.SetState(110)
-					p.Match(FCGSpikeParserLESS)
-				}
-				{
-					p.SetState(111)
-					p.DomainType()
-				}
-				p.SetState(116)
+				p.SetState(127)
 				p.GetErrorHandler().Sync(p)
-				_la = p.GetTokenStream().LA(1)
 
-				for _la == FCGSpikeParserCOMMA {
-					{
-						p.SetState(112)
-						p.Match(FCGSpikeParserCOMMA)
-					}
+				switch p.GetTokenStream().LA(1) {
+				case FCGSpikeParserDOT:
 					{
 						p.SetState(113)
-						p.DomainType()
+						p.Match(FCGSpikeParserDOT)
+					}
+					{
+						p.SetState(114)
+						p.QualifiedIdent()
 					}
 
-					p.SetState(118)
+				case FCGSpikeParserL_BRACKET:
+					{
+						p.SetState(115)
+						p.Index()
+					}
+
+				case FCGSpikeParserLESS:
+					{
+						p.SetState(116)
+						p.Match(FCGSpikeParserLESS)
+					}
+					{
+						p.SetState(117)
+						p.DomainType()
+					}
+					p.SetState(122)
 					p.GetErrorHandler().Sync(p)
 					_la = p.GetTokenStream().LA(1)
-				}
-				{
-					p.SetState(119)
-					p.Match(FCGSpikeParserGREATER)
+
+					for _la == FCGSpikeParserCOMMA {
+						{
+							p.SetState(118)
+							p.Match(FCGSpikeParserCOMMA)
+						}
+						{
+							p.SetState(119)
+							p.DomainType()
+						}
+
+						p.SetState(124)
+						p.GetErrorHandler().Sync(p)
+						_la = p.GetTokenStream().LA(1)
+					}
+					{
+						p.SetState(125)
+						p.Match(FCGSpikeParserGREATER)
+					}
+
+				default:
+					panic(antlr.NewNoViableAltException(p, nil, nil, nil, nil, nil))
 				}
 
 			}
 
 		}
-		p.SetState(125)
+		p.SetState(133)
 		p.GetErrorHandler().Sync(p)
-		_alt = p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 6, p.GetParserRuleContext())
+		_alt = p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 9, p.GetParserRuleContext())
 	}
 
 	return localctx
@@ -1283,7 +1315,7 @@ func (p *FCGSpikeParser) PrimaryExpr() (localctx IPrimaryExprContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(126)
+		p.SetState(134)
 		p.Operand()
 	}
 
@@ -1449,69 +1481,69 @@ func (p *FCGSpikeParser) Operand() (localctx IOperandContext) {
 		}
 	}()
 
-	p.SetState(137)
+	p.SetState(145)
 	p.GetErrorHandler().Sync(p)
-	switch p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 7, p.GetParserRuleContext()) {
+	switch p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 10, p.GetParserRuleContext()) {
 	case 1:
 		p.EnterOuterAlt(localctx, 1)
 		{
-			p.SetState(128)
+			p.SetState(136)
 			p.BasicLit()
 		}
 
 	case 2:
 		p.EnterOuterAlt(localctx, 2)
 		{
-			p.SetState(129)
+			p.SetState(137)
 			p.Match(FCGSpikeParserTHISENTITY)
 		}
 
 	case 3:
 		p.EnterOuterAlt(localctx, 3)
 		{
-			p.SetState(130)
+			p.SetState(138)
 			p.Match(FCGSpikeParserGLOBALENTITY)
 		}
 
 	case 4:
 		p.EnterOuterAlt(localctx, 4)
 		{
-			p.SetState(131)
+			p.SetState(139)
 			p.ListV()
 		}
 
 	case 5:
 		p.EnterOuterAlt(localctx, 5)
 		{
-			p.SetState(132)
+			p.SetState(140)
 			p.TupleV()
 		}
 
 	case 6:
 		p.EnterOuterAlt(localctx, 6)
 		{
-			p.SetState(133)
+			p.SetState(141)
 			p.MapV()
 		}
 
 	case 7:
 		p.EnterOuterAlt(localctx, 7)
 		{
-			p.SetState(134)
+			p.SetState(142)
 			p.LocStrV()
 		}
 
 	case 8:
 		p.EnterOuterAlt(localctx, 8)
 		{
-			p.SetState(135)
+			p.SetState(143)
 			p.QualifiedIdent()
 		}
 
 	case 9:
 		p.EnterOuterAlt(localctx, 9)
 		{
-			p.SetState(136)
+			p.SetState(144)
 			p.TypeofExpr()
 		}
 
@@ -1675,126 +1707,126 @@ func (p *FCGSpikeParser) BasicLit() (localctx IBasicLitContext) {
 		}
 	}()
 
-	p.SetState(156)
+	p.SetState(164)
 	p.GetErrorHandler().Sync(p)
 
 	switch p.GetTokenStream().LA(1) {
 	case FCGSpikeParserMINUS, FCGSpikeParserDECIMAL_LIT, FCGSpikeParserBINARY_LIT, FCGSpikeParserOCTAL_LIT, FCGSpikeParserHEX_LIT:
 		p.EnterOuterAlt(localctx, 1)
 		{
-			p.SetState(139)
+			p.SetState(147)
 			p.Integer()
 		}
 
 	case FCGSpikeParserCOLOR_HEX_LIT:
 		p.EnterOuterAlt(localctx, 2)
 		{
-			p.SetState(140)
+			p.SetState(148)
 			p.Match(FCGSpikeParserCOLOR_HEX_LIT)
 		}
 
 	case FCGSpikeParserFLOAT_LIT:
 		p.EnterOuterAlt(localctx, 3)
 		{
-			p.SetState(141)
+			p.SetState(149)
 			p.Match(FCGSpikeParserFLOAT_LIT)
 		}
 
 	case FCGSpikeParserDECIMAL_FLOAT_LIT:
 		p.EnterOuterAlt(localctx, 4)
 		{
-			p.SetState(142)
+			p.SetState(150)
 			p.Match(FCGSpikeParserDECIMAL_FLOAT_LIT)
 		}
 
 	case FCGSpikeParserHEX_FLOAT_LIT:
 		p.EnterOuterAlt(localctx, 5)
 		{
-			p.SetState(143)
+			p.SetState(151)
 			p.Match(FCGSpikeParserHEX_FLOAT_LIT)
 		}
 
 	case FCGSpikeParserIMAGINARY_LIT:
 		p.EnterOuterAlt(localctx, 6)
 		{
-			p.SetState(144)
+			p.SetState(152)
 			p.Match(FCGSpikeParserIMAGINARY_LIT)
 		}
 
 	case FCGSpikeParserRUNE_LIT:
 		p.EnterOuterAlt(localctx, 7)
 		{
-			p.SetState(145)
+			p.SetState(153)
 			p.Match(FCGSpikeParserRUNE_LIT)
 		}
 
 	case FCGSpikeParserBYTE_VALUE:
 		p.EnterOuterAlt(localctx, 8)
 		{
-			p.SetState(146)
+			p.SetState(154)
 			p.Match(FCGSpikeParserBYTE_VALUE)
 		}
 
 	case FCGSpikeParserOCTAL_BYTE_VALUE:
 		p.EnterOuterAlt(localctx, 9)
 		{
-			p.SetState(147)
+			p.SetState(155)
 			p.Match(FCGSpikeParserOCTAL_BYTE_VALUE)
 		}
 
 	case FCGSpikeParserHEX_BYTE_VALUE:
 		p.EnterOuterAlt(localctx, 10)
 		{
-			p.SetState(148)
+			p.SetState(156)
 			p.Match(FCGSpikeParserHEX_BYTE_VALUE)
 		}
 
 	case FCGSpikeParserLITTLE_U_VALUE:
 		p.EnterOuterAlt(localctx, 11)
 		{
-			p.SetState(149)
+			p.SetState(157)
 			p.Match(FCGSpikeParserLITTLE_U_VALUE)
 		}
 
 	case FCGSpikeParserBIG_U_VALUE:
 		p.EnterOuterAlt(localctx, 12)
 		{
-			p.SetState(150)
+			p.SetState(158)
 			p.Match(FCGSpikeParserBIG_U_VALUE)
 		}
 
 	case FCGSpikeParserRAW_STRING_LIT:
 		p.EnterOuterAlt(localctx, 13)
 		{
-			p.SetState(151)
+			p.SetState(159)
 			p.Match(FCGSpikeParserRAW_STRING_LIT)
 		}
 
 	case FCGSpikeParserINTERPRETED_STRING_LIT:
 		p.EnterOuterAlt(localctx, 14)
 		{
-			p.SetState(152)
+			p.SetState(160)
 			p.Match(FCGSpikeParserINTERPRETED_STRING_LIT)
 		}
 
 	case FCGSpikeParserTRUE:
 		p.EnterOuterAlt(localctx, 15)
 		{
-			p.SetState(153)
+			p.SetState(161)
 			p.Match(FCGSpikeParserTRUE)
 		}
 
 	case FCGSpikeParserFALSE:
 		p.EnterOuterAlt(localctx, 16)
 		{
-			p.SetState(154)
+			p.SetState(162)
 			p.Match(FCGSpikeParserFALSE)
 		}
 
 	case FCGSpikeParserNIL_LIT:
 		p.EnterOuterAlt(localctx, 17)
 		{
-			p.SetState(155)
+			p.SetState(163)
 			p.Match(FCGSpikeParserNIL_LIT)
 		}
 
@@ -1908,19 +1940,19 @@ func (p *FCGSpikeParser) Integer() (localctx IIntegerContext) {
 	}()
 
 	p.EnterOuterAlt(localctx, 1)
-	p.SetState(159)
+	p.SetState(167)
 	p.GetErrorHandler().Sync(p)
 	_la = p.GetTokenStream().LA(1)
 
 	if _la == FCGSpikeParserMINUS {
 		{
-			p.SetState(158)
+			p.SetState(166)
 			p.Match(FCGSpikeParserMINUS)
 		}
 
 	}
 	{
-		p.SetState(161)
+		p.SetState(169)
 		_la = p.GetTokenStream().LA(1)
 
 		if !(((_la-104)&-(0x1f+1)) == 0 && ((1<<uint((_la-104)))&((1<<(FCGSpikeParserDECIMAL_LIT-104))|(1<<(FCGSpikeParserBINARY_LIT-104))|(1<<(FCGSpikeParserOCTAL_LIT-104))|(1<<(FCGSpikeParserHEX_LIT-104)))) != 0) {
@@ -2039,19 +2071,19 @@ func (p *FCGSpikeParser) TypeofExpr() (localctx ITypeofExprContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(163)
+		p.SetState(171)
 		p.Match(FCGSpikeParserTYPEOF)
 	}
 	{
-		p.SetState(164)
+		p.SetState(172)
 		p.Match(FCGSpikeParserL_PAREN)
 	}
 	{
-		p.SetState(165)
+		p.SetState(173)
 		p.DomainType()
 	}
 	{
-		p.SetState(166)
+		p.SetState(174)
 		p.Match(FCGSpikeParserR_PAREN)
 	}
 
@@ -2174,7 +2206,7 @@ func (p *FCGSpikeParser) General_identifier_token() (localctx IGeneral_identifie
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(168)
+		p.SetState(176)
 		_la = p.GetTokenStream().LA(1)
 
 		if !(_la == FCGSpikeParserELEMENT || _la == FCGSpikeParserFROM || (((_la-43)&-(0x1f+1)) == 0 && ((1<<uint((_la-43)))&((1<<(FCGSpikeParserTYPE-43))|(1<<(FCGSpikeParserCOLOR-43))|(1<<(FCGSpikeParserLIST-43))|(1<<(FCGSpikeParserMAP-43))|(1<<(FCGSpikeParserENTITY-43))|(1<<(FCGSpikeParserIDENTIFIER-43)))) != 0)) {
@@ -2281,7 +2313,7 @@ func (p *FCGSpikeParser) QualifiedIdent() (localctx IQualifiedIdentContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(170)
+		p.SetState(178)
 		p.General_identifier_token()
 	}
 
@@ -2389,16 +2421,118 @@ func (p *FCGSpikeParser) Index() (localctx IIndexContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(172)
+		p.SetState(180)
 		p.Match(FCGSpikeParserL_BRACKET)
 	}
 	{
-		p.SetState(173)
+		p.SetState(181)
 		p.expression(0)
 	}
 	{
-		p.SetState(174)
+		p.SetState(182)
 		p.Match(FCGSpikeParserR_BRACKET)
+	}
+
+	return localctx
+}
+
+// IOutVarContext is an interface to support dynamic dispatch.
+type IOutVarContext interface {
+	antlr.ParserRuleContext
+
+	// GetParser returns the parser.
+	GetParser() antlr.Parser
+
+	// IsOutVarContext differentiates from other interfaces.
+	IsOutVarContext()
+}
+
+type OutVarContext struct {
+	*antlr.BaseParserRuleContext
+	parser antlr.Parser
+}
+
+func NewEmptyOutVarContext() *OutVarContext {
+	var p = new(OutVarContext)
+	p.BaseParserRuleContext = antlr.NewBaseParserRuleContext(nil, -1)
+	p.RuleIndex = FCGSpikeParserRULE_outVar
+	return p
+}
+
+func (*OutVarContext) IsOutVarContext() {}
+
+func NewOutVarContext(parser antlr.Parser, parent antlr.ParserRuleContext, invokingState int) *OutVarContext {
+	var p = new(OutVarContext)
+
+	p.BaseParserRuleContext = antlr.NewBaseParserRuleContext(parent, invokingState)
+
+	p.parser = parser
+	p.RuleIndex = FCGSpikeParserRULE_outVar
+
+	return p
+}
+
+func (s *OutVarContext) GetParser() antlr.Parser { return s.parser }
+
+func (s *OutVarContext) OUT() antlr.TerminalNode {
+	return s.GetToken(FCGSpikeParserOUT, 0)
+}
+
+func (s *OutVarContext) VAR() antlr.TerminalNode {
+	return s.GetToken(FCGSpikeParserVAR, 0)
+}
+
+func (s *OutVarContext) GetRuleContext() antlr.RuleContext {
+	return s
+}
+
+func (s *OutVarContext) ToStringTree(ruleNames []string, recog antlr.Recognizer) string {
+	return antlr.TreesStringTree(s, ruleNames, recog)
+}
+
+func (s *OutVarContext) EnterRule(listener antlr.ParseTreeListener) {
+	if listenerT, ok := listener.(FCGSpikeParserListener); ok {
+		listenerT.EnterOutVar(s)
+	}
+}
+
+func (s *OutVarContext) ExitRule(listener antlr.ParseTreeListener) {
+	if listenerT, ok := listener.(FCGSpikeParserListener); ok {
+		listenerT.ExitOutVar(s)
+	}
+}
+
+func (p *FCGSpikeParser) OutVar() (localctx IOutVarContext) {
+	this := p
+	_ = this
+
+	localctx = NewOutVarContext(p, p.GetParserRuleContext(), p.GetState())
+	p.EnterRule(localctx, 20, FCGSpikeParserRULE_outVar)
+
+	defer func() {
+		p.ExitRule()
+	}()
+
+	defer func() {
+		if err := recover(); err != nil {
+			if v, ok := err.(antlr.RecognitionException); ok {
+				localctx.SetException(v)
+				p.GetErrorHandler().ReportError(p, v)
+				p.GetErrorHandler().Recover(p, v)
+			} else {
+				panic(err)
+			}
+		}
+	}()
+
+	p.EnterOuterAlt(localctx, 1)
+	{
+		p.SetState(184)
+		p.Match(FCGSpikeParserOUT)
+	}
+	{
+		p.SetState(185)
+		p.Match(FCGSpikeParserVAR)
 	}
 
 	return localctx
@@ -2442,8 +2576,14 @@ func NewOutVarArgExprContext(parser antlr.Parser, parent antlr.ParserRuleContext
 
 func (s *OutVarArgExprContext) GetParser() antlr.Parser { return s.parser }
 
-func (s *OutVarArgExprContext) OUT() antlr.TerminalNode {
-	return s.GetToken(FCGSpikeParserOUT, 0)
+func (s *OutVarArgExprContext) OutVar() IOutVarContext {
+	var t = s.GetTypedRuleContext(reflect.TypeOf((*IOutVarContext)(nil)).Elem(), 0)
+
+	if t == nil {
+		return nil
+	}
+
+	return t.(IOutVarContext)
 }
 
 func (s *OutVarArgExprContext) QualifiedIdent() IQualifiedIdentContext {
@@ -2481,7 +2621,7 @@ func (p *FCGSpikeParser) OutVarArgExpr() (localctx IOutVarArgExprContext) {
 	_ = this
 
 	localctx = NewOutVarArgExprContext(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 20, FCGSpikeParserRULE_outVarArgExpr)
+	p.EnterRule(localctx, 22, FCGSpikeParserRULE_outVarArgExpr)
 
 	defer func() {
 		p.ExitRule()
@@ -2501,11 +2641,11 @@ func (p *FCGSpikeParser) OutVarArgExpr() (localctx IOutVarArgExprContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(176)
-		p.Match(FCGSpikeParserOUT)
+		p.SetState(187)
+		p.OutVar()
 	}
 	{
-		p.SetState(177)
+		p.SetState(188)
 		p.QualifiedIdent()
 	}
 
@@ -2636,7 +2776,7 @@ func (p *FCGSpikeParser) ListV() (localctx IListVContext) {
 	_ = this
 
 	localctx = NewListVContext(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 22, FCGSpikeParserRULE_listV)
+	p.EnterRule(localctx, 24, FCGSpikeParserRULE_listV)
 	var _la int
 
 	defer func() {
@@ -2656,64 +2796,64 @@ func (p *FCGSpikeParser) ListV() (localctx IListVContext) {
 	}()
 
 	p.EnterOuterAlt(localctx, 1)
-	p.SetState(184)
+	p.SetState(195)
 	p.GetErrorHandler().Sync(p)
 	_la = p.GetTokenStream().LA(1)
 
 	if _la == FCGSpikeParserLIST {
 		{
-			p.SetState(179)
+			p.SetState(190)
 			p.Match(FCGSpikeParserLIST)
 		}
 		{
-			p.SetState(180)
+			p.SetState(191)
 			p.Match(FCGSpikeParserLESS)
 		}
 		{
-			p.SetState(181)
+			p.SetState(192)
 			p.DomainType()
 		}
 		{
-			p.SetState(182)
+			p.SetState(193)
 			p.Match(FCGSpikeParserGREATER)
 		}
 
 	}
 	{
-		p.SetState(186)
+		p.SetState(197)
 		p.Match(FCGSpikeParserL_CURLY)
 	}
-	p.SetState(195)
+	p.SetState(206)
 	p.GetErrorHandler().Sync(p)
 	_la = p.GetTokenStream().LA(1)
 
 	if _la == FCGSpikeParserELEMENT || _la == FCGSpikeParserFROM || (((_la-38)&-(0x1f+1)) == 0 && ((1<<uint((_la-38)))&((1<<(FCGSpikeParserTHISENTITY-38))|(1<<(FCGSpikeParserGLOBALENTITY-38))|(1<<(FCGSpikeParserTYPEOF-38))|(1<<(FCGSpikeParserTYPE-38))|(1<<(FCGSpikeParserCOLOR-38))|(1<<(FCGSpikeParserLIST-38))|(1<<(FCGSpikeParserMAP-38))|(1<<(FCGSpikeParserLOC_STRING-38))|(1<<(FCGSpikeParserENTITY-38))|(1<<(FCGSpikeParserTRUE-38))|(1<<(FCGSpikeParserFALSE-38))|(1<<(FCGSpikeParserNIL_LIT-38))|(1<<(FCGSpikeParserIDENTIFIER-38))|(1<<(FCGSpikeParserL_PAREN-38))|(1<<(FCGSpikeParserL_CURLY-38)))) != 0) || (((_la-99)&-(0x1f+1)) == 0 && ((1<<uint((_la-99)))&((1<<(FCGSpikeParserEXCLAMATION-99))|(1<<(FCGSpikeParserBIT_NOT-99))|(1<<(FCGSpikeParserPLUS-99))|(1<<(FCGSpikeParserMINUS-99))|(1<<(FCGSpikeParserDECIMAL_LIT-99))|(1<<(FCGSpikeParserBINARY_LIT-99))|(1<<(FCGSpikeParserOCTAL_LIT-99))|(1<<(FCGSpikeParserHEX_LIT-99))|(1<<(FCGSpikeParserCOLOR_HEX_LIT-99))|(1<<(FCGSpikeParserFLOAT_LIT-99))|(1<<(FCGSpikeParserDECIMAL_FLOAT_LIT-99))|(1<<(FCGSpikeParserHEX_FLOAT_LIT-99))|(1<<(FCGSpikeParserIMAGINARY_LIT-99))|(1<<(FCGSpikeParserRUNE_LIT-99))|(1<<(FCGSpikeParserBYTE_VALUE-99))|(1<<(FCGSpikeParserOCTAL_BYTE_VALUE-99))|(1<<(FCGSpikeParserHEX_BYTE_VALUE-99))|(1<<(FCGSpikeParserLITTLE_U_VALUE-99))|(1<<(FCGSpikeParserBIG_U_VALUE-99))|(1<<(FCGSpikeParserRAW_STRING_LIT-99))|(1<<(FCGSpikeParserINTERPRETED_STRING_LIT-99)))) != 0) {
 		{
-			p.SetState(187)
+			p.SetState(198)
 			p.expression(0)
 		}
-		p.SetState(192)
+		p.SetState(203)
 		p.GetErrorHandler().Sync(p)
 		_la = p.GetTokenStream().LA(1)
 
 		for _la == FCGSpikeParserCOMMA {
 			{
-				p.SetState(188)
+				p.SetState(199)
 				p.Match(FCGSpikeParserCOMMA)
 			}
 			{
-				p.SetState(189)
+				p.SetState(200)
 				p.expression(0)
 			}
 
-			p.SetState(194)
+			p.SetState(205)
 			p.GetErrorHandler().Sync(p)
 			_la = p.GetTokenStream().LA(1)
 		}
 
 	}
 	{
-		p.SetState(197)
+		p.SetState(208)
 		p.Match(FCGSpikeParserR_CURLY)
 	}
 
@@ -2822,7 +2962,7 @@ func (p *FCGSpikeParser) TupleV() (localctx ITupleVContext) {
 	_ = this
 
 	localctx = NewTupleVContext(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 24, FCGSpikeParserRULE_tupleV)
+	p.EnterRule(localctx, 26, FCGSpikeParserRULE_tupleV)
 	var _la int
 
 	defer func() {
@@ -2843,40 +2983,40 @@ func (p *FCGSpikeParser) TupleV() (localctx ITupleVContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(199)
+		p.SetState(210)
 		p.Match(FCGSpikeParserL_PAREN)
 	}
-	p.SetState(208)
+	p.SetState(219)
 	p.GetErrorHandler().Sync(p)
 	_la = p.GetTokenStream().LA(1)
 
 	if _la == FCGSpikeParserELEMENT || _la == FCGSpikeParserFROM || (((_la-38)&-(0x1f+1)) == 0 && ((1<<uint((_la-38)))&((1<<(FCGSpikeParserTHISENTITY-38))|(1<<(FCGSpikeParserGLOBALENTITY-38))|(1<<(FCGSpikeParserTYPEOF-38))|(1<<(FCGSpikeParserTYPE-38))|(1<<(FCGSpikeParserCOLOR-38))|(1<<(FCGSpikeParserLIST-38))|(1<<(FCGSpikeParserMAP-38))|(1<<(FCGSpikeParserLOC_STRING-38))|(1<<(FCGSpikeParserENTITY-38))|(1<<(FCGSpikeParserTRUE-38))|(1<<(FCGSpikeParserFALSE-38))|(1<<(FCGSpikeParserNIL_LIT-38))|(1<<(FCGSpikeParserIDENTIFIER-38))|(1<<(FCGSpikeParserL_PAREN-38))|(1<<(FCGSpikeParserL_CURLY-38)))) != 0) || (((_la-99)&-(0x1f+1)) == 0 && ((1<<uint((_la-99)))&((1<<(FCGSpikeParserEXCLAMATION-99))|(1<<(FCGSpikeParserBIT_NOT-99))|(1<<(FCGSpikeParserPLUS-99))|(1<<(FCGSpikeParserMINUS-99))|(1<<(FCGSpikeParserDECIMAL_LIT-99))|(1<<(FCGSpikeParserBINARY_LIT-99))|(1<<(FCGSpikeParserOCTAL_LIT-99))|(1<<(FCGSpikeParserHEX_LIT-99))|(1<<(FCGSpikeParserCOLOR_HEX_LIT-99))|(1<<(FCGSpikeParserFLOAT_LIT-99))|(1<<(FCGSpikeParserDECIMAL_FLOAT_LIT-99))|(1<<(FCGSpikeParserHEX_FLOAT_LIT-99))|(1<<(FCGSpikeParserIMAGINARY_LIT-99))|(1<<(FCGSpikeParserRUNE_LIT-99))|(1<<(FCGSpikeParserBYTE_VALUE-99))|(1<<(FCGSpikeParserOCTAL_BYTE_VALUE-99))|(1<<(FCGSpikeParserHEX_BYTE_VALUE-99))|(1<<(FCGSpikeParserLITTLE_U_VALUE-99))|(1<<(FCGSpikeParserBIG_U_VALUE-99))|(1<<(FCGSpikeParserRAW_STRING_LIT-99))|(1<<(FCGSpikeParserINTERPRETED_STRING_LIT-99)))) != 0) {
 		{
-			p.SetState(200)
+			p.SetState(211)
 			p.expression(0)
 		}
-		p.SetState(205)
+		p.SetState(216)
 		p.GetErrorHandler().Sync(p)
 		_la = p.GetTokenStream().LA(1)
 
 		for _la == FCGSpikeParserCOMMA {
 			{
-				p.SetState(201)
+				p.SetState(212)
 				p.Match(FCGSpikeParserCOMMA)
 			}
 			{
-				p.SetState(202)
+				p.SetState(213)
 				p.expression(0)
 			}
 
-			p.SetState(207)
+			p.SetState(218)
 			p.GetErrorHandler().Sync(p)
 			_la = p.GetTokenStream().LA(1)
 		}
 
 	}
 	{
-		p.SetState(210)
+		p.SetState(221)
 		p.Match(FCGSpikeParserR_PAREN)
 	}
 
@@ -2993,7 +3133,7 @@ func (p *FCGSpikeParser) MapV() (localctx IMapVContext) {
 	_ = this
 
 	localctx = NewMapVContext(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 26, FCGSpikeParserRULE_mapV)
+	p.EnterRule(localctx, 28, FCGSpikeParserRULE_mapV)
 	var _la int
 
 	defer func() {
@@ -3014,56 +3154,56 @@ func (p *FCGSpikeParser) MapV() (localctx IMapVContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(212)
+		p.SetState(223)
 		p.Match(FCGSpikeParserL_CURLY)
 	}
-	p.SetState(226)
+	p.SetState(237)
 	p.GetErrorHandler().Sync(p)
 	_la = p.GetTokenStream().LA(1)
 
 	if _la == FCGSpikeParserELEMENT || _la == FCGSpikeParserFROM || (((_la-38)&-(0x1f+1)) == 0 && ((1<<uint((_la-38)))&((1<<(FCGSpikeParserTHISENTITY-38))|(1<<(FCGSpikeParserGLOBALENTITY-38))|(1<<(FCGSpikeParserTYPEOF-38))|(1<<(FCGSpikeParserTYPE-38))|(1<<(FCGSpikeParserCOLOR-38))|(1<<(FCGSpikeParserLIST-38))|(1<<(FCGSpikeParserMAP-38))|(1<<(FCGSpikeParserLOC_STRING-38))|(1<<(FCGSpikeParserENTITY-38))|(1<<(FCGSpikeParserTRUE-38))|(1<<(FCGSpikeParserFALSE-38))|(1<<(FCGSpikeParserNIL_LIT-38))|(1<<(FCGSpikeParserIDENTIFIER-38))|(1<<(FCGSpikeParserL_PAREN-38))|(1<<(FCGSpikeParserL_CURLY-38)))) != 0) || (((_la-99)&-(0x1f+1)) == 0 && ((1<<uint((_la-99)))&((1<<(FCGSpikeParserEXCLAMATION-99))|(1<<(FCGSpikeParserBIT_NOT-99))|(1<<(FCGSpikeParserPLUS-99))|(1<<(FCGSpikeParserMINUS-99))|(1<<(FCGSpikeParserDECIMAL_LIT-99))|(1<<(FCGSpikeParserBINARY_LIT-99))|(1<<(FCGSpikeParserOCTAL_LIT-99))|(1<<(FCGSpikeParserHEX_LIT-99))|(1<<(FCGSpikeParserCOLOR_HEX_LIT-99))|(1<<(FCGSpikeParserFLOAT_LIT-99))|(1<<(FCGSpikeParserDECIMAL_FLOAT_LIT-99))|(1<<(FCGSpikeParserHEX_FLOAT_LIT-99))|(1<<(FCGSpikeParserIMAGINARY_LIT-99))|(1<<(FCGSpikeParserRUNE_LIT-99))|(1<<(FCGSpikeParserBYTE_VALUE-99))|(1<<(FCGSpikeParserOCTAL_BYTE_VALUE-99))|(1<<(FCGSpikeParserHEX_BYTE_VALUE-99))|(1<<(FCGSpikeParserLITTLE_U_VALUE-99))|(1<<(FCGSpikeParserBIG_U_VALUE-99))|(1<<(FCGSpikeParserRAW_STRING_LIT-99))|(1<<(FCGSpikeParserINTERPRETED_STRING_LIT-99)))) != 0) {
 		{
-			p.SetState(213)
+			p.SetState(224)
 			p.expression(0)
 		}
 		{
-			p.SetState(214)
+			p.SetState(225)
 			p.Match(FCGSpikeParserCOLON)
 		}
 		{
-			p.SetState(215)
+			p.SetState(226)
 			p.expression(0)
 		}
-		p.SetState(223)
+		p.SetState(234)
 		p.GetErrorHandler().Sync(p)
 		_la = p.GetTokenStream().LA(1)
 
 		for _la == FCGSpikeParserCOMMA {
 			{
-				p.SetState(216)
+				p.SetState(227)
 				p.Match(FCGSpikeParserCOMMA)
 			}
 			{
-				p.SetState(217)
+				p.SetState(228)
 				p.expression(0)
 			}
 			{
-				p.SetState(218)
+				p.SetState(229)
 				p.Match(FCGSpikeParserCOLON)
 			}
 			{
-				p.SetState(219)
+				p.SetState(230)
 				p.expression(0)
 			}
 
-			p.SetState(225)
+			p.SetState(236)
 			p.GetErrorHandler().Sync(p)
 			_la = p.GetTokenStream().LA(1)
 		}
 
 	}
 	{
-		p.SetState(228)
+		p.SetState(239)
 		p.Match(FCGSpikeParserR_CURLY)
 	}
 
@@ -3153,7 +3293,7 @@ func (p *FCGSpikeParser) LocStrV() (localctx ILocStrVContext) {
 	_ = this
 
 	localctx = NewLocStrVContext(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 28, FCGSpikeParserRULE_locStrV)
+	p.EnterRule(localctx, 30, FCGSpikeParserRULE_locStrV)
 	var _la int
 
 	defer func() {
@@ -3174,15 +3314,15 @@ func (p *FCGSpikeParser) LocStrV() (localctx ILocStrVContext) {
 
 	p.EnterOuterAlt(localctx, 1)
 	{
-		p.SetState(230)
+		p.SetState(241)
 		p.Match(FCGSpikeParserLOC_STRING)
 	}
 	{
-		p.SetState(231)
+		p.SetState(242)
 		p.Match(FCGSpikeParserL_PAREN)
 	}
 	{
-		p.SetState(232)
+		p.SetState(243)
 		_la = p.GetTokenStream().LA(1)
 
 		if !(_la == FCGSpikeParserIDENTIFIER || _la == FCGSpikeParserINTERPRETED_STRING_LIT) {
@@ -3193,7 +3333,7 @@ func (p *FCGSpikeParser) LocStrV() (localctx ILocStrVContext) {
 		}
 	}
 	{
-		p.SetState(233)
+		p.SetState(244)
 		p.Match(FCGSpikeParserR_PAREN)
 	}
 
@@ -3279,7 +3419,7 @@ func (p *FCGSpikeParser) ExpressionBitShiftOp() (localctx IExpressionBitShiftOpC
 	_ = this
 
 	localctx = NewExpressionBitShiftOpContext(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 30, FCGSpikeParserRULE_expressionBitShiftOp)
+	p.EnterRule(localctx, 32, FCGSpikeParserRULE_expressionBitShiftOp)
 
 	defer func() {
 		p.ExitRule()
@@ -3297,29 +3437,29 @@ func (p *FCGSpikeParser) ExpressionBitShiftOp() (localctx IExpressionBitShiftOpC
 		}
 	}()
 
-	p.SetState(239)
+	p.SetState(250)
 	p.GetErrorHandler().Sync(p)
 
 	switch p.GetTokenStream().LA(1) {
 	case FCGSpikeParserLESS:
 		p.EnterOuterAlt(localctx, 1)
 		{
-			p.SetState(235)
+			p.SetState(246)
 			p.Match(FCGSpikeParserLESS)
 		}
 		{
-			p.SetState(236)
+			p.SetState(247)
 			p.Match(FCGSpikeParserLESS)
 		}
 
 	case FCGSpikeParserGREATER:
 		p.EnterOuterAlt(localctx, 2)
 		{
-			p.SetState(237)
+			p.SetState(248)
 			p.Match(FCGSpikeParserGREATER)
 		}
 		{
-			p.SetState(238)
+			p.SetState(249)
 			p.Match(FCGSpikeParserGREATER)
 		}
 
@@ -3417,7 +3557,7 @@ func (p *FCGSpikeParser) DomainType() (localctx IDomainTypeContext) {
 	_ = this
 
 	localctx = NewDomainTypeContext(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 32, FCGSpikeParserRULE_domainType)
+	p.EnterRule(localctx, 34, FCGSpikeParserRULE_domainType)
 
 	defer func() {
 		p.ExitRule()
@@ -3436,22 +3576,22 @@ func (p *FCGSpikeParser) DomainType() (localctx IDomainTypeContext) {
 	}()
 
 	p.EnterOuterAlt(localctx, 1)
-	p.SetState(244)
+	p.SetState(255)
 	p.GetErrorHandler().Sync(p)
 
-	if p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 18, p.GetParserRuleContext()) == 1 {
+	if p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 21, p.GetParserRuleContext()) == 1 {
 		{
-			p.SetState(241)
+			p.SetState(252)
 			p.QualifiedIdent()
 		}
 		{
-			p.SetState(242)
+			p.SetState(253)
 			p.Match(FCGSpikeParserDOT)
 		}
 
 	}
 	{
-		p.SetState(246)
+		p.SetState(257)
 		p.Type_()
 	}
 
@@ -3630,7 +3770,7 @@ func (p *FCGSpikeParser) Type_() (localctx IType_Context) {
 	_ = this
 
 	localctx = NewType_Context(p, p.GetParserRuleContext(), p.GetState())
-	p.EnterRule(localctx, 34, FCGSpikeParserRULE_type_)
+	p.EnterRule(localctx, 36, FCGSpikeParserRULE_type_)
 	var _la int
 
 	defer func() {
@@ -3649,13 +3789,13 @@ func (p *FCGSpikeParser) Type_() (localctx IType_Context) {
 		}
 	}()
 
-	p.SetState(276)
+	p.SetState(287)
 	p.GetErrorHandler().Sync(p)
-	switch p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 23, p.GetParserRuleContext()) {
+	switch p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 26, p.GetParserRuleContext()) {
 	case 1:
 		p.EnterOuterAlt(localctx, 1)
 		{
-			p.SetState(248)
+			p.SetState(259)
 			_la = p.GetTokenStream().LA(1)
 
 			if !(((_la-42)&-(0x1f+1)) == 0 && ((1<<uint((_la-42)))&((1<<(FCGSpikeParserOBJECT-42))|(1<<(FCGSpikeParserTYPE-42))|(1<<(FCGSpikeParserBOOL-42))|(1<<(FCGSpikeParserINT-42))|(1<<(FCGSpikeParserINT64-42))|(1<<(FCGSpikeParserFLOAT-42))|(1<<(FCGSpikeParserSTRING-42))|(1<<(FCGSpikeParserCOLOR-42))|(1<<(FCGSpikeParserVECTOR2-42))|(1<<(FCGSpikeParserVECTOR3-42))|(1<<(FCGSpikeParserQUATERNION-42))|(1<<(FCGSpikeParserLIST-42))|(1<<(FCGSpikeParserMAP-42))|(1<<(FCGSpikeParserLOC_STRING-42))|(1<<(FCGSpikeParserENTITY-42)))) != 0) {
@@ -3665,38 +3805,38 @@ func (p *FCGSpikeParser) Type_() (localctx IType_Context) {
 				p.Consume()
 			}
 		}
-		p.SetState(260)
+		p.SetState(271)
 		p.GetErrorHandler().Sync(p)
 
-		if p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 20, p.GetParserRuleContext()) == 1 {
+		if p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 23, p.GetParserRuleContext()) == 1 {
 			{
-				p.SetState(249)
+				p.SetState(260)
 				p.Match(FCGSpikeParserLESS)
 			}
 			{
-				p.SetState(250)
+				p.SetState(261)
 				p.DomainType()
 			}
-			p.SetState(255)
+			p.SetState(266)
 			p.GetErrorHandler().Sync(p)
 			_la = p.GetTokenStream().LA(1)
 
 			for _la == FCGSpikeParserCOMMA {
 				{
-					p.SetState(251)
+					p.SetState(262)
 					p.Match(FCGSpikeParserCOMMA)
 				}
 				{
-					p.SetState(252)
+					p.SetState(263)
 					p.DomainType()
 				}
 
-				p.SetState(257)
+				p.SetState(268)
 				p.GetErrorHandler().Sync(p)
 				_la = p.GetTokenStream().LA(1)
 			}
 			{
-				p.SetState(258)
+				p.SetState(269)
 				p.Match(FCGSpikeParserGREATER)
 			}
 
@@ -3705,41 +3845,41 @@ func (p *FCGSpikeParser) Type_() (localctx IType_Context) {
 	case 2:
 		p.EnterOuterAlt(localctx, 2)
 		{
-			p.SetState(262)
+			p.SetState(273)
 			p.QualifiedIdent()
 		}
-		p.SetState(274)
+		p.SetState(285)
 		p.GetErrorHandler().Sync(p)
 
-		if p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 22, p.GetParserRuleContext()) == 1 {
+		if p.GetInterpreter().AdaptivePredict(p.GetTokenStream(), 25, p.GetParserRuleContext()) == 1 {
 			{
-				p.SetState(263)
+				p.SetState(274)
 				p.Match(FCGSpikeParserLESS)
 			}
 			{
-				p.SetState(264)
+				p.SetState(275)
 				p.DomainType()
 			}
-			p.SetState(269)
+			p.SetState(280)
 			p.GetErrorHandler().Sync(p)
 			_la = p.GetTokenStream().LA(1)
 
 			for _la == FCGSpikeParserCOMMA {
 				{
-					p.SetState(265)
+					p.SetState(276)
 					p.Match(FCGSpikeParserCOMMA)
 				}
 				{
-					p.SetState(266)
+					p.SetState(277)
 					p.DomainType()
 				}
 
-				p.SetState(271)
+				p.SetState(282)
 				p.GetErrorHandler().Sync(p)
 				_la = p.GetTokenStream().LA(1)
 			}
 			{
-				p.SetState(272)
+				p.SetState(283)
 				p.Match(FCGSpikeParserGREATER)
 			}
 
@@ -3797,19 +3937,13 @@ func (p *FCGSpikeParser) Expression_Sempred(localctx antlr.RuleContext, predInde
 		return p.Precpred(p.GetParserRuleContext(), 1)
 
 	case 9:
-		return p.Precpred(p.GetParserRuleContext(), 14)
+		return p.Precpred(p.GetParserRuleContext(), 16)
 
 	case 10:
 		return p.Precpred(p.GetParserRuleContext(), 13)
 
 	case 11:
-		return p.Precpred(p.GetParserRuleContext(), 12)
-
-	case 12:
 		return p.Precpred(p.GetParserRuleContext(), 11)
-
-	case 13:
-		return p.Precpred(p.GetParserRuleContext(), 10)
 
 	default:
 		panic("No predicate with index: " + fmt.Sprint(predIndex))

@@ -97,16 +97,17 @@ options { tokenVocab = FCGSpikeLexer; }
 
 sourceExpr: expression EOF;
 
+// Alternative order reproduces vendor precedence numbering
+// (16 down to 1): as=16, call=13, postfix=11, unary=10 (vendor
+// generated code calls expression(10) for the unary operand).
 expression:
-    '(' expression ')'
+    expression AS domainType
+  | '(' expression ')'
   | '(' outVarArgExpr (',' outVarArgExpr)* ')'
+  | expression '(' ((outVarArgExpr | expression) (',' (outVarArgExpr | expression))*)? ')'
   | primaryExpr
+  | expression ('.' qualifiedIdent | index | '<' domainType (',' domainType)* '>')
   | ('!' | '~' | '+' | '-') expression
-  | expression AS domainType
-  | expression '(' (expression (',' expression)*)? ')'
-  | expression '.' qualifiedIdent
-  | expression index
-  | expression '<' domainType (',' domainType)* '>'
   | expression ('*' | '/' | '%') expression
   | expression ('+' | '-') expression
   | expression expressionBitShiftOp expression
@@ -151,7 +152,8 @@ general_identifier_token:
     IDENTIFIER | LIST | MAP | COLOR | ENTITY | TYPE | ELEMENT | FROM;
 qualifiedIdent: general_identifier_token;
 index: '[' expression ']';
-outVarArgExpr: OUT qualifiedIdent;
+outVar: OUT VAR;
+outVarArgExpr: outVar qualifiedIdent;
 
 // SPIKE stubs: internal forms of these operand alternatives were
 // not reconstructed for the spike; fixtures exercising them are

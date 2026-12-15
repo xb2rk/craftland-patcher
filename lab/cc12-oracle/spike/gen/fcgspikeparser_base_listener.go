@@ -82,6 +82,12 @@ func (s *BaseFCGSpikeParserListener) EnterIndex(ctx *IndexContext) {}
 // ExitIndex is called when production index is exited.
 func (s *BaseFCGSpikeParserListener) ExitIndex(ctx *IndexContext) {}
 
+// EnterOutVar is called when production outVar is entered.
+func (s *BaseFCGSpikeParserListener) EnterOutVar(ctx *OutVarContext) {}
+
+// ExitOutVar is called when production outVar is exited.
+func (s *BaseFCGSpikeParserListener) ExitOutVar(ctx *OutVarContext) {}
+
 // EnterOutVarArgExpr is called when production outVarArgExpr is entered.
 func (s *BaseFCGSpikeParserListener) EnterOutVarArgExpr(ctx *OutVarArgExprContext) {}
 
