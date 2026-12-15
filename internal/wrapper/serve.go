@@ -144,47 +144,71 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 	if doRemap {
 		remap = &copyRemap{OldID: oldID, NewID: newID}
 	}
-	if tokenRestore || doRemap {
-		if err := restoreEgenFn(in.SnapEgen, in.EgenAbs, remap); err != nil {
-			// A token-driven restore failure gets its explicit v2
-			// reason; a remap-only restore keeps v1's reason.
-			if tokenRestore {
-				res.Reasons = append(res.Reasons, "hit:regtoken-restore-failed")
-			} else {
-				res.Reasons = append(res.Reasons, "hit:egen-restore")
-			}
-			return res
-		}
-		res.RegTokenRestored = tokenRestore
+	// Publish through the shared verified-pair writer, which runs
+	// the mechanical restore/copy/manifest/replication sequence in
+	// the order serveHit has always used; the stage-to-reason
+	// mapping below keeps every verdict identical. The prior proof
+	// is read just before the writer call instead of after the
+	// copy (where serveHit used to read it): a pure read of
+	// CacheDir, which the writer never writes, so the value is the
+	// same either way.
+	prior := readProof(in.CacheDir)
+	pair := verifiedPair{
+		compiledDir:      in.SnapCompiled,
+		symbolDir:        in.SnapEgen,
+		regRemap:         remap,
+		restoreSymbol:    tokenRestore || doRemap,
+		checkManifest:    true,
+		checkReplication: true,
+		prior:            prior,
 	}
-	clearCompiledDir(in.OutAbs)
-	var err error
 	if in.Meta.ArchiveSHA != "" && in.Meta.GraphSeal == "" {
-		err = unpackCompiled(in.CacheDir, in.OutAbs, in.Meta, remap)
-	} else {
-		err = copyTreeWithRemap(in.SnapCompiled, in.OutAbs, remap)
+		// Legacy compact-archive snapshot: unpack the archive from
+		// the cache dir instead of copying a compiled tree.
+		meta := in.Meta
+		pair.archiveDir = in.CacheDir
+		pair.archiveMeta = &meta
+		pair.compiledDir = ""
 	}
-	if remap != nil {
-		res.RemapFiles = remap.Count
+	if in.Meta.GraphSeal != "" {
+		// Sealed snapshots are checked graph-only against the
+		// staged compiled tree; the writer ignores prior there.
+		pair.graphOnly = true
+		pair.graphOnlyBase = in.SnapCompiled
+		pair.prior = nil
 	}
-	if err != nil {
+	stage, proof, stats, _ := publishVerifiedPair(pair, in.OutAbs, in.EgenAbs)
+	res.Replication = stats
+	if stage != pairRestoreEgen {
+		// RegTokenRestored was set right after a successful
+		// restore, and RemapFiles after the copy attempt (even on
+		// copy failure, but not when the restore itself failed);
+		// both now hinge on the writer having passed the restore
+		// stage, reading the Count the writer mutated in place.
+		if tokenRestore {
+			res.RegTokenRestored = true
+		}
+		if remap != nil {
+			res.RemapFiles = remap.Count
+		}
+	}
+	switch stage {
+	case pairRestoreEgen:
+		// A token-driven restore failure gets its explicit v2
+		// reason; a remap-only restore keeps v1's reason.
+		if tokenRestore {
+			res.Reasons = append(res.Reasons, "hit:regtoken-restore-failed")
+		} else {
+			res.Reasons = append(res.Reasons, "hit:egen-restore")
+		}
+		return res
+	case pairCopyCompiled:
 		res.Reasons = append(res.Reasons, "hit:copy-failed")
 		return res
-	}
-	if _, err := loadManifest(filepath.Join(in.OutAbs, scriptManifestName)); err != nil {
+	case pairManifestLoad:
 		res.Reasons = append(res.Reasons, "hit:copy-manifest-load")
 		return res
-	}
-	prior := readProof(in.CacheDir)
-	var proof *replicationProof
-	var stats replicationStats
-	if in.Meta.GraphSeal != "" {
-		stats, err = checkGraphOnly(in.OutAbs, in.SnapCompiled, remap)
-	} else {
-		proof, stats, err = verifyReplication(in.OutAbs, prior)
-	}
-	res.Replication = stats
-	if err != nil {
+	case pairReplication:
 		res.Reasons = append(res.Reasons, "hit:replication")
 		clearCompiledDir(in.OutAbs)
 		return res
