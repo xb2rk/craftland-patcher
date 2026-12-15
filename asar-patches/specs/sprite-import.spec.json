@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/common~ED.64350366.js",
+      "path": "chunk:8349",
       "replacements": [
         {
           "find": "async ImportSourceFile(e,t,a){this.assertProjectOpened();",

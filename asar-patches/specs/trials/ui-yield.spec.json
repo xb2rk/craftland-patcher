@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "globalThis.__fcUITrace=(action,file,id)=>{",
@@ -24,7 +24,7 @@
       ]
     },
     {
-      "path": "js/common~GD.78a09702.js",
+      "path": "chunk:4311",
       "replacements": [
         {
           "find": "SendLoadUIInUnity(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const e=++this.loadUIInUnityVersion;let t=this.UIExportUnity.Export();fc?.mark(\"export\");if(null!=t){let n=f.V.Get(v.Ol);const r=n.JoinPath(n.GetPathProvider().GetUnityResourceRoot()+\"UI/Debug/UIModuleExport.json\"),a=JSON.stringify(t);fc?.mark(\"serialize\");n.WriteFileSync(r,a),fc?.mark(\"writeDebug\"),(0,ie.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";try{await this.UIExportUnity.SyncPreviewResources()}catch(t){state=\"error\";console.error(\"Sync UI preview resources failed\",t)}preview?.mark(\"syncResources\");if(e!==this.loadUIInUnityVersion){preview?.end(\"superseded\");return}try{f.V.Get(ae.j).Message(\"LoadUI\",a);preview?.mark(\"sendUnity\")}finally{preview?.end(state)}}))}}SendShowUIInUnity(e){f.V.Get(ae.j).Message(\"ShowUI\",e?1:0)}",
@@ -34,7 +34,7 @@
       ]
     },
     {
-      "path": "js/common~E.09b29c2c.js",
+      "path": "chunk:6867",
       "replacements": [
         {
           "find": "Message(e,t,n){if(!this.gameInstance",

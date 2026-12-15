@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/1393.94758662.js",
+      "path": "chunk:1393",
       "replacements": [
         {
           "find": "let e=(0,gi.oB)();if(!e){const t=a.V.Get(h.B);e=new dt.i(t)}return e.GenerateSymbolTableResourceEnumInfo()",
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "h={cwd:this.projectModule.CurrentProjectFolder},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",

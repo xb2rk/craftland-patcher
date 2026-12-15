@@ -397,6 +397,17 @@ func Apply(selected []*Spec, blobs map[string][]byte, repoRoot string, log func(
 		log = func(string) {}
 	}
 	repls := map[string][]byte{}
+	var chunkMap map[string]string
+	var chunkErr error
+	resolvePath := func(p string) (string, error) {
+		if strings.HasPrefix(p, "chunk:") && chunkMap == nil && chunkErr == nil {
+			chunkMap, chunkErr = ChunkMap(blobs)
+		}
+		if chunkErr != nil {
+			return "", chunkErr
+		}
+		return resolveSpecPath(p, blobs, chunkMap)
+	}
 	var patchedPaths []string
 	var perSpec []PerSpec
 	for _, spec := range selected {
@@ -406,7 +417,10 @@ func Apply(selected []*Spec, blobs map[string][]byte, repoRoot string, log func(
 			for _, r := range entry.Replacements {
 				expected += r.CountOrDefault()
 			}
-			path := entry.Path
+			path, rerr := resolvePath(entry.Path)
+			if rerr != nil {
+				return nil, nil, nil, fmt.Errorf("[%s] %s: %v", spec.ID, entry.Path, rerr)
+			}
 			if _, ok := blobs[path]; !ok {
 				return nil, nil, nil, fmt.Errorf("[%s] path not in stock asar: %s", spec.ID, path)
 			}

@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/common~EGD.b50e4727.js",
+      "path": "name:common~EGD",
       "replacements": [
         {
           "find": "let n=null==t.properties||t.version!=b||!_.ExistsSync(v)||!_.ExistsSync(I);if(n||!u.CheckCacheUpToDate(e,t)){",

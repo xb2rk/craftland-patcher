@@ -4,7 +4,7 @@
   "risk": "high",
   "files": [
     {
-      "path": "js/common~E.09b29c2c.js",
+      "path": "chunk:6867",
       "replacements": [
         {
           "find": "this.zipContentData(g);let f=R.ju.encode(g).finish();u.WriteFileSync(t,f);",
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "path": "js/common~.2f85043b.js",
+      "path": "chunk:2650",
       "replacements": [
         {
           "find": "let P=new i.i.UGCVersionControlData({PublicVersion:h.PublicVersion,CompatibleVersion:h.CompatibleVersion,ContentData:h.ContentData,DownloadDesc:i.i.UGCGameDataDownloadDesc.encode(u).finish()});this.zipContentData(P);",

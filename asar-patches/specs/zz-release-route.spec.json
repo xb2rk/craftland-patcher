@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/common~E.09b29c2c.js",
+      "path": "chunk:6867",
       "replacements": [
         {
           "find": "(()=>ye.Export(e))",
@@ -24,7 +24,7 @@
       ]
     },
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "a=await this.CompileInternal(e)",

@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "async Compile(e=!1,t=!0){",
@@ -24,7 +24,7 @@
       ]
     },
     {
-      "path": "js/common~EGD.b50e4727.js",
+      "path": "name:common~EGD",
       "replacements": [
         {
           "find": "async visitResources(e,t){let i=this.m_ResourceCollector.NewlyResources;",

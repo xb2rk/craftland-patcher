@@ -4,7 +4,7 @@
   "risk": "low",
   "files": [
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "globalThis.__fcWarm=(()=>{",
@@ -39,7 +39,7 @@
       ]
     },
     {
-      "path": "js/common~GD.78a09702.js",
+      "path": "chunk:4311",
       "replacements": [
         {
           "find": "async OpenUIFromGFile(e,t){let n=t?.navigateToTab??!0,r=t?.forceOpen??!1;return null==e?E.u9:(n&&f.V.Get(Z.h).SetCurrentActiveTab(m.i.ui),this.CurrentFileId===e.fileId&&0==r&&e.content?(f.V.Get(_e.s).openTab(e),E.rW):this.loadNewUIScene(e,r))}",

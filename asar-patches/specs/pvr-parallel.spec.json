@@ -4,7 +4,7 @@
   "risk": "low",
   "files": [
     {
-      "path": "js/common~EGD.b50e4727.js",
+      "path": "name:common~EGD",
       "replacements": [
         {
           "find": "await f(a,\"Android\"),await f(a,\"WebGL\"),await f(a,\"Ios\");",
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "path": "js/1370.085cbc7b.js",
+      "path": "chunk:1370",
       "replacements": [
         {
           "find": "await p(o,\"Android\"),await p(o,\"WebGL\"),await p(o,\"Ios\");",

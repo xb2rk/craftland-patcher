@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "log?.('auto.'+reason,start,true);return this.Compile(!1,!0)}async Compile(e=!1,t=!0){if(this.isCompiling)return Ha.o6;",
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "path": "js/1393.94758662.js",
+      "path": "chunk:1393",
       "replacements": [
         {
           "find": "t=e.ResourceRegisterationHelper;t.RegisterGenStaticEnumSymbol(",

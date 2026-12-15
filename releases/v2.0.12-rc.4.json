@@ -28,7 +28,7 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.4",
-  "built_at": "2026-12-15T07:05:35.607153Z",
+  "built_at": "2026-12-15T07:12:48.642407Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",

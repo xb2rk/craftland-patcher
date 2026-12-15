@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "(0,tf.YZ)(\"wait\")],yG.prototype,\"MergeModel\",null)",

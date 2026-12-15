@@ -4,7 +4,7 @@
   "risk": "low",
   "files": [
     {
-      "path": "js/common~E.09b29c2c.js",
+      "path": "chunk:6867",
       "replacements": [
         {
           "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "path": "js/gameview.ca581945.js",
+      "path": "name:gameview",
       "replacements": [
         {
           "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
@@ -34,7 +34,7 @@
       ]
     },
     {
-      "path": "js/common~ED.64350366.js",
+      "path": "chunk:8349",
       "replacements": [
         {
           "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),o=u.q",
@@ -44,7 +44,7 @@
       ]
     },
     {
-      "path": "js/common~LGP.9039be6a.js",
+      "path": "name:common~LGP",
       "replacements": [
         {
           "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),r=m.q",
@@ -54,7 +54,7 @@
       ]
     },
     {
-      "path": "js/common~EGD.b50e4727.js",
+      "path": "name:common~EGD",
       "replacements": [
         {
           "find": "!!e.includes(\"Filename: currently not available on il2cpp Line\")",

@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/common~EGD.b50e4727.js",
+      "path": "name:common~EGD",
       "replacements": [
         {
           "find": "function Oi(e){function t(e){const t=",
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "path": "js/common~E.09b29c2c.js",
+      "path": "chunk:6867",
       "replacements": [
         {
           "find": "if(n=n||this.defaultChannel,void 0==n)return;let i,s;if(Array.isArray(t)?",

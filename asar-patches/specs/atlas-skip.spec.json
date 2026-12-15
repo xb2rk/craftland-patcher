@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "const y=u.JoinPath(m,\"image_info.json\");u.WriteFileSync(y,JSON.stringify(b),\"utf8\"),await(0,p.dc)(m,_.gap>=2);",
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "path": "js/1370.085cbc7b.js",
+      "path": "chunk:1370",
       "replacements": [
         {
           "find": "let l=JSON.stringify(r);t.WriteFileSync(o,l),await(0,M.d)(s,e.gap>=2),e.edgeBleedVersion=x.MZ,e.textureFileInfo=(0,E.v)(n);",
@@ -29,7 +29,7 @@
       ]
     },
     {
-      "path": "js/common~GD.78a09702.js",
+      "path": "chunk:4311",
       "replacements": [
         {
           "find": "if(o<=0||u<=0)return console.error(`image merge: invalid canvas size ${o}x${u}: `+r),!1;const p=new c.O({width:o,height:u});",

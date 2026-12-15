@@ -4,7 +4,7 @@
   "risk": "high",
   "files": [
     {
-      "path": "js/common~E.09b29c2c.js",
+      "path": "chunk:6867",
       "replacements": [
         {
           "find": "class Dt{static split(e){const t=(0,q.A)(e),n=new Set,i=t.GraphData??[];for(let s=i.length-1;s>=0;s--){const e=i[s];e&&(St(e.declare??0)&&(e.ID&&n.add(e.ID),i.splice(s,1)))}return t.GraphData=i,0===n.size||(Mt(t.LogicEntityDatas,n),t.ChunkData&&(At(t.ChunkData.SceneChunks,n),At(t.ChunkData.PrefabChunks,n))),{client:t}}}",

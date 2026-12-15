@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/common~EGD.b50e4727.js",
+      "path": "name:common~EGD",
       "replacements": [
         {
           "find": "sceneMs:0,prepareMs:0",
@@ -119,7 +119,7 @@
       ]
     },
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": ",c=!1,d=t){try{let u=o?",
@@ -139,7 +139,7 @@
       ]
     },
     {
-      "path": "js/common~GD.78a09702.js",
+      "path": "chunk:4311",
       "replacements": [
         {
           "find": ",c=!1,u=t){try{let p=o?",

@@ -4,7 +4,7 @@
   "risk": "low",
   "files": [
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "(()=>{var e={106:(e,t,a)=>{",
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "path": "js/common~EGD.b50e4727.js",
+      "path": "name:common~EGD",
       "replacements": [
         {
           "find": "WrapSpan(e,t,i){if(!this._sentry)return i();\"string\"==typeof t&&(t={name:t,op:t});let n=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(n,i)))}",

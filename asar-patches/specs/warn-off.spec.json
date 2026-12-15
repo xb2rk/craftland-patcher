@@ -4,7 +4,7 @@
   "risk": "low",
   "files": [
     {
-      "path": "js/common~E.09b29c2c.js",
+      "path": "chunk:6867",
       "replacements": [
         {
           "find": "console.warn(\"Send UpdateResourceByData to Unity\",e.name,e.uuid,e.type,e.data?.substring(0,64))",
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "path": "js/gameview.ca581945.js",
+      "path": "name:gameview",
       "replacements": [
         {
           "find": "console.warn(\"Send UpdateResourceByData to Unity\",e.name,e.uuid,e.type,e.data?.substring(0,64))",

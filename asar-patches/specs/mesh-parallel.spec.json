@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "js/6907.2ccb9400.js",
+      "path": "chunk:6907",
       "replacements": [
         {
           "find": "for(let d of c)if(d.endsWith(\".~@FFFUB\")||d.endsWith(\".~@FFSKIN\")){const e=`${t}-${d}`;let o={uuid:e,name:d,type:p.R.Mesh,data:\"bytes\"};const n=await a.ReadFile(a.JoinPath(r,d));s.Message(\"UpdateResourceByData\",[JSON.stringify(o),n]),i.push(o)}",

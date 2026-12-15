@@ -4,7 +4,7 @@
   "risk": "low",
   "files": [
     {
-      "path": "js/6907.2ccb9400.js",
+      "path": "chunk:6907",
       "replacements": [
         {
           "find": "else{{const e=await a.ReadFile(a.JoinPath(n,\"Material\",t));if(e){let a={uuid:t,name:t,type:p.R.Material,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}}{const e=await a.ReadFile(a.JoinPath(n,\"WebGL\",t+\".pvr\"));if(e){let a={uuid:o+\".\"+t,name:t,type:p.R.Texture2D,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}}}",
