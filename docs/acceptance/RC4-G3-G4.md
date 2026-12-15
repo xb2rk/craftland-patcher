@@ -45,3 +45,46 @@ Chạy `crafttool verify` cho toàn repo và dùng lệnh tại [G1 và G2](RC4-
 | Toàn repo | crafttool verify ALL PASS. Ba lượt đối chiếu đều 625 mục, 0 mismatch. Typecheck, format:check và git diff --check pass |
 
 PVZ replay dùng bản EditorGen có đầy đủ 42 binding EResUI từ cache của cùng project. EditorGen hiện tại có 42 giá trị rỗng và bị cổng an toàn từ chối khi kiểm tra HIT. Hai bản có cùng UIDSeed và cấu trúc symbol. Harness chỉ áp dụng bản đầy đủ vào thư mục test tạm. Kết quả xác nhận hành vi compiler và wrapper trong replay. Build RC.4 đã đóng gói từ lượt G1 và G2 vẫn thuộc lượt đó.
+
+## Bổ sung cùng ngày — volatile remap, sigtype identity, planner quan sát
+
+Phát hiện từ log Studio thật (PVZ ui-sync-qa, 2026-12-15): lượt sửa
+`Server_PlayerTeleport.fcg` qua thân graph nhưng fallback
+`fallback-manifest-items-changed`. Đối chiếu hai snapshot cho thấy editor
+đã regenerate symbol giữa baseline và lượt sửa: `EResKeyPrefab`
+369742 → 694094 (cùng UIDSeed), và 218/292 entry manifest đổi binding số.
+
+- Manifest remap nay khớp resource-key theo **tên enum duy nhất**
+  (`remapResourceKeyID`) thay vì cùng số ID; kèm unit test bốn trường hợp.
+- Candidate merge nay remap toàn bộ ID volatile EResKey theo tên trong
+  mọi blob giữ nguyên + manifest (`volatile.go`), neo theo generation
+  symbol sống như Res ID đã làm; validator chấp nhận đúng tập ID mới
+  đó (`volatileNew`). Ca corpus `teleport-symbol-regen` (đổi 69 ID
+  volatile giữa baseline và edit, compile lại bằng compiler thật) PASS
+  với 0 dòng lệch canonical trên 282 graph.
+- REA chốt cơ chế sigtype: `FuncCaller.Type` ở lời gọi không bao giờ là
+  ID cấp phát theo generation (builtin = API ID theo tên từ
+  BuiltinSymbol.json; project = hằng số caller-kind 55/56/1012–1015),
+  còn func-point type khai báo được định danh bằng tên `define`.
+  Remap plan cấm pair non-identity ở ngữ cảnh lời gọi và đối chiếu tên
+  func-point ở ngữ cảnh khai báo; validator resolve signature space
+  theo đúng các rule này (kể cả enum alias và type vô danh vùng custom).
+- `pairSubs` và rule fallback ghép theo canonical subtree trước (khi có
+  cả hai index); strict mode báo `subcaller canonical mismatch` để kích
+  hoạt evidence re-walk, evidence mode mới ghép phần dư theo thứ tự.
+- G6 planner ra mắt ở chế độ quan sát: `classifyPreflight` dự đoán
+  route (exact-hit/rebind-hit/merge/full) và các late-failure thuộc nhóm
+  CERTAIN (registration-length, enum index phía prev, thiếu blob phía
+  prev), ghi `plannerRoute/plannerReason/plannerLate` lên shadow-v2.
+  Hành vi serve không đổi; việc dùng dự đoán để bỏ qua spawn chỉ được
+  tính sau một đợt soak đối chiếu dự đoán/thực tế trên log thật.
+- Dọn dẹp: trích `internal/compwire` dùng chung cho wrapper và fakefc
+  (bỏ bản sao tay của Schemas), xoá các helper chỉ còn test dùng và 28
+  hằng số field không còn ai dùng; benchmark store kết luận giữ
+  compact-zip làm backend chính (CAS dedup chỉ 10,4% trên cặp
+  full→full đo được, hardlink chỉ đáng giá kèm directory/CAS).
+
+Kiểm chứng đợt này: unit suite wrapper PASS; corpus PVZ đủ ba ca merge
+(inventory, teleport, teleport-symbol-regen) PASS với compiler thật;
+`crafttool verify` ALL PASS. Smoke Studio gameplay và kiểm tra package
+Publish vẫn chưa thực hiện trong đợt này.

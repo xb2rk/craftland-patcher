@@ -56,3 +56,37 @@ func TestClassifyPreflight(t *testing.T) {
 		}
 	})
 }
+
+// CERTAIN-class late-failure predictions mirror mergeFromIso's check
+// order using pre-spawn facts only.
+func TestPredictLateFailure(t *testing.T) {
+	t.Run("registration length block", func(t *testing.T) {
+		root := t.TempDir()
+		prevDir := filepath.Join(root, "prev")
+		liveEgen := filepath.Join(root, "live", editorGenDirName)
+		writeTestFile(t, filepath.Join(prevDir, editorGenDirName, editorGenSymbolName),
+			`{"x":"`+registrationIDPrefix+`aaaaaaaaa"}`)
+		writeTestFile(t, filepath.Join(liveEgen, editorGenSymbolName),
+			`{"x":"`+registrationIDPrefix+`bbbbbbb"}`)
+		inv := Invocation{Cwd: root, EgenAbs: liveEgen}
+		if got := predictLateFailure(inv, &GateInput{}, prevDir); got != verdictFallbackRegistrationIDLength {
+			t.Fatalf("late = %q, want %q", got, verdictFallbackRegistrationIDLength)
+		}
+	})
+
+	t.Run("missing prev blob", func(t *testing.T) {
+		root := t.TempDir()
+		prevDir := filepath.Join(root, "prev")
+		liveEgen := filepath.Join(root, "live", editorGenDirName)
+		writeTestFile(t, filepath.Join(prevDir, editorGenDirName, editorGenSymbolName),
+			`{"x":"`+registrationIDPrefix+`aaaaaaaaa"}`)
+		writeTestFile(t, filepath.Join(liveEgen, editorGenSymbolName),
+			`{"x":"`+registrationIDPrefix+`aaaaaaaaa"}`)
+		writeTestFile(t, filepath.Join(prevDir, snapshotHashesName), `{"Assets/Scripts/G1.fcg":"old"}`)
+		inv := Invocation{Cwd: root, EgenAbs: liveEgen}
+		in := &GateInput{Hashes: map[string]string{"Assets/Scripts/G1.fcg": "abc"}}
+		if got := predictLateFailure(inv, in, prevDir); got != verdictFallbackBlobMissing {
+			t.Fatalf("late = %q, want %q", got, verdictFallbackBlobMissing)
+		}
+	})
+}

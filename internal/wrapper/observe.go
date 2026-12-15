@@ -151,6 +151,8 @@ type ShadowV2Record struct {
 	// gate phase (delegate-direct, release-direct, profile-passthrough).
 	PlannerRoute  string `json:"plannerRoute,omitempty"`
 	PlannerReason string `json:"plannerReason,omitempty"`
+	// PlannerLate is the CERTAIN-class late-failure prediction (planner.go).
+	PlannerLate string `json:"plannerLate,omitempty"`
 }
 
 // appendShadowV2 fills default fields (ts, wrapper, key12) and appends
