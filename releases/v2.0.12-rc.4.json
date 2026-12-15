@@ -27,11 +27,11 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.4",
-  "built_at": "2026-12-15T11:34:01.320258Z",
+  "built_at": "2026-12-15T12:14:37.902959Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
-      "sha256": "113db20d7664aca19554d134208450ae1cd4f66e1c55957a6faab8a8f3270108",
+      "sha256": "0657a1453f81c4cf875e4afd27effbe229e4b0e0307f9c57f7858512a6066e9a",
       "mode": "serve"
     },
     "app_asar_candidate": {
