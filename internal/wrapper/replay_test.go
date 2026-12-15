@@ -16,6 +16,17 @@ import (
 type replayIndex struct {
 	types         GenMaps
 	props, events map[uint64]string
+	// dropResNames holds canonical "name:EResKey*" forms the compiler
+	// filters out of dependency rows on the served (paired prev)
+	// side because their prev IDs fall below that symbol's UIDSeed
+	// (emission filter id >= seedSnapshot). The oracle side drops
+	// the same names so rows compare dependency semantics, not
+	// emission filtering noise.
+	dropResNames map[string]bool
+}
+
+func (r replayIndex) dropResName(name string) bool {
+	return r.dropResNames[name]
 }
 
 func replayName(index map[uint64]string, id uint64) string {
@@ -74,7 +85,7 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 	if manifestSD(m) == nil {
 		t.Fatal("missing ScriptDepend")
 	}
-	resolve := func(raw any, index map[uint64]string) []any {
+	resolve := func(raw any, index map[uint64]string, drop func(string) bool) []any {
 		if raw == nil {
 			return nil
 		}
@@ -82,13 +93,17 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 		if !ok {
 			t.Fatalf("invalid dependency %T", raw)
 		}
-		names := make([]any, len(ids))
-		for i, v := range ids {
+		names := make([]any, 0, len(ids))
+		for _, v := range ids {
 			id, err := strconv.ParseUint(fmt.Sprint(v), 10, 64)
 			if err != nil {
 				t.Fatal(err)
 			}
-			names[i] = replayName(index, id)
+			name := replayName(index, id)
+			if drop != nil && drop(name) {
+				continue
+			}
+			names = append(names, name)
 		}
 		return names
 	}
@@ -100,9 +115,9 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 		for k, v := range entry {
 			switch k {
 			case "ComponentItems", "EnumItems":
-				entry[k] = resolve(v, r.types.TypeByID)
+				entry[k] = resolve(v, r.types.TypeByID, r.dropResName)
 			case "EventItems":
-				entry[k] = resolve(v, r.events)
+				entry[k] = resolve(v, r.events, nil)
 			case "PartialPropItems":
 				if v == nil {
 					continue
@@ -121,7 +136,7 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 					if _, dup := owners[name]; dup {
 						t.Fatal("ambiguous owner", name)
 					}
-					owners[name] = resolve(list, r.props)
+					owners[name] = resolve(list, r.props, nil)
 				}
 				entry[k] = owners
 			}
@@ -136,12 +151,12 @@ func (r replayIndex) manifest(t *testing.T, m map[string]any) map[string]string 
 	return out
 }
 
-func replayRead(t *testing.T, d, editorGen string) map[string]string {
+func replayRead(t *testing.T, d, editorGen string, dropResNames map[string]bool) map[string]string {
 	m, err := loadManifest(filepath.Join(d, scriptManifestName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	idx := replayIndex{genMaps(d), propNameIndex(d), eventIndexByID(d)}
+	idx := replayIndex{types: genMaps(d), props: propNameIndex(d), events: eventIndexByID(d)}
 	if editorGen != "" {
 		// Resource key names resolve both manifest entries and graph
 		// type positions (for example GetPrefabKey return types).
@@ -152,6 +167,7 @@ func replayRead(t *testing.T, d, editorGen string) map[string]string {
 			idx.types.TypeByID[id] = name
 		}
 	}
+	idx.dropResNames = dropResNames
 	out := idx.manifest(t, m)
 	graphs := 0
 	for gid, rel := range graphID2Path(m) {
@@ -183,7 +199,28 @@ func replayCompare(t *testing.T, a, b string) {
 }
 
 func replayCompareWithSymbols(t *testing.T, a, aSymbol, b, bSymbol string) {
-	x, y := replayRead(t, a, aSymbol), replayRead(t, b, bSymbol)
+	// Dependency rows are emitted by the compiler filtered to
+	// id >= seedSnapshot of the symbol in use. A resource-key enum
+	// below the paired (prev) seed is absent from served rows but
+	// present in a regenerated-symbol oracle; drop those names on
+	// both sides so the comparison checks dependency semantics.
+	var dropNames map[string]bool
+	if aSymbol != "" {
+		seed := uint64(0)
+		if idn, err := readIdentity(aSymbol); err == nil {
+			seed = idn.Seed
+		}
+		if ctx := processGeneration.Load(); ctx != nil && ctx.profile.Floor > seed {
+			seed = ctx.profile.Floor
+		}
+		dropNames = map[string]bool{}
+		for id, name := range resourceKeyIDs(aSymbol) {
+			if id < seed {
+				dropNames["name:"+name] = true
+			}
+		}
+	}
+	x, y := replayRead(t, a, aSymbol, dropNames), replayRead(t, b, bSymbol, dropNames)
 	var diff []string
 	for k, v := range x {
 		if other, ok := y[k]; !ok || v != other {
@@ -217,7 +254,7 @@ func replayMutations(t *testing.T, d string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := replayIndex{genMaps(d), propNameIndex(d), eventIndexByID(d)}
+	r := replayIndex{types: genMaps(d), props: propNameIndex(d), events: eventIndexByID(d)}
 	owners := map[uint64]string{}
 	for _, raw := range manifestSD(m) {
 		entry := raw.(map[string]any)
@@ -326,7 +363,7 @@ func replayMutations(t *testing.T, d string) {
 }
 
 func TestReplayOracle(t *testing.T) {
-	r := replayIndex{GenMaps{TypeByID: map[uint64]string{}}, map[uint64]string{41: "One.Arg0", 42: "Two.Arg0"}, map[uint64]string{7: "Spawn", 8: "Stop"}}
+	r := replayIndex{types: GenMaps{TypeByID: map[uint64]string{}}, props: map[uint64]string{41: "One.Arg0", 42: "Two.Arg0"}, events: map[uint64]string{7: "Spawn", 8: "Stop"}}
 	msg := func(v map[int][]any) *Msg { return &Msg{V: v} }
 	call := func(id uint64) *Msg {
 		return msg(map[int][]any{funcCallerFieldName: {"Invoke SetReplicationData"}, funcCallerFieldType: {uint64(2000)}, funcCallerFieldParams: {msg(nil), msg(map[int][]any{varValueFieldInt64Value: {id}})}})
