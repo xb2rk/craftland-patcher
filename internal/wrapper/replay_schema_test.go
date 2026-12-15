@@ -2,7 +2,9 @@ package wrapper
 
 import (
 	"bytes"
+
 	"compress/gzip"
+	"craftland/internal/generation"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -161,7 +163,7 @@ func TestReplayCompilerSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	verified := false
-	for _, profile := range profiles {
+	for _, profile := range generation.Profiles {
 		if profile.Toolchain == tc && profile.Schema == digest {
 			verified = true
 		}

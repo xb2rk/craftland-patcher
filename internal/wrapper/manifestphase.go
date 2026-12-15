@@ -12,48 +12,6 @@ import (
 	"strings"
 )
 
-// Resource graph keys can be absent from the compiler TypeMap. Only
-// empty EResKey declarations with a unique positive ID and name qualify.
-func resourceKeyIDs(dir string) map[uint64]string {
-	var doc struct {
-		FileSpaces []struct {
-			Path   string
-			Symbol struct {
-				Enums []struct {
-					Name  string
-					ID    int64
-					Items []json.RawMessage
-				}
-			}
-		}
-	}
-	if json.Unmarshal(readFileBytes(filepath.Join(dir, editorGenSymbolName)), &doc) != nil {
-		return nil
-	}
-	ids := map[uint64]string{}
-	names := map[string]int{}
-	counts := map[uint64]int{}
-	for _, fs := range doc.FileSpaces {
-		for _, e := range fs.Symbol.Enums {
-			if e.ID <= 0 {
-				continue
-			}
-			id := uint64(e.ID)
-			counts[id]++
-			names[e.Name]++
-			if fs.Path == "EditorGenLib.fcc" && strings.HasPrefix(e.Name, "EResKey") && len(e.Name) > len("EResKey") && e.Items != nil && len(e.Items) == 0 {
-				ids[id] = e.Name
-			}
-		}
-	}
-	for id, name := range ids {
-		if counts[id] != 1 || names[name] != 1 {
-			delete(ids, id)
-		}
-	}
-	return ids
-}
-
 // Accept only additional edges to existing, unchanged asset graphs.
 // Keep the compiler's order and multiplicity. Never infer a new graph ID.
 func appendedDependencies(gid string, before, after any, prev, iso map[string]any, changed map[string]bool) bool {
@@ -114,7 +72,7 @@ type manifestPhaseCtx struct {
 	added         []string
 	isoCompiled   string
 	prevCompiled  string
-	encoded       []byte
+	Encoded       []byte
 	mapsI         GenMaps
 	mapsP         GenMaps
 	flat          flatMaps
@@ -300,7 +258,7 @@ func (c *manifestPhaseCtx) run() (string, int) {
 	if err3 != nil {
 		return verdictFallbackManifestMarshal, r.nameMapped
 	}
-	c.encoded = mergedManifestBytes
+	c.Encoded = mergedManifestBytes
 	return "", r.nameMapped
 }
 
@@ -515,7 +473,7 @@ func (r *manifestRemapper) remapPartialPropItems(entryP, entryI map[string]any) 
 				okAll = false
 				break
 			}
-			if r.genCtx.reservedID(kID) && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
+			if r.genCtx.ReservedID(kID) && r.c.mapsI.TypeByID[kID] == "" && r.c.mapsP.TypeByID[kID] == "" {
 				ids, ok := r.numList(vAny)
 				old, valid := r.numList(ppiP[kStr])
 				if !ok || !valid || u64s(kID) != kStr || !r.stablePartial(kID, ids) || r.sortedIDs(ids) != r.sortedIDs(old) {

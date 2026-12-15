@@ -17,7 +17,7 @@ func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan
 				var fv uint64
 				var seeded bool
 				switch {
-				case idx.ctx.stableOperand(sp, id):
+				case idx.ctx.StableOperand(sp, id):
 					fv, seeded = id, true
 				default:
 					nm, ok := isoByID[id]
@@ -120,7 +120,7 @@ func addedTypeSeedsFor(ctx *generationContext, space string, ids map[uint64]bool
 	seeds := map[uint64]uint64{}
 	for id := range ids {
 		switch {
-		case ctx.stableOperand(space, id):
+		case ctx.StableOperand(space, id):
 			seeds[id] = id
 		default:
 			if nm, ok := isoTypeByID[id]; ok {

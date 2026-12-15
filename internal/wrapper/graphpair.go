@@ -291,7 +291,7 @@ func (w *pairWalker) walkFunc(fi, ff *Msg, path string) {
 			}
 		}
 		w.walkVV(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", en)
-		if replSpace := w.ctx.operandSpace(fi, i); replSpace == "prop" {
+		if replSpace := w.ctx.OperandSpace(fi, i); replSpace == "prop" {
 			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "prop", w.isoPropByID)
 		} else if replSpace == "event" {
 			w.pairField17IDs(x, msgList(ff, funcCallerFieldParams)[i], path+"/Params", "event", w.isoEventByID)

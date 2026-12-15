@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -39,7 +40,7 @@ func stageTestCompilers(t *testing.T) (stage, wrapperExe string) {
 		t.Fatal(err)
 	}
 	src := filepath.Join(stage, "profile.go")
-	writeTestFile(t, src, fmt.Sprintf("package wrapper\nfunc init(){profiles=append(profiles,compatibility{Toolchain:toolchain{%q,%q,%q},Floor:100000,Adapter:\"fcc-v1\",Schema:\"fixture\"})}\n", tc.Compiler, tc.Libraries, tc.Mirror))
+	writeTestFile(t, src, fmt.Sprintf("package wrapper\nimport \"craftland/internal/generation\"\nfunc init(){generation.Profiles=append(generation.Profiles,generation.Compatibility{Toolchain:generation.Toolchain{%q,%q,%q},Floor:100000,Adapter:\"fcc-v1\",Schema:\"fixture\"})}\n", tc.Compiler, tc.Libraries, tc.Mirror))
 	dest, err := filepath.Abs("staging_profile.go")
 	if err != nil {
 		t.Fatal(err)
@@ -106,16 +107,16 @@ func pinIntegrationGeneration(t *testing.T, editorGen string) *generationContext
 func pinLegacyProfile(t *testing.T) {
 	t.Helper()
 	prof := compatibility{Floor: 100000}
-	if len(profiles) > 0 {
-		prof = profiles[0]
+	if len(generation.Profiles) > 0 {
+		prof = generation.Profiles[0]
 	}
 	aliases := make(map[uint64][]string, len(builtinScalarTypeNames))
 	for id, name := range builtinScalarTypeNames {
 		aliases[id] = []string{name}
 	}
 	ctx := &generationContext{
-		profile: prof,
-		registry: semanticRegistry{
+		Profile: prof,
+		Registry: semanticRegistry{
 			Types:       builtinScalarTypeNames,
 			TypeAliases: aliases,
 			Roles:       prof.Roles,

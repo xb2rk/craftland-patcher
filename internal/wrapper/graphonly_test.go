@@ -80,7 +80,7 @@ func checkGraphSnapshot(t *testing.T, src, egen string) {
 	if err := copyTreeDir(egen, live); err != nil {
 		t.Fatal(err)
 	}
-	meta := Meta{Key: "fixture", Cwd: tmp, fullCompile: true, CompilerHash: ctx.profile.Toolchain.Compiler}
+	meta := Meta{Key: "fixture", Cwd: tmp, fullCompile: true, CompilerHash: ctx.Profile.Toolchain.Compiler}
 	hashes := map[string]string{"Assets/a.fcg": "x"}
 	if err := storeSnapshotOnce(cache, meta, hashes, src, egen, nil, nil, nil); err != nil {
 		t.Fatal(err)

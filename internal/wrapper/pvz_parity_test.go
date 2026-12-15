@@ -118,7 +118,7 @@ func TestPVZCleanReplication(t *testing.T) {
 			}
 			g := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(d, gid))), "Graph")
 			scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
-				if processGeneration.Load().roleOf(f).Space != "prop" {
+				if processGeneration.Load().RoleOf(f).Space != "prop" {
 					return
 				}
 				args := msgList(f, funcCallerFieldParams)

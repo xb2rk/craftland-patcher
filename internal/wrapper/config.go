@@ -105,7 +105,7 @@ func wrapperMode() string {
 }
 
 const (
-	scriptManifestName  = "ScriptManifest.json"
+	scriptManifestName  = generation.ScriptManifestName
 	editorGenSymbolName = generation.EditorGenSymbolName
 	snapshotHashesName  = "hashes.json"
 	// Old PASS snapshots may contain graph IDs from a different generation.

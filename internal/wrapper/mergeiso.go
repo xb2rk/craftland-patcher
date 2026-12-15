@@ -135,7 +135,7 @@ func mergeFromIso(ctx *generationContext, isoCompiled string, isoManifest map[st
 	if mv != "" {
 		return "", nil, nil, mv, detail, regRemapIDs{}
 	}
-	files[scriptManifestName] = phase.encoded
+	files[scriptManifestName] = phase.Encoded
 	mergedDir, err := os.MkdirTemp(cacheRoot, ".m-")
 	if err != nil {
 		return "", nil, nil, verdictFallbackMergeCopy, detail, regRemapIDs{}

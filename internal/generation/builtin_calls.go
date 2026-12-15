@@ -1,31 +1,32 @@
-package wrapper
+package generation
 
 import (
 	"bytes"
-
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"craftland/internal/compwire"
 )
 
 // A body edit may introduce a built-in overload not present in the old
 // graph. Require an independent witness in the same compiler generation.
 // A return of -2 is the compiler sentinel on void calls. Never use it as a scalar.
-func builtinCall(ctx *generationContext, f *Msg) (uint64, string) {
-	id, _ := msgVar(f, funcCallerFieldType)
-	name := msgStr(f, funcCallerFieldName)
-	if id == 0 || !ctx.reservedID(id) || !strings.HasPrefix(name, "Invoke ") || ctx.roleOf(f).Space != "" {
+func BuiltinCall(ctx *Context, f *compwire.Msg) (uint64, string) {
+	id, _ := compwire.MsgVar(f, funcCallerFieldType)
+	name := compwire.MsgStr(f, funcCallerFieldName)
+	if id == 0 || !ctx.ReservedID(id) || !strings.HasPrefix(name, "Invoke ") || ctx.RoleOf(f).Space != "" {
 		return 0, ""
 	}
-	ret, _ := msgVar(f, funcCallerFieldReturnType)
+	ret, _ := compwire.MsgVar(f, funcCallerFieldReturnType)
 	params := msgPacked(f, funcCallerFieldParamTypes)
-	arity := len(msgList(f, funcCallerFieldParams))
+	arity := len(compwire.MsgList(f, funcCallerFieldParams))
 	typeName := func(id uint64) string {
 		if id == ^uint64(1) {
 			return "void"
 		}
-		return ctx.scalarNames()[id]
+		return ctx.ScalarNames()[id]
 	}
 	result := typeName(ret)
 	if result == "" {
@@ -42,11 +43,11 @@ func builtinCall(ctx *generationContext, f *Msg) (uint64, string) {
 	// Keep both shapes: an object parameter can accept a string expression.
 	var declarationKey string
 	if ctx != nil {
-		a, ok := ctx.registry.APIs[apiKey(id, strings.TrimPrefix(name, "Invoke "))]
+		a, ok := ctx.Registry.APIs[APIKey(id, strings.TrimPrefix(name, "Invoke "))]
 		if !ok || a.Name == "" {
 			return 0, ""
 		}
-		var matches []declaration
+		var matches []Declaration
 		for _, d := range a.Signatures {
 			if len(d.Params) != arity {
 				continue
@@ -59,28 +60,41 @@ func builtinCall(ctx *generationContext, f *Msg) (uint64, string) {
 		if len(matches) != 1 {
 			return 0, ""
 		}
-		declarationKey = jsonDigest(matches[0])
+		declarationKey = JsonDigest(matches[0])
 	}
 	return id, fmt.Sprintf("%s|%s|%q|%d|%s", name, result, resolved, arity, declarationKey)
 }
 
-func seedBuiltinCalls(ctx *generationContext, ch changedInfo, dir string, plan *remapPlan) error {
-	flat := plan.ids
-	local := ch.bodyPairs["sigtype"]
+// BuiltinPlan is the slice of the wrapper remap plan that builtin
+// call seeding needs. The wrapper supplies an adapter over its
+// *remapPlan (see internal/wrapper/generation_shim.go); the plan's
+// merge policy stays wrapper-side.
+type BuiltinPlan interface {
+	Add(space string, from, to uint64, origin string) error
+	IDs() map[string]map[uint64]uint64
+}
+
+// SeedBuiltinCalls seeds identity pairs for builtin calls that have
+// no paired witness yet. bodyPairs is the changed graph's paired
+// body-space map, isoG its isolated graph, rel its source path, and
+// plan the remap plan being built.
+func SeedBuiltinCalls(ctx *Context, bodyPairs map[string]map[uint64]uint64, isoG *compwire.Msg, rel, dir string, plan BuiltinPlan) error {
+	flat := plan.IDs()
+	local := bodyPairs["sigtype"]
 	need := map[uint64]map[string]bool{}
 
 	returns := map[uint64]map[uint64]bool{}
-	scanGraphIDs(ctx, ch.isoG, nil, nil, nil, func(f *Msg) {
-		id, s := builtinCall(ctx, f)
+	ScanGraphIDs(ctx, isoG, nil, nil, nil, func(f *compwire.Msg) {
+		id, s := BuiltinCall(ctx, f)
 		if id == 0 {
 			return
 		}
-		ret, _ := msgVar(f, funcCallerFieldReturnType)
+		ret, _ := compwire.MsgVar(f, funcCallerFieldReturnType)
 		known := ctx != nil
 		if ret == ^uint64(1) && !known {
 			return
 		}
-		if known && ret != 0 && ctx.scalarNames()[ret] != "" && ch.bodyPairs["rtype"][ret] == 0 {
+		if known && ret != 0 && ctx.ScalarNames()[ret] != "" && bodyPairs["rtype"][ret] == 0 {
 			if returns[id] == nil {
 				returns[id] = map[uint64]bool{}
 			}
@@ -99,7 +113,7 @@ func seedBuiltinCalls(ctx *generationContext, ch changedInfo, dir string, plan *
 	if len(need) == 0 {
 		return nil
 	}
-	m, err := loadManifest(filepath.Join(dir, scriptManifestName))
+	m, err := LoadManifest(filepath.Join(dir, ScriptManifestName))
 	if err != nil {
 		return nil
 	}
@@ -109,7 +123,7 @@ func seedBuiltinCalls(ctx *generationContext, ch changedInfo, dir string, plan *
 			names[strings.SplitN(s, "|", 2)[0]] = true
 		}
 	}
-	for gid, rel := range graphID2Path(m) {
+	for gid, rel := range GraphID2Path(m) {
 		if !strings.HasSuffix(rel, ".fcg") {
 			continue
 		}
@@ -130,16 +144,16 @@ func seedBuiltinCalls(ctx *generationContext, ch changedInfo, dir string, plan *
 		if !match {
 			continue
 		}
-		g := decodeMsg(unwrapBlob(b), "Graph")
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph")
 		if g == nil {
 			return nil
 		}
-		scanGraphIDs(ctx, g, nil, nil, nil, func(f *Msg) {
-			raw, _ := msgVar(f, funcCallerFieldType)
+		ScanGraphIDs(ctx, g, nil, nil, nil, func(f *compwire.Msg) {
+			raw, _ := compwire.MsgVar(f, funcCallerFieldType)
 			if need[raw] == nil {
 				return
 			}
-			id, s := builtinCall(ctx, f)
+			id, s := BuiltinCall(ctx, f)
 			if _, ok := need[id][s]; ok {
 				need[id][s] = false
 			}
@@ -174,22 +188,22 @@ func seedBuiltinCalls(ctx *generationContext, ch changedInfo, dir string, plan *
 				if conflict {
 					continue
 				}
-				if _, ok := ch.bodyPairs["rtype"][r]; ok {
+				if _, ok := bodyPairs["rtype"][r]; ok {
 					continue
 				}
-				if err := plan.add("rtype", r, r, ch.rel+" builtin return witness"); err != nil {
+				if err := plan.Add("rtype", r, r, rel+" builtin return witness"); err != nil {
 					return err
 				}
-				if ch.bodyPairs["rtype"] == nil {
-					ch.bodyPairs["rtype"] = map[uint64]uint64{}
+				if bodyPairs["rtype"] == nil {
+					bodyPairs["rtype"] = map[uint64]uint64{}
 				}
-				ch.bodyPairs["rtype"][r] = r
+				bodyPairs["rtype"][r] = r
 			}
 			if local == nil {
 				local = map[uint64]uint64{}
-				ch.bodyPairs["sigtype"] = local
+				bodyPairs["sigtype"] = local
 			}
-			if err := plan.add("sigtype", id, id, ch.rel+" builtin call witness"); err != nil {
+			if err := plan.Add("sigtype", id, id, rel+" builtin call witness"); err != nil {
 				return err
 			}
 			local[id] = id

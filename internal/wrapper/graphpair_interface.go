@@ -2,7 +2,6 @@ package wrapper
 
 import (
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -33,11 +32,6 @@ func isAllDigits(s string) bool {
 		}
 	}
 	return true
-}
-
-// u64s formats v in decimal.
-func u64s(v uint64) string {
-	return strconv.FormatUint(v, 10)
 }
 
 // memberSet returns the normalized member keys (normID|name) of one
@@ -93,7 +87,7 @@ func typeNameOf(ctx *generationContext, maps GenMaps, id uint64) (string, bool) 
 	if n, ok := maps.TypeByID[id]; ok {
 		return n, true
 	}
-	n, ok := ctx.scalarNames()[id]
+	n, ok := ctx.ScalarNames()[id]
 	return n, ok
 }
 
@@ -105,7 +99,7 @@ func prevTypeIDForName(ctx *generationContext, maps GenMaps, name string) uint64
 			return pid
 		}
 	}
-	for pid, nm := range ctx.scalarNames() {
+	for pid, nm := range ctx.ScalarNames() {
 		if nm == name {
 			return pid
 		}

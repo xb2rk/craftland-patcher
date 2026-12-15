@@ -210,8 +210,8 @@ func replayCompareWithSymbols(t *testing.T, a, aSymbol, b, bSymbol string) {
 		if idn, err := readIdentity(aSymbol); err == nil {
 			seed = idn.Seed
 		}
-		if ctx := processGeneration.Load(); ctx != nil && ctx.profile.Floor > seed {
-			seed = ctx.profile.Floor
+		if ctx := processGeneration.Load(); ctx != nil && ctx.Profile.Floor > seed {
+			seed = ctx.Profile.Floor
 		}
 		dropNames = map[string]bool{}
 		for id, name := range resourceKeyIDs(aSymbol) {

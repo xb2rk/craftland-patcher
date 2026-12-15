@@ -76,7 +76,7 @@ func TestReplayCorpus(t *testing.T) {
 				t.Fatal("generation already active")
 			}
 			defer processGeneration.CompareAndSwap(ctx, nil)
-			t.Log("profile", ctx.profileHash, "registry", ctx.registryHash, "seed", ctx.symbol.Seed, "types", len(ctx.registry.Types), "apis", len(ctx.registry.APIs))
+			t.Log("profile", ctx.ProfileHash, "registry", ctx.RegistryHash, "seed", ctx.Symbol.Seed, "types", len(ctx.Registry.Types), "apis", len(ctx.Registry.APIs))
 			hashes := func(t *testing.T, p string) map[string]string {
 				h, ok := fileHashes(p, []string{"Assets"})
 				if !ok || len(h) == 0 {
@@ -105,7 +105,7 @@ func TestReplayCorpus(t *testing.T) {
 			cache := t.TempDir()
 			snapshot := func(t *testing.T, dir string, h map[string]string, parent string) string {
 				k := computeKey(a, []string{"-i", "Assets", "-g"}, h)
-				k = ctx.input(k)
+				k = ctx.Input(k)
 				prev := compactPath(cache, k)
 				m := Meta{Key: k, Cwd: a, fullCompile: dir == clean || graphOnlyOutput(dir, h), RegHash: regFingerprint(a, eg), CompilerHash: compilerHashOf(compiler), GenerationToken: generationTokenOfEgen(eg)}
 				m.parent = parent

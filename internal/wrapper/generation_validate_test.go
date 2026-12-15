@@ -111,7 +111,7 @@ func TestResourceKeyDoesNotDeclareEvent(t *testing.T) {
 // floor (live case: EResKeySprite=26484) must resolve as a return
 // type once its ID is marked from the paired symbol's key table.
 func TestResourceEnumResolvesSignatureReturnType(t *testing.T) {
-	ctx := &generationContext{profile: compatibility{Floor: 100000}, registry: semanticRegistry{
+	ctx := &generationContext{Profile: compatibility{Floor: 100000}, Registry: semanticRegistry{
 		Types:  map[uint64]string{5: "string"},
 		APIIDs: map[uint64]bool{12: true},
 	}}

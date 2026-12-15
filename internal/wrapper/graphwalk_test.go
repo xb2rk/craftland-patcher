@@ -110,7 +110,7 @@ func TestScanGraphIDsCharacterization(t *testing.T) {
 }
 
 func TestValidateSignaturesDeclaredSkipsTypeCheck(t *testing.T) {
-	ctx := &generationContext{profile: compatibility{Floor: 100000}, registry: semanticRegistry{
+	ctx := &generationContext{Profile: compatibility{Floor: 100000}, Registry: semanticRegistry{
 		Types:  map[uint64]string{5: "string"},
 		APIIDs: map[uint64]bool{12: true},
 	}}
@@ -139,7 +139,7 @@ func TestValidateSignaturesDeclaredSkipsTypeCheck(t *testing.T) {
 }
 
 func TestValidateSignaturesChecksEveryFuncValue(t *testing.T) {
-	ctx := &generationContext{profile: compatibility{Floor: 100000}, registry: semanticRegistry{
+	ctx := &generationContext{Profile: compatibility{Floor: 100000}, Registry: semanticRegistry{
 		Types:  map[uint64]string{5: "string"},
 		APIIDs: map[uint64]bool{12: true},
 	}}

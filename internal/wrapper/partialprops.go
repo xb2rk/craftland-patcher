@@ -1,61 +1,8 @@
 package wrapper
 
 import (
-	"encoding/json"
 	"path/filepath"
 )
-
-// Partial fields on built-in components are declared in EditorGenLib, not
-// necessarily in the assembly TypeMap. Bare names such as Arg0 are not unique.
-type partialField struct {
-	owner           uint64
-	component, name string
-}
-type partialFields map[uint64]partialField
-
-func readPartialFields(dir string) partialFields {
-	var doc struct {
-		FileSpaces []struct {
-			Path   string
-			Symbol struct {
-				Components []struct {
-					ID    uint64
-					Name  string
-					Props []struct {
-						ID   uint64
-						Name string
-					}
-				}
-			}
-		}
-	}
-	if json.Unmarshal(readFileBytes(filepath.Join(dir, editorGenSymbolName)), &doc) != nil {
-		return nil
-	}
-	fields := partialFields{}
-	owners := map[uint64]bool{}
-	names := map[string]bool{}
-	for _, file := range doc.FileSpaces {
-		for _, c := range file.Symbol.Components {
-			if owners[c.ID] || names[c.Name] {
-				return nil
-			}
-			owners[c.ID], names[c.Name] = true, true
-			seen := map[string]bool{}
-			for _, p := range c.Props {
-				if _, dup := fields[p.ID]; dup || seen[p.Name] || p.Name == "" || c.Name == "" {
-					return nil
-				}
-				seen[p.Name] = true
-				if file.Path != "EditorGenLib.fcc" {
-					return nil
-				}
-				fields[p.ID] = partialField{c.ID, c.Name, p.Name}
-			}
-		}
-	}
-	return fields
-}
 
 // Only prove identity here. A different ID would also require rewriting
 // every graph operand, which a manifest-only proof cannot authorize.
@@ -75,7 +22,7 @@ func (r *manifestRemapper) stablePartial(owner uint64, ids []uint64) bool {
 	seen := map[uint64]bool{}
 	for _, id := range ids {
 		f, ok := r.isoPartial[id]
-		if !ok || ctx.reservedID(id) || seen[id] || f.owner != owner || !ctx.ownerMatches(owner, f.component) || r.prevPartial[id] != f {
+		if !ok || ctx.ReservedID(id) || seen[id] || f.Owner != owner || !ctx.OwnerMatches(owner, f.Component) || r.prevPartial[id] != f {
 			return false
 		}
 		if r.idx.isoPropByID[id] != "" || r.idx.prevPropByID[id] != "" {

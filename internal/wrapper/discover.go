@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"os"
+
+	"craftland/internal/generation"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -112,7 +114,7 @@ func findSiblingCompiler(exeDir string) (string, bool) {
 		return primary, true
 	}
 	accepted := map[string]bool{}
-	for _, p := range profiles {
+	for _, p := range generation.Profiles {
 		if p.Toolchain.Compiler != "" {
 			accepted[p.Toolchain.Compiler] = true
 		}

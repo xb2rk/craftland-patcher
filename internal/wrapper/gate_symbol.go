@@ -141,17 +141,3 @@ func egenSignature(egenAbs string) string {
 	}
 	return strings.Join(parts, ";")
 }
-
-// loadManifest reads and JSON-decodes a ScriptManifest.json into a
-// generic map (v1 serve.go helper, used by the HIT manifest gates).
-func loadManifest(path string) (map[string]any, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, err
-	}
-	return m, nil
-}

@@ -37,7 +37,7 @@ func TestEventRoleProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	expected := map[string]bool{}
-	for name, role := range ctx.registry.Roles {
+	for name, role := range ctx.Registry.Roles {
 		if role.Space == "event" && strings.HasPrefix(name, "Dispatch") {
 			expected["Invoke "+name] = true
 		}
@@ -52,8 +52,8 @@ func TestEventRoleProbe(t *testing.T) {
 			args := msgList(f, funcCallerFieldParams)
 			for i, arg := range args {
 				if n, ok := msgVar(arg, varValueFieldInt64Value); ok && events[n] == "Notify_PlayerDataReady" {
-					a := ctx.registry.APIs[apiKey(id, strings.TrimPrefix(name, "Invoke "))]
-					if a.Name == "" || ctx.registry.Roles[a.Name].Position != i {
+					a := ctx.Registry.APIs[apiKey(id, strings.TrimPrefix(name, "Invoke "))]
+					if a.Name == "" || ctx.Registry.Roles[a.Name].Position != i {
 						t.Fatal("unexpected role", name, id, i)
 					}
 					delete(expected, name)

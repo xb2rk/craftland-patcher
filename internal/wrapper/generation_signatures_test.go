@@ -6,7 +6,7 @@ import "testing"
 // (REA GetIFuncCallerFuncTypeID): call Type is an API ID, a caller-kind
 // tag, or a named func-point type; return/param types resolve by name.
 func TestValidateGraphSignatures(t *testing.T) {
-	ctx := &generationContext{profile: compatibility{Floor: 100000}, registry: semanticRegistry{
+	ctx := &generationContext{Profile: compatibility{Floor: 100000}, Registry: semanticRegistry{
 		Types:       map[uint64]string{5: "string", 3: "int"},
 		TypeAliases: map[uint64][]string{13: {"UIWidget", "AliasWidget"}},
 		Enums:       map[uint64]string{453: "RenderQualityType", 31: ""}, // 31: alias-conflicted, blanked at harvest

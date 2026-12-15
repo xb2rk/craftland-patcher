@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"craftland/internal/scunion"
@@ -29,22 +28,6 @@ func dumpCanonDebug(cacheRoot, rel, finalCanon, isoCanon string) {
 	base := strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(rel)
 	_ = os.WriteFile(filepath.Join(dir, base+".final.txt"), []byte(finalCanon), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, base+".iso.txt"), []byte(isoCanon), 0o644)
-}
-
-// dirFileNames returns the sorted non-dir entry names of dir.
-func dirFileNames(dir string) ([]string, bool) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, false
-	}
-	out := []string{}
-	for _, e := range entries {
-		if !e.IsDir() {
-			out = append(out, e.Name())
-		}
-	}
-	sort.Strings(out)
-	return out, true
 }
 
 // checkShardCoverage verifies the shard plans cover exactly the

@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/generation"
 	"io"
 	"os"
 	"path/filepath"
@@ -24,13 +25,13 @@ func TestInstalledGeneration(t *testing.T) {
 			t.Fatal(key, err)
 		}
 		count := 0
-		for _, a := range c.registry.APIs {
+		for _, a := range c.Registry.APIs {
 			if len(a.Signatures) > 0 {
 				count++
 			}
 		}
-		t.Log(key, c.profile.Version, c.symbol.Seed, len(c.registry.Types), len(c.registry.APIs), count, len(c.registry.Roles))
-		if len(c.registry.Types) == 0 || count == 0 {
+		t.Log(key, c.Profile.Version, c.Symbol.Seed, len(c.Registry.Types), len(c.Registry.APIs), count, len(c.Registry.Roles))
+		if len(c.Registry.Types) == 0 || count == 0 {
 			t.Fatal("incomplete harvest")
 		}
 	}
@@ -48,9 +49,9 @@ func generationFixture(t *testing.T) runFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := profiles
-	profiles = append(profiles, compatibility{Toolchain: tc, Floor: 800, Adapter: "fcc-v1", Schema: "fixture", Roles: map[string]operandRole{"Announce": {Space: "event", Position: 0}}})
-	t.Cleanup(func() { profiles = old })
+	old := generation.Profiles
+	generation.Profiles = append(generation.Profiles, compatibility{Toolchain: tc, Floor: 800, Adapter: "fcc-v1", Schema: "fixture", Roles: map[string]operandRole{"Announce": {Space: "event", Position: 0}}})
+	t.Cleanup(func() { generation.Profiles = old })
 	return f
 }
 func TestGenerationIdentity(t *testing.T) {
@@ -63,13 +64,13 @@ func TestGenerationIdentity(t *testing.T) {
 		t.Fatal("busy")
 	}
 	defer processGeneration.CompareAndSwap(c, nil)
-	if !c.protectedID(824) || c.protectedID(825) || c.reservedID(824) || !c.reservedID(799) || c.stableOperand("event", 16) {
+	if !c.ProtectedID(824) || c.ProtectedID(825) || c.ReservedID(824) || !c.ReservedID(799) || c.StableOperand("event", 16) {
 		t.Fatal("seed or namespace confusion")
 	}
-	if !c.ownerMatches(10, "Alias") || !c.ownerMatches(10, "Alias2") || c.ownerMatches(10, "Other") || c.ownerMatches(8, "Alias") {
+	if !c.OwnerMatches(10, "Alias") || !c.OwnerMatches(10, "Alias2") || c.OwnerMatches(10, "Other") || c.OwnerMatches(8, "Alias") {
 		t.Fatal("owner alias mismatch")
 	}
-	if len(c.registry.TypeAliases[10]) != 2 || c.scalarNames()[10] != "" {
+	if len(c.Registry.TypeAliases[10]) != 2 || c.ScalarNames()[10] != "" {
 		t.Fatal("ambiguous alias selected")
 	}
 	call := func(name string) *Msg {
@@ -81,15 +82,15 @@ func TestGenerationIdentity(t *testing.T) {
 	if id, _ := builtinCall(processGeneration.Load(), call("Announce")); id != 0 {
 		t.Fatal("operand call used as scalar")
 	}
-	if c.operandSpace(call("Announce"), 0) != "event" || c.operandSpace(call("Announce"), 1) != "" || c.operandSpace(call("AnnounceOther"), 0) != "" {
+	if c.OperandSpace(call("Announce"), 0) != "event" || c.OperandSpace(call("Announce"), 1) != "" || c.OperandSpace(call("AnnounceOther"), 0) != "" {
 		t.Fatal("bad role")
 	}
-	if sigs := c.registry.APIs[apiKey(16, "Announce")].Signatures; len(sigs) != 1 || len(sigs[0].Params) != 2 || sigs[0].Params[1] != "Map<int,List<object>>" {
+	if sigs := c.Registry.APIs[apiKey(16, "Announce")].Signatures; len(sigs) != 1 || len(sigs[0].Params) != 2 || sigs[0].Params[1] != "Map<int,List<object>>" {
 		t.Fatal("generic parameter split", sigs)
 	}
 	changed := *c
-	changed.symbol.Seed++
-	if changed.input("same") == c.input("same") {
+	changed.Symbol.Seed++
+	if changed.Input("same") == c.Input("same") {
 		t.Fatal("seed omitted from key")
 	}
 }
@@ -214,7 +215,7 @@ func TestGenerationChangedWhileCompiling(t *testing.T) {
 }
 func TestGenerationUntrustedRole(t *testing.T) {
 	f := generationFixture(t)
-	p := profiles[len(profiles)-1]
+	p := generation.Profiles[len(generation.Profiles)-1]
 	_, files, mirror, err := readToolchain(f.inv.CompilerExe)
 	if err != nil {
 		t.Fatal(err)

@@ -13,7 +13,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 		if ch.bodyPairs != nil {
 			prevIDs := invokeIDs(idx.ctx, ch.prevG)
 			for name, id := range invokeIDs(idx.ctx, ch.isoG) {
-				if id == 0 || !idx.ctx.reservedID(id) || prevIDs[name] != id || flat["sigtype"][id] != id {
+				if id == 0 || !idx.ctx.ReservedID(id) || prevIDs[name] != id || flat["sigtype"][id] != id {
 					continue
 				}
 				if _, ok := ch.bodyPairs["sigtype"][id]; !ok {
@@ -109,7 +109,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 				}
 			}
 			for id := range sets["rtype"] {
-				if idx.ctx.stableOperand("rtype", id) {
+				if idx.ctx.StableOperand("rtype", id) {
 					if !addFlatSeed("rtype", id, id) {
 						conflict = true
 					}
@@ -128,7 +128,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 				}
 			}
 			for id := range sets["event"] {
-				if idx.ctx.stableOperand("event", id) {
+				if idx.ctx.StableOperand("event", id) {
 					if !addFlatSeed("event", id, id) {
 						conflict = true
 					}

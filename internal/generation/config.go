@@ -16,6 +16,10 @@ const (
 
 	FpIndexVersion = 1
 
+	// ScriptManifestName is the compiled output manifest file name
+	// (single source; internal/wrapper/config.go aliases it).
+	ScriptManifestName = "ScriptManifest.json"
+
 	// RegistrationIDPrefix keeps the compiler's (mis)spelling,
 	// REGISTERATION, in generated files; do not "correct" it.
 	RegistrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"

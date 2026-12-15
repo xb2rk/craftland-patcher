@@ -1,11 +1,16 @@
-package wrapper
+package generation
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"craftland/internal/compwire"
+	"craftland/internal/gen"
+	"craftland/internal/pathutil"
 )
 
 // manifest: ScriptManifest/blob/index helpers for merge-serve —
@@ -36,12 +41,12 @@ type Manifest struct {
 // LoadManifestTyped reads a ScriptManifest.json via loadManifest and
 // projects its top-level sections through graphID2Path and manifestSD.
 func LoadManifestTyped(path string) (*Manifest, error) {
-	raw, err := loadManifest(path)
+	raw, err := LoadManifest(path)
 	if err != nil {
 		return nil, err
 	}
-	m := &Manifest{GraphID2Path: graphID2Path(raw), Raw: raw}
-	if sd := manifestSD(raw); sd != nil {
+	m := &Manifest{GraphID2Path: GraphID2Path(raw), Raw: raw}
+	if sd := ManifestSD(raw); sd != nil {
 		m.ScriptDepend = make(map[string]map[string]any, len(sd))
 		for gid, row := range sd {
 			entry, _ := row.(map[string]any)
@@ -52,7 +57,7 @@ func LoadManifestTyped(path string) (*Manifest, error) {
 }
 
 // manifestSD returns the ScriptDepend section of a manifest map, or nil.
-func manifestSD(m map[string]any) map[string]any {
+func ManifestSD(m map[string]any) map[string]any {
 	if m == nil {
 		return nil
 	}
@@ -63,7 +68,7 @@ func manifestSD(m map[string]any) map[string]any {
 }
 
 // graphID2Path inverts the manifest GraphID2Path section to gid -> path.
-func graphID2Path(m map[string]any) map[string]string {
+func GraphID2Path(m map[string]any) map[string]string {
 	out := map[string]string{}
 	if raw, ok := m["GraphID2Path"].(map[string]any); ok {
 		for k, v := range raw {
@@ -75,23 +80,30 @@ func graphID2Path(m map[string]any) map[string]string {
 	return out
 }
 
+// isSpaceByte reports whether b is FCG whitespace (space, tab, CR or LF).
+// Local copy of the wrapper stage parser's predicate, used by the
+// import-path resolution below.
+func isSpaceByte(b byte) bool {
+	return b == ' ' || b == 9 || b == 13 || b == 10
+}
+
 // importedGIDs returns prev-manifest graph IDs that a (possibly new) source
 // file imports, resolving import paths relative to the importing file.
-func importedGIDs(cwd, rel string, path2gid map[string]string) []string {
+func ImportedGIDs(cwd, rel string, path2gid map[string]string) []string {
 	data, err := os.ReadFile(filepath.Join(cwd, filepath.FromSlash(rel)))
 	if err != nil {
 		return nil
 	}
-	return sourceImportGIDs(stripComments(string(data)), rel, path2gid)
+	return SourceImportGIDs(gen.StripComments(string(data)), rel, path2gid)
 }
 
-func sourceImportGIDs(clean, rel string, path2gid map[string]string) []string {
+func SourceImportGIDs(clean, rel string, path2gid map[string]string) []string {
 	dir := ""
 	if i := strings.LastIndex(rel, "/"); i >= 0 {
 		dir = rel[:i]
 	}
 	var out []string
-	for _, line := range strings.Split(clean, nlStr) {
+	for _, line := range strings.Split(clean, "\n") {
 		t := strings.TrimLeft(line, string([]byte{32, 9, 13}))
 		if !strings.HasPrefix(t, "import") {
 			continue
@@ -132,7 +144,7 @@ func sourceImportGIDs(clean, rel string, path2gid map[string]string) []string {
 			out = append(out, gid)
 		} else if gid, ok := path2gid[norm]; ok {
 			out = append(out, gid)
-		} else if gid, ok := path2gid["./"+assetsDirName+"/"+norm]; ok {
+		} else if gid, ok := path2gid["./"+AssetsDirName+"/"+norm]; ok {
 			out = append(out, gid)
 		}
 	}
@@ -144,8 +156,8 @@ func sourceImportGIDs(clean, rel string, path2gid map[string]string) []string {
 // depends on). Unknown IDs (no ScriptDepend entry) are included as
 // leaves. Despite the name the walk is stack-based DFS; only the
 // resulting set is used, so traversal order does not matter.
-func closureBFS(manifest map[string]any, starts []string) map[string]bool {
-	sd := manifestSD(manifest)
+func ClosureBFS(manifest map[string]any, starts []string) map[string]bool {
+	sd := ManifestSD(manifest)
 	seen := map[string]bool{}
 	stack := append([]string{}, starts...)
 	for len(stack) > 0 {
@@ -172,7 +184,7 @@ func closureBFS(manifest map[string]any, starts []string) map[string]bool {
 
 // Reordered script dependencies are equivalent, but a duplicated ID
 // must not mask removal of a different dependency.
-func setsEqualAny(a, b any) bool {
+func SetsEqualAny(a, b any) bool {
 	la, _ := a.([]any)
 	lb, _ := b.([]any)
 	if len(la) != len(lb) {
@@ -196,7 +208,7 @@ func setsEqualAny(a, b any) bool {
 
 // findBlobKind locates a compiled blob by its decoded source path.
 // assembly=true matches .fccb files, false matches graph blobs.
-func findBlobKind(dir, rel string, assembly bool) string {
+func FindBlobKind(dir, rel string, assembly bool) string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return ""
@@ -206,10 +218,10 @@ func findBlobKind(dir, rel string, assembly bool) string {
 			continue
 		}
 		name := e.Name()
-		if strings.HasSuffix(name, extFCCB) != assembly {
+		if strings.HasSuffix(name, ExtFCCB) != assembly {
 			continue
 		}
-		ds := blobSourcePath(name)
+		ds := BlobSourcePath(name)
 		if ds == "./"+rel || ds == rel {
 			return filepath.Join(dir, name)
 		}
@@ -218,8 +230,8 @@ func findBlobKind(dir, rel string, assembly bool) string {
 }
 
 // The blob name contains a compiler prefix before the base64 source path.
-func blobSourcePath(name string) string {
-	s := strings.TrimSuffix(name, extFCCB)
+func BlobSourcePath(name string) string {
+	s := strings.TrimSuffix(name, ExtFCCB)
 	for len(s)%4 != 0 {
 		s += "="
 	}
@@ -235,7 +247,7 @@ func blobSourcePath(name string) string {
 }
 
 // hasUnknownFields reports whether any decoded message in the tree carries schema-less fields.
-func hasUnknownFields(m *Msg) bool {
+func HasUnknownFields(m *compwire.Msg) bool {
 	if m == nil {
 		return false
 	}
@@ -244,7 +256,7 @@ func hasUnknownFields(m *Msg) bool {
 	}
 	for _, vals := range m.V {
 		for _, v := range vals {
-			if sub, ok := v.(*Msg); ok && hasUnknownFields(sub) {
+			if sub, ok := v.(*compwire.Msg); ok && HasUnknownFields(sub) {
 				return true
 			}
 		}
@@ -257,7 +269,7 @@ func hasUnknownFields(m *Msg) bool {
 // enumIndexByName indexes one generation's enums by name. Duplicate
 // enum names make the index unusable (ok=false): name-based pairing
 // across generations would be ambiguous, so callers fall back.
-func enumIndexByName(gm GenMaps) (map[string]EnumInfo, bool) {
+func EnumIndexByName(gm GenMaps) (map[string]EnumInfo, bool) {
 	out := map[string]EnumInfo{}
 	for _, info := range gm.EnumByTID {
 		if _, exists := out[info.Name]; exists {
@@ -272,39 +284,39 @@ func enumIndexByName(gm GenMaps) (map[string]EnumInfo, bool) {
 // compiled generation, resolved per assembly file (comp names from that
 // file's TypeMap, prop names from its CmpProps, joined via TypeComp).
 // Used for the paired-walk pair gates and the field-17 space check.
-func propNameIndex(compiledDir string) map[uint64]string {
+func PropNameIndex(compiledDir string) map[uint64]string {
 	out := map[uint64]string{}
 	entries, err := os.ReadDir(compiledDir)
 	if err != nil {
 		return out
 	}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), extFCCB) {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ExtFCCB) {
 			continue
 		}
-		asm := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
-		tt := msgFirst(asm, assemblyFieldCustomTypeMap)
+		asm := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
+		tt := compwire.MsgFirst(asm, assemblyFieldCustomTypeMap)
 		if tt == nil {
 			continue
 		}
 		props := map[uint64]string{}
-		for _, pr := range msgList(tt, typeTreeFieldCmpProps) {
-			if id, ok := msgVar(pr, typePropFieldID); ok {
-				if nm := msgStr(pr, typePropFieldName); nm != "" {
+		for _, pr := range compwire.MsgList(tt, typeTreeFieldCmpProps) {
+			if id, ok := compwire.MsgVar(pr, typePropFieldID); ok {
+				if nm := compwire.MsgStr(pr, typePropFieldName); nm != "" {
 					props[id] = nm
 				}
 			}
 		}
 		compName := map[uint64]string{}
-		for _, t := range msgList(tt, typeTreeFieldTypeMap) {
-			if id, ok := msgVar(t, ugcTypeFieldID); ok {
-				if nm := msgStr(t, ugcTypeFieldName); nm != "" {
+		for _, t := range compwire.MsgList(tt, typeTreeFieldTypeMap) {
+			if id, ok := compwire.MsgVar(t, ugcTypeFieldID); ok {
+				if nm := compwire.MsgStr(t, ugcTypeFieldName); nm != "" {
 					compName[id] = nm
 				}
 			}
 		}
-		for _, c := range msgList(tt, typeTreeFieldComponents) {
-			cid, ok := msgVar(c, typeCompFieldID)
+		for _, c := range compwire.MsgList(tt, typeTreeFieldComponents) {
+			cid, ok := compwire.MsgVar(c, typeCompFieldID)
 			if !ok {
 				continue
 			}
@@ -324,22 +336,78 @@ func propNameIndex(compiledDir string) map[uint64]string {
 
 // eventIndexByID maps custom event definition IDs to names for one
 // compiled generation (from contract assemblies).
-func eventIndexByID(compiledDir string) map[uint64]string {
+func EventIndexByID(compiledDir string) map[uint64]string {
 	out := map[uint64]string{}
 	entries, err := os.ReadDir(compiledDir)
 	if err != nil {
 		return out
 	}
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), extFCCB) {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ExtFCCB) {
 			continue
 		}
-		asm := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
-		for _, ev := range msgList(asm, assemblyFieldCustomEventData) {
-			if id, ok := msgVar(ev, customEventFieldID); ok {
-				out[id] = msgStr(ev, customEventFieldName)
+		asm := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(filepath.Join(compiledDir, e.Name()))), "Assembly")
+		for _, ev := range compwire.MsgList(asm, assemblyFieldCustomEventData) {
+			if id, ok := compwire.MsgVar(ev, customEventFieldID); ok {
+				out[id] = compwire.MsgStr(ev, customEventFieldName)
 			}
 		}
 	}
 	return out
+}
+
+// LoadManifest reads and JSON-decodes a ScriptManifest.json into a
+// generic map (v1 serve.go helper, used by the HIT manifest gates).
+func LoadManifest(path string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// Resource graph keys can be absent from the compiler TypeMap. Only
+// empty EResKey declarations with a unique positive ID and name qualify.
+func ResourceKeyIDs(dir string) map[uint64]string {
+	var doc struct {
+		FileSpaces []struct {
+			Path   string
+			Symbol struct {
+				Enums []struct {
+					Name  string
+					ID    int64
+					Items []json.RawMessage
+				}
+			}
+		}
+	}
+	if json.Unmarshal(pathutil.ReadFileBytes(filepath.Join(dir, EditorGenSymbolName)), &doc) != nil {
+		return nil
+	}
+	ids := map[uint64]string{}
+	names := map[string]int{}
+	counts := map[uint64]int{}
+	for _, fs := range doc.FileSpaces {
+		for _, e := range fs.Symbol.Enums {
+			if e.ID <= 0 {
+				continue
+			}
+			id := uint64(e.ID)
+			counts[id]++
+			names[e.Name]++
+			if fs.Path == "EditorGenLib.fcc" && strings.HasPrefix(e.Name, "EResKey") && len(e.Name) > len("EResKey") && e.Items != nil && len(e.Items) == 0 {
+				ids[id] = e.Name
+			}
+		}
+	}
+	for id, name := range ids {
+		if counts[id] != 1 || names[name] != 1 {
+			delete(ids, id)
+		}
+	}
+	return ids
 }

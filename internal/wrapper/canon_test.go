@@ -39,11 +39,11 @@ func TestReplSpaceOfFunc(t *testing.T) {
 	}
 	for name, want := range cases {
 		f := msgOf(map[int][]any{funcCallerFieldName: {name}})
-		if got := processGeneration.Load().roleOf(f).Space; got != want {
+		if got := processGeneration.Load().RoleOf(f).Space; got != want {
 			t.Errorf("replSpaceOfFunc(%q) = %q, want %q", name, got, want)
 		}
 	}
-	if got := processGeneration.Load().roleOf(nil).Space; got != "" {
+	if got := processGeneration.Load().RoleOf(nil).Space; got != "" {
 		// msgStr(nil) is "", so a nil func must degrade to no space.
 		t.Errorf("replSpaceOfFunc(nil) = %q, want empty", got)
 	}

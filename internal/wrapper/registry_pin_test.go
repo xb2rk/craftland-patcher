@@ -14,28 +14,28 @@ func TestUnpinnedRegistryFailsClosed(t *testing.T) {
 		}
 		defer processGeneration.CompareAndSwap(nil, cur)
 	}
-	if len(nilCtx.scalarNames()) != 0 {
+	if len(nilCtx.ScalarNames()) != 0 {
 		t.Fatal("unpinned scalarNames must be empty")
 	}
-	if len(nilCtx.roles()) != 0 {
+	if len(nilCtx.Roles()) != 0 {
 		t.Fatal("unpinned currentRoles must be empty")
 	}
-	if nilCtx.reservedID(5) {
+	if nilCtx.ReservedID(5) {
 		t.Fatal("unpinned reserved must be false")
 	}
-	if !nilCtx.protectedID(5) || !nilCtx.protectedID(100001) {
+	if !nilCtx.ProtectedID(5) || !nilCtx.ProtectedID(100001) {
 		t.Fatal("unpinned protectedID must protect everything")
 	}
-	if nilCtx.stableOperand("rtype", 5) {
+	if nilCtx.StableOperand("rtype", 5) {
 		t.Fatal("unpinned stableOperand must be false for stable-range ids")
 	}
-	if !nilCtx.stableOperand("rtype", 0) {
+	if !nilCtx.StableOperand("rtype", 0) {
 		t.Fatal("sentinel id 0 stays stable by contract")
 	}
-	if nilCtx.roleOf(nil).Space != "" || nilCtx.operandSpace(nil, 0) != "" {
+	if nilCtx.RoleOf(nil).Space != "" || nilCtx.OperandSpace(nil, 0) != "" {
 		t.Fatal("unpinned role lookup must be empty")
 	}
-	if nilCtx.ownerMatches(41, "UIWidgetButton") {
+	if nilCtx.OwnerMatches(41, "UIWidgetButton") {
 		t.Fatal("unpinned ownerMatches must be false")
 	}
 }
@@ -43,23 +43,23 @@ func TestUnpinnedRegistryFailsClosed(t *testing.T) {
 func TestPinnedRegistrySemantics(t *testing.T) {
 	pinLegacyProfile(t)
 	ctx := processGeneration.Load()
-	if ctx.scalarNames()[5] != "string" {
-		t.Fatalf("scalarNames[5] = %q, want string", ctx.scalarNames()[5])
+	if ctx.ScalarNames()[5] != "string" {
+		t.Fatalf("scalarNames[5] = %q, want string", ctx.ScalarNames()[5])
 	}
-	if !ctx.reservedID(5) || ctx.reservedID(100000) {
+	if !ctx.ReservedID(5) || ctx.ReservedID(100000) {
 		t.Fatal("reserved floor semantics broken")
 	}
-	if !ctx.protectedID(99999) || ctx.protectedID(100000) {
+	if !ctx.ProtectedID(99999) || ctx.ProtectedID(100000) {
 		t.Fatal("protectedID seed/floor semantics broken")
 	}
-	if !ctx.stableOperand("rtype", 5) {
+	if !ctx.StableOperand("rtype", 5) {
 		t.Fatal("builtin scalar 5 must be a stable operand")
 	}
 	f := msgOf(map[int][]any{funcCallerFieldName: {"Invoke GetReplicationData"}})
-	if ctx.roleOf(f).Space != "prop" {
-		t.Fatalf("roleOf(GetReplicationData) = %+v, want prop space", ctx.roleOf(f))
+	if ctx.RoleOf(f).Space != "prop" {
+		t.Fatalf("roleOf(GetReplicationData) = %+v, want prop space", ctx.RoleOf(f))
 	}
-	if !ctx.ownerMatches(41, "UIWidgetButton") {
+	if !ctx.OwnerMatches(41, "UIWidgetButton") {
 		t.Fatal("ownerMatches must accept the builtin alias")
 	}
 }

@@ -196,7 +196,7 @@ func canonFuncStr(genCtx *generationContext, f *Msg, maps GenMaps, enumsByName m
 				}
 			}
 		}
-		params = append(params, canonVarValueStr(genCtx, p, maps, enumsByName, propNames, eventNames, ctx, genCtx.operandSpace(f, i), typeTr))
+		params = append(params, canonVarValueStr(genCtx, p, maps, enumsByName, propNames, eventNames, ctx, genCtx.OperandSpace(f, i), typeTr))
 	}
 	var subs []string
 	for _, s := range msgList(f, funcCallerFieldSubCallerData) {

@@ -201,7 +201,7 @@ func (t *graphTransformer) transformFunc(f *Msg) *Msg {
 							en = t.mapsI.TypeByID[dt]
 						}
 					}
-					space := t.ctx.operandSpace(f, i)
+					space := t.ctx.OperandSpace(f, i)
 					nv[i] = t.transformVV(sub, en, space)
 				} else {
 					nv[i] = x

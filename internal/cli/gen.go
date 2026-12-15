@@ -52,7 +52,7 @@ func genBuiltinTypes(args []string) int {
 	}
 	fs := flag.NewFlagSet("gen builtin-types", flag.ContinueOnError)
 	sourceFlag := fs.String("source", "", "BuiltinSymbol.json path (default: env/install resolution)")
-	outPath := fs.String("out", filepath.Join(root, "internal", "wrapper", "builtin_types.go"), "output Go path")
+	outPath := fs.String("out", filepath.Join(root, "internal", "generation", "builtin_types.go"), "output Go path")
 	check := fs.Bool("check", false, "exit 1 if the output is stale")
 	if err := fs.Parse(args); err != nil {
 		return 2

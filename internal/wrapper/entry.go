@@ -351,7 +351,7 @@ func fingerprintPhase(inv Invocation) fingerprintResult {
 	}
 	key := computeKey(inv.Cwd, inv.Args, hashes)
 	if c := processGeneration.Load(); c != nil {
-		key = c.input(key)
+		key = c.Input(key)
 	}
 	return fingerprintResult{
 		fp: fp, hashes: hashes, complete: hashesComplete,
@@ -516,7 +516,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				gateReasons = append(gateReasons, "merge:replication")
 			}
 		}
-		if mergedDir != "" && ctx != nil && (!ctx.compatible(inv.EgenAbs) || !ctx.unchanged()) {
+		if mergedDir != "" && ctx != nil && (!ctx.Compatible(inv.EgenAbs) || !ctx.Unchanged()) {
 			_ = os.RemoveAll(mergedDir)
 			mergedDir, mVerdict = "", "fallback-generation-changed"
 		}

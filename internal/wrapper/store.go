@@ -242,7 +242,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		return err
 	}
 	if c != nil {
-		if err := c.seal(stageDir, &meta); err != nil {
+		if err := sealContext(c, stageDir, &meta); err != nil {
 			return err
 		}
 	}
