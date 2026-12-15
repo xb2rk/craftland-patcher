@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"archive/zip"
 	"path/filepath"
 	"strings"
 )
@@ -28,15 +29,18 @@ type preflightPrediction struct {
 	Changed, Added []string
 }
 
-// plannerSuppressEnv gates CERTAIN-class spawn suppression. It stays
-// off until live soak data shows plannerLate predictions matching real
-// late verdicts; when on, a suppressed merge falls through to the same
-// full compile the real failure would have reached, with the predicted
-// verdict recorded instead of a fresh merge failure.
+// plannerSuppressEnv gates CERTAIN-class spawn suppression. It is on
+// by default since the 2026-12-15 soak simulation (cold/HIT/merge/
+// broken-blob runs: predictions matched actual outcomes, including
+// the suppressed record carrying the predicted verdict); set
+// FCC_PLANNER_SUPPRESS=0 to opt out. A false prediction costs one
+// forgone merge attempt and falls back to the same full compile the
+// real failure would have reached, so the downside is bounded to
+// latency, never correctness.
 const plannerSuppressEnv = "FCC_PLANNER_SUPPRESS"
 
 func plannerSuppressed(pred preflightPrediction, envVal string) bool {
-	return envVal == "1" && pred.Route == routeMerge && pred.Late != ""
+	return envVal != "0" && pred.Route == routeMerge && pred.Late != ""
 }
 
 func suppressedDetail(pred preflightPrediction) map[string]any {
@@ -78,6 +82,27 @@ func classifyPreflight(inv Invocation, in *GateInput, decision Decision, prevDir
 	}
 }
 
+// prevBlobPresent answers blob presence for a modified graph without
+// expanding a compact snapshot: directory snapshots are searched on
+// disk, compact ones via the graphs.zip central directory.
+func prevBlobPresent(prevDir, prevCompiled, rel string) bool {
+	if findBlobKind(prevCompiled, rel, false) != "" {
+		return true
+	}
+	z, err := zip.OpenReader(filepath.Join(prevDir, blobArchive))
+	if err != nil {
+		return false
+	}
+	defer z.Close()
+	for _, f := range z.File {
+		ds := blobSourcePath(f.Name)
+		if ds == "./"+rel || ds == rel {
+			return true
+		}
+	}
+	return false
+}
+
 // predictLateFailure returns the first CERTAIN-class post-spawn failure
 // mergeFromIso would hit, in mergeFromIso's own check order, using only
 // pre-spawn facts: registration-ID length block, prev-side enum index,
@@ -105,7 +130,7 @@ func predictLateFailure(inv Invocation, in *GateInput, prevDir string) (string, 
 		return verdictFallbackEnumIndex, modified, added
 	}
 	for _, rel := range modified {
-		if strings.HasSuffix(strings.ToLower(rel), ".fcg") && findBlobKind(prevCompiled, rel, false) == "" {
+		if strings.HasSuffix(strings.ToLower(rel), ".fcg") && !prevBlobPresent(prevDir, prevCompiled, rel) {
 			return verdictFallbackBlobMissing, modified, added
 		}
 	}

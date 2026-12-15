@@ -1,6 +1,9 @@
 package wrapper
 
 import (
+	"archive/zip"
+	"bytes"
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"testing"
@@ -64,10 +67,11 @@ func TestPlannerSuppressed(t *testing.T) {
 	if plannerSuppressed(pred, "1") != true {
 		t.Fatal("env=1 with CERTAIN prediction must suppress")
 	}
-	for _, env := range []string{"", "0", "true"} {
-		if plannerSuppressed(pred, env) {
-			t.Fatalf("env=%q must not suppress (default off until soak)", env)
-		}
+	if plannerSuppressed(pred, "") != true {
+		t.Fatal("default (unset env) must suppress after soak")
+	}
+	if plannerSuppressed(pred, "0") {
+		t.Fatal("env=0 must opt out")
 	}
 	if plannerSuppressed(preflightPrediction{Route: routeMerge}, "1") {
 		t.Fatal("empty Late must not suppress")
@@ -78,6 +82,34 @@ func TestPlannerSuppressed(t *testing.T) {
 	d := suppressedDetail(pred)
 	if d["plannerSuppressed"] != true || len(d["changed"].([]string)) != 1 {
 		t.Fatalf("detail = %v", d)
+	}
+}
+
+func TestPrevBlobPresentCompactZip(t *testing.T) {
+	prevDir := t.TempDir()
+	prevCompiled := filepath.Join(prevDir, compiledDirName)
+	if err := os.MkdirAll(prevCompiled, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gid := base64.StdEncoding.EncodeToString([]byte("./Assets/Scripts/G1.fcg"))
+	var buf bytes.Buffer
+	yw := zip.NewWriter(&buf)
+	w, err := yw.Create(gid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte("blob")); err != nil {
+		t.Fatal(err)
+	}
+	if err := yw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(prevDir, blobArchive), string(buf.Bytes()))
+	if !prevBlobPresent(prevDir, prevCompiled, "Assets/Scripts/G1.fcg") {
+		t.Fatal("zip-listed blob reported missing")
+	}
+	if prevBlobPresent(prevDir, prevCompiled, "Assets/Scripts/G2.fcg") {
+		t.Fatal("absent blob reported present")
 	}
 }
 
