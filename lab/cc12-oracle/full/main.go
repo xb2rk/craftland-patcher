@@ -90,6 +90,19 @@ func main() {
 		fmt.Println("TREE:", sb.String())
 		return
 	}
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "index":
+			runIndex(os.Args[2])
+			return
+		case "delta":
+			runDeltaInvalidate(os.Args[2], os.Args[3], false)
+			return
+		case "invalidate":
+			runDeltaInvalidate(os.Args[2], os.Args[3], true)
+			return
+		}
+	}
 	root, oracleTSV := os.Args[1], os.Args[2]
 	maxShow := 15
 	if len(os.Args) > 3 {

@@ -57,6 +57,23 @@ go build -o fulltest.exe .
 it. Go ANTLR runtime is vendored via replace to
 `../spike/third_party/antlr` (antlr4 4.9.3, BSD).
 
-Driver env helpers (debugging, off by default):
+## CC12.8 index/delta/invalidate (shadow)
+
+`index.go` builds a declaration index on the recovered parser trees
+and classifies member-level deltas between two project copies:
+
+```powershell
+go build -o fulltest.exe .
+.\fulltest.exe index <dir>                          # JSON index
+.\fulltest.exe delta <prevDir> <newDir>             # classified changes
+.\fulltest.exe invalidate <prevDir> <newDir>        # changes + affected files + reasons
+go test . -run "TestIndex|TestDelta" -count=1 -v    # synthetic unit tests
+$env:FC_TEST_INDEX_ROOT="<PVZ Assets copy>"; go test . -run TestIndexCorpusSanity -v
+```
+
+See `docs/architecture/cc12/CC128.md` for scope, measured results and
+known limits. Shadow-only; wrapper routing is untouched.
+
+## Driver env helpers (debugging, off by default):
 `FULL_SNIPPET` parses one in-memory sourceFile and prints errors+tree;
 `FULL_CANON_OUT=<dir>` writes canonical trees per file.
