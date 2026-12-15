@@ -13,7 +13,7 @@ import (
 // opts is threaded for uniformity with the compile paths; the core
 // merge itself invokes no compiler/stub hooks (those live in
 // TryEarlyServeAttempts/RunIsolatedCompile).
-func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, added []string, cacheRoot string, isoOut, isoErr []byte, detail *Detail) (string, []byte, []byte, string, *Detail, RegRemapIDs) {
+func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, added []string, cacheRoot string, isoOut, isoErr []byte, detail *generation.Detail) (string, []byte, []byte, string, *generation.Detail, RegRemapIDs) {
 	prevCompiled := filepath.Join(prevDir, generation.CompiledDirName)
 	oldRegID, newRegID, regRemap, regBlocked := generation.RegistrationRemapPair(filepath.Join(prevDir, generation.EditorGenDirName), egenAbs)
 	if regBlocked {
@@ -80,7 +80,7 @@ func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, iso
 	if err != nil {
 		return "", nil, nil, VerdictFallbackMergeCopy, detail, RegRemapIDs{}
 	}
-	fail := func(verdict string) (string, []byte, []byte, string, *Detail, RegRemapIDs) {
+	fail := func(verdict string) (string, []byte, []byte, string, *generation.Detail, RegRemapIDs) {
 		_ = os.RemoveAll(mergedDir)
 		return "", nil, nil, verdict, detail, RegRemapIDs{}
 	}

@@ -11,7 +11,7 @@ import (
 // accumulated global pairs (stable registries identity-only, custom
 // IDs same-name, sigtype positional allowance, retype exemption). A
 // non-empty return is a terminal verdict; detail is populated as before.
-func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs map[string]map[uint64]map[uint64]bool, detail *Detail) string {
+func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs map[string]map[uint64]map[uint64]bool, detail *generation.Detail) string {
 	// Per-space pair gates. The double-compile experiment proved the small
 	// registries (VarDef.TypeID, DefParam types, Func.Type, and the small
 	// ranges of ReturnType/EventType) are stable across generations, so a

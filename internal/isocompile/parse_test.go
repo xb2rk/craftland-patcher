@@ -1,4 +1,4 @@
-package wrapper
+package isocompile
 
 import (
 	"os"
@@ -191,7 +191,7 @@ func TestScanEnumTypes(t *testing.T) {
 // member stays on its original source line (IDs embed path:line:col).
 func TestMakeStubGenKeepsSignatureAndLine(t *testing.T) {
 	src := "import \"B.fcg\"\ngraph A {\n  func Foo(int x) int {\n    return x + 1;\n  }\n}\n"
-	out := makeStubGen(src, nil)
+	out := MakeStubGen(src, nil)
 	if !strings.Contains(out, "graph A") {
 		t.Errorf("stub missing graph decl:\n%s", out)
 	}
@@ -213,7 +213,7 @@ func TestMakeStubGenKeepsSignatureAndLine(t *testing.T) {
 		t.Errorf("Foo at output line index %d, want 2 (original line 3):\n%s", found, out)
 	}
 	// No graph generation.Declaration: only the import block survives.
-	if got := makeStubGen("import \"B.fcg\"\ntext = 1;\n", nil); !strings.Contains(got, "import") {
-		t.Errorf("makeStubGen no-graph = %q, want import kept", got)
+	if got := MakeStubGen("import \"B.fcg\"\ntext = 1;\n", nil); !strings.Contains(got, "import") {
+		t.Errorf("MakeStubGen no-graph = %q, want import kept", got)
 	}
 }

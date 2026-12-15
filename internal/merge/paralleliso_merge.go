@@ -19,7 +19,7 @@ type shardMerged struct {
 	plan      isoShardPlan
 	result    shardCompileResult
 	mergedDir string
-	detail    *Detail
+	detail    *generation.Detail
 	regIDs    RegRemapIDs
 	manifest  map[string]any
 	isoCanon  map[string]string
@@ -29,7 +29,7 @@ type shardMerged struct {
 // precomputes each shard graph's canonical form in prev space.
 // addedTempDirs lists merged dirs created (for caller cleanup even
 // on failure); a non-empty reason is a fail() reason.
-func mergeShards(ctx *generation.Context, opts Options, plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail *Detail) ([]shardMerged, []string, string) {
+func mergeShards(ctx *generation.Context, opts Options, plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail *generation.Detail) ([]shardMerged, []string, string) {
 	addedTempDirs := []string{}
 	var infos []shardMerged
 	for i, plan := range plans {
@@ -107,7 +107,7 @@ func regRemapAgreement(infos []shardMerged) (RegRemapIDs, string) {
 // (disjoint by partition), prev StringCollection bytes written
 // explicitly, and the final manifest rebuilt from prev ScriptDepend
 // plus each shard's remapped entries. Returns (finalDir, failReason).
-func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map[string]string, cacheRoot string, hasPrevSC bool, prevStringCollection []byte, writes map[string][]byte, detail *Detail) (string, string) {
+func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map[string]string, cacheRoot string, hasPrevSC bool, prevStringCollection []byte, writes map[string][]byte, detail *generation.Detail) (string, string) {
 	finalDir := ""
 	// Union the per-shard prev-space results. The final dir starts as a
 	// copy of shard 0's merged dir (prev blobs byte-identical plus its

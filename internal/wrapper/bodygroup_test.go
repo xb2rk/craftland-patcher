@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/isocompile"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -34,7 +35,7 @@ import "D.fcg" as _
 graph Test {
   x Keep.Value
 }`
-	got := trimStubImports(src)
+	got := isocompile.TrimStubImports(src)
 	if got != src[strings.Index(src, "\n"):] {
 		t.Fatal(got)
 	}

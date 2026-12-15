@@ -1,8 +1,6 @@
 package merge
 
 import (
-	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,42 +10,11 @@ import (
 	"craftland/internal/scunion"
 )
 
-// Only the top-level Collection order may differ. Preserve duplicates,
-// exact positions and every other field. Never combine partial collections.
-func SameCollection(prev, next []byte) string {
-	if bytes.Equal(prev, next) {
-		return "exact"
-	}
-	parse := func(data []byte) map[string]int {
-		var obj map[string]json.RawMessage
-		if json.Unmarshal(data, &obj) != nil || len(obj) != 1 {
-			return nil
-		}
-		var rows []json.RawMessage
-		if json.Unmarshal(obj["Collection"], &rows) != nil || rows == nil {
-			return nil
-		}
-		counts := make(map[string]int, len(rows))
-		for _, row := range rows {
-			var entry map[string]json.RawMessage
-			if json.Unmarshal(row, &entry) != nil || len(entry) != 2 || entry["Position"] == nil || entry["Input"] == nil {
-				return nil
-			}
-			counts[string(row)]++
-		}
-		return counts
-	}
-	a, b := parse(prev), parse(next)
-	if a == nil || b == nil || len(a) != len(b) {
-		return "different"
-	}
-	for k, n := range a {
-		if b[k] != n {
-			return "different"
-		}
-	}
-	return "reordered"
-}
+// SameCollection is the StringCollection byte-set comparison; the
+// implementation lives in internal/generation (shared with
+// isocompile without a cycle). Kept as a merge-local name for the
+// existing call sites.
+func SameCollection(prev, next []byte) string { return generation.SameCollection(prev, next) }
 
 // The source scanner can reject a speculative merge, never authorize one.
 func ChangedLiteralFile(root, prev string, modified []string) string {

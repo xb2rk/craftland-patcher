@@ -46,8 +46,8 @@ func plannerSuppressed(pred preflightPrediction, envVal string) bool {
 	return envVal != "0" && pred.Route == routeMerge && pred.Late != ""
 }
 
-func suppressedDetail(pred preflightPrediction) *merge.Detail {
-	d := merge.NewDetail()
+func suppressedDetail(pred preflightPrediction) *generation.Detail {
+	d := generation.NewDetail()
 	d.SetExtra("changed", pred.Changed)
 	d.SetExtra("added", pred.Added)
 	d.SetExtra("plannerSuppressed", true)

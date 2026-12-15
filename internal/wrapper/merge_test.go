@@ -85,7 +85,7 @@ func (f *mergeFixture) rewriteMeta(t *testing.T, mutate func(*Meta)) {
 	writeTestFile(t, filepath.Join(f.prevDir, snapshotMetaName), string(b))
 }
 
-func (f *mergeFixture) tryMerge(t *testing.T, prevHashes, curHashes map[string]string, hasFlags map[string]bool) (string, *merge.Detail) {
+func (f *mergeFixture) tryMerge(t *testing.T, prevHashes, curHashes map[string]string, hasFlags map[string]bool) (string, *generation.Detail) {
 	t.Helper()
 	mergedDir, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), f.cwd, map[string]string{}, hasFlags,
 		filepath.Join(f.cwd, "compiled"), f.egenAbs, f.prevDir, f.realExe, prevHashes, curHashes)

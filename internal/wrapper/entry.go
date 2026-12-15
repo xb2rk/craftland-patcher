@@ -494,7 +494,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		var isoOut, isoErr []byte
 		var mVerdict string
 		var regIDs merge.RegRemapIDs
-		var detail *merge.Detail
+		var detail *generation.Detail
 		if plannerSuppressed(inp.pred, os.Getenv(plannerSuppressEnv)) {
 			// CERTAIN-class late failure predicted pre-spawn: skip the
 			// doomed isolated compile and fall through to the same full

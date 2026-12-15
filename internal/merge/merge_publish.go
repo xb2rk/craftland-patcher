@@ -7,10 +7,10 @@ import (
 	"craftland/internal/store"
 )
 
-// RegRemapIDs carries the registration-suffix remap computed by the
-// merge engines to the symbol staging step, as typed data (not via
-// the observability detail map).
-type RegRemapIDs struct{ Old, New string }
+// RegRemapIDs is the registration-suffix remap pair carrier. The
+// type itself lives in internal/generation (shared with isocompile
+// without a cycle); this alias keeps merge call sites unchanged.
+type RegRemapIDs = generation.RegRemapIDs
 
 // Prepare one immutable copy of the previous symbol for both Studio and
 // the new snapshot. Graphs and manifest dependencies use that generation's

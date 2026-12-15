@@ -1,9 +1,8 @@
-package wrapper
+package isocompile
 
 import (
 	"bytes"
 	"craftland/internal/generation"
-	"craftland/internal/merge"
 	"craftland/internal/store"
 	"os"
 	"os/exec"
@@ -31,7 +30,7 @@ import (
 // variable initializers (except typeless vars whose type is inferred from
 // the initializer), and pads blank lines so every member starts on its
 // original source line (member IDs embed path:line:col).
-func makeStubGen(text string, enumTypes map[string]bool) string {
+func MakeStubGen(text string, enumTypes map[string]bool) string {
 	clean := stripComments(text)
 	starts := []int{0}
 	for i := 0; i < len(clean); i++ {
@@ -76,7 +75,7 @@ func makeStubGen(text string, enumTypes map[string]bool) string {
 
 // Only generated stubs may lose imports. Keep line numbers and retain
 // unaliased, package and contract imports even if they look unused.
-func trimStubImports(stub string) string {
+func TrimStubImports(stub string) string {
 	lines := strings.Split(stub, nlStr)
 	// Test only the retained declarations. A filename often contains its
 	// own alias, and the other imports cannot themselves use this alias.
@@ -107,12 +106,14 @@ func trimStubImports(stub string) string {
 // graph except the changed ones is replaced by a signature-only stub, then
 // runs the real compiler. The caller owns stubDir cleanup. On compile
 // failure the returned buffers hold compiler output and err is non-nil.
-func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail *merge.Detail) (string, string, []byte, []byte, float64, error) {
+// StageStubCompile stages an isolated stub compile (exported for the
+// merge engine via Compiler.StageStub).
+func StageStubCompile(c Compiler, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail *generation.Detail) (string, string, []byte, []byte, float64, error) {
 	stubDir, stageErr := os.MkdirTemp(cacheRoot, ".b-")
 	if stageErr != nil {
 		return "", "", nil, nil, 0, stageErr
 	}
-	enumTypes := scanEnumTypes([]string{filepath.Join(cwd, assetsDirName), egenAbs})
+	enumTypes := scanEnumTypes([]string{filepath.Join(cwd, generation.AssetsDirName), egenAbs})
 	slim := detail != nil && len(added) == 0 && len(changedGIDSet) > 0 && os.Getenv("FCC_STUB_SLIM") != "0"
 	var queue []string
 	paths := map[string]string{}
@@ -145,9 +146,9 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 			continue
 		}
 		if !changedGIDSet[gid] && strings.HasSuffix(strings.ToLower(cleanRel), ".fcg") {
-			stub := makeStubGen(string(data), enumTypes)
+			stub := MakeStubGen(string(data), enumTypes)
 			if slim {
-				stub = trimStubImports(stub)
+				stub = TrimStubImports(stub)
 			}
 			data = []byte(stub)
 		}
@@ -167,7 +168,7 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 			_ = os.WriteFile(dst, data, 0o644)
 		}
 	}
-	_ = filepath.WalkDir(filepath.Join(cwd, assetsDirName), func(p string, e os.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(cwd, generation.AssetsDirName), func(p string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return nil
 		}
@@ -182,20 +183,20 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 		}
 		return nil
 	})
-	_ = store.CopyTreeDir(filepath.Join(cwd, librariesDirName), filepath.Join(stubDir, librariesDirName))
-	if data, err := os.ReadFile(filepath.Join(cwd, fcConfigName)); err == nil {
-		_ = os.WriteFile(filepath.Join(stubDir, fcConfigName), data, 0o644)
+	_ = store.CopyTreeDir(filepath.Join(cwd, generation.LibrariesDirName), filepath.Join(stubDir, generation.LibrariesDirName))
+	if data, err := os.ReadFile(filepath.Join(cwd, generation.FCConfigName)); err == nil {
+		_ = os.WriteFile(filepath.Join(stubDir, generation.FCConfigName), data, 0o644)
 	}
-	copyTempFCConfig(cwd, stubDir)
-	stubEgen := filepath.Join(stubDir, "Temp", "UGCLanguage", editorGenDirName)
+	c.CopyTempFCConfig(cwd, stubDir)
+	stubEgen := filepath.Join(stubDir, "Temp", "UGCLanguage", generation.EditorGenDirName)
 	_ = store.CopyTreeDir(egenAbs, stubEgen)
-	created := prepRoot(stubDir, stubEgen)
-	defer cleanRoot(created)
+	created := c.PrepRoot(stubDir, stubEgen)
+	defer c.CleanRoot(created)
 	bnd := vals["-bnd"]
 	if bnd == "" {
-		bnd = defaultBoundary
+		bnd = generation.DefaultBoundary
 	}
-	isoArgs := []string{"-i", assetsDirName, "-o", compiledDirName, "-e", "Temp/UGCLanguage/" + editorGenDirName, "-s", "Temp/UGCLanguage/" + editorGenDirName + "/" + editorGenSymbolName, "-g", "-bnd", bnd}
+	isoArgs := []string{"-i", generation.AssetsDirName, "-o", generation.CompiledDirName, "-e", "Temp/UGCLanguage/" + generation.EditorGenDirName, "-s", "Temp/UGCLanguage/" + generation.EditorGenDirName + "/" + generation.EditorGenSymbolName, "-g", "-bnd", bnd}
 	if hasFlags["-d"] {
 		isoArgs = append(isoArgs, "-d")
 	}
@@ -205,9 +206,9 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
 	t0 := time.Now()
-	runErr := runCompiler(cmd)
+	runErr := c.RunCompiler(cmd)
 	sec := time.Since(t0).Seconds()
-	stubCompiled := filepath.Join(stubDir, compiledDirName)
+	stubCompiled := filepath.Join(stubDir, generation.CompiledDirName)
 	if runErr != nil {
 		return stubCompiled, stubDir, outBuf.Bytes(), errBuf.Bytes(), sec, runErr
 	}

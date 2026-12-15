@@ -51,7 +51,7 @@ import (
 // returns ok=false so tryMergeServe falls through to the sequential
 // stub/full isolated compile.
 
-func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail *Detail) (mergedDir string, outB, errB []byte, verdict string, ids RegRemapIDs, ok bool) {
+func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail *generation.Detail) (mergedDir string, outB, errB []byte, verdict string, ids RegRemapIDs, ok bool) {
 	var tempDirs []string
 	finalDir := ""
 	cleanup := func() {

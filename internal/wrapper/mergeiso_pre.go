@@ -85,7 +85,7 @@ type preGateResult struct {
 // checks, normalized-contract gate, special-mode gate, manifest
 // load, changed-GID derivation, closure BFS, and the literal-file
 // StringCollection gate. detail is populated exactly as inline.
-func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string, detail *merge.Detail) preGateResult {
+func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string, detail *generation.Detail) preGateResult {
 	cacheRoot := filepath.Dir(prevDir)
 	modified, added, deleted := merge.DiffHashes(hashes, prevHashes)
 	// Script .meta sidecars do not affect compiler output; ignore them

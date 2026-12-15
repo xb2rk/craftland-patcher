@@ -27,7 +27,7 @@ func seedBuiltinCalls(ctx *generation.Context, ch changedInfo, dir string, plan 
 }
 
 // planGraphs prepares the transformed blobs before writing a candidate.
-func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, files map[string][]byte, detail *Detail) string {
+func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, files map[string][]byte, detail *generation.Detail) string {
 	flat := plan.ids
 	for _, ch := range changed {
 		mapping := flat

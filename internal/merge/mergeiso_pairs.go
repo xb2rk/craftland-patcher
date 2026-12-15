@@ -60,7 +60,7 @@ type changedInfo struct {
 // (interface + assembly gates, ID pairs, global pair accumulation).
 // A non-empty returned verdict is terminal for the merge (detail has
 // already been populated exactly as the inline loop did).
-func (idx *mergeIndexes) collectChangedPairs(modified []string, detail *Detail) ([]changedInfo, map[string]memberMove, map[string]map[uint64]map[uint64]bool, map[string]map[uint64]bool, string) {
+func (idx *mergeIndexes) collectChangedPairs(modified []string, detail *generation.Detail) ([]changedInfo, map[string]memberMove, map[string]map[uint64]map[uint64]bool, map[string]map[uint64]bool, string) {
 	globalPairs := map[string]map[uint64]map[uint64]bool{}
 	globalPrevVals := map[string]map[uint64]bool{}
 	var changed []changedInfo
@@ -161,7 +161,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail *Detail) 
 // checkFullIncrementalRefGate applies the full-incremental reference
 // gate: deleted/renamed members must not be referenced by graphs
 // outside the changed set. Returns a terminal verdict or "".
-func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p map[string]string, detail *Detail) string {
+func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p map[string]string, detail *generation.Detail) string {
 	// Full-incremental reference gate: deleted/renamed members must
 	// not be referenced by any graph outside the changed set (those
 	// graphs serve prev blobs byte-identical; a dangling reference

@@ -1,17 +1,14 @@
 package merge
 
 import (
-	"bytes"
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"craftland/internal/generation"
+	"craftland/internal/isocompile"
 	"craftland/internal/runtimecfg"
-	"craftland/internal/store"
 	"craftland/internal/strutil"
 )
 
@@ -25,7 +22,7 @@ func stubServeEnabled() bool { return runtimecfg.StubServeEnabled() }
 // parallel-iso and stub-slice attempts. handled=true means the
 // caller must return (dir, out, isoErr, verdict) immediately;
 // handled=false falls through to the full isolated compile.
-func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail *Detail) (bool, string, []byte, []byte, string, RegRemapIDs) {
+func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail *generation.Detail) (bool, string, []byte, []byte, string, RegRemapIDs) {
 	k := Bucket(len(pre.Closure), len(pre.Added) > 0)
 	if runtimecfg.AdaptiveEnabled() && history(pre.CacheRoot, cwd).Avoid(k, time.Now().Unix()) {
 		detail.SkipReason = "adaptive-" + k
@@ -93,95 +90,34 @@ func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateRe
 	return false, "", nil, nil, "", RegRemapIDs{}
 }
 
-// runIsolatedCompile stages the closure subset, runs the real
-// compiler in isolation, and checks the StringCollection. The
-// caller owns isoDir cleanup (it must live across mergeFromIso). A
-// non-empty verdict is terminal.
-func RunIsolatedCompile(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail *Detail) (string, string, map[string]any, []byte, []byte, string) {
-	isoDir, stageErr := os.MkdirTemp(pre.CacheRoot, ".i-")
-	if stageErr != nil {
+// RunIsolatedCompile stages the closure subset via
+// isocompile.StageProjectTree, runs the real compiler in isolation,
+// optionally shadows with a stub compile, and checks the
+// StringCollection. The caller owns isoDir cleanup (it must live
+// across MergeFromIso). A non-empty verdict is terminal.
+func RunIsolatedCompile(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail *generation.Detail) (string, string, map[string]any, []byte, []byte, string) {
+	if opts.Compiler == nil {
 		return "", "", nil, nil, nil, VerdictFallbackMergeCopy
 	}
-	for gid := range pre.Closure {
-		rel := pre.G2p[gid]
-		if rel == "" {
-			continue
-		}
-		src := filepath.Join(cwd, filepath.FromSlash(strings.TrimPrefix(rel, "./")))
-		dst := filepath.Join(isoDir, filepath.FromSlash(strings.TrimPrefix(rel, "./")))
-		_ = os.MkdirAll(filepath.Dir(dst), 0o755)
-		if data, err2 := os.ReadFile(src); err2 == nil {
-			_ = os.WriteFile(dst, data, 0o644)
-		}
-	}
-	for _, rel := range pre.Added {
-		src := filepath.Join(cwd, filepath.FromSlash(rel))
-		dst := filepath.Join(isoDir, filepath.FromSlash(rel))
-		_ = os.MkdirAll(filepath.Dir(dst), 0o755)
-		if data, err2 := os.ReadFile(src); err2 == nil {
-			_ = os.WriteFile(dst, data, 0o644)
-		}
-	}
-	_ = filepath.WalkDir(filepath.Join(cwd, generation.AssetsDirName), func(p string, e os.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return nil
-		}
-		low := strings.ToLower(e.Name())
-		if strings.HasSuffix(low, ".fcc") || strings.HasSuffix(low, ".fcgt") {
-			rel, _ := filepath.Rel(cwd, p)
-			dst := filepath.Join(isoDir, rel)
-			_ = os.MkdirAll(filepath.Dir(dst), 0o755)
-			if data, err2 := os.ReadFile(p); err2 == nil {
-				_ = os.WriteFile(dst, data, 0o644)
-			}
-		}
-		return nil
-	})
-	// The compiler reads project-root inputs (Libraries, fcconfig.json) in a
-	// full compile; mirror them into the isolated staging dir.
-	_ = store.CopyTreeDir(filepath.Join(cwd, generation.LibrariesDirName), filepath.Join(isoDir, generation.LibrariesDirName))
-	if data, err2 := os.ReadFile(filepath.Join(cwd, generation.FCConfigName)); err2 == nil {
-		_ = os.WriteFile(filepath.Join(isoDir, generation.FCConfigName), data, 0o644)
-	}
-	opts.copyTempFCConfig(cwd, isoDir)
-	isoEgen := filepath.Join(isoDir, "Temp", "UGCLanguage", generation.EditorGenDirName)
-	_ = store.CopyTreeDir(pre.CompileEgen, isoEgen)
-	created := opts.prepRoot(isoDir, isoEgen)
-	bnd := vals["-bnd"]
-	if bnd == "" {
-		bnd = generation.DefaultBoundary
-	}
-	isoArgs := []string{"-i", generation.AssetsDirName, "-o", generation.CompiledDirName, "-e", "Temp/UGCLanguage/" + generation.EditorGenDirName, "-s", "Temp/UGCLanguage/" + generation.EditorGenDirName + "/" + generation.EditorGenSymbolName, "-g", "-bnd", bnd}
-	if hasFlags["-d"] {
-		isoArgs = append(isoArgs, "-d")
-	}
-	t0 := time.Now()
-	bgCtx := context.Background()
+	var timeout time.Duration
 	if stubServeEnabled() {
-		var cancel context.CancelFunc
-		bgCtx, cancel = context.WithTimeout(bgCtx, isoRetryLimit)
-		defer cancel()
+		timeout = isocompile.IsoRetryLimit
 	}
-	cmd := exec.CommandContext(bgCtx, realExe, isoArgs...)
-	cmd.Dir = isoDir
-	var isoOut, isoErr bytes.Buffer
-	cmd.Stdout = &isoOut
-	cmd.Stderr = &isoErr
-	runErr := opts.runCompiler(cmd)
-	if runErr != nil && bgCtx.Err() == context.DeadlineExceeded {
+	isoDir, isoCompiled, outBuf, errBuf, isoSec, timedOut, runErr := isocompile.StageProjectTree(opts.Compiler, cwd, vals, hasFlags, pre.CompileEgen, realExe, pre.CacheRoot, ".i-", pre.Closure, pre.G2p, pre.Added, nil, timeout)
+	if runErr != nil && timedOut {
 		detail.IsoRetryTimeoutMs = isoRetryLimit.Milliseconds()
 	}
-	isoSec := time.Since(t0).Seconds()
-	opts.cleanRoot(created)
 	detail.IsoSec = strutil.Round1(isoSec)
 	if runErr != nil {
-		detail.IsoErr = strutil.TruncateStr(isoErr.String()+isoOut.String(), 300)
+		if isoDir == "" {
+			return "", "", nil, nil, nil, VerdictFallbackMergeCopy
+		}
+		detail.IsoErr = strutil.TruncateStr(string(errBuf)+string(outBuf), 300)
 		return isoDir, "", nil, nil, nil, VerdictFallbackIsolatedFailed
 	}
 	if os.Getenv(generation.EnvStubShadow) == "1" && opts.StubShadow != nil {
-		opts.StubShadow(ctx, cwd, vals, hasFlags, egenAbs, filepath.Join(isoDir, generation.CompiledDirName), realExe, pre.CacheRoot, pre.Closure, pre.ChangedGIDSet, pre.G2p, pre.Modified, pre.Added, detail)
+		opts.StubShadow(ctx, cwd, vals, hasFlags, egenAbs, isoCompiled, realExe, pre.CacheRoot, pre.Closure, pre.ChangedGIDSet, pre.G2p, pre.Modified, pre.Added, detail)
 	}
-	isoCompiled := filepath.Join(isoDir, generation.CompiledDirName)
 	isoManifest, err2 := generation.LoadManifest(filepath.Join(isoCompiled, generation.ScriptManifestName))
 	if err2 != nil {
 		return isoDir, "", nil, nil, nil, VerdictFallbackIsoManifestLoad
@@ -194,5 +130,5 @@ func RunIsolatedCompile(ctx *generation.Context, opts Options, pre *PreGateResul
 			return isoDir, "", nil, nil, nil, VerdictFallbackStringCollection
 		}
 	}
-	return isoDir, isoCompiled, isoManifest, isoOut.Bytes(), isoErr.Bytes(), ""
+	return isoDir, isoCompiled, isoManifest, outBuf, errBuf, ""
 }

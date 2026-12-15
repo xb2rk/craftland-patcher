@@ -55,7 +55,7 @@ func checkShardCoverage(plans []isoShardPlan, changedGIDSet map[string]bool) str
 // sequential StringCollection contract at set level (union oracle)
 // before any shard is merged. Returns the shard manifests or a fail
 // reason for the caller's fail() path.
-func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cwd string, g2p map[string]string, hasPrevSC bool, prevSCEntries []scunion.Entry, prevSCFake bool, detail *Detail) ([]map[string]any, string) {
+func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cwd string, g2p map[string]string, hasPrevSC bool, prevSCEntries []scunion.Entry, prevSCFake bool, detail *generation.Detail) ([]map[string]any, string) {
 	// First pass: load each shard manifest (reused by the merge loop
 	// below) and, when prev has an SC, read+parse each shard SC and
 	// collect its staged files (its closure, in normalized form).

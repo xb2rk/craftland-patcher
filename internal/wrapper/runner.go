@@ -5,10 +5,11 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"craftland/internal/isocompile"
 )
 
 // runner: delegation to the real compiler. Direct streams stdio
@@ -155,92 +156,20 @@ func defaultRunner() execRunner {
 	return execRunner{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
 }
 
-type rootPrep struct {
-	path    string
-	existed bool
-	old     []byte
+// Root preparation (prepRoot/copyTempFCConfig/cleanRoot) lives in
+// internal/isocompile since refactor P3; the wrapper's full-compile
+// path delegates to it directly below.
+
+func prepRoot(cwd, egenAbs string) []isocompile.RootPrep {
+	return isocompile.PrepRoot(cwd, egenAbs)
 }
 
-// prepRoot copies editorGen .fcc streams to the project root and
-// records undo info for cleanRoot (v1 port).
-func prepRoot(cwd, egenAbs string) []rootPrep {
-	waitStableEgen(egenAbs)
-	entries, err := os.ReadDir(egenAbs)
-	if err != nil {
-		return nil
-	}
-	var preps []rootPrep
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".fcc") {
-			continue
-		}
-		dst := filepath.Join(cwd, e.Name())
-		data, err2 := os.ReadFile(filepath.Join(egenAbs, e.Name()))
-		if err2 != nil {
-			continue
-		}
-		rp := rootPrep{path: dst}
-		if old, err3 := os.ReadFile(dst); err3 == nil {
-			rp.existed = true
-			rp.old = old
-		}
-		if err2 := os.WriteFile(dst, data, 0o644); err2 != nil {
-			continue
-		}
-		preps = append(preps, rp)
-	}
-	if len(preps) > 0 {
-		logf("prepared %d root .fcc stream(s)", len(preps))
-	}
-	return preps
+func cleanRoot(preps []isocompile.RootPrep) {
+	isocompile.CleanRoot(preps)
 }
 
-// copyTempFCConfig mirrors the editor-generated
-// Temp/UGCLanguage/fcconfig.json (absolute CorePath) into an iso
-// staging dir. Without it the isolated compiler cannot resolve
-// builtin type registrations from CorePath and allocates custom
-// UIDs instead (observed: string return type -> unnamed rtype
-// 100943, breaking added-graph seeding; 2026-12-13 A/B). No-op
-// when the source project has no Temp fcconfig (tests).
 func copyTempFCConfig(cwd, isoDir string) {
-	src := filepath.Join(cwd, "Temp", "UGCLanguage", fcConfigName)
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return
-	}
-	dst := filepath.Join(isoDir, "Temp", "UGCLanguage", fcConfigName)
-	_ = os.MkdirAll(filepath.Dir(dst), 0o755)
-	_ = os.WriteFile(dst, data, 0o644)
-}
-
-// cleanRoot undoes prepRoot: restores overwritten root files or
-// removes created ones.
-func cleanRoot(preps []rootPrep) {
-	for i := len(preps) - 1; i >= 0; i-- {
-		if preps[i].existed {
-			_ = os.WriteFile(preps[i].path, preps[i].old, 0o644)
-		} else {
-			_ = os.Remove(preps[i].path)
-		}
-	}
-}
-
-// waitStableEgen waits until the editorGen .fcc set stops changing
-// (or timeout) so prepRoot copies a settled generation.
-func waitStableEgen(egenAbs string) {
-	deadline := time.Now().Add(waitStableEgenTimeout)
-	prev := ""
-	for {
-		sig := egenSignature(egenAbs)
-		if sig != "" && sig == prev {
-			return
-		}
-		prev = sig
-		if time.Now().After(deadline) {
-			return
-		}
-		time.Sleep(waitStableEgenPoll)
-	}
+	isocompile.CopyTempFCConfig(cwd, isoDir)
 }
 
 // fullCompileWithRunner is fullCompile over an explicit Runner

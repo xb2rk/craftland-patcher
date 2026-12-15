@@ -9,7 +9,7 @@ import (
 // seedAppendSpaces seeds flat-map entries for IDs used only by
 // appended members (M2 append serving), by resolved name. Returns a
 // terminal verdict or "".
-func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, detail *Detail) string {
+func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, detail *generation.Detail) string {
 	appendGraphs := 0
 	{
 		var prevTypeByName, prevEventByName, prevPropByName map[string]uint64

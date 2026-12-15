@@ -137,7 +137,7 @@ func TestValidatePairSpacesBranches(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := makeIdx().validatePairSpaces(nil, tc.pairs, NewDetail()); got != tc.want {
+			if got := makeIdx().validatePairSpaces(nil, tc.pairs, generation.NewDetail()); got != tc.want {
 				t.Fatalf("verdict = %q, want %q", got, tc.want)
 			}
 		})
@@ -145,7 +145,7 @@ func TestValidatePairSpacesBranches(t *testing.T) {
 	t.Run("same custom name accepted", func(t *testing.T) {
 		idx := makeIdx()
 		idx.prev.types.TypeByID[100002] = "A"
-		if got := idx.validatePairSpaces(nil, map[string]map[uint64]map[uint64]bool{"vartype": {100001: {100002: true}}}, NewDetail()); got != "" {
+		if got := idx.validatePairSpaces(nil, map[string]map[uint64]map[uint64]bool{"vartype": {100001: {100002: true}}}, generation.NewDetail()); got != "" {
 			t.Fatalf("verdict = %q, want pass", got)
 		}
 	})

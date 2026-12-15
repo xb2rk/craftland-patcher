@@ -1,10 +1,10 @@
-package wrapper
+package isocompile
 
 import (
 	"craftland/internal/compwire"
 	"craftland/internal/generation"
-	"craftland/internal/merge"
 	"craftland/internal/pathutil"
+	"craftland/internal/strutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,18 +24,19 @@ import (
 // changed graphs against signature-only stubs for every dependency and
 // records timing plus a canonical equivalence verdict in detail. It never
 // influences the served output and never updates the iso cost stats.
-func runStubShadow(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail *merge.Detail) {
+// RunStubShadow is the shadow-only stub probe (see below).
+func RunStubShadow(c Compiler, canonFn CanonFunc, ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail *generation.Detail) {
 	defer func() {
 		if r := recover(); r != nil {
 			detail.SetExtra("stubErr", fmt.Sprintf("panic %v", r))
 		}
 	}()
-	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added, nil)
+	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := StageStubCompile(c, cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added, nil)
 	defer os.RemoveAll(stubDir)
-	detail.SetExtra("stubSec", round1(stubSec))
+	detail.SetExtra("stubSec", strutil.Round1(stubSec))
 	if runErr != nil {
 		detail.SetExtra("stubExit", 1)
-		detail.SetExtra("stubErr", truncateStr(string(errBuf)+string(outBuf), 200))
+		detail.SetExtra("stubErr", strutil.TruncateStr(string(errBuf)+string(outBuf), 200))
 		return
 	}
 	detail.SetExtra("stubExit", 0)
@@ -56,8 +57,8 @@ func runStubShadow(ctx *generation.Context, cwd string, vals map[string]string, 
 		}
 		gi := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pi)), "Graph")
 		gs := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(ps)), "Graph")
-		ci := merge.CanonGraphStr(ctx, gi, mapsI, propI, evI)
-		cs := merge.CanonGraphStr(ctx, gs, mapsS, propS, evS)
+		ci := canonFn(ctx, gi, mapsI, propI, evI)
+		cs := canonFn(ctx, gs, mapsS, propS, evS)
 		if ci != cs {
 			allEqual = false
 			detail.SetExtra("stubDiff", rel+" canon mismatch")
@@ -71,38 +72,36 @@ func runStubShadow(ctx *generation.Context, cwd string, vals map[string]string, 
 // source and feeds its output through the same merge gates as the full
 // iso path. Any failure returns ok=false and the caller falls back to the
 // full isolated compile. Stub samples never update the iso cost stats.
-func tryStubServeAttempt(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail *merge.Detail) (mergedDir string, outB, errB []byte, verdict string, ids merge.RegRemapIDs, ok bool) {
+func TryStubServeAttempt(c Compiler, mergeFn MergeFunc, ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail *generation.Detail) (mergedDir string, outB, errB []byte, verdict string, ids generation.RegRemapIDs, ok bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			detail.StubServeErr = fmt.Sprintf("panic %v", r)
-			mergedDir, outB, errB, verdict, ids, ok = "", nil, nil, "", merge.RegRemapIDs{}, false
+			mergedDir, outB, errB, verdict, ids, ok = "", nil, nil, "", generation.RegRemapIDs{}, false
 		}
 	}()
-	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := stageAndCompileStub(cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added, detail)
+	stubCompiled, stubDir, outBuf, errBuf, stubSec, runErr := StageStubCompile(c, cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, closure, changedGIDSet, g2p, added, detail)
 	defer os.RemoveAll(stubDir)
-	detail.SetExtra("stubSec", round1(stubSec))
+	detail.SetExtra("stubSec", strutil.Round1(stubSec))
 	if runErr != nil {
-		detail.StubServeErr = truncateStr(string(errBuf)+string(outBuf), 200)
-		return "", nil, nil, "", merge.RegRemapIDs{}, false
+		detail.StubServeErr = strutil.TruncateStr(string(errBuf)+string(outBuf), 200)
+		return "", nil, nil, "", generation.RegRemapIDs{}, false
 	}
-	isoManifestS, err2 := generation.LoadManifest(filepath.Join(stubCompiled, scriptManifestName))
+	isoManifestS, err2 := generation.LoadManifest(filepath.Join(stubCompiled, generation.ScriptManifestName))
 	if err2 != nil {
 		detail.StubServeErr = "stub manifest load failed"
-		return "", nil, nil, "", merge.RegRemapIDs{}, false
+		return "", nil, nil, "", generation.RegRemapIDs{}, false
 	}
-	if pb, err3 := os.ReadFile(filepath.Join(prevDir, compiledDirName, stringCollectionName)); err3 == nil {
-		ib, err4 := os.ReadFile(filepath.Join(stubCompiled, stringCollectionName))
-		mode := merge.SameCollection(pb, ib)
+	if pb, err3 := os.ReadFile(filepath.Join(prevDir, generation.CompiledDirName, generation.StringCollectionName)); err3 == nil {
+		ib, err4 := os.ReadFile(filepath.Join(stubCompiled, generation.StringCollectionName))
+		mode := generation.SameCollection(pb, ib)
 		detail.SetExtra("stubCollection", mode)
 		if err4 != nil || mode == "different" {
 			detail.StubServeErr = "stringcollection mismatch"
-			return "", nil, nil, "", merge.RegRemapIDs{}, false
+			return "", nil, nil, "", generation.RegRemapIDs{}, false
 		}
 	}
 	detail2 := detail.Clone()
-	innerOpts := defaultMergeOptions()
-	innerOpts.StubAttempt = nil
-	mDir, o3, e3, verdict3, _, ids3 := merge.MergeFromIso(ctx, innerOpts, stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, added, cacheRoot, outBuf, errBuf, detail2)
+	mDir, o3, e3, verdict3, _, ids3 := mergeFn(ctx, stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, added, cacheRoot, outBuf, errBuf, detail2)
 	if mDir == "" {
 		detail.StubAttempt = verdict3
 		// Gate diagnostics from the inner merge must survive so the
@@ -123,10 +122,10 @@ func tryStubServeAttempt(ctx *generation.Context, cwd string, vals map[string]st
 		detail.M2AppendGraphs = detail2.M2AppendGraphs
 		detail.DanglingRef = detail2.DanglingRef
 		detail.FullIncrementalRefsChecked = detail2.FullIncrementalRefsChecked
-		return "", nil, nil, "", merge.RegRemapIDs{}, false
+		return "", nil, nil, "", generation.RegRemapIDs{}, false
 	}
 	*detail = *detail2
 	detail.SetExtra("stubServe", true)
-	detail.SetExtra("stubSec", round1(stubSec))
+	detail.SetExtra("stubSec", strutil.Round1(stubSec))
 	return mDir, o3, e3, verdict3, ids3, true
 }

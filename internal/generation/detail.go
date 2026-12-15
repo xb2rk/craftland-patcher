@@ -1,7 +1,9 @@
-package merge
+package generation
 
 // Detail is the typed observability/control record threaded through
-// the merge engine. It replaces the former map[string]any "detail"
+// the merge engine. It lives in generation (below merge and
+// isocompile in the dependency graph) so both can share it without
+// an import cycle. It replaces the former map[string]any "detail"
 // bus, where control-flow decisions (stub semantic-skip, adaptive
 // cost bucket, parallel-shard aggregation) were made by reading
 // untyped entries back by string key.
@@ -87,6 +89,12 @@ type Detail struct {
 	// replication proof, planner suppression). Merge never reads it.
 	Extra map[string]any
 }
+
+// RegRemapIDs carries the registration-suffix remap computed by the
+// merge engines to the symbol staging step, as typed data (not via
+// the observability Detail). It lives here (below merge and
+// isocompile) so both can share it without an import cycle.
+type RegRemapIDs struct{ Old, New string }
 
 // NewDetail returns an empty Detail ready for one merge attempt.
 func NewDetail() *Detail { return &Detail{Extra: map[string]any{}} }
