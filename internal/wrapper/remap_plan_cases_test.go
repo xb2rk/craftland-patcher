@@ -178,7 +178,7 @@ func TestRemapPartialByName(t *testing.T) {
 		isoPropByID:      map[uint64]string{100006: "Arg0"},
 		prevPropNameToID: map[string]uint64{"Arg0": 100099},
 	}
-	r := &manifestRemapper{c: ctx, idx: idx}
+	r := &manifestRemapper{c: ctx, idx: idx, genCtx: processGeneration.Load()}
 	entryP := map[string]any{"PartialPropItems": map[string]any{"100007": []any{float64(100099)}}}
 	entryI := map[string]any{"PartialPropItems": map[string]any{"100041": []any{float64(100006)}}}
 	if !r.remapPartialPropItems(entryP, entryI) {

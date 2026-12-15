@@ -327,7 +327,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 				mapsPar := genMaps(parCompiled)
 				propPar := propNameIndex(parCompiled)
 				evPar := eventIndexByID(parCompiled)
-				pairs, _, _ := collectPairs(parG, seqG, mapsPar, propPar, evPar)
+				pairs, _, _ := collectPairs(processGeneration.Load(), parG, seqG, mapsPar, propPar, evPar)
 				tr := map[uint64]uint64{}
 				for _, spn := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
 					for iv, fvs := range pairs[spn] {

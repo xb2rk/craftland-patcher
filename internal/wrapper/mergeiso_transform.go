@@ -23,7 +23,7 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 					ch.bodyPairs["sigtype"][id] = id
 				}
 			}
-			if err := seedBuiltinCalls(ch, idx.prev.dir, plan); err != nil {
+			if err := seedBuiltinCalls(idx.ctx, ch, idx.prev.dir, plan); err != nil {
 				detail["pairMismatch"] = err.Error()
 				return verdictFallbackConflicts
 			}

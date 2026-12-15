@@ -111,12 +111,12 @@ func TestBodyGroupRequiresObservedPairs(t *testing.T) {
 	prev := graph(11, fn("CodeBlock", 11))
 	for _, id := range []uint64{10, 11, 99} {
 		iso := graph(10, fn("CodeBlock", 10), fn("CodeBlock", id))
-		_, _, strict := collectPairs(iso, prev, GenMaps{}, nil, nil)
+		_, _, strict := collectPairs(processGeneration.Load(), iso, prev, GenMaps{}, nil, nil)
 		if len(strict) != 1 || !strings.Contains(strict[0], "prev=1 iso=2") {
 			t.Fatal(strict)
 		}
 		m := flatMaps{}
-		_, _, conflicts := walkPairs(iso, prev, GenMaps{}, nil, nil, m)
+		_, _, conflicts := walkPairs(processGeneration.Load(), iso, prev, GenMaps{}, nil, nil, m)
 		if len(conflicts) > 0 || !m.agreesWith(flatMaps{"sigtype": {10: 11, 11: 11}}) {
 			t.Fatal(m, conflicts)
 		}

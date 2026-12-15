@@ -66,7 +66,7 @@ func TestTeleportReplay(t *testing.T) {
 		t.Fatal("hash")
 	}
 	t.Log("exact source", reflect.DeepEqual(after, loadHashes(b)))
-	merged, _, _, v, d := tryMergeServe(project, nil, map[string]bool{"-g": true, "-d": true}, q, filepath.Join(project, "Temp/UGCLanguage/editorGen"), base, os.Getenv("FC_TEST_COMPILER"), before, after)
+	merged, _, _, v, d := tryMergeServe(processGeneration.Load(), project, nil, map[string]bool{"-g": true, "-d": true}, q, filepath.Join(project, "Temp/UGCLanguage/editorGen"), base, os.Getenv("FC_TEST_COMPILER"), before, after)
 	t.Log(v, d["bodyGroupVerified"], d["stagedGraphs"], d["stubSec"])
 	if v != verdictPass || merged == "" {
 		t.Fatal(v, d)

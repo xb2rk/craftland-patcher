@@ -41,8 +41,8 @@ func builtinCall(ctx *generationContext, f *Msg) (uint64, string) {
 	// A declaration and its emitted call are different pieces of evidence.
 	// Keep both shapes: an object parameter can accept a string expression.
 	var declarationKey string
-	if c := processGeneration.Load(); c != nil {
-		a, ok := c.registry.APIs[apiKey(id, strings.TrimPrefix(name, "Invoke "))]
+	if ctx != nil {
+		a, ok := ctx.registry.APIs[apiKey(id, strings.TrimPrefix(name, "Invoke "))]
 		if !ok || a.Name == "" {
 			return 0, ""
 		}
@@ -64,8 +64,7 @@ func builtinCall(ctx *generationContext, f *Msg) (uint64, string) {
 	return id, fmt.Sprintf("%s|%s|%q|%d|%s", name, result, resolved, arity, declarationKey)
 }
 
-func seedBuiltinCalls(ch changedInfo, dir string, plan *remapPlan) error {
-	ctx := processGeneration.Load()
+func seedBuiltinCalls(ctx *generationContext, ch changedInfo, dir string, plan *remapPlan) error {
 	flat := plan.ids
 	local := ch.bodyPairs["sigtype"]
 	need := map[uint64]map[string]bool{}

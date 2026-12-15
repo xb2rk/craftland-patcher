@@ -18,14 +18,14 @@ type generationIndex struct {
 
 type mergeIndexes struct {
 	iso, prev generationIndex
-	// ctx is the pinned generation context captured at index load
-	// (the single global read on this path); all registry accessors
-	// below take it explicitly instead of re-reading the pin.
+	// ctx is the pinned generation context threaded in by the caller
+	// at index load; all registry accessors below take it explicitly
+	// instead of re-reading the pin.
 	ctx *generationContext
 }
 
-func loadMergeIndexes(isoDir, prevDir string) (*mergeIndexes, bool) {
-	idx := &mergeIndexes{ctx: processGeneration.Load()}
+func loadMergeIndexes(ctx *generationContext, isoDir, prevDir string) (*mergeIndexes, bool) {
+	idx := &mergeIndexes{ctx: ctx}
 	idx.iso.dir, idx.prev.dir = isoDir, prevDir
 	idx.iso.types, idx.prev.types = genMaps(isoDir), genMaps(prevDir)
 	idx.iso.resourceTypes = resourceKeyIDs(filepath.Join(filepath.Dir(isoDir), "Temp", "UGCLanguage", editorGenDirName))
@@ -100,7 +100,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 			return nil, nil, nil, nil, verdictFallbackUnknownField
 		}
 		var observations []idObservation
-		pairs, prevVals, conflicts := walkPairsFull(gi, ga, idx.iso.types, idx.prev.types, idx.iso.props, idx.prev.props, idx.iso.events, idx.prev.events, true, nil, &observations)
+		pairs, prevVals, conflicts := walkPairsFull(idx.ctx, gi, ga, idx.iso.types, idx.prev.types, idx.iso.props, idx.prev.props, idx.iso.events, idx.prev.events, true, nil, &observations)
 		var bodyPairs flatMaps
 		bodyMismatch := ""
 		for _, c := range conflicts {
@@ -114,7 +114,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 			if !delta.hasChanges() && interfaceSetsEqual(gi, ga) {
 				bodyPairs = flatMaps{}
 				observations = nil
-				pairs, prevVals, conflicts = walkPairsFull(gi, ga, idx.iso.types, idx.prev.types, idx.iso.props, idx.prev.props, idx.iso.events, idx.prev.events, true, bodyPairs, &observations)
+				pairs, prevVals, conflicts = walkPairsFull(idx.ctx, gi, ga, idx.iso.types, idx.prev.types, idx.iso.props, idx.prev.props, idx.iso.events, idx.prev.events, true, bodyPairs, &observations)
 			}
 		}
 		if len(conflicts) > 0 {

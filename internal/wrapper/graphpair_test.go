@@ -29,7 +29,7 @@ func TestCollectPairsVariableTypeAndEnum(t *testing.T) {
 	iso := msgOf(map[int][]any{graphFieldVariables: {varDef("v1", "x", 100, 7)}})
 	prev := msgOf(map[int][]any{graphFieldVariables: {varDef("v1", "x", 200, 9)}})
 	mapsI := GenMaps{TypeByID: map[uint64]string{100: "MyEnum"}, EnumByTID: map[uint64]EnumInfo{}}
-	pairs, prevVals, conflicts := collectPairs(iso, prev, mapsI, nil, nil)
+	pairs, prevVals, conflicts := collectPairs(processGeneration.Load(), iso, prev, mapsI, nil, nil)
 	if len(conflicts) != 0 {
 		t.Fatalf("unexpected conflicts: %v", conflicts)
 	}
@@ -53,7 +53,7 @@ func TestCollectPairsConflict(t *testing.T) {
 	prev := msgOf(map[int][]any{graphFieldVariables: {
 		varDef("a", "x", 200), varDef("b", "y", 201),
 	}})
-	_, _, conflicts := collectPairs(iso, prev, GenMaps{}, nil, nil)
+	_, _, conflicts := collectPairs(processGeneration.Load(), iso, prev, GenMaps{}, nil, nil)
 	joined := strings.Join(conflicts, ";")
 	if !strings.Contains(joined, "multiple prev") {
 		t.Errorf("expected multiple-prev conflict, got %v", conflicts)
@@ -70,7 +70,7 @@ func TestCollectPairsFuncSignatureSpaces(t *testing.T) {
 	}
 	iso := msgOf(map[int][]any{graphFieldFunctions: {mkFunc(10, 11, 30)}})
 	prev := msgOf(map[int][]any{graphFieldFunctions: {mkFunc(20, 21, 40)}})
-	pairs, _, conflicts := collectPairs(iso, prev, GenMaps{}, nil, nil)
+	pairs, _, conflicts := collectPairs(processGeneration.Load(), iso, prev, GenMaps{}, nil, nil)
 	if len(conflicts) != 0 {
 		t.Fatalf("unexpected conflicts: %v", conflicts)
 	}
@@ -81,7 +81,7 @@ func TestCollectPairsFuncSignatureSpaces(t *testing.T) {
 }
 
 func TestCollectPairsNilAndEmpty(t *testing.T) {
-	pairs, prevVals, conflicts := collectPairs(nil, nil, GenMaps{}, nil, nil)
+	pairs, prevVals, conflicts := collectPairs(processGeneration.Load(), nil, nil, GenMaps{}, nil, nil)
 	if len(pairs) != 0 || len(prevVals) != 0 || len(conflicts) != 0 {
 		t.Errorf("nil graphs: pairs=%v prevVals=%v conflicts=%v, want all empty",
 			pairs, prevVals, conflicts)

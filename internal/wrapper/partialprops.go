@@ -60,7 +60,7 @@ func readPartialFields(dir string) partialFields {
 // Only prove identity here. A different ID would also require rewriting
 // every graph operand, which a manifest-only proof cannot authorize.
 func (r *manifestRemapper) stablePartial(owner uint64, ids []uint64) bool {
-	ctx := r.genContext()
+	ctx := r.genCtx
 	if len(ids) == 0 || r.c.mapsI.TypeByID[owner] != "" || r.c.mapsP.TypeByID[owner] != "" {
 		return false
 	}

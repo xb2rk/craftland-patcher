@@ -184,7 +184,7 @@ func TestPVZCleanReplication(t *testing.T) {
 			if !complete {
 				t.Fatal("rehash incomplete")
 			}
-			merged, _, _, verdict, detail := tryMergeServe(dir, nil, nil, clean, egen, prev, compiler, hashes, current)
+			merged, _, _, verdict, detail := tryMergeServe(processGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, current)
 			if verdict != verdictPass || (detail["contractReuse"] == true) != tc.contract || (!tc.contract && detail["transformed"] != 1) {
 				t.Fatal(verdict, detail)
 			}

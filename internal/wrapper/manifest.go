@@ -19,6 +19,38 @@ import (
 // it shares that function's fail closure and locals, so extracting it
 // as a separate function is deliberately deferred.
 
+// Manifest is the typed top-level read layer for ScriptManifest.json:
+// the GraphID2Path and ScriptDepend sections are typed, rows stay raw
+// maps owned by the manifestphase merge algorithm (write-path migration
+// is a later wave), and unknown top-level fields are preserved in Raw.
+// ScriptDepend is nil when the section is absent, preserving the nil
+// semantics of manifestSD; a present-but-empty section stays non-nil.
+// Rows that are not JSON objects convert to a nil entry (key preserved);
+// Raw retains the original value so validators can still fail closed.
+type Manifest struct {
+	GraphID2Path map[string]string
+	ScriptDepend map[string]map[string]any
+	Raw          map[string]any
+}
+
+// LoadManifestTyped reads a ScriptManifest.json via loadManifest and
+// projects its top-level sections through graphID2Path and manifestSD.
+func LoadManifestTyped(path string) (*Manifest, error) {
+	raw, err := loadManifest(path)
+	if err != nil {
+		return nil, err
+	}
+	m := &Manifest{GraphID2Path: graphID2Path(raw), Raw: raw}
+	if sd := manifestSD(raw); sd != nil {
+		m.ScriptDepend = make(map[string]map[string]any, len(sd))
+		for gid, row := range sd {
+			entry, _ := row.(map[string]any)
+			m.ScriptDepend[gid] = entry
+		}
+	}
+	return m, nil
+}
+
 // manifestSD returns the ScriptDepend section of a manifest map, or nil.
 func manifestSD(m map[string]any) map[string]any {
 	if m == nil {

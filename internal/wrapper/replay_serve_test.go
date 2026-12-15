@@ -75,7 +75,7 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 		if liveID, cachedID := resourceID(editorGen), resourceID(filepath.Join(snap, editorGenDirName)); liveID != prevID || cachedID != prevID {
 			t.Fatalf("EditorGen bindings differ: live=%d cache=%d expected=%d", liveID, cachedID, prevID)
 		}
-		if err := validateGenerationBindings(inv.OutAbs, editorGen); err != nil {
+		if err := validateGenerationBindings(inv.OutAbs, editorGen, processGeneration.Load()); err != nil {
 			t.Fatal(err)
 		}
 		manifest, err := loadManifest(filepath.Join(inv.OutAbs, scriptManifestName))

@@ -20,8 +20,7 @@ import (
 // changed graphs against signature-only stubs for every dependency and
 // records timing plus a canonical equivalence verdict in detail. It never
 // influences the served output and never updates the iso cost stats.
-func runStubShadow(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail map[string]any) {
-	ctx := processGeneration.Load()
+func runStubShadow(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail map[string]any) {
 	defer func() {
 		if r := recover(); r != nil {
 			detail["stubErr"] = fmt.Sprintf("panic %v", r)
@@ -68,7 +67,7 @@ func runStubShadow(cwd string, vals map[string]string, hasFlags map[string]bool,
 // source and feeds its output through the same merge gates as the full
 // iso path. Any failure returns ok=false and the caller falls back to the
 // full isolated compile. Stub samples never update the iso cost stats.
-func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
+func tryStubServeAttempt(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			detail["stubServeErr"] = fmt.Sprintf("panic %v", r)
@@ -100,7 +99,7 @@ func tryStubServeAttempt(cwd string, vals map[string]string, hasFlags map[string
 	for k, v := range detail {
 		detail2[k] = v
 	}
-	mDir, o3, e3, verdict3, _, ids3 := mergeFromIso(stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, added, cacheRoot, outBuf, errBuf, detail2)
+	mDir, o3, e3, verdict3, _, ids3 := mergeFromIso(ctx, stubCompiled, isoManifestS, prevDir, egenAbs, prevManifest, g2p, changedGIDSet, modified, added, cacheRoot, outBuf, errBuf, detail2)
 	if mDir == "" {
 		detail["stubAttemptVerdict"] = verdict3
 		for _, key := range []string{"conflicts", "conflictGraph", "bodyGroupMismatch", "bodyGroupVerified", "validationError"} {

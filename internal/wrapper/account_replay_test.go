@@ -52,7 +52,7 @@ func TestAccountReplay(t *testing.T) {
 	if err := copyTreeDir(prev, base); err != nil {
 		t.Fatal(err)
 	}
-	merged, _, _, v, d := tryMergeServe(cwd, nil, map[string]bool{"-d": true, "-g": true}, filepath.Join(full, compiledDirName), filepath.Join(full, editorGenDirName), base, os.Getenv("FC_TEST_COMPILER"), load(prev), hashes)
+	merged, _, _, v, d := tryMergeServe(processGeneration.Load(), cwd, nil, map[string]bool{"-d": true, "-g": true}, filepath.Join(full, compiledDirName), filepath.Join(full, editorGenDirName), base, os.Getenv("FC_TEST_COMPILER"), load(prev), hashes)
 	t.Log("merge verdict", v, "staged", d["stagedGraphs"], "stubSec", d["stubSec"])
 	if v != verdictPass || d["transformed"] != 1 {
 		t.Fatal(v, d)

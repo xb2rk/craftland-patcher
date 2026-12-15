@@ -26,7 +26,7 @@ func TestPartialFieldIdentity(t *testing.T) {
 			writeTestFile(t, filepath.Join(iso, "Temp", "UGCLanguage", editorGenDirName, editorGenSymbolName), fixture)
 			writeTestFile(t, filepath.Join(prev, editorGenDirName, editorGenSymbolName), strings.Replace(fixture, tc.from, tc.to, 1))
 			ctx := &manifestPhaseCtx{isoCompiled: filepath.Join(iso, "compiled"), prevCompiled: filepath.Join(prev, "compiled")}
-			r := manifestRemapper{c: ctx}
+			r := manifestRemapper{c: ctx, genCtx: processGeneration.Load()}
 			entry := func(id float64) map[string]any {
 				return map[string]any{"PartialPropItems": map[string]any{"41": []any{id}}}
 			}

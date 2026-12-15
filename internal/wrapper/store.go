@@ -219,8 +219,11 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	}
 	dir := filepath.Join(stageDir, compiledDirName)
 	meta.GraphSeal = ""
+	// Single pin read for this store attempt, shared by the replication
+	// branches below and the generation seal at the end of staging.
+	c := processGeneration.Load()
 	if meta.fullCompile && graphOnlyOutput(dir, hashes) {
-		if _, err := checkGraphOnly(dir, "", nil); err != nil {
+		if _, err := checkGraphOnly(c, dir, "", nil); err != nil {
 			return fmt.Errorf("graph replication: %w", err)
 		}
 		seal, err := graphSeal(meta.Key, dir, filepath.Join(stageDir, editorGenDirName))
@@ -229,7 +232,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		}
 		meta.GraphSeal = seal
 	} else {
-		proof, _, err := verifyReplication(dir, meta.verified)
+		proof, _, err := verifyReplication(c, dir, meta.verified)
 		if err != nil {
 			return fmt.Errorf("assembly replication: %w", err)
 		}
@@ -238,7 +241,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 	if err := store.WriteStageFiles(stageDir, map[string][]byte{snapshotStdoutName: outBuf, snapshotStderrName: errBuf}); err != nil {
 		return err
 	}
-	if c := processGeneration.Load(); c != nil {
+	if c != nil {
 		if err := c.seal(stageDir, &meta); err != nil {
 			return err
 		}

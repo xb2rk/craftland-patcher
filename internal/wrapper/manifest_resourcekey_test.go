@@ -27,7 +27,7 @@ func TestRemapResourceKeyByNameAcrossRegeneration(t *testing.T) {
 			isoCompiled:  filepath.Join(root, "iso", "compiled"),
 			prevCompiled: filepath.Join(root, "prev", "compiled"),
 		}
-		return &manifestRemapper{c: ctx}
+		return &manifestRemapper{c: ctx, genCtx: processGeneration.Load()}
 	}
 
 	t.Run("regenerated id maps by name", func(t *testing.T) {

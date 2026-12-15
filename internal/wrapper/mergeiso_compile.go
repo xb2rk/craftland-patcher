@@ -14,7 +14,7 @@ import (
 // parallel-iso and stub-slice attempts. handled=true means the
 // caller must return (dir, out, isoErr, verdict) immediately;
 // handled=false falls through to the full isolated compile.
-func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail map[string]any) (bool, string, []byte, []byte, string, regRemapIDs) {
+func (pre *preGateResult) tryEarlyServeAttempts(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail map[string]any) (bool, string, []byte, []byte, string, regRemapIDs) {
 	k := bucket(len(pre.closure), len(pre.added) > 0)
 	if os.Getenv("FCC_ADAPTIVE") != "0" && history(pre.cacheRoot, cwd).avoid(k, time.Now().Unix()) {
 		detail["skipReason"] = "adaptive-" + k
@@ -22,14 +22,14 @@ func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]stri
 	}
 	detail["costBucket"] = k
 	if enabled, workers := parallelSettings(); enabled {
-		if mergedDirP, outP, errP, verdictP, idsP, okP := tryParallelIsoServe(workers, cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, prevDir, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.changedGIDs, pre.added, detail); okP {
+		if mergedDirP, outP, errP, verdictP, idsP, okP := tryParallelIsoServe(ctx, workers, cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, prevDir, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.changedGIDs, pre.added, detail); okP {
 			return true, mergedDirP, outP, errP, verdictP, idsP
 		}
 		// detail["parallelIsoFallback"] records why; fall through to the
 		// sequential stub/full isolated compile below.
 	}
 	if stubServeEnabled() {
-		if mergedDirS, outS, errS, verdictS, idsS, okS := tryStubServeAttempt(cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.changedGIDs, pre.added, prevDir, pre.prevManifest, detail); okS {
+		if mergedDirS, outS, errS, verdictS, idsS, okS := tryStubServeAttempt(ctx, cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.changedGIDs, pre.added, prevDir, pre.prevManifest, detail); okS {
 			return true, mergedDirS, outS, errS, verdictS, idsS
 		}
 		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
@@ -86,7 +86,7 @@ func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]stri
 // compiler in isolation, and checks the StringCollection. The
 // caller owns isoDir cleanup (it must live across mergeFromIso). A
 // non-empty verdict is terminal.
-func (pre *preGateResult) runIsolatedCompile(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail map[string]any) (string, string, map[string]any, []byte, []byte, string) {
+func (pre *preGateResult) runIsolatedCompile(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail map[string]any) (string, string, map[string]any, []byte, []byte, string) {
 	isoDir, stageErr := os.MkdirTemp(pre.cacheRoot, ".i-")
 	if stageErr != nil {
 		return "", "", nil, nil, nil, verdictFallbackMergeCopy
@@ -145,19 +145,19 @@ func (pre *preGateResult) runIsolatedCompile(cwd string, vals map[string]string,
 		isoArgs = append(isoArgs, "-d")
 	}
 	t0 := time.Now()
-	ctx := context.Background()
+	bgCtx := context.Background()
 	if stubServeEnabled() {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, isoRetryLimit)
+		bgCtx, cancel = context.WithTimeout(bgCtx, isoRetryLimit)
 		defer cancel()
 	}
-	cmd := exec.CommandContext(ctx, realExe, isoArgs...)
+	cmd := exec.CommandContext(bgCtx, realExe, isoArgs...)
 	cmd.Dir = isoDir
 	var isoOut, isoErr bytes.Buffer
 	cmd.Stdout = &isoOut
 	cmd.Stderr = &isoErr
 	runErr := runCompiler(cmd)
-	if runErr != nil && ctx.Err() == context.DeadlineExceeded {
+	if runErr != nil && bgCtx.Err() == context.DeadlineExceeded {
 		detail["isoRetryTimeoutMs"] = isoRetryLimit.Milliseconds()
 	}
 	isoSec := time.Since(t0).Seconds()
@@ -168,7 +168,7 @@ func (pre *preGateResult) runIsolatedCompile(cwd string, vals map[string]string,
 		return isoDir, "", nil, nil, nil, verdictFallbackIsolatedFailed
 	}
 	if os.Getenv(envStubShadow) == "1" {
-		runStubShadow(cwd, vals, hasFlags, egenAbs, filepath.Join(isoDir, compiledDirName), realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.added, detail)
+		runStubShadow(ctx, cwd, vals, hasFlags, egenAbs, filepath.Join(isoDir, compiledDirName), realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.added, detail)
 	}
 	isoCompiled := filepath.Join(isoDir, compiledDirName)
 	isoManifest, err2 := loadManifest(filepath.Join(isoCompiled, scriptManifestName))

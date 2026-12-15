@@ -434,6 +434,10 @@ func servePhase(inp servePhaseInput) (bool, int) {
 	stdout := inp.stdout
 	stderr := inp.stderr
 	mode := inp.mode
+	// Pinned generation read once at servePhase entry; threaded to the
+	// merge attempt, its replication verify, the generation-changed
+	// guard, symbol staging and the merge verified pair below.
+	ctx := processGeneration.Load()
 	// serve mode: execute HIT when gates pass.
 	if decision.Pass {
 		res := serveHit(in, stdout, stderr)
@@ -489,7 +493,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			mVerdict = inp.pred.Late
 			detail = suppressedDetail(inp.pred)
 		} else {
-			mergedDir, isoOut, isoErr, mVerdict, detail, regIDs = tryMergeServeTyped(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
+			mergedDir, isoOut, isoErr, mVerdict, detail, regIDs = tryMergeServeTyped(ctx, inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
 		}
 		costKey, _ := detail["costBucket"].(string)
 		mergeFields := func() map[string]any {
@@ -502,7 +506,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		}
 		var verified *replicationProof
 		if mergedDir != "" {
-			proof, stats, err := verifyReplication(mergedDir, readProof(prevDir))
+			proof, stats, err := verifyReplication(ctx, mergedDir, readProof(prevDir))
 			detail["replication"] = stats
 			verified = proof
 			if err != nil {
@@ -512,16 +516,16 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				gateReasons = append(gateReasons, "merge:replication")
 			}
 		}
-		if c := processGeneration.Load(); mergedDir != "" && c != nil && (!c.compatible(inv.EgenAbs) || !c.unchanged()) {
+		if mergedDir != "" && ctx != nil && (!ctx.compatible(inv.EgenAbs) || !ctx.unchanged()) {
 			_ = os.RemoveAll(mergedDir)
 			mergedDir, mVerdict = "", "fallback-generation-changed"
 		}
 		if mergedDir != "" {
-			symbolDir, err := stageMergeSymbol(inv.CacheRoot, filepath.Join(prevDir, editorGenDirName), mergedDir, regIDs)
+			symbolDir, err := stageMergeSymbol(ctx, inv.CacheRoot, filepath.Join(prevDir, editorGenDirName), mergedDir, regIDs)
 			if err == nil {
 				defer os.RemoveAll(symbolDir)
 			}
-			pair := verifiedPair{compiledDir: mergedDir, symbolDir: symbolDir, restoreSymbol: true, checkReplication: true, prior: verified}
+			pair := verifiedPair{compiledDir: mergedDir, symbolDir: symbolDir, restoreSymbol: true, checkReplication: true, prior: verified, ctx: ctx}
 			if err != nil {
 				detail["validationError"] = err.Error()
 				obs.Emit(verdictFallbackGenerationValidation, mergeFields())

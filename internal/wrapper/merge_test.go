@@ -85,7 +85,7 @@ func (f *mergeFixture) rewriteMeta(t *testing.T, mutate func(*Meta)) {
 
 func (f *mergeFixture) tryMerge(t *testing.T, prevHashes, curHashes map[string]string, hasFlags map[string]bool) (string, map[string]any) {
 	t.Helper()
-	mergedDir, _, _, verdict, detail := tryMergeServe(f.cwd, map[string]string{}, hasFlags,
+	mergedDir, _, _, verdict, detail := tryMergeServe(processGeneration.Load(), f.cwd, map[string]string{}, hasFlags,
 		filepath.Join(f.cwd, "compiled"), f.egenAbs, f.prevDir, f.realExe, prevHashes, curHashes)
 	if mergedDir != "" {
 		t.Fatalf("pre-gate fallback must not produce a merged dir (leaked %s)", mergedDir)

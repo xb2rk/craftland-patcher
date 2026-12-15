@@ -49,7 +49,7 @@ import (
 // returns ok=false so tryMergeServe falls through to the sequential
 // stub/full isolated compile.
 
-func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
+func tryParallelIsoServe(ctx *generationContext, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
 	var tempDirs []string
 	finalDir := ""
 	cleanup := func() {
@@ -131,7 +131,7 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	}
 	detail["shardIndexMs"] = time.Since(phase).Milliseconds()
 	phase = time.Now()
-	infos, addedTemps, mergeReason := mergeShards(processGeneration.Load(), plans, results, shardManifests, prevDir, egenAbs, prevManifest, g2p, cacheRoot, prevCompiled, detail)
+	infos, addedTemps, mergeReason := mergeShards(ctx, plans, results, shardManifests, prevDir, egenAbs, prevManifest, g2p, cacheRoot, prevCompiled, detail)
 	tempDirs = append(tempDirs, addedTemps...)
 	if mergeReason != "" {
 		return fail(mergeReason)
@@ -153,10 +153,10 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	}
 	detail["shardUnionMs"] = time.Since(phase).Milliseconds()
 	phase = time.Now()
-	if oracleReason := checkCanonicalOracle(processGeneration.Load(), infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
+	if oracleReason := checkCanonicalOracle(ctx, infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
 		return fail(oracleReason)
 	}
-	if err := validateCandidate(finalDir, infos[0].mergedDir, filepath.Join(prevDir, editorGenDirName), writes, "", ""); err != nil {
+	if err := validateCandidate(finalDir, infos[0].mergedDir, filepath.Join(prevDir, editorGenDirName), writes, "", "", ctx); err != nil {
 		detail["validationError"] = truncateStr(err.Error(), 300)
 		return fail(verdictFallbackGenerationValidation)
 	}

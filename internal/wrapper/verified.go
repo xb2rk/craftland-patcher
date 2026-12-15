@@ -38,6 +38,7 @@ type verifiedPair struct {
 	graphOnly        bool
 	graphOnlyBase    string // checkGraphOnly base dir when graphOnly
 	prior            *replicationProof
+	ctx              *generationContext // pinned generation for replication checks; nil = writer fallback (see publishVerifiedPair)
 }
 
 // compiledOr returns the staged compiled tree, or live for a
@@ -71,6 +72,15 @@ func (p verifiedPair) symbolOr(live string) string {
 func publishVerifiedPair(p verifiedPair, outAbs, egenAbs string) (pairStage, *replicationProof, replicationStats, error) {
 	var proof *replicationProof
 	var stats replicationStats
+	ctx := p.ctx
+	if ctx == nil {
+		// Writer fallback: full/live pairs and legacy direct constructions
+		// may not carry a pinned context, so read the process pin once at
+		// writer entry here instead of in each replication callee.
+		// Production HIT (serveHit pair build) and merge (servePhase)
+		// paths always set p.ctx.
+		ctx = processGeneration.Load()
+	}
 	if p.restoreSymbol {
 		if err := restoreEgenFn(p.symbolDir, egenAbs, p.regRemap); err != nil {
 			return pairRestoreEgen, proof, stats, err
@@ -96,9 +106,9 @@ func publishVerifiedPair(p verifiedPair, outAbs, egenAbs string) (pairStage, *re
 	if p.checkReplication {
 		var err error
 		if p.graphOnly {
-			stats, err = checkGraphOnly(outAbs, p.graphOnlyBase, p.regRemap)
+			stats, err = checkGraphOnly(ctx, outAbs, p.graphOnlyBase, p.regRemap)
 		} else {
-			proof, stats, err = verifyReplication(outAbs, p.prior)
+			proof, stats, err = verifyReplication(ctx, outAbs, p.prior)
 		}
 		if err != nil {
 			return pairReplication, proof, stats, err

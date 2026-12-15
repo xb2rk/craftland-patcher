@@ -15,8 +15,8 @@ import (
 type pairSpace map[uint64]map[uint64]bool
 
 // collectPairs walks iso/prev graph pairs recording generation-local ID mappings per space; conflicts are reported, not fatal.
-func collectPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
-	return walkPairs(isoG, prevG, mapsI, isoPropByID, isoEventByID, nil)
+func collectPairs(ctx *generationContext, isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+	return walkPairs(ctx, isoG, prevG, mapsI, isoPropByID, isoEventByID, nil)
 }
 
 // pairWalker carries the mutable state of a paired walk (collectPairs).
@@ -48,17 +48,17 @@ type rulePair struct{ iso, prev *Msg }
 
 // A non-nil evidence map records only observed correspondences, including
 // identities. A changed subcaller group contributes no positional evidence.
-func walkPairs(isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
-	return walkPairsFull(isoG, prevG, mapsI, GenMaps{}, isoPropByID, nil, isoEventByID, nil, false, evidence, observations...)
+func walkPairs(ctx *generationContext, isoG, prevG *Msg, mapsI GenMaps, isoPropByID, isoEventByID map[uint64]string, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+	return walkPairsFull(ctx, isoG, prevG, mapsI, GenMaps{}, isoPropByID, nil, isoEventByID, nil, false, evidence, observations...)
 }
 
 // walkPairsFull is walkPairs with both generations' indexes attached.
 // With hasPrev set, same-name subcaller/rule groups are matched by
 // canonical subtree first; positional pairing survives only as the
 // evidence-mode fallback for edited bodies (see pairSubs).
-func walkPairsFull(isoG, prevG *Msg, mapsI, mapsP GenMaps, isoPropByID, prevPropByID, isoEventByID, prevEventByID map[uint64]string, hasPrev bool, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
+func walkPairsFull(ctx *generationContext, isoG, prevG *Msg, mapsI, mapsP GenMaps, isoPropByID, prevPropByID, isoEventByID, prevEventByID map[uint64]string, hasPrev bool, evidence flatMaps, observations ...*[]idObservation) (map[string]pairSpace, map[string]map[uint64]bool, []string) {
 	w := &pairWalker{
-		ctx:           processGeneration.Load(),
+		ctx:           ctx,
 		pairs:         map[string]pairSpace{},
 		prevVals:      map[string]map[uint64]bool{},
 		evidence:      evidence,

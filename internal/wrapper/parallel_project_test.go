@@ -54,7 +54,7 @@ func TestProjectParallelAB(t *testing.T) {
 	for _, mode := range []string{"0", "1", "1", "0", "0", "1"} {
 		t.Setenv(envParallelIso, mode)
 		start := time.Now()
-		merged, _, _, v, d := tryMergeServe(dir, nil, nil, clean, egen, prev, compiler, hashes, now)
+		merged, _, _, v, d := tryMergeServe(processGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, now)
 		t.Logf("parallel=%s wall=%v verdict=%s shards=%v used=%v fallback=%v", mode, time.Since(start), v, d["parallelIsoShards"], d["parallelIso"], d["parallelIsoFallback"])
 		t.Logf("stub=%v iso=%v shardWallMs=%v compilersSec=%v indexMs=%v mergeMs=%v unionMs=%v oracleMs=%v cleanupMs=%v", d["stubSec"], d["isoSec"], d["shardWallMs"], d["shardCompilerSec"], d["shardIndexMs"], d["shardMergeMs"], d["shardUnionMs"], d["shardOracleMs"], d["shardCleanupMs"])
 		if v != verdictPass || (mode == "1" && d["parallelIso"] != true) {

@@ -67,8 +67,7 @@ func graphSeal(key, compiled, egen string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func checkGraphOnly(dir, original string, remap *copyRemap) (replicationStats, error) {
-	ctx := processGeneration.Load()
+func checkGraphOnly(ctx *generationContext, dir, original string, remap *copyRemap) (replicationStats, error) {
 	var stats replicationStats
 	m, err := loadManifest(filepath.Join(dir, scriptManifestName))
 	if err != nil {

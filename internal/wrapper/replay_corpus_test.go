@@ -201,7 +201,7 @@ func TestReplayCorpus(t *testing.T) {
 						replayCompare(t, clean, full)
 						return
 					}
-					merged, _, _, verdict, detail := tryMergeServe(a, nil, nil, clean, eg, base, compiler, before, after)
+					merged, _, _, verdict, detail := tryMergeServe(processGeneration.Load(), a, nil, nil, clean, eg, base, compiler, before, after)
 					if verdict != verdictPass || merged == "" || detail["transformed"] != 1 {
 						t.Fatalf("expected merge, got %s reasons=%v validation=%v pairMismatch=%v conflicts=%v", verdict, detail["reasons"], detail["validationError"], detail["pairMismatch"], detail["conflicts"])
 					}

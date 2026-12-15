@@ -33,7 +33,7 @@ func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCo
 		for k, v := range detail {
 			d2[k] = v
 		}
-		mDir, _, _, v3, _, ids3 := mergeFromIso(res.compiledDir, shardManifest, prevDir, egenAbs, prevManifest, g2p, plan.ChangedGIDSet, plan.Modified, nil, cacheRoot, res.out, res.errB, d2)
+		mDir, _, _, v3, _, ids3 := mergeFromIso(ctx, res.compiledDir, shardManifest, prevDir, egenAbs, prevManifest, g2p, plan.ChangedGIDSet, plan.Modified, nil, cacheRoot, res.out, res.errB, d2)
 		if mDir == "" {
 			return nil, addedTempDirs, fmt.Sprintf("shard-%d-%s", i, v3)
 		}
@@ -57,7 +57,7 @@ func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCo
 			var typeTr map[uint64]uint64
 			if pp := findBlobKind(prevCompiled, rel, false); pp != "" {
 				prevG := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
-				pairs, _, _ := collectPairs(gi, prevG, mapsI, propI, evI)
+				pairs, _, _ := collectPairs(ctx, gi, prevG, mapsI, propI, evI)
 				typeTr = map[uint64]uint64{}
 				for _, sp := range []string{"sigtype", "rtype", "defparam", "vartype", "event"} {
 					for iv, fvs := range pairs[sp] {

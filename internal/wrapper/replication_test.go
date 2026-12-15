@@ -56,6 +56,6 @@ func TestReplicationProperty(t *testing.T) {
 }
 
 func validateReplication(dir string) error {
-	_, _, err := verifyReplication(dir, nil)
+	_, _, err := verifyReplication(processGeneration.Load(), dir, nil)
 	return err
 }

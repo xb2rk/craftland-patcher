@@ -70,7 +70,7 @@ func TestGraphOnlySnapshot(t *testing.T) {
 func checkGraphSnapshot(t *testing.T, src, egen string) {
 	t.Helper()
 	ctx := pinIntegrationGeneration(t, egen)
-	stats, err := checkGraphOnly(src, "", nil)
+	stats, err := checkGraphOnly(ctx, src, "", nil)
 	if err != nil || stats.Checked == 0 {
 		t.Fatal(stats, err)
 	}
@@ -129,7 +129,7 @@ func checkGraphSnapshot(t *testing.T, src, egen string) {
 	if err := os.WriteFile(filepath.Join(out, scriptManifestName), broken, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := checkGraphOnly(out, "", nil); err == nil {
+	if _, err := checkGraphOnly(ctx, out, "", nil); err == nil {
 		t.Fatal("unbound custom property accepted")
 	} else {
 		t.Log("rejected", err)

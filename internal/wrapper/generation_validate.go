@@ -12,7 +12,7 @@ import (
 // Verify the complete staged tree against the planned writes and the pinned
 // destination. Unmodified graphs, assemblies and resource tables keep their
 // original provenance. Registration rebinding is replayed from the same pair.
-func validateCandidate(dir, baseline, editorGen string, planned map[string][]byte, oldRegID, newRegID string) error {
+func validateCandidate(dir, baseline, editorGen string, planned map[string][]byte, oldRegID, newRegID string, ctx *generationContext) error {
 	names, ok := dirFileNames(baseline)
 	if !ok {
 		return fmt.Errorf("read destination inventory")
@@ -48,7 +48,7 @@ func validateCandidate(dir, baseline, editorGen string, planned map[string][]byt
 			return fmt.Errorf("output differs from plan at %s", name)
 		}
 	}
-	return validateGenerationBindings(dir, editorGen)
+	return validateGenerationBindings(dir, editorGen, ctx)
 }
 
 var manifestIDRoles = []struct{ field, space string }{
@@ -63,16 +63,15 @@ func manifestID(v any) (uint64, bool) {
 // Validate every graph row including those inherited from the destination.
 // Anonymous compiler types have no assembly declaration. Their numbered
 // fields are covered by the remap plan and byte provenance.
-func validateGenerationBindings(dir, editorGen string) error {
-	manifest, err := loadManifest(filepath.Join(dir, scriptManifestName))
+func validateGenerationBindings(dir, editorGen string, ctx *generationContext) error {
+	manifest, err := LoadManifestTyped(filepath.Join(dir, scriptManifestName))
 	if err != nil {
 		return err
 	}
-	paths, deps := graphID2Path(manifest), manifestSD(manifest)
+	paths, deps := manifest.GraphID2Path, manifest.ScriptDepend
 	if len(paths) == 0 || deps == nil {
 		return fmt.Errorf("missing graph inventory")
 	}
-	ctx := processGeneration.Load()
 	types := genMaps(dir)
 	events, props := eventIndexByID(dir), propNameIndex(dir)
 	keys, partial := resourceKeyIDs(editorGen), readPartialFields(editorGen)
@@ -90,9 +89,17 @@ func validateGenerationBindings(dir, editorGen string) error {
 		if err != nil || len(data) == 0 {
 			return fmt.Errorf("%s: missing graph", rel)
 		}
-		entry, _ := deps[gid].(map[string]any)
-		if deps[gid] != nil && entry == nil {
-			return fmt.Errorf("%s: invalid dependency row", rel)
+		entry := deps[gid]
+		if entry == nil {
+			// LoadManifestTyped converts a non-object row to a nil entry
+			// (key preserved); consult Raw to keep the legacy fail-closed
+			// invalid-row verdict for such rows (absent/JSON-null rows stay
+			// a nil entry, exactly as before).
+			if raw := manifestSD(manifest.Raw)[gid]; raw != nil {
+				if _, isMap := raw.(map[string]any); !isMap {
+					return fmt.Errorf("%s: invalid dependency row", rel)
+				}
+			}
 		}
 		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
@@ -109,12 +116,11 @@ func validateGenerationBindings(dir, editorGen string) error {
 			}
 		}
 	}
-	for gid, raw := range deps {
+	for gid, entry := range deps {
 		if paths[gid] != "" {
 			continue
 		}
-		entry, valid := raw.(map[string]any)
-		if !valid || !fileForScript(dir, gid) {
+		if entry == nil || !fileForScript(dir, gid) {
 			return fmt.Errorf("orphan dependency row %q", gid)
 		}
 		if err := validateDependencyRow(entry, paths, dir, types, events, keys, props, partial, ctx); err != nil {

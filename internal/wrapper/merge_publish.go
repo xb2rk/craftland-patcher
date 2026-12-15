@@ -12,7 +12,7 @@ type regRemapIDs struct{ Old, New string }
 // numeric IDs. Only the session registration suffix is rebound. ids is
 // the merge engines' registration remap pair: a remap copy is made only
 // when both IDs are non-empty and differ.
-func stageMergeSymbol(cacheRoot, previous, compiled string, ids regRemapIDs) (string, error) {
+func stageMergeSymbol(ctx *generationContext, cacheRoot, previous, compiled string, ids regRemapIDs) (string, error) {
 	dir, err := os.MkdirTemp(cacheRoot, ".e-")
 	if err != nil {
 		return "", err
@@ -22,7 +22,7 @@ func stageMergeSymbol(cacheRoot, previous, compiled string, ids regRemapIDs) (st
 		remap = &copyRemap{OldID: ids.Old, NewID: ids.New}
 	}
 	if err = copyTreeWithRemap(previous, dir, remap); err == nil && remap != nil {
-		err = validateGenerationBindings(compiled, dir)
+		err = validateGenerationBindings(compiled, dir, ctx)
 	}
 	if err != nil {
 		_ = os.RemoveAll(dir)

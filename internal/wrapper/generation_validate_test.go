@@ -44,7 +44,7 @@ func TestGenerationValidatorInstalled(t *testing.T) {
 		t.Fatal("generation already active")
 	}
 	defer processGeneration.CompareAndSwap(c, nil)
-	if err := validateGenerationBindings(dir, editorGen); err != nil {
+	if err := validateGenerationBindings(dir, editorGen, c); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -68,17 +68,17 @@ func TestGenerationValidatorRejectsCandidate(t *testing.T) {
 	if err := copyTreeDir(base, dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateCandidate(dir, base, "", nil, "", ""); err != nil {
+	if err := validateCandidate(dir, base, "", nil, "", "", processGeneration.Load()); err != nil {
 		t.Fatal(err)
 	}
 	writeTestFile(t, filepath.Join(dir, gid), string(append(append([]byte(nil), graph...), 0)))
-	if err := validateCandidate(dir, base, "", nil, "", ""); err == nil {
+	if err := validateCandidate(dir, base, "", nil, "", "", processGeneration.Load()); err == nil {
 		t.Fatal("changed retained graph accepted")
 	}
 	if err := os.Remove(filepath.Join(dir, gid)); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateCandidate(dir, base, "", nil, "", ""); err == nil {
+	if err := validateCandidate(dir, base, "", nil, "", "", processGeneration.Load()); err == nil {
 		t.Fatal("missing graph accepted")
 	}
 	types := GenMaps{TypeByID: map[uint64]string{100000: "ZombieStateComp", 100001: "Other"}}

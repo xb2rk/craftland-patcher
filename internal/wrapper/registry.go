@@ -213,7 +213,3 @@ func (c *generationContext) ownerMatches(owner uint64, name string) bool {
 	}
 	return slices.Contains(c.registry.TypeAliases[owner], name)
 }
-
-func ownerMatches(owner uint64, name string) bool {
-	return processGeneration.Load().ownerMatches(owner, name)
-}

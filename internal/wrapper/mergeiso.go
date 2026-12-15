@@ -12,14 +12,14 @@ import (
 // The typed registration remap now travels as regRemapIDs (see
 // tryMergeServeTyped); this wrapper keeps the pre-existing signature for
 // callers that do not stage symbols.
-func tryMergeServe(cwd string, vals map[string]string, hasFlags map[string]bool, outAbs, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string) (string, []byte, []byte, string, map[string]any) {
-	dir, outB, errB, verdict, detail, _ := tryMergeServeTyped(cwd, vals, hasFlags, outAbs, egenAbs, prevDir, realExe, prevHashes, hashes)
+func tryMergeServe(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, outAbs, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string) (string, []byte, []byte, string, map[string]any) {
+	dir, outB, errB, verdict, detail, _ := tryMergeServeTyped(ctx, cwd, vals, hasFlags, outAbs, egenAbs, prevDir, realExe, prevHashes, hashes)
 	return dir, outB, errB, verdict, detail
 }
 
 // tryMergeServeTyped is tryMergeServe plus the typed registration remap
 // pair (zero when no remap applies) for stageMergeSymbol.
-func tryMergeServeTyped(cwd string, vals map[string]string, hasFlags map[string]bool, outAbs, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string) (string, []byte, []byte, string, map[string]any, regRemapIDs) {
+func tryMergeServeTyped(ctx *generationContext, cwd string, vals map[string]string, hasFlags map[string]bool, outAbs, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string) (string, []byte, []byte, string, map[string]any, regRemapIDs) {
 	detail := map[string]any{}
 	if m, ok := loadMeta(prevDir); ok && m.ArchiveSHA != "" {
 		tmp, err := expandPrevious(prevDir, m)
@@ -51,7 +51,7 @@ func tryMergeServeTyped(cwd string, vals map[string]string, hasFlags map[string]
 			_ = os.RemoveAll(dir)
 			return "", nil, nil, verdictFallbackMergeCopy, detail, regRemapIDs{}
 		}
-		if err := validateCandidate(dir, pre.prevCompiled, filepath.Join(prevDir, editorGenDirName), nil, "", ""); err != nil {
+		if err := validateCandidate(dir, pre.prevCompiled, filepath.Join(prevDir, editorGenDirName), nil, "", "", ctx); err != nil {
 			_ = os.RemoveAll(dir)
 			detail["validationError"] = truncateStr(err.Error(), 300)
 			return "", nil, nil, verdictFallbackGenerationValidation, detail, regRemapIDs{}
@@ -59,27 +59,27 @@ func tryMergeServeTyped(cwd string, vals map[string]string, hasFlags map[string]
 		detail["contractReuse"] = true
 		return dir, out, stderr, verdictPass, detail, regRemapIDs{}
 	}
-	if handled, dir, outB, errB, verdict, ids := pre.tryEarlyServeAttempts(cwd, vals, hasFlags, realExe, prevDir, detail); handled {
+	if handled, dir, outB, errB, verdict, ids := pre.tryEarlyServeAttempts(ctx, cwd, vals, hasFlags, realExe, prevDir, detail); handled {
 		return dir, outB, errB, verdict, detail, ids
 	}
-	isoDir, isoCompiled, isoManifest, isoOutB, isoErrB, isoVerdict := pre.runIsolatedCompile(cwd, vals, hasFlags, egenAbs, realExe, detail)
+	isoDir, isoCompiled, isoManifest, isoOutB, isoErrB, isoVerdict := pre.runIsolatedCompile(ctx, cwd, vals, hasFlags, egenAbs, realExe, detail)
 	if isoDir != "" {
 		defer os.RemoveAll(isoDir)
 	}
 	if isoVerdict != "" {
 		return "", nil, nil, isoVerdict, detail, regRemapIDs{}
 	}
-	return mergeFromIso(isoCompiled, isoManifest, prevDir, pre.compileEgen, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.added, pre.cacheRoot, isoOutB, isoErrB, detail)
+	return mergeFromIso(ctx, isoCompiled, isoManifest, prevDir, pre.compileEgen, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.added, pre.cacheRoot, isoOutB, isoErrB, detail)
 }
 
 // mergeFromIso is the core prev-space merge: paired walks, gates, ID remapping and manifest rewrite; any doubt returns a fallback verdict.
-func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any, regRemapIDs) {
+func mergeFromIso(ctx *generationContext, isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any, regRemapIDs) {
 	prevCompiled := filepath.Join(prevDir, compiledDirName)
 	oldRegID, newRegID, regRemap, regBlocked := registrationRemapPair(filepath.Join(prevDir, editorGenDirName), egenAbs)
 	if regBlocked {
 		return "", nil, nil, verdictFallbackRegistrationIDLength, detail, regRemapIDs{}
 	}
-	indexes, ok := loadMergeIndexes(isoCompiled, prevCompiled)
+	indexes, ok := loadMergeIndexes(ctx, isoCompiled, prevCompiled)
 	if !ok {
 		return "", nil, nil, verdictFallbackEnumIndex, detail, regRemapIDs{}
 	}
@@ -129,7 +129,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		isoCompiled: isoCompiled, prevCompiled: prevCompiled,
 		mapsI: indexes.iso.types, mapsP: indexes.prev.types,
 		flat: flat, prevEventByID: indexes.prev.events,
-		isoEventByID: indexes.iso.events,
+		isoEventByID: indexes.iso.events, genCtx: ctx,
 	}
 	mv, nameMapped := phase.run()
 	if mv != "" {
@@ -171,7 +171,7 @@ func mergeFromIso(isoCompiled string, isoManifest map[string]any, prevDir string
 		detail["regIDNew"] = newRegID
 		detail["regIDRemappedFiles"] = n
 	}
-	if err := validateCandidate(mergedDir, prevCompiled, filepath.Join(prevDir, editorGenDirName), files, oldRegID, newRegID); err != nil {
+	if err := validateCandidate(mergedDir, prevCompiled, filepath.Join(prevDir, editorGenDirName), files, oldRegID, newRegID, ctx); err != nil {
 		detail["validationError"] = truncateStr(err.Error(), 300)
 		return fail(verdictFallbackGenerationValidation)
 	}

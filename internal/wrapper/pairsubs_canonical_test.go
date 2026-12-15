@@ -41,7 +41,7 @@ func TestPairSubsCanonicalMatching(t *testing.T) {
 	emptyMaps := GenMaps{TypeByID: map[uint64]string{}, EnumByTID: map[uint64]EnumInfo{}}
 
 	t.Run("reorder pairs by body in strict mode", func(t *testing.T) {
-		pairs, _, conflicts := walkPairsFull(isoG, prevG, emptyMaps, emptyMaps, nil, nil, nil, nil, true, nil)
+		pairs, _, conflicts := walkPairsFull(processGeneration.Load(), isoG, prevG, emptyMaps, emptyMaps, nil, nil, nil, nil, true, nil)
 		if len(conflicts) != 0 {
 			t.Fatalf("conflicts: %v", conflicts)
 		}
@@ -59,7 +59,7 @@ func TestPairSubsCanonicalMatching(t *testing.T) {
 			sub("Invoke Alpha", 2002, 100402, 999), // B edited: literal changed
 			sub("Invoke Alpha", 2001, 100401, 111),
 		)
-		_, _, conflicts := walkPairsFull(isoG, editedPrev, emptyMaps, emptyMaps, nil, nil, nil, nil, true, nil)
+		_, _, conflicts := walkPairsFull(processGeneration.Load(), isoG, editedPrev, emptyMaps, emptyMaps, nil, nil, nil, nil, true, nil)
 		found := false
 		for _, c := range conflicts {
 			if len(c) >= 28 && c[:28] == "subcaller canonical mismatch" {
@@ -69,7 +69,7 @@ func TestPairSubsCanonicalMatching(t *testing.T) {
 		if !found {
 			t.Fatalf("expected canonical mismatch conflict, got %v", conflicts)
 		}
-		pairs, _, conflicts := walkPairsFull(isoG, editedPrev, emptyMaps, emptyMaps, nil, nil, nil, nil, true, flatMaps{})
+		pairs, _, conflicts := walkPairsFull(processGeneration.Load(), isoG, editedPrev, emptyMaps, emptyMaps, nil, nil, nil, nil, true, flatMaps{})
 		for _, c := range conflicts {
 			if len(c) >= 28 && c[:28] == "subcaller canonical mismatch" {
 				t.Fatalf("evidence mode kept strict conflict: %v", conflicts)

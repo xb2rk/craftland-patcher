@@ -58,8 +58,7 @@ func saveProof(dir string, p *replicationProof) {
 		_ = os.Rename(f.Name(), filepath.Join(dir, proofFile))
 	}
 }
-func verifyReplication(dir string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
-	ctx := processGeneration.Load()
+func verifyReplication(ctx *generationContext, dir string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
 	start := time.Now()
 	defer func() { stats.Ms = time.Since(start).Milliseconds() }()
 	manifest, err := loadManifest(filepath.Join(dir, scriptManifestName))
