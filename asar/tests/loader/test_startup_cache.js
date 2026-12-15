@@ -30,12 +30,23 @@ const api = {
   has: (id) => marked.has(id),
   mark: (id) => marked.add(id),
   log: () => {},
-  onProtocolWrap: (fn) => { registered = fn; },
+  onProtocolWrap: (fn) => {
+    registered = fn;
+  },
 };
 mod(api);
-check("S0 wrapper registered and marked", typeof registered === "function" && marked.has("startup-cache"));
+check(
+  "S0 wrapper registered and marked",
+  typeof registered === "function" && marked.has("startup-cache"),
+);
 let calls = 0;
-const handler = async () => { calls++; return new Response("BODY" + calls, { status: 200, headers: { "Content-Type": "text/javascript" } }); };
+const handler = async () => {
+  calls++;
+  return new Response("BODY" + calls, {
+    status: 200,
+    headers: { "Content-Type": "text/javascript" },
+  });
+};
 const wrapped = registered(handler);
 async function main() {
   const r1 = await wrapped({ url: "app://./js/x.js", method: "GET" });
@@ -52,23 +63,46 @@ async function main() {
   const r5 = await wrapped({ url: "app://./js/x.js", method: "POST" });
   check("S5 non-GET delegates", calls === 4 && (await r5.text()) === "BODY4");
   let calls500 = 0;
-  const wrapped500 = registered(async () => { calls500++; return new Response("ERR", { status: 500 }); });
+  const wrapped500 = registered(async () => {
+    calls500++;
+    return new Response("ERR", { status: 500 });
+  });
   await wrapped500({ url: "app://./js/y.js", method: "GET" });
   await wrapped500({ url: "app://./js/y.js", method: "GET" });
   check("S6 non-200 not cached", calls500 === 2);
   statMode = "local";
   mtime = 555;
   let localCalls = 0;
-  const wrappedLocal = registered(async () => { localCalls++; return new Response("LOCAL" + localCalls, { status: 200 }); });
+  const wrappedLocal = registered(async () => {
+    localCalls++;
+    return new Response("LOCAL" + localCalls, { status: 200 });
+  });
   const a = await wrappedLocal({ url: "app://./StreamingAssets/webgl/x.js", method: "GET" });
   const b = await wrappedLocal({ url: "app://./StreamingAssets/webgl/x.js", method: "GET" });
-  check("S7 LocalData candidate caches", localCalls === 1 && (await a.text()) === "LOCAL1" && (await b.text()) === "LOCAL1");
+  check(
+    "S7 LocalData candidate caches",
+    localCalls === 1 && (await a.text()) === "LOCAL1" && (await b.text()) === "LOCAL1",
+  );
   const marked2 = new Set();
-  const apiWrongCtx = Object.assign({}, api, { ctx: "renderer", has: (id) => marked2.has(id), mark: (id) => marked2.add(id), onProtocolWrap: () => { throw new Error("must not register"); } });
+  const apiWrongCtx = Object.assign({}, api, {
+    ctx: "renderer",
+    has: (id) => marked2.has(id),
+    mark: (id) => marked2.add(id),
+    onProtocolWrap: () => {
+      throw new Error("must not register");
+    },
+  });
   let threw = false;
-  try { mod(apiWrongCtx); } catch (_) { threw = true; }
+  try {
+    mod(apiWrongCtx);
+  } catch (_) {
+    threw = true;
+  }
   check("S8 non-main ctx no-op", !threw && !marked2.has("startup-cache"));
-  if (failures.length) { console.log("FAILURES: " + failures.join(",")); process.exit(1); }
+  if (failures.length) {
+    console.log("FAILURES: " + failures.join(","));
+    process.exit(1);
+  }
   console.log("DONE");
 }
 main();

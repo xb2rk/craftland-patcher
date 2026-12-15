@@ -26,7 +26,7 @@ Patch nguồn cho Craftland Studio (Free Fire UGC): **fccompile wrapper** (Go) t
 | `internal/asar`, `internal/specs`, `internal/loader`       | Đọc, sửa, đóng gói và kiểm tra ASAR bằng Go.                             |
 | `internal/release`, `internal/install`, `internal/publish` | Manifest, cài đặt và đồng bộ artifact.                                   |
 | `internal/analyze`, `internal/accept`, `internal/audit`    | Phân tích log và kiểm tra package.                                       |
-| `asar/`                            | Module JavaScript, snippet, spec JSON, công cụ WASM và test Node.        |
+| `asar/`                                                    | Module JavaScript, snippet, spec JSON, công cụ WASM và test Node.        |
 | `lab/`                                                     | Thử nghiệm và đo hiệu năng bằng Python.                                  |
 | `docs/`, `releases/`                                       | Tài liệu và manifest phát hành.                                          |
 

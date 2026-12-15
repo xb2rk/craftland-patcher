@@ -27,14 +27,26 @@ function candidates(exportsObj) {
     out.push(v);
   };
   push(exportsObj);
-  try { push(exportsObj.default); } catch (_) {}
+  try {
+    push(exportsObj.default);
+  } catch (_) {}
   let keys = [];
-  try { keys = Object.keys(exportsObj); } catch (_) { return out; }
+  try {
+    keys = Object.keys(exportsObj);
+  } catch (_) {
+    return out;
+  }
   for (const k of keys) {
     let v;
-    try { v = exportsObj[k]; } catch (_) { continue; }
+    try {
+      v = exportsObj[k];
+    } catch (_) {
+      continue;
+    }
     push(v);
-    try { push(v && v.default); } catch (_) {}
+    try {
+      push(v && v.default);
+    } catch (_) {}
   }
   return out;
 }
@@ -51,8 +63,11 @@ function candidates(exportsObj) {
 function findMethodOwner(exportsObj, methodName) {
   for (const cand of candidates(exportsObj)) {
     try {
-      if (typeof cand === "function" && cand.prototype &&
-          typeof cand.prototype[methodName] === "function") {
+      if (
+        typeof cand === "function" &&
+        cand.prototype &&
+        typeof cand.prototype[methodName] === "function"
+      ) {
         return { owner: cand.prototype, ctor: cand };
       }
     } catch (_) {}

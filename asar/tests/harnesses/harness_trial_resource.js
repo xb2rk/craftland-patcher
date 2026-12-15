@@ -223,7 +223,8 @@ async function meshes(serial, duplicate, fail) {
     // MergeModel call site to its cache-aware helper; normalize it back
     // so this harness keeps asserting the trial-resource patch shapes.
     const sNorm = s.replaceAll("await globalThis.__fcMergeCall(s,e)", "await s.MergeModel(e)");
-    for (const patch of f.replacements) assert(s.includes(patch.replace) || sNorm.includes(patch.replace), patch.find);
+    for (const patch of f.replacements)
+      assert(s.includes(patch.replace) || sNorm.includes(patch.replace), patch.find);
   }
   await prefab();
   probes();

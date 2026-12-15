@@ -42,7 +42,8 @@ function install(text) {
   return { fn, queued, t, triggered: () => triggered };
 }
 
-const MISSING = "The referenced script (COW.GamePlay.PlayerAudioComponent) on this Behaviour is missing!";
+const MISSING =
+  "The referenced script (COW.GamePlay.PlayerAudioComponent) on this Behaviour is missing!";
 
 // Stock: queues everything (documents the bypass).
 {

@@ -40,12 +40,19 @@ module.exports = function (api) {
   try {
     const ms = (api.manifest && api.manifest.modules) || [];
     for (const m of ms) {
-      if (m && m.id === "cache-uptodate") { opts = m.options || {}; break; }
+      if (m && m.id === "cache-uptodate") {
+        opts = m.options || {};
+        break;
+      }
     }
   } catch (_) {}
   const moduleId = typeof opts.moduleId === "number" ? opts.moduleId : 57706;
   const whenTimeoutMs = typeof opts.whenTimeoutMs === "number" ? opts.whenTimeoutMs : 8000;
-  const log = (msg) => { try { if (api.log) api.log("cache-uptodate", msg); } catch (_) {} };
+  const log = (msg) => {
+    try {
+      if (api.log) api.log("cache-uptodate", msg);
+    } catch (_) {}
+  };
 
   const dlogEnabled = opts.dlog === true;
   function dlog(rec) {
@@ -54,17 +61,30 @@ module.exports = function (api) {
       const fs = require("fs");
       const os = require("os");
       const pathMod = require("path");
-      fs.appendFileSync(pathMod.join(os.tmpdir(), "fc-cache-uptodate.jsonl"), JSON.stringify(Object.assign({ ts: Date.now() }, rec)) + "\n");
+      fs.appendFileSync(
+        pathMod.join(os.tmpdir(), "fc-cache-uptodate.jsonl"),
+        JSON.stringify(Object.assign({ ts: Date.now() }, rec)) + "\n",
+      );
     } catch (_) {}
   }
 
   function fastPath(self, e, t, miss) {
-    const fail = (reason) => { miss.push(reason); return false; };
+    const fail = (reason) => {
+      miss.push(reason);
+      return false;
+    };
     if (!t || typeof t !== "object") return fail("no-meta");
-    if (!self || typeof self.GetFullPath !== "function" || typeof self.projectFolder !== "string") return fail("no-host");
+    if (!self || typeof self.GetFullPath !== "function" || typeof self.projectFolder !== "string")
+      return fail("no-host");
     if (t.fileId === null || t.fileId === undefined) return fail("no-fileid");
     const fs = api.fs || require("fs");
-    if (!fs || typeof fs.statSync !== "function" || typeof fs.readFileSync !== "function" || typeof fs.existsSync !== "function") return fail("no-fs");
+    if (
+      !fs ||
+      typeof fs.statSync !== "function" ||
+      typeof fs.readFileSync !== "function" ||
+      typeof fs.existsSync !== "function"
+    )
+      return fail("no-fs");
     const r = self.GetFullPath(e);
     const i = self.projectFolder + "Cache\\" + t.fileId;
     const o = i + ".info";
@@ -75,7 +95,10 @@ module.exports = function (api) {
     const snap = JSON.parse(fs.readFileSync(o, "utf8"));
     if (!snap || !snap.files) return fail("snap-unparseable");
     if (!snap.files.every((f) => fs.existsSync(i + f.path))) return fail("snap-output-missing");
-    if ((typeof t.__infoMd5 !== "string" || t.__infoMd5.length === 0) && typeof snap.infoMd5 === "string") {
+    if (
+      (typeof t.__infoMd5 !== "string" || t.__infoMd5.length === 0) &&
+      typeof snap.infoMd5 === "string"
+    ) {
       t.__infoMd5 = snap.infoMd5;
     }
     return true;
@@ -83,16 +106,26 @@ module.exports = function (api) {
 
   function install(exportsObj) {
     const found = protoScan.findMethodOwner(exportsObj, "CheckCacheUpToDate");
-    if (!found) { log("host prototype not found (module " + moduleId + "), stock behavior"); return; }
-    const installed = protoScan.wrapOnce(found.owner, "CheckCacheUpToDate", "__patchmodCacheUptoDate", (orig) =>
-      function (e, t, a) {
-        const miss = [];
-        try {
-          if (fastPath(this, e, t, miss)) return true;
-        } catch (err) { miss.push("throw:" + (err && err.message)); }
-        dlog({ miss: miss.join(",") || "unknown", fileId: t && t.fileId });
-        return orig.apply(this, arguments);
-      });
+    if (!found) {
+      log("host prototype not found (module " + moduleId + "), stock behavior");
+      return;
+    }
+    const installed = protoScan.wrapOnce(
+      found.owner,
+      "CheckCacheUpToDate",
+      "__patchmodCacheUptoDate",
+      (orig) =>
+        function (e, t, a) {
+          const miss = [];
+          try {
+            if (fastPath(this, e, t, miss)) return true;
+          } catch (err) {
+            miss.push("throw:" + (err && err.message));
+          }
+          dlog({ miss: miss.join(",") || "unknown", fileId: t && t.fileId });
+          return orig.apply(this, arguments);
+        },
+    );
     if (installed) {
       if (typeof api.mark === "function") api.mark("cache-uptodate");
       log("CheckCacheUpToDate mtime fast path installed");

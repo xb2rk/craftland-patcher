@@ -103,12 +103,12 @@ Resolution ladder (synchronous; first existing `manifest.json` wins):
 
 ### 2.2 Bootstrap anchors in this prototype spec (4 replacements)
 
-| id  | leaf (stock path)           | find (count in stock)                                                          | replacement                            |
-| --- | --------------------------- | ------------------------------------------------------------------------------ | -------------------------------------- |
-| M1  | `background.js` (main)      | `(()=>{var __webpack_modules__={199:(e,t,n)=>{` — target 1, global window-JS 1 | main snippet + `;` + original find     |
-| R1  | `js/editorview.fb057455.js` | `(()=>{var e={106:(e,t,a)=>{` - target 1, global window-JS 1                   | renderer snippet + `;` + original find |
-| R1-game | `js/gameview.ca581945.js` | `(()=>{var e={363:(e,t,i)=>{` - target 1, global window-JS 1               | renderer snippet + `;` + original find |
-| R1-index | `js/index.6f5d739f.js`   | `(()=>{var e={196:(e,t,a)=>{` - target 1, global window-JS 1                  | renderer snippet + `;` + original find |
+| id       | leaf (stock path)           | find (count in stock)                                                          | replacement                            |
+| -------- | --------------------------- | ------------------------------------------------------------------------------ | -------------------------------------- |
+| M1       | `background.js` (main)      | `(()=>{var __webpack_modules__={199:(e,t,n)=>{` — target 1, global window-JS 1 | main snippet + `;` + original find     |
+| R1       | `js/editorview.fb057455.js` | `(()=>{var e={106:(e,t,a)=>{` - target 1, global window-JS 1                   | renderer snippet + `;` + original find |
+| R1-game  | `js/gameview.ca581945.js`   | `(()=>{var e={363:(e,t,i)=>{` - target 1, global window-JS 1                   | renderer snippet + `;` + original find |
+| R1-index | `js/index.6f5d739f.js`      | `(()=>{var e={196:(e,t,a)=>{` - target 1, global window-JS 1                   | renderer snippet + `;` + original find |
 
 Counts verified by `crafttool loader anchors` against the current stock asar
 (exit 0; section 4). Spec `risk` is `medium`: the anchors/build/runtime are

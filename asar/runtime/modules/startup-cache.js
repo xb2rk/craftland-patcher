@@ -33,7 +33,11 @@ module.exports = function (api) {
   if (!api || api.ctx !== "main") return;
   if (typeof api.has === "function" && api.has("startup-cache")) return;
   if (typeof api.onProtocolWrap !== "function") return;
-  const log = (msg) => { try { if (api.log) api.log("startup-cache", msg); } catch (_) {} };
+  const log = (msg) => {
+    try {
+      if (api.log) api.log("startup-cache", msg);
+    } catch (_) {}
+  };
   const MAX_BYTES = 8 * 1024 * 1024;
   const MAX_ENTRIES = 4096;
   const cache = new Map();
@@ -44,7 +48,11 @@ module.exports = function (api) {
     if (typeof api.resourcesPath === "string" && api.resourcesPath) {
       out.push(pathMod.join(api.resourcesPath, "app.asar", pathname));
     }
-    if (pathname.includes("StreamingAssets/webgl") && typeof api.localDataDir === "string" && api.localDataDir) {
+    if (
+      pathname.includes("StreamingAssets/webgl") &&
+      typeof api.localDataDir === "string" &&
+      api.localDataDir
+    ) {
       out.push(pathMod.join(api.localDataDir, pathname));
     }
     return out;
@@ -66,7 +74,11 @@ module.exports = function (api) {
     try {
       if (request && request.method && request.method !== "GET") return handler(request);
       let pathname = "";
-      try { pathname = decodeURI(new URL(request.url).pathname); } catch (_) { return handler(request); }
+      try {
+        pathname = decodeURI(new URL(request.url).pathname);
+      } catch (_) {
+        return handler(request);
+      }
       const key = cacheKeyFor(pathname);
       if (key) {
         const hit = cache.get(key);

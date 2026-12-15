@@ -172,7 +172,8 @@
         // from the capture callback before entry execution, only ever
         // reaches the pre-Init console.
         setTimeout(function () {
-          var _ready = "renderer: ready (" + _mods.length + " module(s) considered, wr=" + !!_api.wr + ")";
+          var _ready =
+            "renderer: ready (" + _mods.length + " module(s) considered, wr=" + !!_api.wr + ")";
           if (typeof console.userLog === "function") console.userLog("[patchmod] " + _ready);
           else _log(_ready);
         }, 0);

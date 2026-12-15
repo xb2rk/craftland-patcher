@@ -2,146 +2,79 @@
   "signatures": [
     {
       "id": "dc-77677",
-      "moduleIds": [
-        77677
-      ],
-      "markers": [
-        "image merge: invalid canvas size"
-      ],
-      "specs": [
-        "atlas-skip"
-      ],
+      "moduleIds": [77677],
+      "markers": ["image merge: invalid canvas size"],
+      "specs": ["atlas-skip"],
       "note": "dc image-merge definition, two copies (GD chunk:4311 patched; editorview definition guard variant differs ${o}x${u} vs ${o}x${d}). Evidence: docs/history/audits/v2-asar-loader.md section 2.1 (D1)."
     },
     {
       "id": "package-saveordelete",
-      "moduleIds": [
-        14635,
-        21370
-      ],
-      "markers": [
-        "SaveOrDelete(",
-        "packageAtlas"
-      ],
-      "specs": [
-        "atlas-tier3-egd",
-        "pvr-parallel",
-        "atlas-parallel"
-      ],
+      "moduleIds": [14635, 21370],
+      "markers": ["SaveOrDelete(", "packageAtlas"],
+      "specs": ["atlas-tier3-egd", "pvr-parallel", "atlas-parallel"],
       "note": "Packaging copies: EGD 14635 (tier3 async propagation) vs 1370 21370 (tier3 not ported, D8). Evidence: rea-app-asar-2026-12-15 module table; v2-asar-loader section 2 (D8)."
     },
     {
       "id": "handlelogmsg-93161",
-      "moduleIds": [
-        93161
-      ],
-      "markers": [
-        "HandleLogMsg(e){switch(e.logType)"
-      ],
+      "moduleIds": [93161],
+      "markers": ["HandleLogMsg(e){switch(e.logType)"],
       "specs": [],
       "note": "HandleLogMsg switch variant in common~E (chunk:6867) and gameview; debugView carries the module id without the switch. Evidence: v2-asar-loader B1 seed list (93161)."
     },
     {
       "id": "handlelogmsg-editor-26194",
-      "moduleIds": [
-        26194
-      ],
-      "markers": [
-        "HandleLogMsg(e){4==e.logType&&"
-      ],
-      "specs": [
-        "log-noise"
-      ],
+      "moduleIds": [26194],
+      "markers": ["HandleLogMsg(e){4==e.logType&&"],
+      "specs": ["log-noise"],
       "note": "Editorview HandleLogMsg logType-4 toast variant; log-noise patches the switch variant only. Reachability spike S5 open. Evidence: v2-asar-loader B1 seed list (26194)."
     },
     {
       "id": "checkcache-57706",
-      "moduleIds": [
-        57706
-      ],
-      "markers": [
-        "CheckCacheUpToDate(e,t,a){const"
-      ],
+      "moduleIds": [57706],
+      "markers": ["CheckCacheUpToDate(e,t,a){const"],
       "specs": [],
       "note": "CheckCacheUpToDate definition in common~ED (chunk:8349); cache-uptodate-fix mtime fast-path anchor sits inside this span. REA range 57706."
     },
     {
       "id": "zipcontentdata",
-      "moduleIds": [
-        47906,
-        94428,
-        26194
-      ],
-      "markers": [
-        "zipContentData(e){"
-      ],
-      "specs": [
-        "scene-gzip-stash-p2"
-      ],
+      "moduleIds": [47906, 94428, 26194],
+      "markers": ["zipContentData(e){"],
+      "specs": ["scene-gzip-stash-p2"],
       "note": "zipContentData definitions: E 47906 and common~ 94428 covered by scene-gzip-stash callsite reuse; editorview 26194 copy not covered."
     },
     {
       "id": "unitylogs-31083",
-      "moduleIds": [
-        31083
-      ],
-      "markers": [
-        "handleUnityLogs(e=!1){"
-      ],
-      "specs": [
-        "log-noise"
-      ],
+      "moduleIds": [31083],
+      "markers": ["handleUnityLogs(e=!1){"],
+      "specs": ["log-noise"],
       "note": "handleUnityLogs in EGD 31083; log-noise filters missing-script lines at this source. REA range 31083."
     },
     {
       "id": "gif-20612",
-      "moduleIds": [
-        20612
-      ],
-      "markers": [
-        "\"Cache\",\"Gif\""
-      ],
-      "specs": [
-        "atlas-skip"
-      ],
+      "moduleIds": [20612],
+      "markers": ["\"Cache\",\"Gif\""],
+      "specs": ["atlas-skip"],
       "note": "GIF frame-extraction module 20612 embedded in GD (chunk:4311) and editorview; both copies were patched in the audit baseline (v2-asar-loader section 2.2) but the __fh frame guards were later removed from atlas-skip pending GIF-UI regression isolation (spec NOTE-bisect)."
     },
     {
       "id": "bus-preview-66907",
-      "moduleIds": [
-        66907
-      ],
-      "markers": [
-        "BUSPreviewModule_Slave"
-      ],
-      "specs": [
-        "bus-else-parallel"
-      ],
+      "moduleIds": [66907],
+      "markers": ["BUSPreviewModule_Slave"],
+      "specs": ["bus-else-parallel"],
       "note": "BUSPreviewModule_Slave exists only in chunk:6907 module 66907 (v2-asar-loader section 2); bus-else-parallel patches its loadData else-branch in place."
     },
     {
       "id": "org-fffub-15128",
-      "moduleIds": [
-        15128
-      ],
-      "markers": [
-        "OrgExtName||\".~@FFFUB\""
-      ],
+      "moduleIds": [15128],
+      "markers": ["OrgExtName||\".~@FFFUB\""],
       "specs": [],
       "note": "Negative control (v2-asar-loader B1 seed list / section 2.3): 15128 is a CacheServerUrl path fallback sharing the .~@FFFUB literal with mesh LOD path construction in 14635/21370 — same marker, different logic; every hit needs an explicit disposition so a future real copy cannot hide behind the literal."
     },
     {
       "id": "ffmc-loops",
-      "moduleIds": [
-        24010,
-        47938
-      ],
-      "markers": [
-        "case\".~@FFFUB\":case\".~@FFSKIN\":"
-      ],
-      "specs": [
-        "mesh2collider-parallel"
-      ],
+      "moduleIds": [24010, 47938],
+      "markers": ["case\".~@FFFUB\":case\".~@FFSKIN\":"],
+      "specs": ["mesh2collider-parallel"],
       "note": "Mesh2Collider conversion loops: module 24010 embedded in GD (chunk:4311) and editorview (switch on .~@FFFUB/.~@FFSKIN extension, replace to .~@FFMC, exec conversion), plus the separate EGD 47938 loop (endsWith variant). All three patched by mesh2collider-parallel (v2-asar-loader section 2.3). The 1370 (21370) ~@FFMC hits are loadPacItem path construction, not loops, and deliberately do not match this signature's marker."
     }
   ],

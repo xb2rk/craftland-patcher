@@ -36,25 +36,44 @@ module.exports = function (api) {
   try {
     const ms = (api.manifest && api.manifest.modules) || [];
     for (const m of ms) {
-      if (m && m.id === "log-method-filters") { opts = m.options || {}; break; }
+      if (m && m.id === "log-method-filters") {
+        opts = m.options || {};
+        break;
+      }
     }
   } catch (_) {}
   const moduleId = typeof opts.moduleId === "number" ? opts.moduleId : 93161;
   const whenTimeoutMs = typeof opts.whenTimeoutMs === "number" ? opts.whenTimeoutMs : 8000;
-  const log = (msg) => { try { if (api.log) api.log("log-method-filters", msg); } catch (_) {} };
+  const log = (msg) => {
+    try {
+      if (api.log) api.log("log-method-filters", msg);
+    } catch (_) {}
+  };
 
   function install(exportsObj) {
     const found = protoScan.findMethodOwner(exportsObj, "HandleLogMsg");
-    if (!found) { log("host prototype not found (module " + moduleId + "), stock behavior"); return; }
-    const installed = protoScan.wrapOnce(found.owner, "HandleLogMsg", "__patchmodLogMethodFilters", (orig) =>
-      function (e) {
-        try {
-          if (e && typeof e.locKey === "string" &&
-              (e.locKey.toLowerCase().includes("missing") || e.locKey.includes("referenced script"))) return undefined;
-          if (e && e.locParams && String(e.locParams).includes("is missing")) return undefined;
-        } catch (_) {}
-        return orig.apply(this, arguments);
-      });
+    if (!found) {
+      log("host prototype not found (module " + moduleId + "), stock behavior");
+      return;
+    }
+    const installed = protoScan.wrapOnce(
+      found.owner,
+      "HandleLogMsg",
+      "__patchmodLogMethodFilters",
+      (orig) =>
+        function (e) {
+          try {
+            if (
+              e &&
+              typeof e.locKey === "string" &&
+              (e.locKey.toLowerCase().includes("missing") || e.locKey.includes("referenced script"))
+            )
+              return undefined;
+            if (e && e.locParams && String(e.locParams).includes("is missing")) return undefined;
+          } catch (_) {}
+          return orig.apply(this, arguments);
+        },
+    );
     if (installed) {
       if (typeof api.mark === "function") api.mark("log-method-filters");
       log("HandleLogMsg missing-script filter installed");

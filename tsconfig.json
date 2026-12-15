@@ -12,5 +12,9 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["node"]
   },
-  "include": ["asar/runtime/types/*.d.ts", "asar/runtime/snippets/*.js", "asar/runtime/modules/*.js"]
+  "include": [
+    "asar/runtime/types/*.d.ts",
+    "asar/runtime/snippets/*.js",
+    "asar/runtime/modules/*.js"
+  ]
 }
