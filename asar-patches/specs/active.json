@@ -1,11 +1,10 @@
 {
   "selected": [
     "atlas-skip",
-    "audio-skip",
     "bus-else-parallel",
-    "cache-uptodate-fix",
     "editorgen-trace",
     "loader",
+    "loader-protocol-hook",
     "log-noise",
     "merge-wait",
     "mesh-parallel",
@@ -16,7 +15,6 @@
     "scene-cow-p1",
     "scene-gzip-stash-p2",
     "sprite-import",
-    "startup-cache",
     "atlas-tier3-egd",
     "trial-export",
     "trial-prefab",

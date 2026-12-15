@@ -7,12 +7,6 @@
       "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
     },
     {
-      "specId": "cache-uptodate-fix",
-      "path": "chunk:8349",
-      "findSha256": "4e71f49495f0834297dd67b0cbf1a87d9ef4172e709ba1b730e77367bf2ef54b",
-      "reason": "27-char anchor inside the CheckCacheUpToDate mtime fast-path; exact occurrence count in the target chunk is enforced by Apply (B7 seed allowlist until the P4 loader conversion)"
-    },
-    {
       "specId": "loader",
       "path": "name:editorview",
       "findSha256": "bec49b737331d4386eb881d35daeffba34ffad934475efd4cdfe9afadad69188",
@@ -221,6 +215,18 @@
       "path": "name:common~EGD",
       "findSha256": "266395c860991f72807552140a6d3005e09a27c66efb04adc4a7489e1f420c6f",
       "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "loader-protocol-hook",
+      "path": "background.js",
+      "findSha256": "5280e500317d0d276e6e81e2c41dd94f364681f671e7877a9df2084e740537f7",
+      "reason": "31-char protocol.handle registration fragment; the hook wraps handler registration only and cache logic lives in patchmod startup-cache, exact occurrence count enforced by Apply"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "2cd8d72f652ac4217b5114b6a67f7fc0e82224124a6cd4b53507375059f97fb8",
+      "reason": "34-char trial-only atlas.save boundary marker at the Cd snapshot write; broadening would couple this trial spec to the pacItem signature that later trial specs rewrite (fcQ/probe), and exact occurrence count is enforced by Apply"
     }
   ]
 }

@@ -37,9 +37,7 @@
       "markers": [
         "HandleLogMsg(e){switch(e.logType)"
       ],
-      "specs": [
-        "log-noise"
-      ],
+      "specs": [],
       "note": "HandleLogMsg switch variant in common~E (chunk:6867) and gameview; debugView carries the module id without the switch. Evidence: v2-asar-loader B1 seed list (93161)."
     },
     {
@@ -63,9 +61,7 @@
       "markers": [
         "CheckCacheUpToDate(e,t,a){const"
       ],
-      "specs": [
-        "cache-uptodate-fix"
-      ],
+      "specs": [],
       "note": "CheckCacheUpToDate definition in common~ED (chunk:8349); cache-uptodate-fix mtime fast-path anchor sits inside this span. REA range 57706."
     },
     {
@@ -179,13 +175,15 @@
       "signature": "handlelogmsg-93161",
       "chunk": "chunk:6867",
       "moduleId": 93161,
-      "disposition": "patched"
+      "disposition": "loader",
+      "loaderModule": "log-method-filters"
     },
     {
       "signature": "handlelogmsg-93161",
       "chunk": "name:gameview",
       "moduleId": 93161,
-      "disposition": "patched"
+      "disposition": "loader",
+      "loaderModule": "log-method-filters"
     },
     {
       "signature": "handlelogmsg-93161",
@@ -205,7 +203,8 @@
       "signature": "checkcache-57706",
       "chunk": "chunk:8349",
       "moduleId": 57706,
-      "disposition": "patched"
+      "disposition": "loader",
+      "loaderModule": "cache-uptodate"
     },
     {
       "signature": "zipcontentdata",

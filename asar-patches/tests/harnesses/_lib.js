@@ -44,8 +44,10 @@ let chunkMapCache = null;
 // entry leaves into chunkID -> leaf path.
 function chunkMap() {
   if (chunkMapCache) return chunkMapCache;
-  const names = {}, hashes = {};
-  const runtimeRe = /\.u=e=>"js\/"\+\((\{[^{}]*\})\[[^\]]*\]\|\|e\)\+"\."\+\{([^{}]*)\}\[[^\]]*\]\+"\.js"/g;
+  const names = {},
+    hashes = {};
+  const runtimeRe =
+    /\.u=e=>"js\/"\+\((\{[^{}]*\})\[[^\]]*\]\|\|e\)\+"\."\+\{([^{}]*)\}\[[^\]]*\]\+"\.js"/g;
   const pairRe = /(\d+):"([^"]*)"/g;
   const root = extractedRoot();
   for (const rel of listExtractedFiles()) {
