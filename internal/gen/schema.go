@@ -142,7 +142,7 @@ func RenderSchemaDoc(messages map[string][]SchemaField) string {
 	b.WriteString("     Do not edit by hand; regenerate after Schemas changes. -->\n\n")
 	b.WriteString("Wire layout mirrored from `Schemas` in `internal/compwire/wire.go` (field\n")
 	b.WriteString("numbers are part of the compiler protocol; named constants live in\n")
-	b.WriteString("`internal/wrapper/schemas.go`). Kinds: ")
+	b.WriteString("`internal/wrapper/message.go`). Kinds: ")
 	for i, k := range kindLabels {
 		if i > 0 {
 			b.WriteString(", ")

@@ -8,7 +8,7 @@ import (
 // In-process unit tests for collectPairs/transformGraph. These pure
 // transforms were previously covered only via subprocess staging tests
 // (which contribute 0% to the in-process coverage profile). Fixtures are
-// built directly as Msg values using the field constants in schemas.go.
+// built directly as Msg values using the field constants in message.go.
 
 func msgOf(fields map[int][]any) *Msg { return &Msg{V: fields} }
 
