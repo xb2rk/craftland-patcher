@@ -119,7 +119,6 @@ func asarBuild(args []string) int {
 		EnforceGates:     false,
 		ExtractedDir:     *extractedDir,
 		NoExtract:        *noExtract,
-		NodeCheck:        nodeCheck,
 		Log:              func(s string) { fmt.Println(s) },
 	})
 	if err != nil {

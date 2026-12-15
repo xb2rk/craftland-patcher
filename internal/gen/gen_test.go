@@ -85,8 +85,8 @@ func TestExtractComponents(t *testing.T) {
 
 func TestRenderBuiltinTypes(t *testing.T) {
 	out := RenderBuiltinTypes([]BuiltinEntry{{0, "object"}, {3, "weird \"name\" \\"}}, "BuiltinSymbol.json", "0123456789abcdef")
-	if !strings.HasPrefix(out, "package wrapper\n") {
-		t.Fatal("must render package wrapper (the Python original's package main was stale)")
+	if !strings.HasPrefix(out, "package generation\n") {
+		t.Fatal("must render package generation (the committed file's package; package wrapper was stale)")
 	}
 	if !strings.Contains(out, "\t3: \"weird \\\"name\\\" \\\\\",") {
 		t.Fatalf("escaping wrong:\n%s", out)

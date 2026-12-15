@@ -93,7 +93,6 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 				Exclude:      []string{"cache-server-v2"},
 				SyntaxCheck:  true,
 				EnforceGates: true,
-				NodeCheck:    nodeCheck,
 				Log:          func(s string) { fmt.Println(s) },
 			})
 			prodResult = res
@@ -206,7 +205,6 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 				Exclude:      []string{"cache-server-v2"},
 				SyntaxCheck:  true,
 				EnforceGates: true,
-				NodeCheck:    nodeCheck,
 				Log:          func(s string) { fmt.Println(s) },
 			})
 			trialResult = res

@@ -154,7 +154,6 @@ func runBuild(args []string) int {
 			Exclude:      []string{"cache-server-v2"},
 			SyntaxCheck:  true,
 			EnforceGates: true,
-			NodeCheck:    nodeCheck,
 			Log:          func(s string) { fmt.Println(s) },
 		})
 		if err != nil {

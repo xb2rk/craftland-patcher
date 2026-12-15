@@ -100,7 +100,6 @@ func TestBuildCandidateRenamedChunkHashes(t *testing.T) {
 		Exclude:      []string{"cache-server-v2"},
 		SyntaxCheck:  true,
 		EnforceGates: true,
-		NodeCheck:    nodeCheck,
 		Log:          func(s string) { fmt.Println(s) },
 	}); err != nil {
 		t.Fatalf("renamed-hash build failed: %v", err)

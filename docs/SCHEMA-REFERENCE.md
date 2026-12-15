@@ -5,7 +5,7 @@
 
 Wire layout mirrored from `Schemas` in `internal/compwire/wire.go` (field
 numbers are part of the compiler protocol; named constants live in
-`internal/wrapper/message.go`). Kinds: `KVar` = varint, `KStr` = string (len-delim), `KMsg` = embedded message, `KPacked` = packed repeated varint, `KFixed` = fixed32/64, `KOpaque` = opaque bytes.
+`internal/compwire/access.go`). Kinds: `KVar` = varint, `KStr` = string (len-delim), `KMsg` = embedded message, `KPacked` = packed repeated varint, `KFixed` = fixed32/64, `KOpaque` = opaque bytes.
 
 ## Assembly
 
