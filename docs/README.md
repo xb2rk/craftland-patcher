@@ -7,6 +7,8 @@ Bắt đầu tại đây. Mọi tài liệu khác đều được trỏ từ tra
 
 | Tài liệu                                                                 | Nội dung                                                                                                        |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| [TOOLING-MIGRATION.md](TOOLING-MIGRATION.md) | Đối chiếu script Python cũ với lệnh Go |
+| [ANALYZE.md](ANALYZE.md) | Phân tích log bằng crafttool |
 | [ARCHITECTURE.md](ARCHITECTURE.md)                                       | Kiến trúc hệ thống: luồng compile HIT/MERGE/FULL, đóng gói, các chốt an toàn                                    |
 | [FEATURE-MAP.md](FEATURE-MAP.md)                                         | Mỗi tính năng/patch: vì sao tồn tại → ở đâu trong code → test nào bảo vệ                                        |
 | [GLOSSARY.md](GLOSSARY.md)                                               | Thuật ngữ Craftland Studio / wrapper dùng chung trong docs và code                                              |

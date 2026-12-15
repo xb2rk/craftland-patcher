@@ -1,6 +1,6 @@
-# scripts — Python còn lại: lab thăm dò + chuyển tiếp
+# Đối chiếu script cũ với lệnh Go
 
-Đường build/verify/install production đã chuyển sang Go (`go run ./cmd/crafttool ...`, xem README gốc). Các script Python thăm dò theo campaign đã chuyển sang thư mục `lab/` (xem lab/README.md); thư mục này giữ bảng ánh xạ lệnh cũ → lệnh Go tương ứng để tra cứu.
+Các tác vụ build, verify và install dùng crafttool. Các thử nghiệm Python nằm trong [lab](../lab/README.md).
 
 | Script                | Mục đích                                                                                                                   |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |

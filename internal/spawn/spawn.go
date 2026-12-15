@@ -283,18 +283,18 @@ func Run(opts Options) int {
 			fmt.Fprintln(out, "warning: CorePath not resolvable; core staging skipped")
 		}
 	} else {
-		fakeExe := filepath.Join(opts.Root, "fake-compiler", "fccompile_external.real.exe")
-		if _, err := os.Stat(fakeExe); err != nil {
-			cmd := exec.Command("go", "build", "-o", fakeExe, "./cmd/fakefc")
-			cmd.Dir = opts.Root
-			cmd.Stdout = os.Stdout
-			cmd.Stderr = os.Stderr
-			if err := cmd.Run(); err != nil {
-				return fail("fake-compiler build failed")
-			}
-		}
-		if err := copyPreserve(fakeExe, filepath.Join(stageBin, "fccompile_external.real.exe")); err != nil {
+		// Build in the private stage so a stale executable in the checkout
+		// cannot affect a scenario. Go caches unchanged build inputs.
+		fakeExe, err := filepath.Abs(filepath.Join(stageBin, "fccompile_external.real.exe"))
+		if err != nil {
 			return fail("%v", err)
+		}
+		cmd := exec.Command("go", "build", "-o", fakeExe, "./cmd/fakefc")
+		cmd.Dir = opts.Root
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			return fail("fake-compiler build failed")
 		}
 		fmt.Fprintln(out, "staged fake compiler")
 	}
