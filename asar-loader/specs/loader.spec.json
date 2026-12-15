@@ -14,7 +14,7 @@
       ]
     },
     {
-      "path": "js/editorview.fb057455.js",
+      "path": "name:editorview",
       "replacements": [
         {
           "find": "(()=>{var e={106:(e,t,a)=>{",

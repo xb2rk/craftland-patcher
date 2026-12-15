@@ -33,7 +33,7 @@ var DefaultAnchors = []Anchor{
 		Label:       "M1 main-process head",
 	},
 	{
-		Path:        "js/editorview.fb057455.js",
+		Path:        "name:editorview",
 		Find:        "(()=>{var e={106:(e,t,a)=>{",
 		SnippetFile: "snippets/renderer-loader.js",
 		Label:       "R1 editorview entry head",

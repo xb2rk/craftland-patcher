@@ -56,6 +56,12 @@ func ChunkMap(blobs map[string][]byte) (map[string]string, error) {
 	return out, nil
 }
 
+// ResolvePath is resolveSpecPath for external builders (loader) that
+// apply spec files outside specs.Apply. chunks comes from ChunkMap.
+func ResolvePath(path string, blobs map[string][]byte, chunks map[string]string) (string, error) {
+	return resolveSpecPath(path, blobs, chunks)
+}
+
 // resolveSpecPath resolves a spec file path:
 //   - "chunk:<numericId>": webpack runtime map composition;
 //   - "name:<basenamePrefix>": the unique leaf js/<prefix>.<hash>.js

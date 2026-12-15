@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"unicode/utf8"
 
 	"craftland/internal/asar"
@@ -115,8 +116,19 @@ func BuildCandidate(opts BuildOptions) error {
 
 	repls := map[string][]byte{}
 	var patchedPaths []string
+	var chunkMap map[string]string
 	for _, entry := range spec.Files {
 		path := entry.Path
+		if strings.HasPrefix(path, "chunk:") || strings.HasPrefix(path, "name:") {
+			if chunkMap == nil {
+				chunkMap, _ = specs.ChunkMap(blobs)
+			}
+			resolved, rerr := specs.ResolvePath(path, blobs, chunkMap)
+			if rerr != nil {
+				return fmt.Errorf("[loader] %s: %v", path, rerr)
+			}
+			path = resolved
+		}
 		if path == "" {
 			return fmt.Errorf("[loader] path not in stock asar: %q", path)
 		}
