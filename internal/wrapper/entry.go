@@ -282,7 +282,9 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		// SymbolBad is false here by construction (the !bad guard
 		// above); the field is written for v1 meta layout compatibility.
 		meta.fullCompile = hashesComplete
-		storeErr := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, inv.OutAbs, inv.EgenAbs, outBuf, errBuf, normalizedContractHashes(inv.Cwd))
+		// Full-compile candidate is the live pair (plan 4.2: full route enters the same VerifiedPair contract with empty staged dirs).
+		pair := verifiedPair{}
+		storeErr := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, pair.compiledOr(inv.OutAbs), pair.symbolOr(inv.EgenAbs), outBuf, errBuf, normalizedContractHashes(inv.Cwd))
 		fullSec := round1(time.Since(t0).Seconds())
 		switch {
 		case storeErr != nil:
@@ -519,23 +521,38 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			if err == nil {
 				defer os.RemoveAll(symbolDir)
 			}
+			pair := verifiedPair{compiledDir: mergedDir, symbolDir: symbolDir, restoreSymbol: true, checkReplication: true, prior: verified}
 			if err != nil {
 				detail["validationError"] = err.Error()
 				obs.Emit(verdictFallbackGenerationValidation, mergeFields())
 				_ = os.RemoveAll(mergedDir)
-			} else if err := restoreEgen(symbolDir, inv.EgenAbs); err != nil {
-				obs.Emit(verdictFallbackEgenRestore, mergeFields())
-				_ = os.RemoveAll(mergedDir)
-				clearCompiledDir(inv.OutAbs)
-			} else if err := copyMergedOutput(mergedDir, inv.OutAbs); err != nil {
-				obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
-				_ = os.RemoveAll(mergedDir)
-				clearCompiledDir(inv.OutAbs)
-			} else if _, _, err := verifyReplication(inv.OutAbs, verified); err != nil {
-				detail["replicationError"] = err.Error()
-				obs.Emit("fallback-replication-output", mergeFields())
-				_ = os.RemoveAll(mergedDir)
-				clearCompiledDir(inv.OutAbs)
+			} else if stage, _, _, err := publishVerifiedPair(pair, inv.OutAbs, inv.EgenAbs); stage != pairOK {
+				switch stage {
+				case pairRestoreEgen:
+					obs.Emit(verdictFallbackEgenRestore, mergeFields())
+					_ = os.RemoveAll(mergedDir)
+					clearCompiledDir(inv.OutAbs)
+				case pairCopyCompiled:
+					obs.Emit(verdictFallbackMergeCopyOut, mergeFields())
+					_ = os.RemoveAll(mergedDir)
+					clearCompiledDir(inv.OutAbs)
+				case pairReplication, pairManifestLoad:
+					// pairManifestLoad cannot occur with checkManifest=false; treat defensively as replication fallback.
+					if err != nil {
+						detail["replicationError"] = err.Error()
+					}
+					obs.Emit("fallback-replication-output", mergeFields())
+					_ = os.RemoveAll(mergedDir)
+					clearCompiledDir(inv.OutAbs)
+				default:
+					// Unknown stage: treat defensively as replication fallback.
+					if err != nil {
+						detail["replicationError"] = err.Error()
+					}
+					obs.Emit("fallback-replication-output", mergeFields())
+					_ = os.RemoveAll(mergedDir)
+					clearCompiledDir(inv.OutAbs)
+				}
 			} else {
 				_, _ = stdout.Write(isoOut)
 				_, _ = stderr.Write(isoErr)
