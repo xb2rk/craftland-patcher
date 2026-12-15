@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"craftland/internal/compwire"
 )
 
 func writeZip(t *testing.T, path string, members map[string][]byte, manifest []byte) {
@@ -127,6 +129,35 @@ func TestLevelEnvelope(t *testing.T) {
 			}
 		} else if err == nil || !strings.Contains(err.Error(), "unexpected profiler") {
 			t.Fatalf("marker payload must fail, got %v", err)
+		}
+	}
+}
+
+func TestLevelEnvelopeRejectsMalformed(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "FEUserLevelData.bytes")
+	payload := writeGzip(t, []byte("level"))
+	field2 := compwire.RawField{Num: 2, Wire: 2, Data: payload}
+	cases := []struct {
+		name    string
+		fields  []compwire.RawField
+		wantErr string
+	}{
+		{"unsupported wire 5", []compwire.RawField{{Num: 3, Wire: 5, Data: []byte{1, 2, 3, 4}}}, "unsupported envelope"},
+		{"field zero", []compwire.RawField{{Num: 0, Wire: 0, Var: 1}}, "unsupported envelope"},
+		{"duplicate payload", []compwire.RawField{field2, field2}, "duplicate level payload"},
+		{"payload not gzip", []compwire.RawField{{Num: 2, Wire: 2, Data: []byte("not-gzip")}}, ""},
+	}
+	for _, tc := range cases {
+		if err := os.WriteFile(path, compwire.EncodeFields(tc.fields), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Level(path)
+		if err == nil {
+			t.Fatalf("%s: malformed envelope must fail", tc.name)
+		}
+		if tc.wantErr != "" && !strings.Contains(err.Error(), tc.wantErr) {
+			t.Fatalf("%s: got %v, want substring %q", tc.name, err, tc.wantErr)
 		}
 	}
 }
