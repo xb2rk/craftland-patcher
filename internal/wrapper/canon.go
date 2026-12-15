@@ -152,15 +152,12 @@ func canonVarValueStr(genCtx *generationContext, v *Msg, maps GenMaps, enumsByNa
 					continue
 				}
 				var ks, vs []string
-				for _, e := range mv.V[mapValueFieldKeys] {
-					if sm, ok2 := e.(*Msg); ok2 {
-						ks = append(ks, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
-					}
+				mk, mvals := vvMapParts(mv)
+				for _, sm := range mk {
+					ks = append(ks, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 				}
-				for _, e := range mv.V[mapValueFieldValues] {
-					if sm, ok2 := e.(*Msg); ok2 {
-						vs = append(vs, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
-					}
+				for _, sm := range mvals {
+					vs = append(vs, canonVarValueStr(genCtx, sm, maps, enumsByName, propNames, eventNames, enumCtx, replSpace, typeTr))
 				}
 				sub = append(sub, "K["+strings.Join(ks, ";")+"]V["+strings.Join(vs, ";")+"]")
 			}

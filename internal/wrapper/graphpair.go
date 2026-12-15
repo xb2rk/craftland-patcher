@@ -189,18 +189,20 @@ func (w *pairWalker) walkVV(vi, vf *Msg, path, enumName string) {
 			}
 		}
 	}
-	for i := 0; i < len(msgList(vi, varValueFieldListValue)) && i < len(msgList(vf, varValueFieldListValue)); i++ {
-		w.walkVV(msgList(vi, varValueFieldListValue)[i], msgList(vf, varValueFieldListValue)[i], path+"/ListValue", enumName)
+	for _, pr := range zipMsgPairs(msgList(vi, varValueFieldListValue), msgList(vf, varValueFieldListValue)) {
+		w.walkVV(pr[0], pr[1], path+"/ListValue", enumName)
 	}
 	if a, b := msgFirst(vi, varValueFieldFuncValue), msgFirst(vf, varValueFieldFuncValue); a != nil && b != nil {
 		w.walkFunc(a, b, path+"/FuncValue")
 	}
 	if a, b := msgFirst(vi, varValueFieldMapValue), msgFirst(vf, varValueFieldMapValue); a != nil && b != nil {
-		for i := 0; i < len(msgList(a, mapValueFieldKeys)) && i < len(msgList(b, mapValueFieldKeys)); i++ {
-			w.walkVV(msgList(a, mapValueFieldKeys)[i], msgList(b, mapValueFieldKeys)[i], path+"/MapKeys", enumName)
+		ak, av := vvMapParts(a)
+		bk, bv := vvMapParts(b)
+		for _, pr := range zipMsgPairs(ak, bk) {
+			w.walkVV(pr[0], pr[1], path+"/MapKeys", enumName)
 		}
-		for i := 0; i < len(msgList(a, mapValueFieldValues)) && i < len(msgList(b, mapValueFieldValues)); i++ {
-			w.walkVV(msgList(a, mapValueFieldValues)[i], msgList(b, mapValueFieldValues)[i], path+"/MapValues", enumName)
+		for _, pr := range zipMsgPairs(av, bv) {
+			w.walkVV(pr[0], pr[1], path+"/MapValues", enumName)
 		}
 	}
 }
@@ -220,15 +222,17 @@ func (w *pairWalker) pairField17IDs(vi, vf *Msg, path, space string, isoIndex ma
 			}
 		}
 	}
-	for i := 0; i < len(msgList(vi, varValueFieldListValue)) && i < len(msgList(vf, varValueFieldListValue)); i++ {
-		w.pairField17IDs(msgList(vi, varValueFieldListValue)[i], msgList(vf, varValueFieldListValue)[i], path+"/ListValue", space, isoIndex)
+	for _, pr := range zipMsgPairs(msgList(vi, varValueFieldListValue), msgList(vf, varValueFieldListValue)) {
+		w.pairField17IDs(pr[0], pr[1], path+"/ListValue", space, isoIndex)
 	}
 	if a, b := msgFirst(vi, varValueFieldMapValue), msgFirst(vf, varValueFieldMapValue); a != nil && b != nil {
-		for i := 0; i < len(msgList(a, mapValueFieldKeys)) && i < len(msgList(b, mapValueFieldKeys)); i++ {
-			w.pairField17IDs(msgList(a, mapValueFieldKeys)[i], msgList(b, mapValueFieldKeys)[i], path+"/MapKeys", space, isoIndex)
+		ak, av := vvMapParts(a)
+		bk, bv := vvMapParts(b)
+		for _, pr := range zipMsgPairs(ak, bk) {
+			w.pairField17IDs(pr[0], pr[1], path+"/MapKeys", space, isoIndex)
 		}
-		for i := 0; i < len(msgList(a, mapValueFieldValues)) && i < len(msgList(b, mapValueFieldValues)); i++ {
-			w.pairField17IDs(msgList(a, mapValueFieldValues)[i], msgList(b, mapValueFieldValues)[i], path+"/MapValues", space, isoIndex)
+		for _, pr := range zipMsgPairs(av, bv) {
+			w.pairField17IDs(pr[0], pr[1], path+"/MapValues", space, isoIndex)
 		}
 	}
 }

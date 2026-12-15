@@ -17,13 +17,17 @@ package wrapper
 // name to resolve). Every nested caller (params, FuncValue entries,
 // subcallers) is visited with declared=false.
 //
-// Deliberately not unified here: canon.go (bottom-up string rendering
-// with enum/replication context), graphpair_transform.go (rebuilds a
-// remapped copy of the tree), graphpair.go pairWalker (paired
-// iso/prev descent with canonical list matching), and refindex.go
-// (schema-driven walks over arbitrary Msg trees). Their recursion
-// contracts differ structurally, not only in the per-node action, so
-// forcing them through this visitor would be cosmetic.
+// Deliberately not driven by this visitor: canon.go (bottom-up string
+// rendering with enum/replication context), graphpair_transform.go
+// (rebuilds a remapped copy of the tree), graphpair.go pairWalker
+// (paired iso/prev descent with canonical list matching), and
+// refindex.go (schema-driven walks over arbitrary Msg trees). Their
+// recursion contracts differ structurally, not only in the per-node
+// action, so forcing them through this visitor would be cosmetic.
+// They do share the enumeration primitives below (mapMsgEntries,
+// zipMsgPairs, vvMapParts) plus the transformer's ID-remap helpers in
+// graphpair_transform.go, so child iteration lives in exactly one
+// place per shape.
 
 // walkFuncTree visits f (unless fn is nil), then walks every param
 // value and subcaller in order. The first callback error stops the
@@ -79,4 +83,39 @@ func walkVVTree(v *Msg, fn func(f *Msg, declared bool) error) error {
 		}
 	}
 	return nil
+}
+
+// mapMsgEntries returns vals with each *Msg entry replaced by fn(entry);
+// non-Msg entries are copied unchanged. This is the container-mapping
+// shape shared by the graph transformer's list/func/map branches.
+func mapMsgEntries(vals []any, fn func(*Msg) *Msg) []any {
+	out := make([]any, len(vals))
+	for i, x := range vals {
+		if sub, ok := x.(*Msg); ok {
+			out[i] = fn(sub)
+		} else {
+			out[i] = x
+		}
+	}
+	return out
+}
+
+// zipMsgPairs pairs two Msg lists by index up to the shorter length:
+// paired descent truncates at the shorter side.
+func zipMsgPairs(a, b []*Msg) [][2]*Msg {
+	n := min(len(a), len(b))
+	out := make([][2]*Msg, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, [2]*Msg{a[i], b[i]})
+	}
+	return out
+}
+
+// vvMapParts splits a MapValue container into its key and value
+// VarValue lists. A nil container yields nil lists.
+func vvMapParts(mv *Msg) (keys, values []*Msg) {
+	if mv == nil {
+		return nil, nil
+	}
+	return msgList(mv, mapValueFieldKeys), msgList(mv, mapValueFieldValues)
 }
