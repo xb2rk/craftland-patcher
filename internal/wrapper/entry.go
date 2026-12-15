@@ -227,12 +227,12 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		would := wouldVerdict(decision.Pass, hasPrev)
 		decision.WouldVerdict = would
 		decision.Verdict = would
-		logShadowV2(inv.CacheRoot, ShadowV2Record{
+		logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 			Key: key, Mode: mode, Verdict: would, WouldVerdict: would,
 			Path: decision.Path, Exit: -1, PlannerRoute: pred.Route, PlannerReason: pred.Reason, PlannerLate: pred.Late,
 			HashMs: hashMs, LockMs: lockMs, GateMs: gateMs, ServeMs: 0,
 			Reasons: decision.Reasons, Gates: decision.Gates,
-		})
+		}, pred))
 		// Release before delegating: the real compile that follows
 		// is not ours to serialize, and holding the cache lock
 		// across it would stall every other spawn of this project.
@@ -331,13 +331,13 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		fields["reason"] = reason
 		fields["fullSec"] = round1(time.Since(t0).Seconds())
 	}
-	logShadowV2(inv.CacheRoot, ShadowV2Record{
+	logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 		Key: key, Mode: mode, Verdict: verdict, WouldVerdict: verdict,
 		Path: "full", Exit: code, PlannerRoute: pred.Route, PlannerReason: pred.Reason, PlannerLate: pred.Late,
 		HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 		ServeMs: time.Since(serveStart).Milliseconds(),
 		Reasons: decision.Reasons, Gates: decision.Gates,
-	})
+	}, pred))
 	obs.Emit(verdict, fields)
 	return code
 }
@@ -454,14 +454,14 @@ func servePhase(inp servePhaseInput) (bool, int) {
 	if decision.Pass {
 		res := serveHit(in, stdout, stderr)
 		if res.Served {
-			logShadowV2(inv.CacheRoot, ShadowV2Record{
+			logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 				Key: key, Mode: mode, Verdict: verdictHit, WouldVerdict: verdictHit,
 				Path: "hit", Exit: res.Exit,
 				HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 				ServeMs: time.Since(serveStart).Milliseconds(),
 				Reasons: decision.Reasons, Gates: decision.Gates,
 				RegTokenRestored: res.RegTokenRestored, PlannerRoute: inp.pred.Route, PlannerReason: inp.pred.Reason, PlannerLate: inp.pred.Late,
-			})
+			}, inp.pred))
 			obs.Emit(verdictHit, map[string]any{
 				"replication": res.Replication,
 				"key":         key12(key), "regRemapped": res.DoRemap, "regRemapFiles": res.RemapFiles,
@@ -587,13 +587,13 @@ func servePhase(inp servePhaseInput) (bool, int) {
 					mVerdict = verdictStoreFailed
 				}
 				_ = os.RemoveAll(mergedDir)
-				logShadowV2(inv.CacheRoot, ShadowV2Record{
+				logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,
 					Path: "merge", Exit: 0, PlannerRoute: inp.pred.Route, PlannerReason: inp.pred.Reason, PlannerLate: inp.pred.Late,
 					HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 					ServeMs: time.Since(serveStart).Milliseconds(),
 					Reasons: gateReasons, Gates: decision.Gates,
-				})
+				}, inp.pred))
 				obs.Emit(mVerdict, mergeFields())
 				return true, 0
 			}
