@@ -190,7 +190,10 @@ func storeWithRetry(cacheDir string, meta Meta, hashes map[string]string, outAbs
 // root, which could delete another project's in-flight stage
 // (design doc 0.9). Instead a scoped prune (pruneSnapshots) runs after
 // a successful commit, limited to this project's snapshots. The
-// content-addressed blob-store GC remains deferred.
+// content-addressed blob-store GC remains deferred. Stage
+// creation, aux-file writes, and park/publish mechanics live in
+// internal/store; Meta sealing/versioning, eligibility, and the
+// scoped prune stay here.
 func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, outAbs, egenAbs string, outBuf, errBuf []byte, contractNorm map[string]string) error {
 	if meta.CompilerHash == "" {
 		meta.CompilerHash = compilerHashOf(realExePath())
@@ -203,10 +206,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		meta.GenerationToken = generationTokenOfEgen(egenAbs)
 	}
 	parent := filepath.Dir(cacheDir)
-	if err := os.MkdirAll(parent, 0o755); err != nil {
-		return err
-	}
-	stageDir, err := os.MkdirTemp(parent, ".s-")
+	stageDir, err := store.StageSnapshot(cacheDir)
 	if err != nil {
 		return err
 	}
@@ -235,10 +235,8 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		}
 		saveProof(stageDir, proof)
 	}
-	for name, data := range map[string][]byte{snapshotStdoutName: outBuf, snapshotStderrName: errBuf} {
-		if err := os.WriteFile(filepath.Join(stageDir, name), data, 0644); err != nil {
-			return err
-		}
+	if err := store.WriteStageFiles(stageDir, map[string][]byte{snapshotStdoutName: outBuf, snapshotStderrName: errBuf}); err != nil {
+		return err
 	}
 	if c := processGeneration.Load(); c != nil {
 		if err := c.seal(stageDir, &meta); err != nil {
@@ -265,42 +263,28 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(stageDir, name), b, 0644); err != nil {
+		if err := store.WriteStageFiles(stageDir, map[string][]byte{name: b}); err != nil {
 			return err
 		}
 	}
 	if contractNorm != nil {
 		if b, err := json.Marshal(contractNorm); err == nil {
-			_ = os.WriteFile(filepath.Join(stageDir, contractsNormalizedName), b, 0644)
+			_ = store.WriteStageFiles(stageDir, map[string][]byte{contractsNormalizedName: b})
 		}
 	}
-	// Park the previous snapshot instead of deleting it outright, so
-	// a failed rename cannot leave the cache empty for this key.
-	oldDir := ""
-	hasOld := false
-	if _, err := os.Stat(cacheDir); err == nil {
-		if len(meta.Key) == 64 {
-			if existing, ok := loadMeta(cacheDir); !ok || existing.Key != meta.Key {
-				return fmt.Errorf("refuse to replace foreign snapshot")
-			}
+	// Refuse to replace a compact snapshot holding a different key:
+	// policy that stays in wrapper, checked just before publish
+	// exactly as the old inline park block checked it. PublishStage
+	// parks the previous snapshot instead of deleting it outright, so
+	// a failed rename cannot leave the cache empty for this key, and
+	// restores the parked copy on failure.
+	if _, err := os.Stat(cacheDir); err == nil && len(meta.Key) == 64 {
+		if existing, ok := loadMeta(cacheDir); !ok || existing.Key != meta.Key {
+			return fmt.Errorf("refuse to replace foreign snapshot")
 		}
-		oldDir = fmt.Sprintf("%s%s%d", cacheDir, snapshotOldPrefix, time.Now().UnixNano())
-		_ = os.RemoveAll(oldDir)
-		if err := os.Rename(cacheDir, oldDir); err != nil {
-			_ = os.RemoveAll(stageDir)
-			return err
-		}
-		hasOld = true
 	}
-	if err := os.Rename(stageDir, cacheDir); err != nil {
-		if hasOld {
-			_ = os.Rename(oldDir, cacheDir)
-		}
-		_ = os.RemoveAll(stageDir)
+	if err := store.PublishStage(stageDir, cacheDir); err != nil {
 		return err
-	}
-	if hasOld {
-		_ = os.RemoveAll(oldDir)
 	}
 	// Scoped prune: keep only the newest snapshotPruneKeepPerCwd
 	// snapshots for this project (by Meta.Time), and drop this key's
