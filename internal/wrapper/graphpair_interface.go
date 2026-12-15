@@ -89,23 +89,23 @@ type interfaceRetype struct {
 
 // typeNameOf resolves a type ID to its name in one generation:
 // TypeByID first, then the builtin scalar table.
-func typeNameOf(maps GenMaps, id uint64) (string, bool) {
+func typeNameOf(ctx *generationContext, maps GenMaps, id uint64) (string, bool) {
 	if n, ok := maps.TypeByID[id]; ok {
 		return n, true
 	}
-	n, ok := scalarNames()[id]
+	n, ok := ctx.scalarNames()[id]
 	return n, ok
 }
 
 // prevTypeIDForName finds the prev-space ID whose resolved name is
 // name (TypeByID reverse, else builtin reverse). Zero when absent.
-func prevTypeIDForName(maps GenMaps, name string) uint64 {
+func prevTypeIDForName(ctx *generationContext, maps GenMaps, name string) uint64 {
 	for pid, nm := range maps.TypeByID {
 		if nm == name {
 			return pid
 		}
 	}
-	for pid, nm := range scalarNames() {
+	for pid, nm := range ctx.scalarNames() {
 		if nm == name {
 			return pid
 		}
@@ -139,7 +139,7 @@ func (d interfaceDelta) hasChanges() bool {
 	return len(d.appendedKeys) > 0 || d.hasDeleteOrRename()
 }
 
-func computeInterfaceDelta(prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta {
+func computeInterfaceDelta(ctx *generationContext, prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta {
 	d := interfaceDelta{}
 	for _, f := range []int{graphFieldVariables, graphFieldFunctions} {
 		prevByKey := map[string]*Msg{}
@@ -185,10 +185,10 @@ func computeInterfaceDelta(prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta 
 				if !pok || !iok || ptid == itid {
 					continue
 				}
-				pn, pnOK := typeNameOf(mapsP, ptid)
-				in, inOK := typeNameOf(mapsI, itid)
+				pn, pnOK := typeNameOf(ctx, mapsP, ptid)
+				in, inOK := typeNameOf(ctx, mapsI, itid)
 				if pnOK && inOK && pn != in {
-					newPrevID := prevTypeIDForName(mapsP, in)
+					newPrevID := prevTypeIDForName(ctx, mapsP, in)
 					if newPrevID == 0 {
 						continue // new type not expressible in prev space: pair gate falls back
 					}
@@ -215,12 +215,12 @@ func computeInterfaceDelta(prev, iso *Msg, mapsI, mapsP GenMaps) interfaceDelta 
 		// sigtype / rtype / defparam positions.
 		if f == graphFieldFunctions {
 			mkRetype := func(key, raw, kind string, paramIdx int, outParam bool, ptid, itid uint64) {
-				pn, pnOK := typeNameOf(mapsP, ptid)
-				in, inOK := typeNameOf(mapsI, itid)
+				pn, pnOK := typeNameOf(ctx, mapsP, ptid)
+				in, inOK := typeNameOf(ctx, mapsI, itid)
 				if !pnOK || !inOK || pn == in {
 					return
 				}
-				newPrevID := prevTypeIDForName(mapsP, in)
+				newPrevID := prevTypeIDForName(ctx, mapsP, in)
 				if newPrevID == 0 {
 					return
 				}

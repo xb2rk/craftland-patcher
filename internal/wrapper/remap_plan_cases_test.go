@@ -91,7 +91,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 func TestValidatePairSpacesBranches(t *testing.T) {
 	pinLegacyProfile(t)
 	makeIdx := func() *mergeIndexes {
-		return &mergeIndexes{
+		return &mergeIndexes{ctx: processGeneration.Load(),
 			iso: generationIndex{
 				types:  GenMaps{TypeByID: map[uint64]string{100001: "A", 100003: "OnlyIso"}},
 				events: map[uint64]string{100011: "EvA"},
