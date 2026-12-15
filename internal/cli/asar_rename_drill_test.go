@@ -11,6 +11,24 @@ import (
 	"craftland/internal/release"
 )
 
+func TestAsarBuildDefaultDryRunLoadsReleaseSpecs(t *testing.T) {
+	stock, err := release.FindStockAsar(false)
+	if err != nil {
+		t.Skip("stock ASAR unavailable:", err)
+	}
+	work := t.TempDir()
+	out, extracted := filepath.Join(work, "candidate.asar"), filepath.Join(work, "extracted")
+	code := asarBuild([]string{"--dry-run", "--base", stock, "--out", out, "--extracted-dir", extracted})
+	if code != 0 {
+		t.Fatalf("production dry-run exited %d", code)
+	}
+	for _, path := range []string{out, extracted} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("dry-run wrote %s (stat error: %v)", path, err)
+		}
+	}
+}
+
 // P7 drill (partial): a Studio update that only rehashes chunk file
 // names must not break the production build. Rename three leaves in a
 // stock copy (including the webpack runtime hash strings that point at

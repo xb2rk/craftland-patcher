@@ -60,13 +60,27 @@ func asarBuild(args []string) int {
 	if *dupMaxChunks < 1 {
 		return fail("--dup-max-chunks must be >= 1")
 	}
-	all, err := specs.LoadSpecs(*specsDir)
+	selectionDir := *specsDir
+	customSpecs := false
+	fs.Visit(func(f *flag.Flag) { customSpecs = customSpecs || f.Name == "specs-dir" })
+	if !customSpecs {
+		work, err := os.MkdirTemp("", "crafttool-asar-specs-")
+		if err != nil {
+			return fail("%v", err)
+		}
+		defer os.RemoveAll(work)
+		selectionDir, err = stageCombinedSpecs(root, work)
+		if err != nil {
+			return fail("%v", err)
+		}
+	}
+	all, err := specs.LoadSpecs(selectionDir)
 	if err != nil {
 		return fail("%v", err)
 	}
 	var selected []*specs.Spec
 	var skipped []string
-	if ids, present, aerr := specs.ActiveSelection(*specsDir); aerr != nil {
+	if ids, present, aerr := specs.ActiveSelection(selectionDir); aerr != nil {
 		return fail("%v", aerr)
 	} else if present && len(only) == 0 && len(exclude) == 0 {
 		selected, skipped, err = specs.SelectActive(all, ids)
