@@ -214,17 +214,95 @@ func ScanDuplicates(selected []*Spec, windowTexts map[string]string, minLen, max
 	}
 
 	// literal -> set of window chunks containing it (stock texts).
+	// One Aho-Corasick pass over all texts instead of a full scan per
+	// literal: distinctive/generic classification only needs
+	// presence per chunk, not occurrence counts.
 	litChunks := map[string]map[string]bool{}
-	for _, rec := range records {
-		for _, lit := range rec.result.RawLiterals {
-			if _, ok := litChunks[lit]; !ok {
-				set := map[string]bool{}
-				for p, t := range windowTexts {
-					if strings.Contains(t, lit) {
-						set[p] = true
+	{
+		distinct := map[string]bool{}
+		hasEmpty := false
+		for _, rec := range records {
+			for _, lit := range rec.result.RawLiterals {
+				if lit == "" {
+					hasEmpty = true
+					continue
+				}
+				distinct[lit] = true
+			}
+		}
+		for lit := range distinct {
+			litChunks[lit] = map[string]bool{}
+		}
+		if hasEmpty {
+			all := map[string]bool{}
+			for p := range windowTexts {
+				all[p] = true
+			}
+			litChunks[""] = all
+		}
+		if len(distinct) > 0 {
+			type acNode struct {
+				next map[byte]int32
+				fail int32
+				out  []string
+			}
+			nodes := []acNode{{next: map[byte]int32{}}}
+			for lit := range distinct {
+				state := 0
+				for i := 0; i < len(lit); i++ {
+					c := lit[i]
+					nxt, ok := nodes[state].next[c]
+					if !ok {
+						nxt = int32(len(nodes))
+						nodes[state].next[c] = nxt
+						nodes = append(nodes, acNode{next: map[byte]int32{}})
+					}
+					state = int(nxt)
+				}
+				nodes[state].out = append(nodes[state].out, lit)
+			}
+			queue := []int{}
+			for _, sIdx := range nodes[0].next {
+				nodes[sIdx].fail = 0
+				queue = append(queue, int(sIdx))
+			}
+			for len(queue) > 0 {
+				v := queue[0]
+				queue = queue[1:]
+				for c, u := range nodes[v].next {
+					f := int(nodes[v].fail)
+					for f != 0 {
+						if _, ok := nodes[f].next[c]; ok {
+							break
+						}
+						f = int(nodes[f].fail)
+					}
+					if nxt, ok := nodes[f].next[c]; ok && int(nxt) != int(u) {
+						nodes[u].fail = nxt
+					} else {
+						nodes[u].fail = 0
+					}
+					nodes[u].out = append(nodes[u].out, nodes[nodes[u].fail].out...)
+					queue = append(queue, int(u))
+				}
+			}
+			for p, t := range windowTexts {
+				state := 0
+				for i := 0; i < len(t); i++ {
+					c := t[i]
+					for state != 0 {
+						if _, ok := nodes[state].next[c]; ok {
+							break
+						}
+						state = int(nodes[state].fail)
+					}
+					if nxt, ok := nodes[state].next[c]; ok {
+						state = int(nxt)
+					}
+					for _, lit := range nodes[state].out {
+						litChunks[lit][p] = true
 					}
 				}
-				litChunks[lit] = set
 			}
 		}
 	}
@@ -274,7 +352,7 @@ func ScanDuplicates(selected []*Spec, windowTexts map[string]string, minLen, max
 			text := windowTexts[chunk]
 			var matched []string
 			for _, lit := range r.DistinctiveLiterals {
-				if strings.Contains(text, lit) {
+				if litChunks[lit][chunk] {
 					matched = append(matched, lit)
 				}
 			}
