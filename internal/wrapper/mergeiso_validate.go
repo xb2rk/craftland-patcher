@@ -57,7 +57,10 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 				if sp == "sigtype" {
 					_, okI := idx.iso.types.TypeByID[iv]
 					_, okP := idx.prev.types.TypeByID[fv]
-					if !okI && !okP && (!protectedID(iv) && !protectedID(fv) || processGeneration.Load() == nil) {
+					// No unpinned relaxation: production always pins a generation
+					// before merging, and an unpinned caller must fail the
+					// positional allowance rather than bypass it.
+					if !okI && !okP && !protectedID(iv) && !protectedID(fv) {
 						continue
 					}
 				}
