@@ -247,9 +247,63 @@ func TestChangedCallerCannotRemapOtherArithmetic(t *testing.T) {
 		return msgOf(map[int][]any{compwire.FuncCallerFieldName: {name}, compwire.FuncCallerFieldType: {id}})
 	}
 	arith := call("Invoke Arithmetic", 1061)
-	w.walkFunc(arith, arith, "unchanged")
-	w.walkFunc(arith, call("Get Variable", 95), "edited")
+	w.walkFunc(arith, arith, "unchanged", false)
+	w.walkFunc(arith, call("Get Variable", 95), "edited", false)
 	if len(w.pairs["sigtype"][1061]) != 0 || !w.prevVals["sigtype"][1061] {
 		t.Fatalf("changed caller polluted signature evidence: %v", w.pairs)
+	}
+}
+
+// The declared sigtype observation must carry the typed flag from the
+// walker itself: real member keys embed slash-bearing source paths,
+// so the diagnostic field string alone cannot classify it (P3a
+// regression: "Func ./Assets/Scripts/.../Type" has many slashes).
+func TestDeclaredSigtypeObservationIsTyped(t *testing.T) {
+	member := func(sigType, subSigType uint64) *compwire.Msg {
+		sub := msgOf(map[int][]any{
+			compwire.FuncCallerFieldName: {"Invoke Arithmetic"},
+			compwire.FuncCallerFieldType: {subSigType},
+		})
+		return msgOf(map[int][]any{
+			compwire.FuncCallerFieldID:            {"./Assets/Scripts/Combat/ChHit.fcg:3:5"},
+			compwire.FuncCallerFieldName:          {"OnHit"},
+			compwire.FuncCallerFieldType:          {sigType},
+			compwire.FuncCallerFieldSubCallerData: {sub},
+		})
+	}
+	iso := msgOf(map[int][]any{compwire.GraphFieldFunctions: {member(100301, 1061)}})
+	prev := msgOf(map[int][]any{compwire.GraphFieldFunctions: {member(100401, 1061)}})
+	var observations []idObservation
+	_, _, conflicts := WalkPairsFull(nil, iso, prev, generation.GenMaps{}, generation.GenMaps{}, nil, nil, nil, nil, false, nil, &observations)
+	if len(conflicts) != 0 {
+		t.Fatalf("unexpected conflicts: %v", conflicts)
+	}
+	var declared, nested *idObservation
+	for i := range observations {
+		o := &observations[i]
+		if o.space != "sigtype" {
+			continue
+		}
+		if o.from == 100301 {
+			declared = o
+		}
+		if o.from == 1061 {
+			nested = o
+		}
+	}
+	if declared == nil {
+		t.Fatalf("no sigtype observation for declared member type: %+v", observations)
+	}
+	if !declared.declared {
+		t.Fatalf("declared member Type observation must carry typed flag, got field %q", declared.field)
+	}
+	if declared.to != 100401 {
+		t.Fatalf("declared observation pair = %d -> %d, want 100301 -> 100401", declared.from, declared.to)
+	}
+	if nested == nil {
+		t.Fatalf("no sigtype observation for nested subcaller: %+v", observations)
+	}
+	if nested.declared {
+		t.Fatalf("nested subcaller observation must not be declared, field %q", nested.field)
 	}
 }

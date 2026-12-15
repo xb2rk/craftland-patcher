@@ -43,7 +43,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 		idx := makeIdx(map[uint64]string{100101: "NewT"}, map[uint64]string{100201: "OldT", 100202: "NewT"})
 		p, err := plan1(t, idx,
 			interfaceRetype{Key: "VarKey", Kind: "vartype", IsoTypeID: 100101, PrevTypeID: 100201, NewTypePrevID: 100202},
-			idObservation{"vartype", 100101, 100201, "Var VarKey/TypeID"})
+			idObservation{space: "vartype", from: 100101, to: 100201, field: "Var VarKey/TypeID"})
 		if err != nil || p.ids["vartype"][100101] != 100202 {
 			t.Fatalf("plan=%v err=%v", p, err)
 		}
@@ -52,7 +52,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 		idx := makeIdx(map[uint64]string{100101: "NewT"}, map[uint64]string{100201: "OldT", 100202: "NewT"})
 		if _, err := plan1(t, idx,
 			interfaceRetype{Key: "VarKey", Kind: "vartype", IsoTypeID: 100101, PrevTypeID: 100201, NewTypePrevID: 100202},
-			idObservation{"vartype", 100101, 100201, "Var Other/TypeID"}); err == nil {
+			idObservation{space: "vartype", from: 100101, to: 100201, field: "Var Other/TypeID"}); err == nil {
 			t.Fatal("retype at wrong field accepted")
 		}
 	})
@@ -60,7 +60,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 		idx := makeIdx(nil, nil)
 		p, err := plan1(t, idx,
 			interfaceRetype{Key: "FuncKey", Kind: "sigtype", IsoTypeID: 100301, PrevTypeID: 100401, NewTypePrevID: 100402},
-			idObservation{"sigtype", 100301, 100401, "Func FuncKey/Type"})
+			idObservation{space: "sigtype", from: 100301, to: 100401, field: "Func FuncKey/Type", declared: true})
 		if err != nil || p.ids["sigtype"][100301] != 100402 {
 			t.Fatalf("plan=%v err=%v", p, err)
 		}
@@ -69,7 +69,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 		idx := makeIdx(map[uint64]string{100501: "NewT"}, map[uint64]string{100601: "OldT", 100602: "NewT"})
 		p, err := plan1(t, idx,
 			interfaceRetype{Key: "FuncKey", Kind: "rtype", IsoTypeID: 100501, PrevTypeID: 100601, NewTypePrevID: 100602},
-			idObservation{"rtype", 100501, 100601, "Func FuncKey/ReturnType"})
+			idObservation{space: "rtype", from: 100501, to: 100601, field: "Func FuncKey/ReturnType"})
 		if err != nil || p.ids["rtype"][100501] != 100602 {
 			t.Fatalf("plan=%v err=%v", p, err)
 		}
@@ -78,7 +78,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 		idx := makeIdx(map[uint64]string{100501: "NewT"}, map[uint64]string{100601: "OldT", 100602: "NewT"})
 		p, err := plan1(t, idx,
 			interfaceRetype{Key: "FuncKey", Kind: "defparam", ParamIndex: 1, IsoTypeID: 100501, PrevTypeID: 100601, NewTypePrevID: 100602},
-			idObservation{"defparam", 100501, 100601, "Func FuncKey/DefParam.Type/1"})
+			idObservation{space: "defparam", from: 100501, to: 100601, field: "Func FuncKey/DefParam.Type/1"})
 		if err != nil || p.ids["defparam"][100501] != 100602 {
 			t.Fatalf("plan=%v err=%v", p, err)
 		}
@@ -87,7 +87,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 		idx := makeIdx(map[uint64]string{100501: "NewT"}, map[uint64]string{100601: "OldT", 100602: "NewT"})
 		if _, err := plan1(t, idx,
 			interfaceRetype{Key: "FuncKey", Kind: "defparam", ParamIndex: 1, IsoTypeID: 100501, PrevTypeID: 100601, NewTypePrevID: 100602},
-			idObservation{"defparam", 100501, 100601, "Func FuncKey/DefParam.Type/0"}); err == nil {
+			idObservation{space: "defparam", from: 100501, to: 100601, field: "Func FuncKey/DefParam.Type/0"}); err == nil {
 			t.Fatal("retype at wrong param index accepted")
 		}
 	})
@@ -95,7 +95,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 		idx := makeIdx(map[uint64]string{100501: "NewT"}, map[uint64]string{100601: "OldT", 100602: "NewT"})
 		p, err := plan1(t, idx,
 			interfaceRetype{Key: "FuncKey", Kind: "defparam", ParamIndex: 1, OutParam: true, IsoTypeID: 100501, PrevTypeID: 100601, NewTypePrevID: 100602},
-			idObservation{"defparam", 100501, 100601, "Func FuncKey/DefParam.OutType/1"})
+			idObservation{space: "defparam", from: 100501, to: 100601, field: "Func FuncKey/DefParam.OutType/1"})
 		if err != nil || p.ids["defparam"][100501] != 100602 {
 			t.Fatalf("plan=%v err=%v", p, err)
 		}

@@ -107,7 +107,7 @@ func WalkPairsFull(ctx *generation.Context, isoG, prevG *compwire.Msg, mapsI, ma
 	w.fi2, w.fa2 = w.byID(isoG, compwire.GraphFieldFunctions), w.byID(prevG, compwire.GraphFieldFunctions)
 	for k := range w.fi2 {
 		if y, ok := w.fa2[k]; ok {
-			w.walkFunc(w.fi2[k], y, "Func "+k)
+			w.walkFunc(w.fi2[k], y, "Func "+k, true)
 		}
 	}
 	// Rename pass (full-incremental): members unmatched by normalized
@@ -125,7 +125,7 @@ func WalkPairsFull(ctx *generation.Context, isoG, prevG *compwire.Msg, mapsI, ma
 			}
 		}
 		if a, b := compwire.MsgFirst(x, compwire.RuleFieldCallerData), compwire.MsgFirst(y, compwire.RuleFieldCallerData); a != nil && b != nil {
-			w.walkFunc(a, b, "Rule.Caller")
+			w.walkFunc(a, b, "Rule.Caller", false)
 		}
 	}
 	// injectivity check: two iso values must not map to same prev value
@@ -144,8 +144,14 @@ func WalkPairsFull(ctx *generation.Context, isoG, prevG *compwire.Msg, mapsI, ma
 }
 
 func (w *pairWalker) addPair(space string, iv, fv uint64, path string) {
+	w.addPairObs(space, iv, fv, path, false)
+}
+
+// addPairObs is addPair with the typed declared flag for sigtype
+// observations (see idObservation.declared).
+func (w *pairWalker) addPairObs(space string, iv, fv uint64, path string, declared bool) {
 	if w.observations != nil {
-		*w.observations = append(*w.observations, idObservation{space, iv, fv, path})
+		*w.observations = append(*w.observations, idObservation{space: space, from: iv, to: fv, field: path, declared: declared})
 	}
 	if w.prevVals[space] == nil {
 		w.prevVals[space] = map[uint64]bool{}
@@ -196,7 +202,7 @@ func (w *pairWalker) walkVV(vi, vf *compwire.Msg, path, enumName string) {
 		w.walkVV(pr[0], pr[1], path+"/ListValue", enumName)
 	}
 	if a, b := compwire.MsgFirst(vi, compwire.VarValueFieldFuncValue), compwire.MsgFirst(vf, compwire.VarValueFieldFuncValue); a != nil && b != nil {
-		w.walkFunc(a, b, path+"/FuncValue")
+		w.walkFunc(a, b, path+"/FuncValue", false)
 	}
 	if a, b := compwire.MsgFirst(vi, compwire.VarValueFieldMapValue), compwire.MsgFirst(vf, compwire.VarValueFieldMapValue); a != nil && b != nil {
 		ak, av := generation.VvMapParts(a)
@@ -240,7 +246,11 @@ func (w *pairWalker) pairField17IDs(vi, vf *compwire.Msg, path, space string, is
 	}
 }
 
-func (w *pairWalker) walkFunc(fi, ff *compwire.Msg, path string) {
+// walkFunc walks one caller pair. declared is true only when fi/ff
+// are a declared graph member function (top-level member or renamed
+// member), marking its own Type observation as the func-point type;
+// every nested context (Sub, FuncValue, Rule.Caller) passes false.
+func (w *pairWalker) walkFunc(fi, ff *compwire.Msg, path string, declared bool) {
 	if fi == nil || ff == nil {
 		return
 	}
@@ -251,7 +261,7 @@ func (w *pairWalker) walkFunc(fi, ff *compwire.Msg, path string) {
 	}
 	if a, ok1 := compwire.MsgVar(fi, compwire.FuncCallerFieldType); ok1 {
 		if b, ok2 := compwire.MsgVar(ff, compwire.FuncCallerFieldType); ok2 {
-			w.addPair("sigtype", a, b, path+"/Type")
+			w.addPairObs("sigtype", a, b, path+"/Type", declared)
 		}
 	}
 	if a, ok1 := compwire.MsgVar(fi, compwire.FuncCallerFieldReturnType); ok1 {
@@ -323,7 +333,7 @@ func (w *pairWalker) pairSubs(listI, listF []*compwire.Msg, path string) {
 		}
 		if !w.hasPrevMaps {
 			for idx := range listI2 {
-				w.walkFunc(listI2[idx], listF2[idx], path+"/Sub")
+				w.walkFunc(listI2[idx], listF2[idx], path+"/Sub", false)
 			}
 			continue
 		}
@@ -337,7 +347,7 @@ func (w *pairWalker) pairSubs(listI, listF []*compwire.Msg, path string) {
 		}
 		matched, remI, remF := canonicalMatchKeys(isoKeys, prevKeys)
 		for _, pr := range matched {
-			w.walkFunc(listI2[pr[0]], listF2[pr[1]], path+"/Sub")
+			w.walkFunc(listI2[pr[0]], listF2[pr[1]], path+"/Sub", false)
 		}
 		if w.evidence != nil {
 			// Body-edit evidence mode: edited bodies have no canonical
@@ -345,7 +355,7 @@ func (w *pairWalker) pairSubs(listI, listF []*compwire.Msg, path string) {
 			// only admissible witness, and the remap plan's declaration
 			// checks arbitrate the harvested pairs.
 			for k := range remI {
-				w.walkFunc(listI2[remI[k]], listF2[remF[k]], path+"/Sub")
+				w.walkFunc(listI2[remI[k]], listF2[remF[k]], path+"/Sub", false)
 			}
 		} else if len(remI) > 0 {
 			w.conflicts = append(w.conflicts, "subcaller canonical mismatch for "+nm+" at "+path+" unmatched="+strconv.Itoa(len(remI)))
@@ -476,7 +486,7 @@ func (w *pairWalker) pairRenamed(field int, walkVars bool) {
 				w.walkVV(a, b, "Var.Value", en)
 			}
 		} else {
-			w.walkFunc(x, y, "Func")
+			w.walkFunc(x, y, "Func", true)
 		}
 	}
 }

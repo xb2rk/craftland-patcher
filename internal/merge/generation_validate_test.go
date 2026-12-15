@@ -14,16 +14,16 @@ import (
 )
 
 func TestRemapEvidence(t *testing.T) {
-	for _, bad := range []idObservation{{"prop", 123, 456, "operand"}, {"prop", 789, 123, "operand"}} {
+	for _, bad := range []idObservation{{space: "prop", from: 123, to: 456, field: "operand"}, {space: "prop", from: 789, to: 123, field: "operand"}} {
 		if _, err := (&mergeIndexes{}).buildRemapPlan([]changedInfo{
-			{rel: "A.fcg", observations: []idObservation{{"prop", 123, 123, "operand"}}},
+			{rel: "A.fcg", observations: []idObservation{{space: "prop", from: 123, to: 123, field: "operand"}}},
 			{rel: "B.fcg", observations: []idObservation{bad}},
 		}); err == nil || !strings.Contains(err.Error(), "A.fcg") || !strings.Contains(err.Error(), "B.fcg") {
 			t.Fatalf("conflicting observation accepted: %v", err)
 		}
 	}
 	p, err := (&mergeIndexes{}).buildRemapPlan([]changedInfo{
-		{rel: "A.fcg", observations: []idObservation{{"prop", 123, 456, "operand"}, {"event", 123, 123, "operand"}}},
+		{rel: "A.fcg", observations: []idObservation{{space: "prop", from: 123, to: 456, field: "operand"}, {space: "event", from: 123, to: 123, field: "operand"}}},
 	})
 	if err != nil || p.ids["prop"][123] != 456 || p.ids["event"][123] != 123 {
 		t.Fatalf("independent spaces rejected: %v", err)

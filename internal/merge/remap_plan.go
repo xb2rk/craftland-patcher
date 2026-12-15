@@ -8,9 +8,20 @@ import (
 // Records source and destination in the same schema role. A target ID seen
 // on its own is never identity evidence.
 type idObservation struct {
-	space    string
-	from, to uint64
-	field    string
+	space string
+	from  uint64
+	to    uint64
+	// field is the diagnostic path ("Func <key>/Type", nested paths
+	// appended) kept for origins/error text and exact retype matching.
+	field string
+	// declared is true only for a sigtype observation on a declared
+	// graph member's own Type field (the func-point type), as opposed
+	// to call-site contexts (Params/Sub/FuncValue/Rule.Caller). It is
+	// set by the walker at production time; it must NOT be re-derived
+	// from field: real member keys embed slash-bearing source paths
+	// ("Func ./Assets/Scripts/G.fcg|Foo/Type"), so any slash-counting
+	// heuristic misclassifies them (the bug this field replaces).
+	declared bool
 }
 
 type remapPlan struct {
@@ -57,7 +68,7 @@ func (idx *mergeIndexes) buildRemapPlan(changed []changedInfo) (*remapPlan, erro
 			// evidence (the slotIndex pollution class). Declared-function
 			// Type fields ("Func <key>/Type") are func-point type IDs and
 			// follow the retype/name rules below instead.
-			if o.space == "sigtype" && o.from != to && !isDeclaredSigtypeField(o.field) {
+			if o.space == "sigtype" && o.from != to && !o.declared {
 				return nil, fmt.Errorf("%s: sigtype %d -> %d is not identity; FuncCaller.Type is profile-stable", origin, o.from, to)
 			}
 			if !idx.sameDeclaration(o.space, o.from, to) {
@@ -69,13 +80,6 @@ func (idx *mergeIndexes) buildRemapPlan(changed []changedInfo) (*remapPlan, erro
 		}
 	}
 	return p, nil
-}
-
-// isDeclaredSigtypeField reports whether a sigtype observation sits on
-// a declared function's Type field ("Func <member-key>/Type"), as
-// opposed to a call site nested under Params/Sub/FuncValue/Rule.Caller.
-func isDeclaredSigtypeField(field string) bool {
-	return strings.HasPrefix(field, "Func ") && strings.Count(field, "/") == 1
 }
 
 // A name on either side is independent evidence. Anonymous types retain
