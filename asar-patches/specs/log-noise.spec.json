@@ -1,6 +1,6 @@
 {
   "id": "log-noise",
-  "title": "Filter log noise at source (MapLoadingProgress, missing-script, Invalid gfile desc, Unity print)",
+  "title": "Filter log noise at source (MapLoadingProgress, Invalid gfile desc, Unity print); HandleLogMsg moved to loader log-method-filters",
   "risk": "low",
   "files": [
     {
@@ -9,11 +9,6 @@
         {
           "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
           "replace": "void 0",
-          "count": 1
-        },
-        {
-          "find": "HandleLogMsg(e){switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
-          "replace": "HandleLogMsg(e){if(e.locKey&&\"string\"==typeof e.locKey&&(e.locKey.toLowerCase().includes(\"missing\")||e.locKey.includes(\"referenced script\")))return;if(e.locParams&&String(e.locParams).includes(\"is missing\"))return;switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
           "count": 1
         }
       ]
@@ -24,11 +19,6 @@
         {
           "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
           "replace": "void 0",
-          "count": 1
-        },
-        {
-          "find": "HandleLogMsg(e){switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
-          "replace": "HandleLogMsg(e){if(e.locKey&&\"string\"==typeof e.locKey&&(e.locKey.toLowerCase().includes(\"missing\")||e.locKey.includes(\"referenced script\")))return;if(e.locParams&&String(e.locParams).includes(\"is missing\"))return;switch(e.logType){case 0:console.userLog(e.locKey,e.locParams);break;case 1:console.userLogWarning(e.locKey,e.locParams);break;case 2:console.userLogError(e.locKey,e.locParams);break;default:break}}",
           "count": 1
         }
       ]
@@ -69,6 +59,11 @@
         {
           "find": "console.userLogWarning=function(){t.enquePending([...arguments],i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
           "replace": "console.userLogWarning=function(){const __a=arguments[0];if(\"string\"==typeof __a&&__a.includes(\"is missing!\"))return;t.enquePending([...arguments],i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+          "count": 1
+        },
+        {
+          "find": "console.warn=function(){0!=t.enableDevWarning&&(t.enquePending([...arguments],r,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+          "replace": "console.warn=function(){if([...arguments].some(_a=>\"string\"==typeof _a&&_a.includes(\"is missing!\")))return;0!=t.enableDevWarning&&(t.enquePending([...arguments],r,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
           "count": 1
         }
       ]
