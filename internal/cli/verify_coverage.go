@@ -30,8 +30,7 @@ var coverageFloors = map[string]float64{
 	"internal/release":    70,
 	"internal/ops":        52,
 	"internal/fixture":    74,
-	"internal/publish":    68,
-	"internal/install":    73,
+	"internal/publish":    68, // includes the former internal/install pipeline (P4)
 	"internal/analyze":    57,
 	"internal/scunion":    84,
 	"internal/wrapper":    69,

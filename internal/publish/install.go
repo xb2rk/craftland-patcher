@@ -1,10 +1,11 @@
-// Package install implements the stable install pipeline, ported
-// from scripts/install_stable.py: build locally in serve mode,
-// verify the built artifacts match the pinned release manifest,
-// generate WASM profiler profiles when the Studio WASM modules are
-// present, then publish. The build/profile/publish steps are hooks
-// so the orchestration can be tested with fake Studio fixtures.
-package install
+// Install pipeline (formerly internal/install, merged in refactor
+// P4): build locally in serve mode, verify the built artifacts
+// match the pinned release manifest, generate WASM profiler
+// profiles when the Studio WASM modules are present, then publish
+// via this package's Publish. The build/profile/publish steps are
+// hooks so the orchestration can be tested with fake Studio
+// fixtures.
+package publish
 
 import (
 	"fmt"
@@ -14,26 +15,26 @@ import (
 	"slices"
 	"strings"
 
-	"craftland/internal/publish"
 	"craftland/internal/release"
 )
 
-// Hooks are the external steps of the pipeline. Build and Publish are
-// required; Profile generates one WASM profiler copy and may be nil
-// only when no WASM modules are present.
-type Hooks struct {
+// InstallHooks are the external steps of the install pipeline.
+// Build and Publish are required; Profile generates one WASM
+// profiler copy and is required whenever a WASM module is present
+// (Install checks this before the profile loop).
+type InstallHooks struct {
 	Build   func() error
 	Publish func(execute bool) error
 	Profile func(appLower string) error
 	Running func(image string) bool
 }
 
-// Options configures one Install run.
-type Options struct {
+// InstallOptions configures one Install run.
+type InstallOptions struct {
 	Root      string
 	StudioDir string
 	Execute   bool
-	Hooks     Hooks
+	Hooks     InstallHooks
 	Out       io.Writer
 }
 
@@ -43,7 +44,7 @@ type profilePair struct {
 }
 
 // Install runs build -> pin check -> profiles -> publish -> copy profiles.
-func Install(opts Options) error {
+func Install(opts InstallOptions) error {
 	out := opts.Out
 	if out == nil {
 		out = io.Discard
@@ -53,7 +54,7 @@ func Install(opts Options) error {
 	}
 	running := opts.Hooks.Running
 	if running == nil {
-		running = publish.DefaultRunning
+		running = DefaultRunning
 	}
 	root := opts.Root
 	versionBytes, err := os.ReadFile(filepath.Join(root, "VERSION"))

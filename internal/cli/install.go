@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"craftland/internal/install"
 	"craftland/internal/publish"
 	"craftland/internal/release"
 )
@@ -53,7 +52,7 @@ func runInstall(args []string) int {
 		cmd.Stdin = os.Stdin
 		return cmd.Run()
 	}
-	hooks := install.Hooks{
+	hooks := publish.InstallHooks{
 		Build: func() error {
 			return selfExec("build", "--mode", "serve", "--local-manifest")
 		},
@@ -76,7 +75,7 @@ func runInstall(args []string) int {
 			return cmd.Run()
 		},
 	}
-	if err := install.Install(install.Options{
+	if err := publish.Install(publish.InstallOptions{
 		Root:      root,
 		StudioDir: studioDir,
 		Execute:   *execute,
