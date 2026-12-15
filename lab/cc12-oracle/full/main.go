@@ -101,6 +101,29 @@ func main() {
 		case "invalidate":
 			runDeltaInvalidate(os.Args[2], os.Args[3], true)
 			return
+		case "resolve":
+			builtin := ""
+			if len(os.Args) > 3 {
+				builtin = os.Args[3]
+			}
+			runResolve(os.Args[2], builtin)
+			return
+		case "parseerr":
+			data, err := os.ReadFile(os.Args[2])
+			if err != nil {
+				panic(err)
+			}
+			lexer := lex.NewFCGLexer(antlr.NewInputStream(string(data)))
+			stream := antlr.NewCommonTokenStream(lexer, 0)
+			parser := gen.NewFCGParser(stream)
+			el := &errListener{}
+			parser.RemoveErrorListeners()
+			parser.AddErrorListener(el)
+			_ = parser.SourceFile()
+			for _, m := range el.msgs {
+				fmt.Println(m)
+			}
+			return
 		}
 	}
 	root, oracleTSV := os.Args[1], os.Args[2]

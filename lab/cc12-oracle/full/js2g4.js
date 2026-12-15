@@ -482,6 +482,13 @@ for (const name of ruleNames) {
     if (name === 'statementList') {
       alts = ['(((SEMI | EOS | {p.closingBracket()}?)?) statement eos)+'];
     }
+    // aliasStmt: JS writes binary ops in prefix form ("AND aliasStmt")
+    // with precpred; ANTLR requires infix left-recursion to recognise
+    // the rule. Forced infix form (AND binds tighter than OR, matching
+    // precpred 3 vs 2 in the JS sempred dispatch).
+    if (name === 'aliasStmt') {
+      alts = ['aliasStmt AND aliasStmt', 'aliasStmt OR aliasStmt', 'L_PAREN aliasStmt R_PAREN', 'domainType'];
+    }
   } catch (e) {
     console.error('EXTRACT FAIL', name, e.message);
     alts = [''];

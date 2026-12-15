@@ -365,6 +365,15 @@ func indexFile(rel string, src string) *FileIndex {
 				if tn := findChild(h, "type_"); tn != nil {
 					d.Name = typeNameOf(tn)
 				}
+				if d.Name == "" {
+					// bare form: define UUID : object (identifier token directly)
+					for _, c := range h.Children {
+						if c.Rule == "" && c.TokType == 60 {
+							d.Name = c.Tok
+							break
+						}
+					}
+				}
 				// underlying type after COLON
 				kids := h.Children
 				for i, c := range kids {

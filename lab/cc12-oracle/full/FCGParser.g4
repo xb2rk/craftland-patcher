@@ -16,7 +16,7 @@ decoratorElementDecl: L_BRACKET ELEMENT domainType R_BRACKET;
 decoratorForAliasDecl: decoratorCustomDecl;
 defineAlias: (decoratorForAliasDecl eos)* defineAliasHeader;
 defineAliasHeader: ALIAS qualifiedIdent ASSIGN aliasStmt eos;
-aliasStmt: L_PAREN aliasStmt R_PAREN | domainType | AND aliasStmt | OR aliasStmt;
+aliasStmt: aliasStmt AND aliasStmt | aliasStmt OR aliasStmt | L_PAREN aliasStmt R_PAREN | domainType;
 decoratorForEnumDecl: decoratorAcceptDecl | decoratorCustomDecl | decoratorElementDecl;
 defineEnum: (decoratorForEnumDecl eos)* defineEnumHeader;
 defineEnumHeader: (PARTIAL)? ENUM domainType enumBlock;
