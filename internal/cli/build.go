@@ -339,6 +339,9 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 	if !bytes.Equal(unchanged, raw) {
 		return fmt.Errorf("repacker does not reproduce stock byte-for-byte; aborting")
 	}
+	if err := enforceAuxSpecGates(specsDir, selected, blobs); err != nil {
+		return err
+	}
 	repls, patchedPaths, _, err := specs.Apply(selected, blobs, root, func(s string) { fmt.Println(s) })
 	if err != nil {
 		return err
@@ -354,6 +357,37 @@ func buildCandidateInternal(root, basePath, specsDir, outPath string, exclude []
 	}
 	// Extract patched leaves next to the output, like the Python builder.
 	return extractPatched(root, outPath, patchedPaths, repls, "")
+}
+
+// enforceAuxSpecGates runs the P5 builder gates that live beside the
+// specs: B7 anchor lint (when anchor-allowlist.json is present in the
+// specs dir) and B1 fingerprint dispositions (when signatures.json is
+// present). Production staging copies both aux files through, so the
+// release candidate path is strict; ad-hoc spec dirs without them
+// keep the legacy warn-free behavior and rely on Apply's exact-count
+// checks. Runs on stock blobs before any replacement is applied.
+func enforceAuxSpecGates(specsDir string, selected []*specs.Spec, blobs map[string][]byte) error {
+	if allow, present, err := specs.LoadAnchorAllowlist(specsDir); err != nil {
+		return err
+	} else if present {
+		if n := specs.PrintAnchorLintReport(os.Stdout, selected, allow, specs.AnchorLintMinLen); n > 0 {
+			return fmt.Errorf("anchor lint (B7): %d short find(s) (< %d chars) have no anchor-allowlist entry", n, specs.AnchorLintMinLen)
+		}
+	}
+	if reg, present, err := specs.LoadSignatureRegistry(specsDir); err != nil {
+		return err
+	} else if present {
+		chunks, cerr := specs.ChunkMap(blobs)
+		if cerr != nil {
+			return fmt.Errorf("signature dispositions (B1): %v", cerr)
+		}
+		rep := specs.EvaluateSignatures(selected, blobs, chunks, reg)
+		nBad := specs.PrintSignatureReport(os.Stdout, rep)
+		if nBad > 0 {
+			return fmt.Errorf("signature dispositions (B1): %d problem(s) (%d missing, %d stale)", nBad, len(rep.Missing), len(rep.Stale))
+		}
+	}
+	return nil
 }
 
 // selectSpecs resolves the active spec set for one directory: the

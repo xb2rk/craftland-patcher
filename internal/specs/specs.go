@@ -90,8 +90,9 @@ func ValidateDir(dir string) []string {
 	}
 	var paths []string
 	for _, e := range entries {
-		// active.json is the selection manifest, not a spec.
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "active.json" {
+		// active.json (selection), signatures.json (B1 registry) and
+		// anchor-allowlist.json (B7) are builder aux data, not specs.
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && !IsAuxSpecFile(e.Name()) {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}
@@ -189,6 +190,15 @@ func ValidateDir(dir string) []string {
 			}
 		}
 	}
+	// Aux builder data beside the specs is schema-validated here too,
+	// so `asar validate` catches a broken registry/allowlist before a
+	// strict build does.
+	if _, _, err := LoadSignatureRegistry(dir); err != nil {
+		errors = append(errors, err.Error())
+	}
+	if _, _, err := LoadAnchorAllowlist(dir); err != nil {
+		errors = append(errors, err.Error())
+	}
 	return errors
 }
 
@@ -210,8 +220,9 @@ func LoadSpecs(dir string) ([]*Spec, error) {
 	}
 	var paths []string
 	for _, e := range entries {
-		// active.json is the selection manifest, not a spec.
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "active.json" {
+		// active.json (selection), signatures.json (B1 registry) and
+		// anchor-allowlist.json (B7) are builder aux data, not specs.
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && !IsAuxSpecFile(e.Name()) {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}

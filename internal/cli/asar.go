@@ -43,7 +43,7 @@ func asarValidate(args []string) int {
 	entries, _ := os.ReadDir(*specsDir)
 	n := 0
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && e.Name() != "active.json" {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && !specs.IsAuxSpecFile(e.Name()) {
 			n++
 		}
 	}

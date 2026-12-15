@@ -46,6 +46,8 @@ func asarBuild(args []string) int {
 	allowRejected := fs.Bool("allow-rejected", false, "override the ADR-004 deny-list (NOT recommended)")
 	noSyntaxCheck := fs.Bool("no-syntax-check", false, "skip node --check on patched leaves")
 	strictDupes := fs.Bool("strict-dupes", false, "fail (exit 2) if any duplicate-found-unpatched candidate exists")
+	strictAnchors := fs.Bool("strict-anchors", false, "fail (exit 2) if any find < 40 chars lacks an anchor-allowlist entry (B7)")
+	strictSigs := fs.Bool("strict-signatures", false, "fail (exit 2) if any signature hit lacks a valid disposition or a disposition is stale (B1)")
 	minLitLen := fs.Int("min-lit-len", specs.DefaultMinLitLen, "minimum quoted-literal length for the duplicate scan")
 	dupMaxChunks := fs.Int("dup-max-chunks", specs.DefaultDupMaxChunks, "literal is distinctive when present in at most N window chunks")
 	if err := fs.Parse(args); err != nil {
@@ -98,6 +100,23 @@ func asarBuild(args []string) int {
 	}
 	if len(denied) > 0 {
 		fmt.Printf("WARNING: --allow-rejected: applying deny-listed spec(s) %s despite ADR-004 rejection\n", strings.Join(denied, ", "))
+	}
+
+	// B7 anchor lint (spec-text only; runs before any stock read).
+	allow, allowPresent, aerr := specs.LoadAnchorAllowlist(*specsDir)
+	if aerr != nil {
+		return fail("%v", aerr)
+	}
+	nShort := specs.PrintAnchorLintReport(os.Stdout, selected, allow, specs.AnchorLintMinLen)
+	if *strictAnchors {
+		if !allowPresent {
+			fmt.Fprintf(os.Stderr, "ERROR: --strict-anchors set but no anchor-allowlist.json in %s\n", *specsDir)
+			return 2
+		}
+		if nShort > 0 {
+			fmt.Fprintf(os.Stderr, "ERROR: --strict-anchors: %d short find(s) lack an allowlist entry (see report above); refusing to build\n", nShort)
+			return 2
+		}
 	}
 
 	basePath := *base
@@ -163,6 +182,32 @@ func asarBuild(args []string) int {
 	if *strictDupes && nUnpatched > 0 {
 		fmt.Fprintf(os.Stderr, "ERROR: --strict-dupes: %d replacement(s) have duplicate-found-unpatched candidates (see report above); refusing to build\n", nUnpatched)
 		return 2
+	}
+
+	// B1 fingerprint dispositions on STOCK texts, before replacement.
+	reg, regPresent, rerr := specs.LoadSignatureRegistry(*specsDir)
+	if rerr != nil {
+		return fail("%v", rerr)
+	}
+	if *strictSigs && !regPresent {
+		fmt.Fprintf(os.Stderr, "ERROR: --strict-signatures set but no signatures.json in %s\n", *specsDir)
+		return 2
+	}
+	if regPresent {
+		chunks, cerr := specs.ChunkMap(blobs)
+		if cerr != nil {
+			if *strictSigs {
+				return fail("signature dispositions: %v", cerr)
+			}
+			fmt.Printf("WARNING: signature dispositions skipped: %v\n", cerr)
+		} else {
+			rep := specs.EvaluateSignatures(selected, blobs, chunks, reg)
+			nBad := specs.PrintSignatureReport(os.Stdout, rep)
+			if *strictSigs && nBad > 0 {
+				fmt.Fprintf(os.Stderr, "ERROR: --strict-signatures: %d signature disposition problem(s) (see report above); refusing to build\n", nBad)
+				return 2
+			}
+		}
 	}
 
 	log := func(s string) { fmt.Println(s) }

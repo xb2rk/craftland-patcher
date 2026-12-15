@@ -1,0 +1,185 @@
+{
+  "signatures": [
+    {
+      "id": "dc-77677",
+      "moduleIds": [
+        77677
+      ],
+      "markers": [
+        "image merge: invalid canvas size"
+      ],
+      "specs": [
+        "atlas-skip"
+      ],
+      "note": "dc image-merge definition, two copies (GD chunk:4311 patched; editorview definition guard variant differs ${o}x${u} vs ${o}x${d}). Evidence: docs/history/audits/v2-asar-loader.md section 2.1 (D1)."
+    },
+    {
+      "id": "package-saveordelete",
+      "moduleIds": [
+        14635,
+        21370
+      ],
+      "markers": [
+        "SaveOrDelete(",
+        "packageAtlas"
+      ],
+      "specs": [
+        "atlas-tier3-egd",
+        "pvr-parallel"
+      ],
+      "note": "Packaging copies: EGD 14635 (tier3 async propagation) vs 1370 21370 (tier3 not ported, D8). Evidence: rea-app-asar-2026-12-15 module table; v2-asar-loader section 2 (D8)."
+    },
+    {
+      "id": "handlelogmsg-93161",
+      "moduleIds": [
+        93161
+      ],
+      "markers": [
+        "HandleLogMsg(e){switch(e.logType)"
+      ],
+      "specs": [
+        "log-noise"
+      ],
+      "note": "HandleLogMsg switch variant in common~E (chunk:6867) and gameview; debugView carries the module id without the switch. Evidence: v2-asar-loader B1 seed list (93161)."
+    },
+    {
+      "id": "handlelogmsg-editor-26194",
+      "moduleIds": [
+        26194
+      ],
+      "markers": [
+        "HandleLogMsg(e){4==e.logType&&"
+      ],
+      "specs": [
+        "log-noise"
+      ],
+      "note": "Editorview HandleLogMsg logType-4 toast variant; log-noise patches the switch variant only. Reachability spike S5 open. Evidence: v2-asar-loader B1 seed list (26194)."
+    },
+    {
+      "id": "checkcache-57706",
+      "moduleIds": [
+        57706
+      ],
+      "markers": [
+        "CheckCacheUpToDate(e,t,a){const"
+      ],
+      "specs": [
+        "cache-uptodate-fix"
+      ],
+      "note": "CheckCacheUpToDate definition in common~ED (chunk:8349); cache-uptodate-fix mtime fast-path anchor sits inside this span. REA range 57706."
+    },
+    {
+      "id": "zipcontentdata",
+      "moduleIds": [
+        47906,
+        94428,
+        26194
+      ],
+      "markers": [
+        "zipContentData(e){"
+      ],
+      "specs": [
+        "scene-gzip-stash-p2"
+      ],
+      "note": "zipContentData definitions: E 47906 and common~ 94428 covered by scene-gzip-stash callsite reuse; editorview 26194 copy not covered."
+    },
+    {
+      "id": "unitylogs-31083",
+      "moduleIds": [
+        31083
+      ],
+      "markers": [
+        "handleUnityLogs(e=!1){"
+      ],
+      "specs": [
+        "log-noise"
+      ],
+      "note": "handleUnityLogs in EGD 31083; log-noise filters missing-script lines at this source. REA range 31083."
+    }
+  ],
+  "dispositions": [
+    {
+      "signature": "dc-77677",
+      "chunk": "chunk:4311",
+      "moduleId": 77677,
+      "disposition": "patched"
+    },
+    {
+      "signature": "dc-77677",
+      "chunk": "name:editorview",
+      "moduleId": 77677,
+      "disposition": "accepted-miss",
+      "reason": "D1: second dc (77677) definition copy in editorview is not covered by the GD definition-guard anchor (GD marker variant ${o}x${u} vs editorview ${o}x${d}); the editorview-window E-2581 callsite reaches this copy, so atlas repack may run redundantly there (perf-only, output unchanged). Accepted-miss recorded at P5; porting the variant anchor is a follow-up."
+    },
+    {
+      "signature": "package-saveordelete",
+      "chunk": "name:common~EGD",
+      "moduleId": 14635,
+      "disposition": "patched"
+    },
+    {
+      "signature": "package-saveordelete",
+      "chunk": "chunk:1370",
+      "moduleId": 21370,
+      "disposition": "accepted-miss",
+      "reason": "D8: tier3 async SaveOrDelete/packageAtlas await-propagation is intentionally not ported to the 1370 (21370) packaging copy; pvr-parallel and the atlas-skip 1370 callsite guard patch their own behaviors inside this span, but the async packaging contract remains EGD (14635) only."
+    },
+    {
+      "signature": "handlelogmsg-93161",
+      "chunk": "chunk:6867",
+      "moduleId": 93161,
+      "disposition": "patched"
+    },
+    {
+      "signature": "handlelogmsg-93161",
+      "chunk": "name:gameview",
+      "moduleId": 93161,
+      "disposition": "patched"
+    },
+    {
+      "signature": "handlelogmsg-93161",
+      "chunk": "name:debugView",
+      "moduleId": 93161,
+      "disposition": "accepted-miss",
+      "reason": "debugView carries module id 93161 without the HandleLogMsg logType switch (no marker hit in its span): a distinct truncated copy. log-noise intentionally targets the E (chunk:6867) and gameview copies only."
+    },
+    {
+      "signature": "handlelogmsg-editor-26194",
+      "chunk": "name:editorview",
+      "moduleId": 26194,
+      "disposition": "accepted-miss",
+      "reason": "Editorview HandleLogMsg logType-4 toast variant (26194) is not targeted by log-noise, which patches the switch variant in E/gameview; whether missing-script logs surface through this variant is spike S5 in v2-asar-loader section 7. Accepted-miss until S5 decides."
+    },
+    {
+      "signature": "checkcache-57706",
+      "chunk": "chunk:8349",
+      "moduleId": 57706,
+      "disposition": "patched"
+    },
+    {
+      "signature": "zipcontentdata",
+      "chunk": "chunk:2650",
+      "moduleId": 94428,
+      "disposition": "patched"
+    },
+    {
+      "signature": "zipcontentdata",
+      "chunk": "chunk:6867",
+      "moduleId": 47906,
+      "disposition": "patched"
+    },
+    {
+      "signature": "zipcontentdata",
+      "chunk": "name:editorview",
+      "moduleId": 26194,
+      "disposition": "accepted-miss",
+      "reason": "scene-gzip-stash covers the E (47906) and common~ (94428) zipContentData copies; the editorview (26194) copy is not patched. Stash reuse is a pure optimization, so the stock gzip-on-save behavior in this copy remains correct."
+    },
+    {
+      "signature": "unitylogs-31083",
+      "chunk": "name:common~EGD",
+      "moduleId": 31083,
+      "disposition": "patched"
+    }
+  ]
+}
