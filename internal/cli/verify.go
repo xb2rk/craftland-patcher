@@ -187,6 +187,9 @@ func runVerify(args []string) int {
 		{"loader dedupe harness (node)", "test_compile_dedupe.js"},
 		{"loader freeze-guard harness (node)", "test_freeze_guard.js"},
 		{"loader read-probe harness (node)", "test_read_probe.js"},
+		{"loader cache-uptodate harness (node)", "test_cache_uptodate.js"},
+		{"loader log-method-filters harness (node)", "test_log_method_filters.js"},
+		{"loader startup-cache harness (node)", "test_startup_cache.js"},
 	} {
 		r.execStep(tc.name, loaderDir, "node", "tools/"+tc.file)
 	}

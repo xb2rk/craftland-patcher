@@ -5,22 +5,58 @@
     {
       "id": "warn-off",
       "file": "modules/warn-off.js",
-      "contexts": ["renderer"]
+      "contexts": [
+        "renderer"
+      ]
     },
     {
       "id": "compile-dedupe",
       "file": "modules/compile-dedupe.js",
-      "contexts": ["renderer"]
+      "contexts": [
+        "renderer"
+      ]
     },
     {
       "id": "freeze-guard",
       "file": "modules/freeze-guard.js",
-      "contexts": ["renderer"]
+      "contexts": [
+        "renderer"
+      ]
     },
     {
       "id": "read-probe",
       "file": "modules/read-probe.js",
-      "contexts": ["renderer"]
+      "contexts": [
+        "renderer"
+      ]
+    },
+    {
+      "id": "cache-uptodate",
+      "file": "modules/cache-uptodate.js",
+      "contexts": [
+        "renderer"
+      ],
+      "options": {
+        "moduleId": 57706,
+        "dlog": true
+      }
+    },
+    {
+      "id": "log-method-filters",
+      "file": "modules/log-method-filters.js",
+      "contexts": [
+        "renderer"
+      ],
+      "options": {
+        "moduleId": 93161
+      }
+    },
+    {
+      "id": "startup-cache",
+      "file": "modules/startup-cache.js",
+      "contexts": [
+        "main"
+      ]
     }
   ]
 }
