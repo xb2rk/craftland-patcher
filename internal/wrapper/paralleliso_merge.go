@@ -14,6 +14,7 @@ type shardMerged struct {
 	result    shardCompileResult
 	mergedDir string
 	detail    map[string]any
+	regIDs    regRemapIDs
 	manifest  map[string]any
 	isoCanon  map[string]string
 }
@@ -32,7 +33,7 @@ func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCo
 		for k, v := range detail {
 			d2[k] = v
 		}
-		mDir, _, _, v3, _ := mergeFromIso(res.compiledDir, shardManifest, prevDir, egenAbs, prevManifest, g2p, plan.ChangedGIDSet, plan.Modified, nil, cacheRoot, res.out, res.errB, d2)
+		mDir, _, _, v3, _, ids3 := mergeFromIso(res.compiledDir, shardManifest, prevDir, egenAbs, prevManifest, g2p, plan.ChangedGIDSet, plan.Modified, nil, cacheRoot, res.out, res.errB, d2)
 		if mDir == "" {
 			return nil, addedTempDirs, fmt.Sprintf("shard-%d-%s", i, v3)
 		}
@@ -74,29 +75,28 @@ func mergeShards(ctx *generationContext, plans []isoShardPlan, results []shardCo
 		if err2 != nil {
 			return nil, addedTempDirs, fmt.Sprintf("shard-%d-merged-manifest-load", i)
 		}
-		infos = append(infos, shardMerged{plan: plan, result: res, mergedDir: mDir, detail: d2, manifest: mManifest, isoCanon: isoCanon})
+		infos = append(infos, shardMerged{plan: plan, result: res, mergedDir: mDir, detail: d2, regIDs: ids3, manifest: mManifest, isoCanon: isoCanon})
 	}
 
 	return infos, addedTempDirs, ""
 }
 
-// regRemapAgreement checks every shard's detail agrees on the
-// registration remap pair, returning the agreed pair or a fail reason.
-func regRemapAgreement(infos []shardMerged) (string, string, string) {
-	regOld, regNew := "", ""
+// regRemapAgreement checks every shard's typed regIDs agrees on the
+// registration remap pair, returning the agreed pair (zero when no
+// shard remapped) or a fail reason.
+func regRemapAgreement(infos []shardMerged) (regRemapIDs, string) {
+	agreed := regRemapIDs{}
 	for _, info := range infos {
-		o, _ := info.detail["regIDOld"].(string)
-		n, _ := info.detail["regIDNew"].(string)
-		if o != "" {
-			if regOld == "" {
-				regOld, regNew = o, n
-			} else if o != regOld || n != regNew {
-				return "", "", "reg-remap-disagreement"
+		if info.regIDs.Old != "" {
+			if agreed.Old == "" {
+				agreed = info.regIDs
+			} else if info.regIDs != agreed {
+				return regRemapIDs{}, "reg-remap-disagreement"
 			}
 		}
 	}
 
-	return regOld, regNew, ""
+	return agreed, ""
 }
 
 // unionShardResults builds the final prev-space directory: shard 0's

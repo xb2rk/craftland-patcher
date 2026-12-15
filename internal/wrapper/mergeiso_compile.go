@@ -14,23 +14,23 @@ import (
 // parallel-iso and stub-slice attempts. handled=true means the
 // caller must return (dir, out, isoErr, verdict) immediately;
 // handled=false falls through to the full isolated compile.
-func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail map[string]any) (bool, string, []byte, []byte, string) {
+func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail map[string]any) (bool, string, []byte, []byte, string, regRemapIDs) {
 	k := bucket(len(pre.closure), len(pre.added) > 0)
 	if os.Getenv("FCC_ADAPTIVE") != "0" && history(pre.cacheRoot, cwd).avoid(k, time.Now().Unix()) {
 		detail["skipReason"] = "adaptive-" + k
-		return true, "", nil, nil, "fallback-adaptive"
+		return true, "", nil, nil, "fallback-adaptive", regRemapIDs{}
 	}
 	detail["costBucket"] = k
 	if enabled, workers := parallelSettings(); enabled {
-		if mergedDirP, outP, errP, verdictP, okP := tryParallelIsoServe(workers, cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, prevDir, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.changedGIDs, pre.added, detail); okP {
-			return true, mergedDirP, outP, errP, verdictP
+		if mergedDirP, outP, errP, verdictP, idsP, okP := tryParallelIsoServe(workers, cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, prevDir, pre.prevManifest, pre.g2p, pre.changedGIDSet, pre.modified, pre.changedGIDs, pre.added, detail); okP {
+			return true, mergedDirP, outP, errP, verdictP, idsP
 		}
 		// detail["parallelIsoFallback"] records why; fall through to the
 		// sequential stub/full isolated compile below.
 	}
 	if stubServeEnabled() {
-		if mergedDirS, outS, errS, verdictS, okS := tryStubServeAttempt(cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.changedGIDs, pre.added, prevDir, pre.prevManifest, detail); okS {
-			return true, mergedDirS, outS, errS, verdictS
+		if mergedDirS, outS, errS, verdictS, idsS, okS := tryStubServeAttempt(cwd, vals, hasFlags, pre.compileEgen, realExe, pre.cacheRoot, pre.closure, pre.changedGIDSet, pre.g2p, pre.modified, pre.changedGIDs, pre.added, prevDir, pre.prevManifest, detail); okS {
+			return true, mergedDirS, outS, errS, verdictS, idsS
 		}
 		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
 			semantic := false
@@ -55,14 +55,14 @@ func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]stri
 			}
 			if semantic {
 				detail["stubSkipFullIso"] = true
-				return true, "", nil, nil, v
+				return true, "", nil, nil, v, regRemapIDs{}
 			}
 		}
 		if se, _ := detail["stubServeErr"].(string); se != "" {
 			if skipLargeRetry(len(pre.closure), se) {
 				detail["stubSkipFullIso"] = true
 				detail["skipReason"] = "large-closure-stringcollection"
-				return true, "", nil, nil, verdictFallbackStringCollection
+				return true, "", nil, nil, verdictFallbackStringCollection, regRemapIDs{}
 			}
 			skip := strings.Contains(se, "does not exist")
 			if !skip {
@@ -75,11 +75,11 @@ func (pre *preGateResult) tryEarlyServeAttempts(cwd string, vals map[string]stri
 			}
 			if skip {
 				detail["stubSkipFullIso"] = true
-				return true, "", nil, nil, verdictFallbackIsolatedFailed
+				return true, "", nil, nil, verdictFallbackIsolatedFailed, regRemapIDs{}
 			}
 		}
 	}
-	return false, "", nil, nil, ""
+	return false, "", nil, nil, "", regRemapIDs{}
 }
 
 // runIsolatedCompile stages the closure subset, runs the real

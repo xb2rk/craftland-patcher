@@ -49,7 +49,7 @@ import (
 // returns ok=false so tryMergeServe falls through to the sequential
 // stub/full isolated compile.
 
-func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ok bool) {
+func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids regRemapIDs, ok bool) {
 	var tempDirs []string
 	finalDir := ""
 	cleanup := func() {
@@ -62,16 +62,16 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 			finalDir = ""
 		}
 	}
-	fail := func(reason string) (string, []byte, []byte, string, bool) {
+	fail := func(reason string) (string, []byte, []byte, string, regRemapIDs, bool) {
 		detail["parallelIsoFallback"] = truncateStr(reason, 300)
 		cleanup()
-		return "", nil, nil, "", false
+		return "", nil, nil, "", regRemapIDs{}, false
 	}
 	defer func() {
 		if r := recover(); r != nil {
 			detail["parallelIsoFallback"] = truncateStr(fmt.Sprintf("panic %v", r), 300)
 			cleanup()
-			mergedDir, outB, errB, verdict, ok = "", nil, nil, "", false
+			mergedDir, outB, errB, verdict, ids, ok = "", nil, nil, "", regRemapIDs{}, false
 		}
 	}()
 
@@ -139,7 +139,7 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	// Registration remap pair must agree across shards (it derives from
 	// the same prev snapshot and live editorGen, so any disagreement
 	// means a shard merged against different inputs).
-	regOld, regNew, regReason := regRemapAgreement(infos)
+	regIDs, regReason := regRemapAgreement(infos)
 	if regReason != "" {
 		return fail(regReason)
 	}
@@ -185,9 +185,11 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	detail["pairs"] = pairsAgg
 	detail["componentNameMapped"] = nameMapped
 	detail["transformed"] = totalTransformed
-	if regOld != "" {
-		detail["regIDOld"] = regOld
-		detail["regIDNew"] = regNew
+	if regIDs.Old != "" {
+		// detail keys kept for observability; regIDs (returned
+		// below) is the typed carrier to staging.
+		detail["regIDOld"] = regIDs.Old
+		detail["regIDNew"] = regIDs.New
 		if n, ok := infos[0].detail["regIDRemappedFiles"].(int); ok {
 			detail["regIDRemappedFiles"] = n
 		}
@@ -206,5 +208,5 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	tempDirs = nil
 	finalDir = ""
 	detail["shardCleanupMs"] = time.Since(phase).Milliseconds()
-	return keepFinal, bytes.Join(outAll, nil), bytes.Join(errAll, nil), verdictPass, true
+	return keepFinal, bytes.Join(outAll, nil), bytes.Join(errAll, nil), verdictPass, regIDs, true
 }

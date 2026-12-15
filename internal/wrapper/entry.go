@@ -478,6 +478,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		var mergedDir string
 		var isoOut, isoErr []byte
 		var mVerdict string
+		var regIDs regRemapIDs
 		var detail map[string]any
 		if plannerSuppressed(inp.pred, os.Getenv(plannerSuppressEnv)) {
 			// CERTAIN-class late failure predicted pre-spawn: skip the
@@ -486,7 +487,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			mVerdict = inp.pred.Late
 			detail = suppressedDetail(inp.pred)
 		} else {
-			mergedDir, isoOut, isoErr, mVerdict, detail = tryMergeServe(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
+			mergedDir, isoOut, isoErr, mVerdict, detail, regIDs = tryMergeServeTyped(inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
 		}
 		costKey, _ := detail["costBucket"].(string)
 		mergeFields := func() map[string]any {
@@ -514,7 +515,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			mergedDir, mVerdict = "", "fallback-generation-changed"
 		}
 		if mergedDir != "" {
-			symbolDir, err := stageMergeSymbol(inv.CacheRoot, filepath.Join(prevDir, editorGenDirName), mergedDir, detail)
+			symbolDir, err := stageMergeSymbol(inv.CacheRoot, filepath.Join(prevDir, editorGenDirName), mergedDir, regIDs)
 			if err == nil {
 				defer os.RemoveAll(symbolDir)
 			}
