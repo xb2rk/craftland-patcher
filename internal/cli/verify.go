@@ -130,7 +130,7 @@ func runVerify(args []string) int {
 		r.step("python unittests (ui probe)", func() error { return fmt.Errorf("python not found on PATH: %w", err) })
 	}
 	r.step("generated schema-doc (crafttool gen schema-doc --check)", func() error {
-		wirePath := filepath.Join(root, "internal", "wrapper", "wire.go")
+		wirePath := filepath.Join(root, "internal", "compwire", "wire.go")
 		raw, err := os.ReadFile(wirePath)
 		if err != nil {
 			return err

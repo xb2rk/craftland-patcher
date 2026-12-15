@@ -15,7 +15,7 @@ func genSchemaDoc(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("gen schema-doc", flag.ContinueOnError)
-	wirePath := fs.String("wire", filepath.Join(root, "internal", "wrapper", "wire.go"), "wire.go to parse")
+	wirePath := fs.String("wire", filepath.Join(root, "internal", "compwire", "wire.go"), "wire.go to parse")
 	outPath := fs.String("out", filepath.Join(root, "docs", "SCHEMA-REFERENCE.md"), "output markdown path")
 	check := fs.Bool("check", false, "exit 1 if the output is stale")
 	if err := fs.Parse(args); err != nil {
