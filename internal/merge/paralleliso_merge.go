@@ -19,7 +19,7 @@ type shardMerged struct {
 	plan      isoShardPlan
 	result    shardCompileResult
 	mergedDir string
-	detail    map[string]any
+	detail    *Detail
 	regIDs    RegRemapIDs
 	manifest  map[string]any
 	isoCanon  map[string]string
@@ -29,16 +29,13 @@ type shardMerged struct {
 // precomputes each shard graph's canonical form in prev space.
 // addedTempDirs lists merged dirs created (for caller cleanup even
 // on failure); a non-empty reason is a fail() reason.
-func mergeShards(ctx *generation.Context, opts Options, plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail map[string]any) ([]shardMerged, []string, string) {
+func mergeShards(ctx *generation.Context, opts Options, plans []isoShardPlan, results []shardCompileResult, shardManifests []map[string]any, prevDir, egenAbs string, prevManifest map[string]any, g2p map[string]string, cacheRoot, prevCompiled string, detail *Detail) ([]shardMerged, []string, string) {
 	addedTempDirs := []string{}
 	var infos []shardMerged
 	for i, plan := range plans {
 		res := results[i]
 		shardManifest := shardManifests[i]
-		d2 := make(map[string]any, len(detail))
-		for k, v := range detail {
-			d2[k] = v
-		}
+		d2 := detail.Clone()
 		mDir, _, _, v3, _, ids3 := MergeFromIso(ctx, opts, res.compiledDir, shardManifest, prevDir, egenAbs, prevManifest, g2p, plan.ChangedGIDSet, plan.Modified, nil, cacheRoot, res.out, res.errB, d2)
 		if mDir == "" {
 			return nil, addedTempDirs, fmt.Sprintf("shard-%d-%s", i, v3)
@@ -110,7 +107,7 @@ func regRemapAgreement(infos []shardMerged) (RegRemapIDs, string) {
 // (disjoint by partition), prev StringCollection bytes written
 // explicitly, and the final manifest rebuilt from prev ScriptDepend
 // plus each shard's remapped entries. Returns (finalDir, failReason).
-func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map[string]string, cacheRoot string, hasPrevSC bool, prevStringCollection []byte, writes map[string][]byte, detail map[string]any) (string, string) {
+func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map[string]string, cacheRoot string, hasPrevSC bool, prevStringCollection []byte, writes map[string][]byte, detail *Detail) (string, string) {
 	finalDir := ""
 	// Union the per-shard prev-space results. The final dir starts as a
 	// copy of shard 0's merged dir (prev blobs byte-identical plus its
@@ -190,7 +187,7 @@ func unionShardResults(infos []shardMerged, prevManifest map[string]any, g2p map
 						break
 					}
 				}
-				detail["parallelIsoManifestMiss"] = strutil.TruncateStr(fmt.Sprintf("info=%d gid=%q sdKeys=%v total=%d", infoIdx, gid, keys, len(sd)), 300)
+				detail.ParallelIsoManifestMiss = strutil.TruncateStr(fmt.Sprintf("info=%d gid=%q sdKeys=%v total=%d", infoIdx, gid, keys, len(sd)), 300)
 				return finalDir, VerdictFallbackManifestEntryMissing
 			}
 			if pInfo, ok := g2pInfo[gid]; ok && pInfo != g2p[gid] {

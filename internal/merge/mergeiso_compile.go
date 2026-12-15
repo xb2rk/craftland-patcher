@@ -25,13 +25,13 @@ func stubServeEnabled() bool { return runtimecfg.StubServeEnabled() }
 // parallel-iso and stub-slice attempts. handled=true means the
 // caller must return (dir, out, isoErr, verdict) immediately;
 // handled=false falls through to the full isolated compile.
-func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail map[string]any) (bool, string, []byte, []byte, string, RegRemapIDs) {
+func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, realExe, prevDir string, detail *Detail) (bool, string, []byte, []byte, string, RegRemapIDs) {
 	k := Bucket(len(pre.Closure), len(pre.Added) > 0)
 	if runtimecfg.AdaptiveEnabled() && history(pre.CacheRoot, cwd).Avoid(k, time.Now().Unix()) {
-		detail["skipReason"] = "adaptive-" + k
+		detail.SkipReason = "adaptive-" + k
 		return true, "", nil, nil, "fallback-adaptive", RegRemapIDs{}
 	}
-	detail["costBucket"] = k
+	detail.CostBucket = k
 	if opts.ParallelEnabled {
 		if mergedDirP, outP, errP, verdictP, idsP, okP := tryParallelIsoServe(ctx, opts, opts.Workers, cwd, vals, hasFlags, pre.CompileEgen, realExe, pre.CacheRoot, prevDir, pre.PrevManifest, pre.G2p, pre.ChangedGIDSet, pre.Modified, pre.ChangedGIDs, pre.Added, detail); okP {
 			return true, mergedDirP, outP, errP, verdictP, idsP
@@ -43,7 +43,7 @@ func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateRe
 		if mergedDirS, outS, errS, verdictS, idsS, okS := opts.StubAttempt(ctx, cwd, vals, hasFlags, pre.CompileEgen, realExe, pre.CacheRoot, pre.Closure, pre.ChangedGIDSet, pre.G2p, pre.Modified, pre.ChangedGIDs, pre.Added, prevDir, pre.PrevManifest, detail); okS {
 			return true, mergedDirS, outS, errS, verdictS, idsS
 		}
-		if v, _ := detail["stubAttemptVerdict"].(string); v != "" {
+		if v := detail.StubAttempt; v != "" {
 			semantic := false
 			switch v {
 			case VerdictFallbackGenerationValidation, VerdictFallbackCanonMismatch, VerdictFallbackInterfaceChanged, VerdictFallbackUnknownField, VerdictFallbackConflicts, VerdictFallbackPairUnstable, VerdictFallbackPairNameMismatch, VerdictFallbackEnumMissing, VerdictFallbackEnumPairMismatch, VerdictFallbackUnmapped, VerdictFallbackAssemblyChanged:
@@ -59,20 +59,20 @@ func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateRe
 			// not a semantic change — retry via the full isolated
 			// compile below, whose generation resolves the names.
 			if v == VerdictFallbackUnmapped {
-				if s, _ := detail["stubUnmappedSample"].(string); strings.HasPrefix(s, "rtype ") {
+				if strings.HasPrefix(detail.StubUnmapped, "rtype ") {
 					semantic = false
-					detail["stubRetryFullIsoForRtype"] = true
+					detail.StubRetryRtype = true
 				}
 			}
 			if semantic {
-				detail["stubSkipFullIso"] = true
+				detail.StubSkipFull = true
 				return true, "", nil, nil, v, RegRemapIDs{}
 			}
 		}
-		if se, _ := detail["stubServeErr"].(string); se != "" {
+		if se := detail.StubServeErr; se != "" {
 			if SkipLargeRetry(len(pre.Closure), se) {
-				detail["stubSkipFullIso"] = true
-				detail["skipReason"] = "large-closure-stringcollection"
+				detail.StubSkipFull = true
+				detail.SkipReason = "large-closure-stringcollection"
 				return true, "", nil, nil, VerdictFallbackStringCollection, RegRemapIDs{}
 			}
 			skip := strings.Contains(se, "does not exist")
@@ -85,7 +85,7 @@ func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateRe
 				}
 			}
 			if skip {
-				detail["stubSkipFullIso"] = true
+				detail.StubSkipFull = true
 				return true, "", nil, nil, VerdictFallbackIsolatedFailed, RegRemapIDs{}
 			}
 		}
@@ -97,7 +97,7 @@ func TryEarlyServeAttempts(ctx *generation.Context, opts Options, pre *PreGateRe
 // compiler in isolation, and checks the StringCollection. The
 // caller owns isoDir cleanup (it must live across mergeFromIso). A
 // non-empty verdict is terminal.
-func RunIsolatedCompile(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail map[string]any) (string, string, map[string]any, []byte, []byte, string) {
+func RunIsolatedCompile(ctx *generation.Context, opts Options, pre *PreGateResult, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe string, detail *Detail) (string, string, map[string]any, []byte, []byte, string) {
 	isoDir, stageErr := os.MkdirTemp(pre.CacheRoot, ".i-")
 	if stageErr != nil {
 		return "", "", nil, nil, nil, VerdictFallbackMergeCopy
@@ -169,13 +169,13 @@ func RunIsolatedCompile(ctx *generation.Context, opts Options, pre *PreGateResul
 	cmd.Stderr = &isoErr
 	runErr := opts.runCompiler(cmd)
 	if runErr != nil && bgCtx.Err() == context.DeadlineExceeded {
-		detail["isoRetryTimeoutMs"] = isoRetryLimit.Milliseconds()
+		detail.IsoRetryTimeoutMs = isoRetryLimit.Milliseconds()
 	}
 	isoSec := time.Since(t0).Seconds()
 	opts.cleanRoot(created)
-	detail["isoSec"] = strutil.Round1(isoSec)
+	detail.IsoSec = strutil.Round1(isoSec)
 	if runErr != nil {
-		detail["isoErr"] = strutil.TruncateStr(isoErr.String()+isoOut.String(), 300)
+		detail.IsoErr = strutil.TruncateStr(isoErr.String()+isoOut.String(), 300)
 		return isoDir, "", nil, nil, nil, VerdictFallbackIsolatedFailed
 	}
 	if os.Getenv(generation.EnvStubShadow) == "1" && opts.StubShadow != nil {
@@ -189,7 +189,7 @@ func RunIsolatedCompile(ctx *generation.Context, opts Options, pre *PreGateResul
 	if pb, err3 := os.ReadFile(filepath.Join(pre.PrevCompiled, generation.StringCollectionName)); err3 == nil {
 		ib, err4 := os.ReadFile(filepath.Join(isoCompiled, generation.StringCollectionName))
 		mode := SameCollection(pb, ib)
-		detail["isoCollection"] = mode
+		detail.IsoCollection = mode
 		if err4 != nil || mode == "different" {
 			return isoDir, "", nil, nil, nil, VerdictFallbackStringCollection
 		}

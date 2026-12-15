@@ -59,10 +59,10 @@ func TestProjectParallelAB(t *testing.T) {
 		t.Setenv(envParallelIso, mode)
 		start := time.Now()
 		merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), dir, nil, nil, clean, egen, prev, compiler, hashes, now)
-		t.Logf("parallel=%s wall=%v verdict=%s shards=%v used=%v fallback=%v", mode, time.Since(start), v, d["parallelIsoShards"], d["parallelIso"], d["parallelIsoFallback"])
-		t.Logf("stub=%v iso=%v shardWallMs=%v compilersSec=%v indexMs=%v mergeMs=%v unionMs=%v oracleMs=%v cleanupMs=%v", d["stubSec"], d["isoSec"], d["shardWallMs"], d["shardCompilerSec"], d["shardIndexMs"], d["shardMergeMs"], d["shardUnionMs"], d["shardOracleMs"], d["shardCleanupMs"])
-		if v != merge.VerdictPass || (mode == "1" && d["parallelIso"] != true) {
-			t.Fatal(d)
+		t.Logf("parallel=%s wall=%v verdict=%s shards=%v used=%v fallback=%v", mode, time.Since(start), v, d.ParallelIsoShards, d.ParallelIso, d.ParallelIsoFallback)
+		t.Logf("stub=%v iso=%v shardWallMs=%v compilersSec=%v indexMs=%v mergeMs=%v unionMs=%v oracleMs=%v cleanupMs=%v", d.Extra["stubSec"], d.IsoSec, d.ShardWallMs, d.ShardCompilerSec, d.ShardIndexMs, d.ShardMergeMs, d.ShardUnionMs, d.ShardOracleMs, d.ShardCleanupMs)
+		if v != merge.VerdictPass || (mode == "1" && !d.ParallelIso) {
+			t.Fatal(d.Fields())
 		}
 		if err := validateReplication(merged); err != nil {
 			t.Fatal(err)

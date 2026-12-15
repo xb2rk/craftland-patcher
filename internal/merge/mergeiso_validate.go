@@ -11,7 +11,7 @@ import (
 // accumulated global pairs (stable registries identity-only, custom
 // IDs same-name, sigtype positional allowance, retype exemption). A
 // non-empty return is a terminal verdict; detail is populated as before.
-func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs map[string]map[uint64]map[uint64]bool, detail map[string]any) string {
+func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs map[string]map[uint64]map[uint64]bool, detail *Detail) string {
 	// Per-space pair gates. The double-compile experiment proved the small
 	// registries (VarDef.TypeID, DefParam types, Func.Type, and the small
 	// ranges of ReturnType/EventType) are stable across generations, so a
@@ -43,7 +43,7 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 					_, namedI := typeNameOf(idx.ctx, idx.iso.types, iv)
 					_, namedP := typeNameOf(idx.ctx, idx.prev.types, fv)
 					if !(namedI && namedP) {
-						detail["pairMismatch"] = fmt.Sprintf("%s retype iso %d -> prev %d (unnamed side)", sp, iv, fv)
+						detail.PairMismatch = fmt.Sprintf("%s retype iso %d -> prev %d (unnamed side)", sp, iv, fv)
 						return VerdictFallbackPairNameMismatch
 					}
 					continue
@@ -68,13 +68,13 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 				}
 				switch {
 				case idx.ctx.ProtectedID(iv) || idx.ctx.ProtectedID(fv):
-					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> prev %d (stable registry)", sp, iv, fv)
+					detail.PairMismatch = fmt.Sprintf("%s iso %d -> prev %d (stable registry)", sp, iv, fv)
 					return VerdictFallbackPairUnstable
 				case okI && okP && ni != np:
-					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
+					detail.PairMismatch = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
 					return VerdictFallbackPairNameMismatch
 				case okI != okP:
-					detail["pairMismatch"] = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
+					detail.PairMismatch = fmt.Sprintf("%s iso %d (%s) -> prev %d (%s)", sp, iv, ni, fv, np)
 					return VerdictFallbackPairNameMismatch
 				}
 				// Both unnamed (>= 100000, no TypeMap entry on either
@@ -95,15 +95,15 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 			ni, okI := idx.iso.types.TypeByID[iv]
 			np, okP := idx.prev.types.TypeByID[fv]
 			if idx.ctx.ProtectedID(iv) || idx.ctx.ProtectedID(fv) {
-				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d -> prev %d (stable registry)", iv, fv)
+				detail.PairMismatch = fmt.Sprintf("rtype iso %d -> prev %d (stable registry)", iv, fv)
 				return VerdictFallbackPairUnstable
 			}
 			if okI && okP && ni != np {
-				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				detail.PairMismatch = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
 				return VerdictFallbackPairNameMismatch
 			}
 			if okI != okP {
-				detail["pairMismatch"] = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				detail.PairMismatch = fmt.Sprintf("rtype iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
 				return VerdictFallbackPairNameMismatch
 			}
 			// Both names unknown: compiler/library-generated type IDs have no
@@ -115,15 +115,15 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 			ni, okI := idx.iso.events[iv]
 			np, okP := idx.prev.events[fv]
 			if idx.ctx.ProtectedID(iv) || idx.ctx.ProtectedID(fv) {
-				detail["pairMismatch"] = fmt.Sprintf("event iso %d -> prev %d (stable registry)", iv, fv)
+				detail.PairMismatch = fmt.Sprintf("event iso %d -> prev %d (stable registry)", iv, fv)
 				return VerdictFallbackPairUnstable
 			}
 			if okI && okP && ni != np {
-				detail["pairMismatch"] = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				detail.PairMismatch = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
 				return VerdictFallbackPairNameMismatch
 			}
 			if okI != okP {
-				detail["pairMismatch"] = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				detail.PairMismatch = fmt.Sprintf("event iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
 				return VerdictFallbackPairNameMismatch
 			}
 		}
@@ -143,7 +143,7 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 			for fv := range fvs {
 				itemP, pok := ep.Rev[fv]
 				if !iok || !pok || itemI != itemP {
-					detail["pairMismatch"] = fmt.Sprintf("enum %s iso %d (%s) -> prev %d (%s)", ename, iv, itemI, fv, itemP)
+					detail.PairMismatch = fmt.Sprintf("enum %s iso %d (%s) -> prev %d (%s)", ename, iv, itemI, fv, itemP)
 					return VerdictFallbackEnumPairMismatch
 				}
 			}
@@ -154,11 +154,11 @@ func (idx *mergeIndexes) validatePairSpaces(changed []changedInfo, globalPairs m
 			ni, okI := idx.iso.props[iv]
 			np, okP := idx.prev.props[fv]
 			if okI && okP && ni != np {
-				detail["pairMismatch"] = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				detail.PairMismatch = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
 				return VerdictFallbackPairNameMismatch
 			}
 			if okI != okP {
-				detail["pairMismatch"] = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
+				detail.PairMismatch = fmt.Sprintf("prop iso %d (%s) -> prev %d (%s)", iv, ni, fv, np)
 				return VerdictFallbackPairNameMismatch
 			}
 		}

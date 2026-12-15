@@ -17,7 +17,7 @@ func TestMergeIndexSpaces(t *testing.T) {
 		"prop":  {100873: {100882: true}},
 		"event": {100873: {100911: true}},
 	}
-	detail := map[string]any{}
+	detail := NewDetail()
 	if v := idx.validatePairSpaces(nil, pairs, detail); v != "" {
 		t.Fatal(v, detail)
 	}

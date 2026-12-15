@@ -27,7 +27,7 @@ func seedBuiltinCalls(ctx *generation.Context, ch changedInfo, dir string, plan 
 }
 
 // planGraphs prepares the transformed blobs before writing a candidate.
-func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, files map[string][]byte, detail map[string]any) string {
+func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, files map[string][]byte, detail *Detail) string {
 	flat := plan.ids
 	for _, ch := range changed {
 		mapping := flat
@@ -45,24 +45,24 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 				}
 			}
 			if err := seedBuiltinCalls(idx.ctx, ch, idx.prev.dir, plan); err != nil {
-				detail["pairMismatch"] = err.Error()
+				detail.PairMismatch = err.Error()
 				return VerdictFallbackConflicts
 			}
 			if !ch.bodyPairs.agreesWith(flat) {
-				detail["conflictGraph"] = ch.rel
+				detail.ConflictGraph = ch.rel
 				return VerdictFallbackConflicts
 			}
 			mapping = ch.bodyPairs
 		}
 		out, unmapped := TransformGraph(idx.ctx, ch.isoG, mapping, idx.iso.types, idx.iso.props, idx.iso.events)
 		if !generation.SameReplication(idx.ctx, ch.isoG, out, idx.iso.props, idx.prev.props) {
-			detail["conflictGraph"] = ch.rel
+			detail.ConflictGraph = ch.rel
 			return VerdictFallbackCanonMismatch
 		}
 		if len(unmapped) > 0 {
-			detail["unmappedSample"] = strutil.TruncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
+			detail.UnmappedSample = strutil.TruncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
 			if ch.bodyPairs != nil {
-				detail["conflictGraph"] = ch.rel
+				detail.ConflictGraph = ch.rel
 				return VerdictFallbackConflicts
 			}
 			return VerdictFallbackUnmapped
@@ -71,10 +71,10 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 			tr, ok := mapping.canonicalTypes()
 			expected := CanonGraphStrTr(idx.ctx, ch.isoG, idx.iso.types, idx.iso.props, idx.iso.events, tr)
 			if !ok || expected != CanonGraphStr(idx.ctx, out, idx.prev.types, idx.prev.props, idx.prev.events) {
-				detail["conflictGraph"] = ch.rel
+				detail.ConflictGraph = ch.rel
 				return VerdictFallbackCanonMismatch
 			}
-			detail["bodyGroupVerified"] = true
+			detail.BodyGroupVerified = true
 		}
 		if ch.appendOnly || ch.delta.hasChanges() {
 			// Every surviving pre-existing member's identity+type
@@ -201,11 +201,11 @@ func (idx *mergeIndexes) planGraphs(changed []changedInfo, added []string, plan 
 			}
 			out, unmapped := TransformGraph(idx.ctx, gi, flat, idx.iso.types, idx.iso.props, idx.iso.events)
 			if !generation.SameReplication(idx.ctx, gi, out, idx.iso.props, idx.prev.props) {
-				detail["conflictGraph"] = rel
+				detail.ConflictGraph = rel
 				return VerdictFallbackCanonMismatch
 			}
 			if len(unmapped) > 0 {
-				detail["unmappedSample"] = strutil.TruncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
+				detail.UnmappedSample = strutil.TruncateStr(strings.Join(unmapped[:min(5, len(unmapped))], ";"), 300)
 				return VerdictFallbackUnmapped
 			}
 			data := compwire.WrapBlob(compwire.EncodeMsg(out, "Graph"))

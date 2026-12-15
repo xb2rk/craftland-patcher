@@ -85,7 +85,7 @@ type preGateResult struct {
 // checks, normalized-contract gate, special-mode gate, manifest
 // load, changed-GID derivation, closure BFS, and the literal-file
 // StringCollection gate. detail is populated exactly as inline.
-func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string, detail map[string]any) preGateResult {
+func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realExe string, prevHashes, hashes map[string]string, detail *merge.Detail) preGateResult {
 	cacheRoot := filepath.Dir(prevDir)
 	modified, added, deleted := merge.DiffHashes(hashes, prevHashes)
 	// Script .meta sidecars do not affect compiler output; ignore them
@@ -103,8 +103,8 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 	modified = keepNonMeta(modified)
 	added = keepNonMeta(added)
 	deleted = keepNonMeta(deleted)
-	detail["changed"] = modified
-	detail["added"] = added
+	detail.SetExtra("changed", modified)
+	detail.SetExtra("added", added)
 	if !compilerHashOKForDir(prevDir, realExe) {
 		return preGateResult{verdict: verdictFallbackCompilerChanged}
 	}
@@ -129,7 +129,7 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 		}
 	}
 	if compileEgen != egenAbs {
-		detail["compileEgenSnapshot"] = true
+		detail.SetExtra("compileEgenSnapshot", true)
 	}
 	if !eligible {
 		return preGateResult{verdict: merge.VerdictFallbackRegistrationChanged}
@@ -164,7 +164,7 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 			if strings.HasSuffix(rel, ".fcc") || strings.HasSuffix(rel, ".fcgt") {
 				curHash := merge.NormalizedContractHash(cwd, rel)
 				if curHash == "" || prevNorm[rel] != curHash {
-					detail["contractFile"] = rel
+					detail.SetExtra("contractFile", rel)
 					return preGateResult{verdict: merge.VerdictFallbackAssemblyChanged}
 				}
 			}
@@ -199,7 +199,7 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 	// A full graph replacement has no previous body to reuse. Avoid a
 	// redundant isolated compiler launch and the subsequent union.
 	if reason := preflightGraphs(prevCompiled, changedGIDs, len(g2p)); reason != "" {
-		detail["skipReason"] = reason
+		detail.SkipReason = reason
 		return preGateResult{verdict: "fallback-preflight"}
 	}
 	seeds := append([]string{}, changedGIDs...)
@@ -207,9 +207,9 @@ func mergePreGates(cwd string, hasFlags map[string]bool, egenAbs, prevDir, realE
 		seeds = append(seeds, generation.ImportedGIDs(cwd, rel, path2gid)...)
 	}
 	closure := generation.ClosureBFS(prevManifest, seeds)
-	detail["closureGraphs"] = len(closure)
+	detail.SetExtra("closureGraphs", len(closure))
 	if rel := merge.ChangedLiteralFile(cwd, prevCompiled, modified); rel != "" {
-		detail["literalChanged"] = rel
+		detail.SetExtra("literalChanged", rel)
 		return preGateResult{verdict: merge.VerdictFallbackStringCollection}
 	}
 	return preGateResult{modified: modified, added: added, compileEgen: compileEgen, prevCompiled: prevCompiled, prevManifest: prevManifest, g2p: g2p, changedGIDs: changedGIDs, changedGIDSet: changedGIDSet, closure: closure, cacheRoot: cacheRoot}

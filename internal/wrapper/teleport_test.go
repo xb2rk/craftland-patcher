@@ -72,9 +72,9 @@ func TestTeleportReplay(t *testing.T) {
 	}
 	t.Log("exact source", reflect.DeepEqual(after, loadHashes(b)))
 	merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), project, nil, map[string]bool{"-g": true, "-d": true}, q, filepath.Join(project, "Temp/UGCLanguage/editorGen"), base, os.Getenv("FC_TEST_COMPILER"), before, after)
-	t.Log(v, d["bodyGroupVerified"], d["stagedGraphs"], d["stubSec"])
+	t.Log(v, d.BodyGroupVerified, d.Extra["stagedGraphs"], d.Extra["stubSec"])
 	if v != merge.VerdictPass || merged == "" {
-		t.Fatal(v, d)
+		t.Fatal(v, d.Fields())
 	}
 	if err := validateReplication(merged); err != nil {
 		t.Fatal(err)

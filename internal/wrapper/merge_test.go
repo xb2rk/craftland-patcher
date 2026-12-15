@@ -85,7 +85,7 @@ func (f *mergeFixture) rewriteMeta(t *testing.T, mutate func(*Meta)) {
 	writeTestFile(t, filepath.Join(f.prevDir, snapshotMetaName), string(b))
 }
 
-func (f *mergeFixture) tryMerge(t *testing.T, prevHashes, curHashes map[string]string, hasFlags map[string]bool) (string, map[string]any) {
+func (f *mergeFixture) tryMerge(t *testing.T, prevHashes, curHashes map[string]string, hasFlags map[string]bool) (string, *merge.Detail) {
 	t.Helper()
 	mergedDir, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), f.cwd, map[string]string{}, hasFlags,
 		filepath.Join(f.cwd, "compiled"), f.egenAbs, f.prevDir, f.realExe, prevHashes, curHashes)
@@ -235,14 +235,14 @@ func TestTryMergeServePreGates(t *testing.T) {
 			if verdict != tc.want {
 				t.Fatalf("verdict = %q, want %q (detail=%v)", verdict, tc.want, detail)
 			}
-			if _, ok := detail["changed"]; !ok {
-				t.Fatalf("detail must carry changed list: %v", detail)
+			if _, ok := detail.Extra["changed"]; !ok {
+				t.Fatalf("detail must carry changed list: %v", detail.Fields())
 			}
-			if _, ok := detail["added"]; !ok {
-				t.Fatalf("detail must carry added list: %v", detail)
+			if _, ok := detail.Extra["added"]; !ok {
+				t.Fatalf("detail must carry added list: %v", detail.Fields())
 			}
-			if tc.wantKey != "" && detail["contractFile"] != tc.wantKey {
-				t.Fatalf("detail contractFile = %v, want %q", detail["contractFile"], tc.wantKey)
+			if tc.wantKey != "" && detail.ExtraString("contractFile") != tc.wantKey {
+				t.Fatalf("detail contractFile = %v, want %q", detail.ExtraString("contractFile"), tc.wantKey)
 			}
 		})
 	}

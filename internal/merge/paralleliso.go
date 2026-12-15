@@ -51,7 +51,7 @@ import (
 // returns ok=false so tryMergeServe falls through to the sequential
 // stub/full isolated compile.
 
-func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail map[string]any) (mergedDir string, outB, errB []byte, verdict string, ids RegRemapIDs, ok bool) {
+func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, prevDir string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, changedGIDs, added []string, detail *Detail) (mergedDir string, outB, errB []byte, verdict string, ids RegRemapIDs, ok bool) {
 	var tempDirs []string
 	finalDir := ""
 	cleanup := func() {
@@ -65,13 +65,13 @@ func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd
 		}
 	}
 	fail := func(reason string) (string, []byte, []byte, string, RegRemapIDs, bool) {
-		detail["parallelIsoFallback"] = strutil.TruncateStr(reason, 300)
+		detail.ParallelIsoFallback = strutil.TruncateStr(reason, 300)
 		cleanup()
 		return "", nil, nil, "", RegRemapIDs{}, false
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			detail["parallelIsoFallback"] = strutil.TruncateStr(fmt.Sprintf("panic %v", r), 300)
+			detail.ParallelIsoFallback = strutil.TruncateStr(fmt.Sprintf("panic %v", r), 300)
 			cleanup()
 			mergedDir, outB, errB, verdict, ids, ok = "", nil, nil, "", RegRemapIDs{}, false
 		}
@@ -85,16 +85,16 @@ func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd
 	if reason := checkShardCoverage(plans, changedGIDSet); reason != "" {
 		return fail(reason)
 	}
-	detail["parallelIsoShards"] = len(plans)
+	detail.ParallelIsoShards = len(plans)
 	workers = min(workers, len(plans))
-	detail["parallelIsoWorkers"] = workers
+	detail.ParallelIsoWorkers = workers
 	useStub := stubServeEnabled()
 	t0 := time.Now()
 	results := compileShardsConcurrently(opts, workers, cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, plans, g2p, useStub)
 	phase := time.Now()
-	detail["shardWallMs"] = phase.Sub(t0).Milliseconds()
+	detail.ShardWallMs = phase.Sub(t0).Milliseconds()
 	seconds := make([]float64, len(results))
-	detail["shardCompilerSec"] = seconds
+	detail.ShardCompilerSec = seconds
 	for i, res := range results {
 		seconds[i] = strutil.Round1(res.sec)
 		if res.stageDir != "" {
@@ -131,7 +131,7 @@ func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd
 	if scReason != "" {
 		return fail(scReason)
 	}
-	detail["shardIndexMs"] = time.Since(phase).Milliseconds()
+	detail.ShardIndexMs = time.Since(phase).Milliseconds()
 	phase = time.Now()
 	infos, addedTemps, mergeReason := mergeShards(ctx, opts, plans, results, shardManifests, prevDir, egenAbs, prevManifest, g2p, cacheRoot, prevCompiled, detail)
 	tempDirs = append(tempDirs, addedTemps...)
@@ -145,7 +145,7 @@ func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd
 	if regReason != "" {
 		return fail(regReason)
 	}
-	detail["shardMergeMs"] = time.Since(phase).Milliseconds()
+	detail.ShardMergeMs = time.Since(phase).Milliseconds()
 	phase = time.Now()
 	var unionReason string
 	writes := map[string][]byte{}
@@ -153,16 +153,16 @@ func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd
 	if unionReason != "" {
 		return fail(unionReason)
 	}
-	detail["shardUnionMs"] = time.Since(phase).Milliseconds()
+	detail.ShardUnionMs = time.Since(phase).Milliseconds()
 	phase = time.Now()
 	if oracleReason := checkCanonicalOracle(ctx, infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
 		return fail(oracleReason)
 	}
 	if err := generation.ValidateCandidate(finalDir, infos[0].mergedDir, filepath.Join(prevDir, generation.EditorGenDirName), writes, "", "", ctx); err != nil {
-		detail["validationError"] = strutil.TruncateStr(err.Error(), 300)
+		detail.ValidationError = strutil.TruncateStr(err.Error(), 300)
 		return fail(VerdictFallbackGenerationValidation)
 	}
-	detail["shardOracleMs"] = time.Since(phase).Milliseconds()
+	detail.ShardOracleMs = time.Since(phase).Milliseconds()
 	phase = time.Now()
 	// Success: aggregate detail fields in prev space, clean shard temps
 	// (but not finalDir, which the caller owns now).
@@ -170,34 +170,26 @@ func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd
 	pairsAgg := map[string]any{}
 	nameMapped := 0
 	for _, info := range infos {
-		if n, ok := info.detail["transformed"].(int); ok {
-			totalTransformed += n
-		}
-		if n, ok := info.detail["componentNameMapped"].(int); ok {
-			nameMapped += n
-		}
-		if pm, ok := info.detail["pairs"].(map[string]any); ok {
-			for sp, cnt := range pm {
-				cur, _ := pairsAgg[sp].(int)
-				c, _ := cnt.(int)
-				pairsAgg[sp] = cur + c
-			}
+		totalTransformed += info.detail.Transformed
+		nameMapped += info.detail.ComponentNameMapped
+		for sp, cnt := range info.detail.Pairs {
+			cur, _ := pairsAgg[sp].(int)
+			c, _ := cnt.(int)
+			pairsAgg[sp] = cur + c
 		}
 	}
-	detail["pairs"] = pairsAgg
-	detail["componentNameMapped"] = nameMapped
-	detail["transformed"] = totalTransformed
+	detail.Pairs = pairsAgg
+	detail.ComponentNameMapped = nameMapped
+	detail.Transformed = totalTransformed
 	if regIDs.Old != "" {
 		// detail keys kept for observability; regIDs (returned
 		// below) is the typed carrier to staging.
-		detail["regIDOld"] = regIDs.Old
-		detail["regIDNew"] = regIDs.New
-		if n, ok := infos[0].detail["regIDRemappedFiles"].(int); ok {
-			detail["regIDRemappedFiles"] = n
-		}
+		detail.RegIDOld = regIDs.Old
+		detail.RegIDNew = regIDs.New
+		detail.RegIDRemappedFiles = infos[0].detail.RegIDRemappedFiles
 	}
-	detail["parallelIso"] = true
-	detail["parallelIsoSec"] = strutil.Round1(time.Since(t0).Seconds())
+	detail.ParallelIso = true
+	detail.ParallelIsoSec = strutil.Round1(time.Since(t0).Seconds())
 	var outAll, errAll [][]byte
 	for _, info := range infos {
 		outAll = append(outAll, info.result.out)
@@ -209,6 +201,6 @@ func tryParallelIsoServe(ctx *generation.Context, opts Options, workers int, cwd
 	}
 	tempDirs = nil
 	finalDir = ""
-	detail["shardCleanupMs"] = time.Since(phase).Milliseconds()
+	detail.ShardCleanupMs = time.Since(phase).Milliseconds()
 	return keepFinal, bytes.Join(outAll, nil), bytes.Join(errAll, nil), VerdictPass, regIDs, true
 }

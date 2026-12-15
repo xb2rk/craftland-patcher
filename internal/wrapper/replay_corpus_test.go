@@ -205,13 +205,13 @@ func TestReplayCorpus(t *testing.T) {
 						return
 					}
 					merged, _, _, verdict, detail := tryMergeServe(generation.ProcessGeneration.Load(), a, nil, nil, clean, eg, base, compiler, before, after)
-					if verdict != merge.VerdictPass || merged == "" || detail["transformed"] != 1 {
-						t.Fatalf("expected merge, got %s reasons=%v validation=%v pairMismatch=%v conflicts=%v", verdict, detail["reasons"], detail["validationError"], detail["pairMismatch"], detail["conflicts"])
+					if verdict != merge.VerdictPass || merged == "" || detail.Transformed != 1 {
+						t.Fatalf("expected merge, got %s reasons=%v validation=%v pairMismatch=%v conflicts=%v", verdict, detail.Extra["reasons"], detail.ValidationError, detail.PairMismatch, detail.Conflicts)
 					}
 					if err := validateReplication(merged); err != nil {
 						t.Fatal(err)
 					}
-					t.Log("merge", detail["stagedGraphs"], detail["stubSec"])
+					t.Log("merge", detail.Extra["stagedGraphs"], detail.Extra["stubSec"])
 					full := checkFull(t, after)
 					if err := validateReplication(full); err != nil {
 						t.Fatal(err)

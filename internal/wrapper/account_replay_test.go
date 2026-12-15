@@ -58,8 +58,8 @@ func TestAccountReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	merged, _, _, v, d := tryMergeServe(generation.ProcessGeneration.Load(), cwd, nil, map[string]bool{"-d": true, "-g": true}, filepath.Join(full, compiledDirName), filepath.Join(full, editorGenDirName), base, os.Getenv("FC_TEST_COMPILER"), load(prev), hashes)
-	t.Log("merge verdict", v, "staged", d["stagedGraphs"], "stubSec", d["stubSec"])
-	if v != merge.VerdictPass || d["transformed"] != 1 {
+	t.Log("merge verdict", v, "staged", d.Extra["stagedGraphs"], "stubSec", d.Extra["stubSec"])
+	if v != merge.VerdictPass || d.Transformed != 1 {
 		t.Fatal(v, d)
 	}
 	if err := validateReplication(merged); err != nil {

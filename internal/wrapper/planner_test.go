@@ -82,8 +82,8 @@ func TestPlannerSuppressed(t *testing.T) {
 		t.Fatal("non-merge route must not suppress")
 	}
 	d := suppressedDetail(pred)
-	if d["plannerSuppressed"] != true || len(d["changed"].([]string)) != 1 {
-		t.Fatalf("detail = %v", d)
+	if d.Extra["plannerSuppressed"] != true || len(d.Extra["changed"].([]string)) != 1 {
+		t.Fatalf("detail = %v", d.Fields())
 	}
 }
 

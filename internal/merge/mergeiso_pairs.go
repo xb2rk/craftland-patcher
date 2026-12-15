@@ -60,7 +60,7 @@ type changedInfo struct {
 // (interface + assembly gates, ID pairs, global pair accumulation).
 // A non-empty returned verdict is terminal for the merge (detail has
 // already been populated exactly as the inline loop did).
-func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[string]any) ([]changedInfo, map[string]memberMove, map[string]map[uint64]map[uint64]bool, map[string]map[uint64]bool, string) {
+func (idx *mergeIndexes) collectChangedPairs(modified []string, detail *Detail) ([]changedInfo, map[string]memberMove, map[string]map[uint64]map[uint64]bool, map[string]map[uint64]bool, string) {
 	globalPairs := map[string]map[uint64]map[uint64]bool{}
 	globalPrevVals := map[string]map[uint64]bool{}
 	var changed []changedInfo
@@ -92,8 +92,8 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 			// Anything else stays fail-closed.
 			appendOnly := len(delta.appendedKeys) > 0 && !delta.hasDeleteOrRename()
 			if appendOnly {
-				detail["interfaceAppendOnly"] = true
-				detail["interfaceAddedMembers"] = len(delta.appendedKeys)
+				detail.InterfaceAppendOnly = true
+				detail.InterfaceAddedMembers = len(delta.appendedKeys)
 			}
 			serving := (appendOnly && runtimecfg.AppendServingEnabled()) ||
 				(runtimecfg.FullIncrementalEnabled() && delta.hasChanges())
@@ -116,7 +116,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 			}
 		}
 		if bodyMismatch != "" {
-			detail["bodyGroupMismatch"] = strutil.TruncateStr(rel+" "+bodyMismatch, 300)
+			detail.BodyGroupMismatch = strutil.TruncateStr(rel+" "+bodyMismatch, 300)
 			if !delta.hasChanges() && interfaceSetsEqual(gi, ga) {
 				bodyPairs = FlatMaps{}
 				observations = nil
@@ -124,8 +124,8 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 			}
 		}
 		if len(conflicts) > 0 {
-			detail["conflictGraph"] = rel
-			detail["conflicts"] = strutil.TruncateStr(fmt.Sprint(conflicts[:min(3, len(conflicts))]), 300)
+			detail.ConflictGraph = rel
+			detail.Conflicts = strutil.TruncateStr(fmt.Sprint(conflicts[:min(3, len(conflicts))]), 300)
 			return nil, nil, nil, nil, VerdictFallbackConflicts
 		}
 		for sp, m := range pairs {
@@ -140,7 +140,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 					globalPairs[sp][iv][fv] = true
 				}
 				if len(globalPairs[sp][iv]) > 1 {
-					detail["pairMismatch"] = fmt.Sprintf("%s iso %d -> multiple prev values", sp, iv)
+					detail.PairMismatch = fmt.Sprintf("%s iso %d -> multiple prev values", sp, iv)
 					return nil, nil, nil, nil, VerdictFallbackConflicts
 				}
 			}
@@ -161,7 +161,7 @@ func (idx *mergeIndexes) collectChangedPairs(modified []string, detail map[strin
 // checkFullIncrementalRefGate applies the full-incremental reference
 // gate: deleted/renamed members must not be referenced by graphs
 // outside the changed set. Returns a terminal verdict or "".
-func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p map[string]string, detail map[string]any) string {
+func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p map[string]string, detail *Detail) string {
 	// Full-incremental reference gate: deleted/renamed members must
 	// not be referenced by any graph outside the changed set (those
 	// graphs serve prev blobs byte-identical; a dangling reference
@@ -184,13 +184,13 @@ func checkFullIncrementalRefGate(changed []changedInfo, prevCompiled string, g2p
 				who, bad, extRenames := danglingDeltaRefs(refIndex, ch.delta, changedRelSet)
 				externalRenames += extRenames
 				if bad {
-					detail["danglingRef"] = strutil.TruncateStr(who, 300)
+					detail.DanglingRef = strutil.TruncateStr(who, 300)
 					return VerdictFallbackInterfaceChanged
 				}
 			}
-			detail["fullIncrementalRefsChecked"] = true
+			detail.FullIncrementalRefsChecked = true
 			if externalRenames > 0 {
-				detail["renameExternalRefs"] = externalRenames
+				detail.RenameExternalRefs = externalRenames
 			}
 		}
 	}

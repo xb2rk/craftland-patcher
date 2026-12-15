@@ -13,7 +13,7 @@ import (
 // opts is threaded for uniformity with the compile paths; the core
 // merge itself invokes no compiler/stub hooks (those live in
 // TryEarlyServeAttempts/RunIsolatedCompile).
-func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, added []string, cacheRoot string, isoOut, isoErr []byte, detail map[string]any) (string, []byte, []byte, string, map[string]any, RegRemapIDs) {
+func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, isoManifest map[string]any, prevDir string, egenAbs string, prevManifest map[string]any, g2p map[string]string, changedGIDSet map[string]bool, modified, added []string, cacheRoot string, isoOut, isoErr []byte, detail *Detail) (string, []byte, []byte, string, *Detail, RegRemapIDs) {
 	prevCompiled := filepath.Join(prevDir, generation.CompiledDirName)
 	oldRegID, newRegID, regRemap, regBlocked := generation.RegistrationRemapPair(filepath.Join(prevDir, generation.EditorGenDirName), egenAbs)
 	if regBlocked {
@@ -40,7 +40,7 @@ func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, iso
 	// because transformGraph applies the map of the position's space.
 	plan, err := indexes.buildRemapPlan(changed)
 	if err != nil {
-		detail["pairMismatch"] = strutil.TruncateStr(err.Error(), 300)
+		detail.PairMismatch = strutil.TruncateStr(err.Error(), 300)
 		return "", nil, nil, VerdictFallbackConflicts, detail, RegRemapIDs{}
 	}
 	flat := plan.ids
@@ -58,10 +58,10 @@ func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, iso
 		return "", nil, nil, v, detail, RegRemapIDs{}
 	}
 	if n, ok := refreshCallers(prevCompiled, g2p, changedGIDSet, moves, files); !ok {
-		detail["conflicts"] = "unverified caller position"
+		detail.Conflicts = "unverified caller position"
 		return "", nil, nil, VerdictFallbackConflicts, detail, RegRemapIDs{}
 	} else if n > 0 {
-		detail["callerRefsUpdated"] = n
+		detail.CallerRefsUpdated = n
 	}
 	phase := &manifestPhaseCtx{
 		prevManifest: prevManifest, isoManifest: isoManifest,
@@ -80,7 +80,7 @@ func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, iso
 	if err != nil {
 		return "", nil, nil, VerdictFallbackMergeCopy, detail, RegRemapIDs{}
 	}
-	fail := func(verdict string) (string, []byte, []byte, string, map[string]any, RegRemapIDs) {
+	fail := func(verdict string) (string, []byte, []byte, string, *Detail, RegRemapIDs) {
 		_ = os.RemoveAll(mergedDir)
 		return "", nil, nil, verdict, detail, RegRemapIDs{}
 	}
@@ -96,9 +96,9 @@ func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, iso
 	for sp, m := range globalPairs {
 		pairInfo[sp] = len(m)
 	}
-	detail["pairs"] = pairInfo
-	detail["componentNameMapped"] = nameMapped
-	detail["transformed"] = len(changed) + len(added)
+	detail.Pairs = pairInfo
+	detail.ComponentNameMapped = nameMapped
+	detail.Transformed = len(changed) + len(added)
 	// The manifest remapper targets the snapshot resource IDs by name.
 	// Keep that namespace in all blobs served with the preserved symbol.
 	regIDs := RegRemapIDs{}
@@ -107,12 +107,12 @@ func MergeFromIso(ctx *generation.Context, opts Options, isoCompiled string, iso
 		regIDs = RegRemapIDs{Old: oldRegID, New: newRegID}
 		// detail keys kept for observability (logged via mergeFields
 		// in entry.go); regIDs is the typed carrier to staging.
-		detail["regIDOld"] = oldRegID
-		detail["regIDNew"] = newRegID
-		detail["regIDRemappedFiles"] = n
+		detail.RegIDOld = oldRegID
+		detail.RegIDNew = newRegID
+		detail.RegIDRemappedFiles = n
 	}
 	if err := generation.ValidateCandidate(mergedDir, prevCompiled, filepath.Join(prevDir, generation.EditorGenDirName), files, oldRegID, newRegID, ctx); err != nil {
-		detail["validationError"] = strutil.TruncateStr(err.Error(), 300)
+		detail.ValidationError = strutil.TruncateStr(err.Error(), 300)
 		return fail(VerdictFallbackGenerationValidation)
 	}
 	return mergedDir, isoOut, isoErr, VerdictPass, detail, regIDs

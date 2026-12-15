@@ -38,13 +38,13 @@ type Options struct {
 	// wrapper's own stub attempt passes Options with StubAttempt
 	// nil for its inner MergeFromIso call, so the core merge
 	// never re-enters the stub hook.
-	StubAttempt func(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail map[string]any) (string, []byte, []byte, string, RegRemapIDs, bool)
+	StubAttempt func(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, changedGIDs, added []string, prevDir string, prevManifest map[string]any, detail *Detail) (string, []byte, []byte, string, RegRemapIDs, bool)
 	// StubShadow is wrapper runStubShadow (probe only; nil skips
 	// it, which never changes a verdict or detail verdict keys).
-	StubShadow func(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail map[string]any)
+	StubShadow func(ctx *generation.Context, cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, isoCompiledDir, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, modified, added []string, detail *Detail)
 	// StageStub is wrapper stageAndCompileStub. Nil falls back to
 	// the full shard compile in the parallel path.
-	StageStub func(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail map[string]any) (string, string, []byte, []byte, float64, error)
+	StageStub func(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail *Detail) (string, string, []byte, []byte, float64, error)
 }
 
 // PreGateResult carries the validated merge inputs out of the

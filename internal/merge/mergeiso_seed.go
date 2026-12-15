@@ -9,7 +9,7 @@ import (
 // seedAppendSpaces seeds flat-map entries for IDs used only by
 // appended members (M2 append serving), by resolved name. Returns a
 // terminal verdict or "".
-func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, detail map[string]any) string {
+func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan, globalPrevVals map[string]map[uint64]bool, detail *Detail) string {
 	appendGraphs := 0
 	{
 		var prevTypeByName, prevEventByName, prevPropByName map[string]uint64
@@ -68,12 +68,12 @@ func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan
 			for _, sp := range []string{"sigtype", "vartype", "defparam"} {
 				seeds, bad := addedTypeSeedsFor(idx.ctx, sp, diffOf(sp), idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, globalPrevVals[sp])
 				if bad {
-					detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
+					detail.PairMismatch = fmt.Sprintf("m2 append seed conflict in %s (%s)", sp, ch.rel)
 					return VerdictFallbackConflicts
 				}
 				for iv, fv := range seeds {
 					if err := plan.add(sp, iv, fv, ch.rel+" appended type"); err != nil {
-						detail["pairMismatch"] = err.Error()
+						detail.PairMismatch = err.Error()
 						return VerdictFallbackConflicts
 					}
 				}
@@ -81,12 +81,12 @@ func (idx *mergeIndexes) seedAppendSpaces(changed []changedInfo, plan *remapPlan
 			if seedNamed("rtype", diffOf("rtype"), idx.iso.types.TypeByID, prevTypeByName, prevTypeAmbiguous, ch.rel) ||
 				seedNamed("event", diffOf("event"), idx.iso.events, prevEventByName, prevEventAmbiguous, ch.rel) ||
 				seedNamed("prop", diffOf("prop"), idx.iso.props, prevPropByName, prevPropAmbiguous, ch.rel) {
-				detail["pairMismatch"] = fmt.Sprintf("m2 append seed conflict (%s)", ch.rel)
+				detail.PairMismatch = fmt.Sprintf("m2 append seed conflict (%s)", ch.rel)
 				return VerdictFallbackConflicts
 			}
 		}
 		if appendGraphs > 0 {
-			detail["m2AppendGraphs"] = appendGraphs
+			detail.M2AppendGraphs = appendGraphs
 		}
 	}
 	return ""

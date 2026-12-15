@@ -55,7 +55,7 @@ func checkShardCoverage(plans []isoShardPlan, changedGIDSet map[string]bool) str
 // sequential StringCollection contract at set level (union oracle)
 // before any shard is merged. Returns the shard manifests or a fail
 // reason for the caller's fail() path.
-func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cwd string, g2p map[string]string, hasPrevSC bool, prevSCEntries []scunion.Entry, prevSCFake bool, detail map[string]any) ([]map[string]any, string) {
+func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cwd string, g2p map[string]string, hasPrevSC bool, prevSCEntries []scunion.Entry, prevSCFake bool, detail *Detail) ([]map[string]any, string) {
 	// First pass: load each shard manifest (reused by the merge loop
 	// below) and, when prev has an SC, read+parse each shard SC and
 	// collect its staged files (its closure, in normalized form).
@@ -84,7 +84,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 			// produces no SC file at all: treat as the empty set.
 			scMiss = true
 		case err4 != nil:
-			detail["parallelIsoScErr"] = strutil.TruncateStr(fmt.Sprintf("shard-%d read: %v", i, err4), 300)
+			detail.ParallelIsoScErr = strutil.TruncateStr(fmt.Sprintf("shard-%d read: %v", i, err4), 300)
 			return nil, fmt.Sprintf("shard-%d-stringcollection", i)
 		case len(bytes.TrimSpace(ib)) == 0:
 			// Empty SC file: the empty set, same as a missing one.
@@ -92,7 +92,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 		default:
 			parsed, fake, err5 := scunion.Parse(ib)
 			if err5 != nil || fake != prevSCFake {
-				detail["parallelIsoScErr"] = strutil.TruncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
+				detail.ParallelIsoScErr = strutil.TruncateStr(fmt.Sprintf("shard-%d parse: %v fake=%v prevFake=%v", i, err5, fake, prevSCFake), 300)
 				return nil, fmt.Sprintf("shard-%d-stringcollection", i)
 			}
 			entries = parsed
@@ -128,7 +128,7 @@ func loadAndCheckShardSCs(plans []isoShardPlan, results []shardCompileResult, cw
 		}
 		badShard, scReason, scSample := scunion.UnionCheck(prevSCEntries, prevSCFake, shardSCs, stagedFiles)
 		if scSample != "" {
-			detail["parallelIsoScBad"] = strutil.TruncateStr(scSample, 300)
+			detail.ParallelIsoScBad = strutil.TruncateStr(scSample, 300)
 		}
 		switch scReason {
 		case "":

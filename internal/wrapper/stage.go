@@ -3,6 +3,7 @@ package wrapper
 import (
 	"bytes"
 	"craftland/internal/generation"
+	"craftland/internal/merge"
 	"craftland/internal/store"
 	"os"
 	"os/exec"
@@ -106,7 +107,7 @@ func trimStubImports(stub string) string {
 // graph except the changed ones is replaced by a signature-only stub, then
 // runs the real compiler. The caller owns stubDir cleanup. On compile
 // failure the returned buffers hold compiler output and err is non-nil.
-func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail map[string]any) (string, string, []byte, []byte, float64, error) {
+func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string]bool, egenAbs, realExe, cacheRoot string, closure, changedGIDSet map[string]bool, g2p map[string]string, added []string, detail *merge.Detail) (string, string, []byte, []byte, float64, error) {
 	stubDir, stageErr := os.MkdirTemp(cacheRoot, ".b-")
 	if stageErr != nil {
 		return "", "", nil, nil, 0, stageErr
@@ -156,7 +157,7 @@ func stageAndCompileStub(cwd string, vals map[string]string, hasFlags map[string
 		_ = os.WriteFile(dst, data, 0o644)
 	}
 	if slim {
-		detail["stagedGraphs"] = len(seen)
+		detail.SetExtra("stagedGraphs", len(seen))
 	}
 	for _, rel := range added {
 		src := filepath.Join(cwd, filepath.FromSlash(rel))

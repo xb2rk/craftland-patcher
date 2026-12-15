@@ -494,7 +494,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		var isoOut, isoErr []byte
 		var mVerdict string
 		var regIDs merge.RegRemapIDs
-		var detail map[string]any
+		var detail *merge.Detail
 		if plannerSuppressed(inp.pred, os.Getenv(plannerSuppressEnv)) {
 			// CERTAIN-class late failure predicted pre-spawn: skip the
 			// doomed isolated compile and fall through to the same full
@@ -504,22 +504,22 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		} else {
 			mergedDir, isoOut, isoErr, mVerdict, detail, regIDs = tryMergeServeTyped(ctx, inv.Cwd, inv.Vals, inv.HasFlags, inv.OutAbs, inv.EgenAbs, prevDir, inv.RealExe, prevHashes, hashes)
 		}
-		costKey, _ := detail["costBucket"].(string)
+		costKey := ""
+		if detail != nil {
+			costKey = detail.CostBucket
+		}
 		mergeFields := func() map[string]any {
-			f := make(map[string]any, len(detail)+1)
-			for k, v := range detail {
-				f[k] = v
-			}
+			f := detail.Fields()
 			f["key"] = key12(key)
 			return f
 		}
 		var verified *replicationProof
 		if mergedDir != "" {
 			proof, stats, err := verifyReplication(ctx, mergedDir, readProof(prevDir))
-			detail["replication"] = stats
+			detail.SetExtra("replication", stats)
 			verified = proof
 			if err != nil {
-				detail["replicationError"] = err.Error()
+				detail.SetExtra("replicationError", err.Error())
 				_ = os.RemoveAll(mergedDir)
 				mergedDir, mVerdict = "", "fallback-replication"
 				gateReasons = append(gateReasons, "merge:replication")
@@ -536,7 +536,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 			}
 			pair := verifiedPair{compiledDir: mergedDir, symbolDir: symbolDir, restoreSymbol: true, checkReplication: true, prior: verified, ctx: ctx}
 			if err != nil {
-				detail["validationError"] = err.Error()
+				detail.ValidationError = err.Error()
 				obs.Emit(merge.VerdictFallbackGenerationValidation, mergeFields())
 				_ = os.RemoveAll(mergedDir)
 			} else if stage, _, _, err := publishVerifiedPair(pair, inv.OutAbs, inv.EgenAbs); stage != pairOK {
@@ -552,7 +552,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				case pairReplication, pairManifestLoad:
 					// pairManifestLoad cannot occur with checkManifest=false; treat defensively as replication fallback.
 					if err != nil {
-						detail["replicationError"] = err.Error()
+						detail.SetExtra("replicationError", err.Error())
 					}
 					obs.Emit("fallback-replication-output", mergeFields())
 					_ = os.RemoveAll(mergedDir)
@@ -560,7 +560,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 				default:
 					// Unknown stage: treat defensively as replication fallback.
 					if err != nil {
-						detail["replicationError"] = err.Error()
+						detail.SetExtra("replicationError", err.Error())
 					}
 					obs.Emit("fallback-replication-output", mergeFields())
 					_ = os.RemoveAll(mergedDir)
@@ -582,7 +582,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 					merge.RecordCost(inv.CacheRoot, inv.Cwd, costKey, mergeStart, false)
 				}
 				if err := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, mergedDir, symbolDir, isoOut, isoErr, merge.NormalizedContractHashes(inv.Cwd)); err != nil {
-					detail["storeError"] = err.Error()
+					detail.SetExtra("storeError", err.Error())
 					gateReasons = append(gateReasons, "store-failed: "+err.Error())
 					mVerdict = verdictStoreFailed
 				}
