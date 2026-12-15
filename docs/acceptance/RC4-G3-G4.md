@@ -88,3 +88,25 @@ Kiểm chứng đợt này: unit suite wrapper PASS; corpus PVZ đủ ba ca merg
 (inventory, teleport, teleport-symbol-regen) PASS với compiler thật;
 `crafttool verify` ALL PASS. Smoke Studio gameplay và kiểm tra package
 Publish vẫn chưa thực hiện trong đợt này.
+
+## Bổ sung — gỡ legacy no-generation fallback và planner suppression
+
+- Khi chưa pin generation context, `scalarNames/currentRoles` trả bản đồ
+  rỗng, `reserved/stableOperand` trả false, `protectedID` trả true:
+  caller chưa pin không còn nhận được bằng chứng danh tính từ bảng
+  baked-in của profile cũ. Production luôn pin qua `runProfiled` (hoặc
+  passthrough) nên hành vi thực tế không đổi; các test từng dựa vào
+  fallback nay pin context tường minh (`pinLegacyProfile` trong
+  staging_test.go, kèm TypeAliases như harvest thật).
+- Planner (G6) nay có thể bỏ qua isolated spawn khi env
+  `FCC_PLANNER_SUPPRESS=1` và dự đoán thuộc nhóm CERTAIN
+  (registration-length, enum index phía prev, thiếu blob phía prev),
+  với detail changed/added giống hệt đường merge-failure thật. Mặc định
+  tắt: binary đã cài trước planner chưa phát sinh dòng `plannerLate`
+  nào trong log thật, nên việc bật mặc định chờ dữ liệu soak từ bản mới.
+- Store: benchmark trên hai snapshot thật (292 blob, ~20MB) cho thấy
+  compact-zip thắng về verify (sha toàn file ~25ms) và ngang bằng về
+  dung lượng; CAS dedup chỉ 10,4% giữa hai full snapshot và 0% trong một
+  snapshot nên không đầu tư CAS ở RC4. Hardlink materialize nhanh gấp
+  ~5 lần nhưng chỉ đi kèm directory/CAS cùng volume và kỷ luật
+  break-before-write — tiếp tục mặc định copy an toàn.
