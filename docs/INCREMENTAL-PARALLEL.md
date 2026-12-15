@@ -72,3 +72,31 @@ không thấy lệch. Byte thô có khác biệt ở trường Variables (field 
 Inventory, quan sát thấy thứ tự biến thay đổi cả giữa các lần tuần tự.
 Không dùng kết quả này để dự đoán thời gian build tổng, Publish hoặc tốc độ
 trên máy khác. Xem thêm [test project thật](TESTING.md).
+
+## RC.2 — PVZ và lệnh validation
+
+Trên PVZ, compiler gốc 1.13.1 có -g tạo 282 graph, 9 assembly và
+ScriptManifest.json trong 42,37 s. Lượt không có -g ghi 291 file
+trong 39,51 s và không tạo manifest. Ghép output thứ hai với manifest
+cũ tái hiện lỗi undefined custom property. Hai lượt riêng chưa đủ để
+đo chi phí riêng của -g.
+
+Trong serve mode, fccompile_external.exe tách lệnh chỉ có -i, -agent
+và tùy chọn -session sang thư mục tạm rồi dọn khi kết thúc. Release,
+-c, -g, -o tường minh và cờ khác giữ nguyên. Với compiler gốc hoặc
+lệnh ngoài wrapper, **luôn chỉ định -o riêng** khi kiểm tra code.
+Ví dụ PowerShell tại thư mục project với $compiler là đường dẫn compiler:
+
+    $out = Join-Path $env:TEMP ("fc-validation-" + [guid]::NewGuid())
+    & $compiler -i Assets -o $out
+
+Phục hồi cả bộ output từ full compile. TestReplicationProofPVZ nhận
+FC_TEST_FULL là thư mục sạch và FC_TEST_BAD là bản lỗi cần bị từ chối.
+
+### Đo lại parallel
+
+Cùng bài test hai graph ở trên, ba lượt mỗi chế độ. Trung vị tuần tự
+2,418 s, parallel 6,956 s. Lượt parallel trung vị chạy hai nhóm kể cả
+staging mất 4,278 s (compiler 0,9 và 3,5 s chạy chồng nhau), index 8 ms,
+merge từng nhóm 1374 ms, union 807 ms, so sánh 20 ms, dọn 391 ms.
+Chưa đo riêng tác động của CPU, I/O hay từng component.

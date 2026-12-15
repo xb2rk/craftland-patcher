@@ -74,6 +74,17 @@ func Run() int {
 // recording must never break or delay the delegate path beyond the
 // write itself.
 func delegateForMode(inv Invocation, mode string, r Runner) int {
+	// Plain agent validation writes blobs without ScriptManifest.json. Never
+	// let those files replace one half of an existing Studio generation.
+	if mode == modeServe && agentValidation(inv.Args) && !bypassCache(os.Getenv("FCC_BUILD_KIND"), inv.HasFlags) {
+		dir, err := os.MkdirTemp("", "craftland-validation-*")
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "[fcwrap2] validation staging:", err)
+			return 3
+		}
+		defer os.RemoveAll(dir)
+		return r.Direct(inv.RealExe, append(inv.Args, "-o", dir), inv.Cwd)
+	}
 	if mode == modeShadow {
 		joined := truncateStr(strings.Join(inv.Args, " "), delegateArgsMaxLen)
 		logShadowV2(inv.CacheRoot, ShadowV2Record{
@@ -83,6 +94,28 @@ func delegateForMode(inv Invocation, mode string, r Runner) int {
 		observer{CacheRoot: inv.CacheRoot}.Emit(verdictDelegateDirect, map[string]any{"args": joined})
 	}
 	return r.Direct(inv.RealExe, inv.Args, inv.Cwd)
+}
+
+// Only handle explicitly marked validation. Unknown flags, explicit outputs,
+// generation, release and ordinary command-line builds retain stock semantics.
+func agentValidation(args []string) bool {
+	input, agent := false, false
+	for len(args) > 0 {
+		if len(args) < 2 || args[1] == "" || strings.HasPrefix(args[1], "-") {
+			return false
+		}
+		switch args[0] {
+		case "-agent":
+			agent = true
+		case "-i":
+			input = true
+		case "-session":
+		default:
+			return false
+		}
+		args = args[2:]
+	}
+	return input && agent
 }
 
 // bypassCache reports whether this spawn must bypass the cache

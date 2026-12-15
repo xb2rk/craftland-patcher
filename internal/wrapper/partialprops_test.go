@@ -12,14 +12,18 @@ func TestPartialFieldIdentity(t *testing.T) {
 		name, from, to string
 		ok             bool
 	}{
-		{"same", "", "", true}, {"renamed", "Arg0", "Other", false}, {"id drift", "100006", "100099", false}, {"duplicate id", "100009", "100006", false}, {"wrong owner", "UIWidgetButton", "OtherButton", false}, {"missing", "EditorGenLib", "Unknown", false}, {"duplicate name", "Collider", "UIWidgetButton", false},
+		{"same", "", "", true}, {"project parameter", "", "", true}, {"renamed", "Arg0", "Other", false}, {"id drift", "100006", "100099", false}, {"duplicate id", "100009", "100006", false}, {"wrong owner", "UIWidgetButton", "OtherButton", false}, {"missing", "EditorGenLib", "Unknown", false}, {"duplicate name", "Collider", "UIWidgetButton", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			fixture := symbols
+			if tc.name == "project parameter" {
+				fixture = strings.ReplaceAll(symbols, "Arg0", "CustomEffectParam")
+			}
 			root := t.TempDir()
 			iso := filepath.Join(root, "iso")
 			prev := filepath.Join(root, "prev")
-			writeTestFile(t, filepath.Join(iso, "Temp", "UGCLanguage", editorGenDirName, editorGenSymbolName), symbols)
-			writeTestFile(t, filepath.Join(prev, editorGenDirName, editorGenSymbolName), strings.Replace(symbols, tc.from, tc.to, 1))
+			writeTestFile(t, filepath.Join(iso, "Temp", "UGCLanguage", editorGenDirName, editorGenSymbolName), fixture)
+			writeTestFile(t, filepath.Join(prev, editorGenDirName, editorGenSymbolName), strings.Replace(fixture, tc.from, tc.to, 1))
 			ctx := &manifestPhaseCtx{isoCompiled: filepath.Join(iso, "compiled"), prevCompiled: filepath.Join(prev, "compiled")}
 			r := manifestRemapper{c: ctx}
 			entry := func(id float64) map[string]any {

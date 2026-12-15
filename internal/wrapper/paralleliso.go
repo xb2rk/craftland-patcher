@@ -89,7 +89,12 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	useStub := stubServeEnabled()
 	t0 := time.Now()
 	results := compileShardsConcurrently(workers, cwd, vals, hasFlags, egenAbs, realExe, cacheRoot, plans, g2p, useStub)
+	phase := time.Now()
+	detail["shardWallMs"] = phase.Sub(t0).Milliseconds()
+	seconds := make([]float64, len(results))
+	detail["shardCompilerSec"] = seconds
 	for i, res := range results {
+		seconds[i] = round1(res.sec)
 		if res.stageDir != "" {
 			tempDirs = append(tempDirs, res.stageDir)
 		}
@@ -124,6 +129,8 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	if scReason != "" {
 		return fail(scReason)
 	}
+	detail["shardIndexMs"] = time.Since(phase).Milliseconds()
+	phase = time.Now()
 	infos, addedTemps, mergeReason := mergeShards(plans, results, shardManifests, prevDir, egenAbs, prevManifest, g2p, cacheRoot, prevCompiled, detail)
 	tempDirs = append(tempDirs, addedTemps...)
 	if mergeReason != "" {
@@ -136,14 +143,20 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	if regReason != "" {
 		return fail(regReason)
 	}
+	detail["shardMergeMs"] = time.Since(phase).Milliseconds()
+	phase = time.Now()
 	var unionReason string
 	finalDir, unionReason = unionShardResults(infos, prevManifest, g2p, cacheRoot, hasPrevSC, prevStringCollection, detail)
 	if unionReason != "" {
 		return fail(unionReason)
 	}
+	detail["shardUnionMs"] = time.Since(phase).Milliseconds()
+	phase = time.Now()
 	if oracleReason := checkCanonicalOracle(infos, finalDir, prevCompiled, prevManifest, mapsP, prevPropNames, prevEventByID, cacheRoot); oracleReason != "" {
 		return fail(oracleReason)
 	}
+	detail["shardOracleMs"] = time.Since(phase).Milliseconds()
+	phase = time.Now()
 	// Success: aggregate detail fields in prev space, clean shard temps
 	// (but not finalDir, which the caller owns now).
 	totalTransformed := 0
@@ -187,5 +200,6 @@ func tryParallelIsoServe(workers int, cwd string, vals map[string]string, hasFla
 	}
 	tempDirs = nil
 	finalDir = ""
+	detail["shardCleanupMs"] = time.Since(phase).Milliseconds()
 	return keepFinal, bytes.Join(outAll, nil), bytes.Join(errAll, nil), verdictPass, true
 }

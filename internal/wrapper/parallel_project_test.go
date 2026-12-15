@@ -16,7 +16,9 @@ func TestProjectParallelAB(t *testing.T) {
 	if project == "" {
 		t.Skip("optional PVZ compiler benchmark")
 	}
+	cold := time.Now()
 	dir := compileProjectCopy(t, project)
+	t.Log("cold with staging", time.Since(cold))
 	compiler := os.Getenv("FC_TEST_COMPILER")
 	clean := filepath.Join(dir, compiledDirName)
 	egen := filepath.Join(dir, "Temp", "UGCLanguage", editorGenDirName)
@@ -54,6 +56,7 @@ func TestProjectParallelAB(t *testing.T) {
 		start := time.Now()
 		merged, _, _, v, d := tryMergeServe(dir, nil, nil, clean, egen, prev, compiler, hashes, now)
 		t.Logf("parallel=%s wall=%v verdict=%s shards=%v used=%v fallback=%v", mode, time.Since(start), v, d["parallelIsoShards"], d["parallelIso"], d["parallelIsoFallback"])
+		t.Logf("stub=%v iso=%v shardWallMs=%v compilersSec=%v indexMs=%v mergeMs=%v unionMs=%v oracleMs=%v cleanupMs=%v", d["stubSec"], d["isoSec"], d["shardWallMs"], d["shardCompilerSec"], d["shardIndexMs"], d["shardMergeMs"], d["shardUnionMs"], d["shardOracleMs"], d["shardCleanupMs"])
 		if v != verdictPass || (mode == "1" && d["parallelIso"] != true) {
 			t.Fatal(d)
 		}

@@ -24,7 +24,7 @@ type replicationStats struct {
 	Ms              int64
 }
 
-const proofFile = "replication-v1.json"
+const proofFile = "replication-v2.json"
 
 func readProof(dir string) *replicationProof {
 	b, err := os.ReadFile(filepath.Join(dir, proofFile))
@@ -127,25 +127,36 @@ func validateGraphProps(rel string, b []byte, entry map[string]any, props, types
 }
 
 func validateBindings(rel string, b []byte, entry map[string]any, props, types map[uint64]string, numericOnly bool) error {
-	partial, _ := entry["PartialPropItems"].(map[string]any)
+	partial, valid := entry["PartialPropItems"].(map[string]any)
+	if !valid && entry["PartialPropItems"] != nil {
+		return fmt.Errorf("%s: invalid partial property table", rel)
+	}
 	allowed := map[uint64]bool{}
 	for owner, raw := range partial {
 		cid, err := strconv.ParseInt(owner, 10, 64)
 		if err != nil {
 			return err
 		}
-		ids, _ := raw.([]any)
+		ids, valid := raw.([]any)
+		if !valid {
+			return fmt.Errorf("%s: invalid partial property list", rel)
+		}
 		for _, v := range ids {
-			if id, ok := v.(float64); ok {
+			if id, ok := v.(float64); ok && id >= 0 && id <= 1<<53-1 && float64(uint64(id)) == id {
+				if allowed[uint64(id)] && id >= 100000 {
+					return fmt.Errorf("%s: duplicate partial property %.0f", rel, id)
+				}
 				if !numericOnly && cid >= 100000 && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
 					return fmt.Errorf("%s: undefined custom property %.0f", rel, id)
 				}
 				allowed[uint64(id)] = true
+			} else {
+				return fmt.Errorf("%s: invalid partial property ID", rel)
 			}
 		}
 	}
 	g := decodeMsg(unwrapBlob(b), "Graph")
-	if numericOnly && g == nil {
+	if g == nil {
 		return fmt.Errorf("%s: unreadable graph", rel)
 	}
 	if err := checkReplicationGraph(g, props, allowed); err != nil {
