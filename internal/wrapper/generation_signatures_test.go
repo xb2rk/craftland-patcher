@@ -1,5 +1,7 @@
 package wrapper
 
+import "craftland/internal/compwire"
+
 import "testing"
 
 // Signature-space validation follows the compiler's own assignment rules
@@ -17,21 +19,21 @@ func TestValidateGraphSignatures(t *testing.T) {
 	}
 	defer processGeneration.CompareAndSwap(ctx, nil)
 	types := GenMaps{TypeByID: map[uint64]string{100301: "FnSig"}}
-	graph := func(call *Msg) []byte {
+	graph := func(call *compwire.Msg) []byte {
 		decl := msgOf(map[int][]any{
-			funcCallerFieldID:            {"f:1:1"},
-			funcCallerFieldName:          {"F"},
-			funcCallerFieldSubCallerData: {call},
+			compwire.FuncCallerFieldID:            {"f:1:1"},
+			compwire.FuncCallerFieldName:          {"F"},
+			compwire.FuncCallerFieldSubCallerData: {call},
 		})
-		g := msgOf(map[int][]any{graphFieldFunctions: {decl}})
-		return wrapBlob(encodeMsg(g, "Graph"))
+		g := msgOf(map[int][]any{compwire.GraphFieldFunctions: {decl}})
+		return compwire.WrapBlob(compwire.EncodeMsg(g, "Graph"))
 	}
-	call := func(typ, ret uint64, params []uint64) *Msg {
+	call := func(typ, ret uint64, params []uint64) *compwire.Msg {
 		return msgOf(map[int][]any{
-			funcCallerFieldName:       {"Invoke X"},
-			funcCallerFieldType:       {typ},
-			funcCallerFieldReturnType: {ret},
-			funcCallerFieldParamTypes: {params},
+			compwire.FuncCallerFieldName:       {"Invoke X"},
+			compwire.FuncCallerFieldType:       {typ},
+			compwire.FuncCallerFieldReturnType: {ret},
+			compwire.FuncCallerFieldParamTypes: {params},
 		})
 	}
 	cases := []struct {

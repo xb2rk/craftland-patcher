@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -112,7 +113,7 @@ func checkGraphOnly(ctx *generationContext, dir, original string, remap *copyRem
 				return stats, fmt.Errorf("%s: unexpected graph bytes", rel)
 			}
 			if !bytes.Equal(src, b) && (hasPropertyCall(ctx, src) || hasPropertyCall(ctx, b)) {
-				before, after := decodeMsg(unwrapBlob(src), "Graph"), decodeMsg(unwrapBlob(b), "Graph")
+				before, after := compwire.DecodeMsg(compwire.UnwrapBlob(src), "Graph"), compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph")
 				if before == nil || after == nil || !sameReplication(ctx, before, after, nil, nil) {
 					return stats, fmt.Errorf("%s: registration changed replication", rel)
 				}

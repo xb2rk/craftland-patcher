@@ -1,5 +1,7 @@
 package wrapper
 
+import "craftland/internal/compwire"
+
 import "testing"
 
 // Characterization for the pin boundary: without a pinned generation
@@ -55,7 +57,7 @@ func TestPinnedRegistrySemantics(t *testing.T) {
 	if !ctx.StableOperand("rtype", 5) {
 		t.Fatal("builtin scalar 5 must be a stable operand")
 	}
-	f := msgOf(map[int][]any{funcCallerFieldName: {"Invoke GetReplicationData"}})
+	f := msgOf(map[int][]any{compwire.FuncCallerFieldName: {"Invoke GetReplicationData"}})
 	if ctx.RoleOf(f).Space != "prop" {
 		t.Fatalf("roleOf(GetReplicationData) = %+v, want prop space", ctx.RoleOf(f))
 	}

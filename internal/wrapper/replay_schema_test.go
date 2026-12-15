@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
 
 	"compress/gzip"
 	"craftland/internal/generation"
@@ -37,7 +38,7 @@ func replayDescriptors(t *testing.T, image []byte) map[string]map[int]replayFiel
 		if err != nil || len(buf) > limit || !bytes.Contains(buf, []byte(".proto")) {
 			continue
 		}
-		file := parseFields(buf)
+		file := compwire.ParseFields(buf)
 		name := string(replayDescriptorField(file, 1).Data)
 		if !strings.HasSuffix(name, ".proto") {
 			continue
@@ -47,14 +48,14 @@ func replayDescriptors(t *testing.T, image []byte) map[string]map[int]replayFiel
 			if msg.Num != 4 {
 				continue
 			}
-			fields := parseFields(msg.Data)
+			fields := compwire.ParseFields(msg.Data)
 			typ := string(replayDescriptorField(fields, 1).Data)
 			row := map[int]replayField{}
 			for _, f := range fields {
 				if f.Num != 2 {
 					continue
 				}
-				desc := parseFields(f.Data)
+				desc := compwire.ParseFields(f.Data)
 				num := int(replayDescriptorField(desc, 3).Var)
 				if _, dup := row[num]; dup {
 					t.Fatal("duplicate descriptor", typ, num)
@@ -78,13 +79,13 @@ type replayField struct {
 	Ref         string
 }
 
-func replayDescriptorField(fields []RawField, n int) RawField {
+func replayDescriptorField(fields []compwire.RawField, n int) compwire.RawField {
 	for _, f := range fields {
 		if f.Num == n {
 			return f
 		}
 	}
-	return RawField{}
+	return compwire.RawField{}
 }
 func TestReplayCompilerSchema(t *testing.T) {
 	exe := os.Getenv("FC_TEST_COMPILER")
@@ -117,7 +118,7 @@ func TestReplayCompilerSchema(t *testing.T) {
 			return
 		}
 		reached[actual] = fields
-		schema := Schemas[local]
+		schema := compwire.Schemas[local]
 		if len(schema) != len(fields) {
 			t.Errorf("%s field count %d vs %d", local, len(schema), len(fields))
 		}
@@ -125,19 +126,19 @@ func TestReplayCompilerSchema(t *testing.T) {
 			f := fields[n]
 			var compatible bool
 			switch spec.Kind {
-			case KMsg:
+			case compwire.KMsg:
 				compatible = f.Kind == 11
 				walk(spec.Sub, strings.TrimPrefix(f.Ref, ".message."))
-			case KStr:
+			case compwire.KStr:
 				compatible = f.Kind == 9
-			case KFixed:
+			case compwire.KFixed:
 				compatible = f.Kind == 2
-			case KOpaque:
+			case compwire.KOpaque:
 				compatible = f.Kind == 11 || f.Kind == 12
-			case KVar, KPacked:
+			case compwire.KVar, compwire.KPacked:
 				switch f.Kind {
 				case 3, 4, 5, 8, 13, 14:
-					compatible = (spec.Kind == KPacked) == (f.Label == 3)
+					compatible = (spec.Kind == compwire.KPacked) == (f.Label == 3)
 				}
 			}
 			if !compatible || spec.Name != f.Name {
@@ -148,8 +149,8 @@ func TestReplayCompilerSchema(t *testing.T) {
 	}
 	walk("Graph", "UGCGraphDataV2")
 	walk("Assembly", "UGCPreCompileAssembly")
-	if len(visited) != len(Schemas) {
-		t.Fatal("unreachable schema", len(visited), len(Schemas))
+	if len(visited) != len(compwire.Schemas) {
+		t.Fatal("unreachable schema", len(visited), len(compwire.Schemas))
 	}
 	data, err := json.Marshal(reached)
 	if err != nil {

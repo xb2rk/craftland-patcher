@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -132,8 +134,8 @@ func TestMergeServeStagingWithFakeCompiler(t *testing.T) {
 		if p == "" {
 			t.Fatalf("blob for %s not found", rel)
 		}
-		g := decodeMsg(unwrapBlob(readFileBytes(p)), "Graph")
-		return msgStr(g, graphFieldName)
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(p)), "Graph")
+		return compwire.MsgStr(g, compwire.GraphFieldName)
 	}
 
 	// 1. Baseline: full compile + store.

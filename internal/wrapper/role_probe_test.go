@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +17,7 @@ func TestEventRoleProbe(t *testing.T) {
 	const rel = "Assets/Scripts/Core/PlayerSessionPhases.fcg"
 	dir := compileEditedCopy(t, cwd, func(root string) {
 		path := filepath.Join(root, rel)
-		s := string(readFileBytes(path))
+		s := string(pathutil.ReadFileBytes(path))
 		const call = "DispatchEventToEntity(Notify_PlayerDataReady, player, PlatformType.Client, List<object>{player})"
 		if !strings.Contains(s, call) {
 			t.Fatal("missing fixture")
@@ -30,7 +32,7 @@ func TestEventRoleProbe(t *testing.T) {
 		}
 	})
 	out := filepath.Join(dir, "compiled")
-	g := decodeMsg(unwrapBlob(readFileBytes(findBlobKind(out, rel, false))), "Graph")
+	g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(out, rel, false))), "Graph")
 	events := eventIndexByID(out)
 	ctx, err := newGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(dir, "Temp/UGCLanguage/editorGen"))
 	if err != nil {
@@ -45,13 +47,13 @@ func TestEventRoleProbe(t *testing.T) {
 	if len(expected) == 0 {
 		t.Fatal("no event dispatch roles")
 	}
-	scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
-		name := msgStr(f, funcCallerFieldName)
+	scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+		name := compwire.MsgStr(f, compwire.FuncCallerFieldName)
 		if expected[name] {
-			id, _ := msgVar(f, funcCallerFieldType)
-			args := msgList(f, funcCallerFieldParams)
+			id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
+			args := compwire.MsgList(f, compwire.FuncCallerFieldParams)
 			for i, arg := range args {
-				if n, ok := msgVar(arg, varValueFieldInt64Value); ok && events[n] == "Notify_PlayerDataReady" {
+				if n, ok := compwire.MsgVar(arg, compwire.VarValueFieldInt64Value); ok && events[n] == "Notify_PlayerDataReady" {
 					a := ctx.Registry.APIs[apiKey(id, strings.TrimPrefix(name, "Invoke "))]
 					if a.Name == "" || ctx.Registry.Roles[a.Name].Position != i {
 						t.Fatal("unexpected role", name, id, i)

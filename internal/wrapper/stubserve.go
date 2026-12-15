@@ -1,7 +1,9 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
 	"craftland/internal/merge"
+	"craftland/internal/pathutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -51,8 +53,8 @@ func runStubShadow(ctx *generationContext, cwd string, vals map[string]string, h
 			detail["stubDiff"] = rel + " blob missing"
 			break
 		}
-		gi := decodeMsg(unwrapBlob(readFileBytes(pi)), "Graph")
-		gs := decodeMsg(unwrapBlob(readFileBytes(ps)), "Graph")
+		gi := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pi)), "Graph")
+		gs := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(ps)), "Graph")
 		ci := merge.CanonGraphStr(ctx, gi, mapsI, propI, evI)
 		cs := merge.CanonGraphStr(ctx, gs, mapsS, propS, evS)
 		if ci != cs {

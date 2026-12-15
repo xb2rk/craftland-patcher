@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,21 +37,21 @@ func replayName(index map[uint64]string, id uint64) string {
 	}
 	return "#" + strconv.FormatUint(id, 10)
 }
-func (r replayIndex) graph(g *Msg) string {
+func (r replayIndex) graph(g *compwire.Msg) string {
 	// Anonymous function return types can be allocated afresh on each
 	// full run. Use the complete set of declaring members and call sites
 	// only for repeated, otherwise unresolved return IDs.
 	anchors := map[uint64][]string{}
-	for _, f := range msgList(g, graphFieldFunctions) {
-		if id, ok := msgVar(f, funcCallerFieldReturnType); ok && int64(id) > 0 && r.types.TypeByID[id] == "" && builtinScalarTypeNames[id] == "" {
-			anchors[id] = append(anchors[id], msgStr(f, funcCallerFieldID)+"|"+msgStr(f, funcCallerFieldName))
+	for _, f := range compwire.MsgList(g, compwire.GraphFieldFunctions) {
+		if id, ok := compwire.MsgVar(f, compwire.FuncCallerFieldReturnType); ok && int64(id) > 0 && r.types.TypeByID[id] == "" && builtinScalarTypeNames[id] == "" {
+			anchors[id] = append(anchors[id], compwire.MsgStr(f, compwire.FuncCallerFieldID)+"|"+compwire.MsgStr(f, compwire.FuncCallerFieldName))
 		}
 	}
 	if len(anchors) > 0 {
-		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
-			id, _ := msgVar(f, funcCallerFieldReturnType)
+		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+			id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldReturnType)
 			if _, ok := anchors[id]; ok {
-				anchors[id] = append(anchors[id], "use:"+msgStr(f, funcCallerFieldID)+"|"+msgStr(f, funcCallerFieldName))
+				anchors[id] = append(anchors[id], "use:"+compwire.MsgStr(f, compwire.FuncCallerFieldID)+"|"+compwire.MsgStr(f, compwire.FuncCallerFieldName))
 			}
 		})
 		for id, sites := range anchors {
@@ -61,13 +63,13 @@ func (r replayIndex) graph(g *Msg) string {
 		}
 	}
 	var lines []string
-	for _, field := range []int{graphFieldVariables, graphFieldFunctions, graphFieldRules} {
-		for _, node := range msgList(g, field) {
-			one := &Msg{V: map[int][]any{field: {node}}}
+	for _, field := range []int{compwire.GraphFieldVariables, compwire.GraphFieldFunctions, compwire.GraphFieldRules} {
+		for _, node := range compwire.MsgList(g, field) {
+			one := &compwire.Msg{V: map[int][]any{field: {node}}}
 			var extra strings.Builder
-			scanGraphIDs(processGeneration.Load(), one, nil, nil, nil, func(f *Msg) {
-				fmt.Fprintf(&extra, "%q(", msgStr(f, funcCallerFieldName))
-				for _, id := range msgPacked(f, funcCallerFieldParamTypes) {
+			scanGraphIDs(processGeneration.Load(), one, nil, nil, nil, func(f *compwire.Msg) {
+				fmt.Fprintf(&extra, "%q(", compwire.MsgStr(f, compwire.FuncCallerFieldName))
+				for _, id := range compwire.MsgPacked(f, compwire.FuncCallerFieldParamTypes) {
 					fmt.Fprintf(&extra, "%q,", replayName(r.types.TypeByID, id))
 				}
 				extra.WriteByte(')')
@@ -76,7 +78,7 @@ func (r replayIndex) graph(g *Msg) string {
 		}
 	}
 	sort.Strings(lines)
-	return fmt.Sprintf("%q %q %s\n%s", msgStr(g, 1), msgStr(g, 5), reprVarLocal(g, 6), strings.Join(lines, "\n"))
+	return fmt.Sprintf("%q %q %s\n%s", compwire.MsgStr(g, 1), compwire.MsgStr(g, 5), reprVarLocal(g, 6), strings.Join(lines, "\n"))
 }
 
 // Normalize dependency lists only. Keep the owner of each partial property.
@@ -181,7 +183,7 @@ func replayRead(t *testing.T, d, editorGen string, dropResNames map[string]bool)
 		if err != nil {
 			t.Fatal(err)
 		}
-		g := decodeMsg(unwrapBlob(b), "Graph")
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph")
 		if _, ok := out[rel]; ok || g == nil || len(g.V) == 0 || hasUnknownFields(g) {
 			t.Fatal("invalid graph", rel)
 		}
@@ -278,12 +280,12 @@ func replayMutations(t *testing.T, d string) {
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid {
 			t.Fatal(gid)
 		}
-		g := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(d, gid))), "Graph")
-		change := func(kind string, node *Msg, field int, idx map[uint64]string) {
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(filepath.Join(d, gid))), "Graph")
+		change := func(kind string, node *compwire.Msg, field int, idx map[uint64]string) {
 			if seen[kind] || node == nil {
 				return
 			}
-			id, ok := msgVar(node, field)
+			id, ok := compwire.MsgVar(node, field)
 			if !ok || int64(id) <= 0 {
 				return
 			}
@@ -311,23 +313,23 @@ func replayMutations(t *testing.T, d string) {
 			node.V[field][0] = id
 			seen[kind] = true
 		}
-		for _, v := range msgList(g, graphFieldVariables) {
-			change("type", v, varDefFieldTypeID, nil)
+		for _, v := range compwire.MsgList(g, compwire.GraphFieldVariables) {
+			change("type", v, compwire.VarDefFieldTypeID, nil)
 		}
-		for _, v := range msgList(g, graphFieldRules) {
-			change("event", v, ruleFieldEventType, nil)
+		for _, v := range compwire.MsgList(g, compwire.GraphFieldRules) {
+			change("event", v, compwire.RuleFieldEventType, nil)
 		}
-		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
-			name := msgStr(f, funcCallerFieldName)
-			id, _ := msgVar(f, funcCallerFieldType)
+		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+			name := compwire.MsgStr(f, compwire.FuncCallerFieldName)
+			id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
 			if calls[name] == nil {
 				calls[name] = map[uint64]int{}
 			}
 			calls[name][id]++
-			change("sigtype", f, funcCallerFieldType, nil)
-			change("rtype", f, funcCallerFieldReturnType, nil)
+			change("sigtype", f, compwire.FuncCallerFieldType, nil)
+			change("rtype", f, compwire.FuncCallerFieldReturnType, nil)
 			if !seen["param"] {
-				for _, raw := range f.V[funcCallerFieldParamTypes] {
+				for _, raw := range f.V[compwire.FuncCallerFieldParamTypes] {
 					if ids, ok := raw.([]uint64); ok && len(ids) > 0 {
 						ref := r.graph(g)
 						ids[0]++
@@ -341,10 +343,10 @@ func replayMutations(t *testing.T, d string) {
 				}
 			}
 			if name == "Invoke GetReplicationData" || name == "Invoke SetReplicationData" {
-				args := msgList(f, funcCallerFieldParams)
+				args := compwire.MsgList(f, compwire.FuncCallerFieldParams)
 				if len(args) > 1 {
-					change("prop", args[1], varValueFieldInt64Value, nil)
-					change("owner", args[1], varValueFieldInt64Value, owners)
+					change("prop", args[1], compwire.VarValueFieldInt64Value, nil)
+					change("owner", args[1], compwire.VarValueFieldInt64Value, owners)
 				}
 			}
 		})
@@ -364,35 +366,35 @@ func replayMutations(t *testing.T, d string) {
 
 func TestReplayOracle(t *testing.T) {
 	r := replayIndex{types: GenMaps{TypeByID: map[uint64]string{}}, props: map[uint64]string{41: "One.Arg0", 42: "Two.Arg0"}, events: map[uint64]string{7: "Spawn", 8: "Stop"}}
-	msg := func(v map[int][]any) *Msg { return &Msg{V: v} }
-	call := func(id uint64) *Msg {
-		return msg(map[int][]any{funcCallerFieldName: {"Invoke SetReplicationData"}, funcCallerFieldType: {uint64(2000)}, funcCallerFieldParams: {msg(nil), msg(map[int][]any{varValueFieldInt64Value: {id}})}})
+	msg := func(v map[int][]any) *compwire.Msg { return &compwire.Msg{V: v} }
+	call := func(id uint64) *compwire.Msg {
+		return msg(map[int][]any{compwire.FuncCallerFieldName: {"Invoke SetReplicationData"}, compwire.FuncCallerFieldType: {uint64(2000)}, compwire.FuncCallerFieldParams: {msg(nil), msg(map[int][]any{compwire.VarValueFieldInt64Value: {id}})}})
 	}
 	a, b := call(41), call(42)
 	packed := []uint64{3, 5}
-	f := msg(map[int][]any{funcCallerFieldName: {"Nested"}, funcCallerFieldParamTypes: {packed}, funcCallerFieldSubCallerData: {a, b}})
-	g := msg(map[int][]any{graphFieldFunctions: {f}})
+	f := msg(map[int][]any{compwire.FuncCallerFieldName: {"Nested"}, compwire.FuncCallerFieldParamTypes: {packed}, compwire.FuncCallerFieldSubCallerData: {a, b}})
+	g := msg(map[int][]any{compwire.GraphFieldFunctions: {f}})
 	before := r.graph(g)
 	packed[0], packed[1] = 5, 3
 	if before == r.graph(g) {
 		t.Fatal("parameter order lost")
 	}
 	packed[0], packed[1] = 3, 5
-	f.V[funcCallerFieldSubCallerData] = []any{b, a}
+	f.V[compwire.FuncCallerFieldSubCallerData] = []any{b, a}
 	if before == r.graph(g) {
 		t.Fatal("subcaller order lost")
 	}
-	f.V[funcCallerFieldSubCallerData] = []any{a, b}
-	g.V[graphFieldFunctions] = []any{f, f}
+	f.V[compwire.FuncCallerFieldSubCallerData] = []any{a, b}
+	g.V[compwire.GraphFieldFunctions] = []any{f, f}
 	if before == r.graph(g) {
 		t.Fatal("duplicate lost")
 	}
 	// A fresh compiler can give an anonymous return a different ID.
 	// Only accept a consistent change across declaration and all uses.
-	local := func(decl, use uint64) *Msg {
-		fn := msg(map[int][]any{funcCallerFieldName: {"Local"}, funcCallerFieldReturnType: {decl}})
-		invoke := msg(map[int][]any{funcCallerFieldName: {"Call"}, funcCallerFieldReturnType: {use}})
-		return msg(map[int][]any{graphFieldFunctions: {fn}, graphFieldRules: {msg(map[int][]any{ruleFieldCallerData: {invoke}})}})
+	local := func(decl, use uint64) *compwire.Msg {
+		fn := msg(map[int][]any{compwire.FuncCallerFieldName: {"Local"}, compwire.FuncCallerFieldReturnType: {decl}})
+		invoke := msg(map[int][]any{compwire.FuncCallerFieldName: {"Call"}, compwire.FuncCallerFieldReturnType: {use}})
+		return msg(map[int][]any{compwire.GraphFieldFunctions: {fn}, compwire.GraphFieldRules: {msg(map[int][]any{compwire.RuleFieldCallerData: {invoke}})}})
 	}
 	ref := r.graph(local(200001, 200001))
 	if r.graph(local(200002, 200002)) != ref || r.graph(local(200001, 200002)) == ref {
@@ -402,11 +404,11 @@ func TestReplayOracle(t *testing.T) {
 
 func TestReplayEnumAndPartial(t *testing.T) {
 	r := replayIndex{types: GenMaps{TypeByID: map[uint64]string{12: "Weather", 21: "One", 22: "Two"}, EnumByTID: map[uint64]EnumInfo{12: {Name: "Weather", Rev: map[uint64]string{1: "Sunny", 2: "Rain"}}}}, props: map[uint64]string{51: "One.Arg0", 52: "Two.Arg0"}}
-	val := &Msg{V: map[int][]any{varValueFieldIntValue: {uint64(1)}}}
-	variable := &Msg{V: map[int][]any{varDefFieldTypeID: {uint64(12)}, varDefFieldName: {"today"}, varDefFieldValue: {val}}}
-	g := &Msg{V: map[int][]any{graphFieldVariables: {variable}}}
+	val := &compwire.Msg{V: map[int][]any{compwire.VarValueFieldIntValue: {uint64(1)}}}
+	variable := &compwire.Msg{V: map[int][]any{compwire.VarDefFieldTypeID: {uint64(12)}, compwire.VarDefFieldName: {"today"}, compwire.VarDefFieldValue: {val}}}
+	g := &compwire.Msg{V: map[int][]any{compwire.GraphFieldVariables: {variable}}}
 	old := r.graph(g)
-	val.V[varValueFieldIntValue][0] = uint64(2)
+	val.V[compwire.VarValueFieldIntValue][0] = uint64(2)
 	if r.graph(g) == old {
 		t.Fatal("enum change missed")
 	}

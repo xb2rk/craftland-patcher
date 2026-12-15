@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/pathutil"
 	"encoding/json"
 	"io"
 	"maps"
@@ -57,7 +58,7 @@ func replayRegeneratedServe(t *testing.T, cwd, editorGen, compiler, baseline, fu
 		var rec ShadowV2Record
 		err := json.Unmarshal([]byte(lines[len(lines)-1]), &rec)
 		if exit != 0 || err != nil || rec.Path != wantPath || rec.Verdict != wantVerdict || runner.captureCalls != 0 || runner.directCalls != 0 {
-			t.Fatalf("expected %s/%s, got exit=%d record=%+v log=%s", wantPath, wantVerdict, exit, rec, readFileBytes(filepath.Join(cache, shadowLogName)))
+			t.Fatalf("expected %s/%s, got exit=%d record=%+v log=%s", wantPath, wantVerdict, exit, rec, pathutil.ReadFileBytes(filepath.Join(cache, shadowLogName)))
 		}
 		if wantPath == "hit" && launches.Load() != before {
 			t.Fatal("HIT launched the compiler")

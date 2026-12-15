@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/pathutil"
 	"encoding/json"
 	"os/exec"
 	"path/filepath"
@@ -18,7 +19,7 @@ func TestCompilerResourceTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	var m map[string]any
-	if err := json.Unmarshal(readFileBytes(filepath.Join(dir, "fc-compiler-perf.jsonl")), &m); err != nil {
+	if err := json.Unmarshal(pathutil.ReadFileBytes(filepath.Join(dir, "fc-compiler-perf.jsonl")), &m); err != nil {
 		t.Fatal(err)
 	}
 	t.Log(m)

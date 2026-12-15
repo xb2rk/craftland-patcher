@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/pathutil"
 	"encoding/binary"
 	"encoding/json"
 	"os"
@@ -88,7 +89,7 @@ func TestPreviewAffinityAndBypass(t *testing.T) {
 		t.Fatal(code, o, e)
 	}
 	var rec map[string]any
-	if err = json.Unmarshal(readFileBytes(name), &rec); err != nil {
+	if err = json.Unmarshal(pathutil.ReadFileBytes(name), &rec); err != nil {
 		t.Fatal(err)
 	}
 	t.Log(rec)

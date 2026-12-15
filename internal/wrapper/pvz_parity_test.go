@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -116,18 +118,18 @@ func TestPVZCleanReplication(t *testing.T) {
 			if !strings.HasSuffix(rel, ".fcg") {
 				continue
 			}
-			g := decodeMsg(unwrapBlob(readFileBytes(filepath.Join(d, gid))), "Graph")
-			scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
+			g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(filepath.Join(d, gid))), "Graph")
+			scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
 				if processGeneration.Load().RoleOf(f).Space != "prop" {
 					return
 				}
-				args := msgList(f, funcCallerFieldParams)
+				args := compwire.MsgList(f, compwire.FuncCallerFieldParams)
 				if len(args) < 2 {
 					t.Fatal(rel)
 				}
-				id, _ := msgVar(args[1], varValueFieldInt64Value)
+				id, _ := compwire.MsgVar(args[1], compwire.VarValueFieldInt64Value)
 				if props[id] != "" {
-					rows = append(rows, fmt.Sprint(rel, " ", msgStr(f, funcCallerFieldName), " ", props[id]))
+					rows = append(rows, fmt.Sprint(rel, " ", compwire.MsgStr(f, compwire.FuncCallerFieldName), " ", props[id]))
 				}
 			})
 		}
@@ -202,7 +204,7 @@ func TestPVZCleanReplication(t *testing.T) {
 					if path == "" {
 						t.Fatal("missing graph", tc.file)
 					}
-					graph := decodeMsg(unwrapBlob(readFileBytes(path)), "Graph")
+					graph := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(path)), "Graph")
 					return canonGraphStr(processGeneration.Load(), graph, genMaps(base), propNameIndex(base), eventIndexByID(base))
 				}
 				want := canonical(expected)

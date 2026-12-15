@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"fmt"
 	"os"
 	"os/exec"
@@ -151,7 +153,7 @@ func TestMergeAppendOnlyStagingWithFakeCompiler(t *testing.T) {
 				if pp == "" {
 					t.Fatalf("%s: blob for %s missing (canon)", sc.name, rel)
 				}
-				g := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+				g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
 				return canonGraphStr(processGeneration.Load(), g, genMaps(compiledLive), propNameIndex(compiledLive), eventIndexByID(compiledLive))
 			}
 

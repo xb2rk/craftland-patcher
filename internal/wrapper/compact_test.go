@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/pathutil"
 	"encoding/json"
 	"io"
 	"os"
@@ -69,7 +70,7 @@ func TestCompactRoundTrip(t *testing.T) {
 	if err = unpackCompiled(dir, dst, meta, nil); err != nil {
 		t.Fatal(err)
 	}
-	if string(readFileBytes(filepath.Join(dst, name))) != name {
+	if string(pathutil.ReadFileBytes(filepath.Join(dst, name))) != name {
 		t.Fatal("graph drift")
 	}
 	if err = os.WriteFile(filepath.Join(dir, blobArchive), []byte("bad"), 0600); err != nil {
@@ -120,7 +121,7 @@ func TestLegacyFullKeySnapshotMisses(t *testing.T) {
 	if status := runCanonical(f.inv, modeServe, runner, io.Discard, io.Discard); status != 0 || runner.captureCalls != 1 || runner.directCalls != 0 {
 		t.Fatal(status, runner)
 	}
-	if string(readFileBytes(filepath.Join(f.inv.OutAbs, "blob.txt"))) != "live-blob" {
+	if string(pathutil.ReadFileBytes(filepath.Join(f.inv.OutAbs, "blob.txt"))) != "live-blob" {
 		t.Fatal("legacy snapshot served instead of full compile")
 	}
 	dst := snapshotPath(f.inv.CacheRoot, f.key)

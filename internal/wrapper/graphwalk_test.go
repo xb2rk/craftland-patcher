@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
 	"slices"
 	"strings"
 	"testing"
@@ -11,59 +12,59 @@ import (
 // These tests lock traversal order, per-space collection gating, and the
 // declared-function signature exemption.
 
-func scanFixtureGraph() *Msg {
+func scanFixtureGraph() *compwire.Msg {
 	propParam := msgOf(map[int][]any{
-		varValueFieldListValue: {msgOf(map[int][]any{varValueFieldInt64Value: {uint64(700001)}}),
-			msgOf(map[int][]any{varValueFieldInt64Value: {uint64(700099)}})},
+		compwire.VarValueFieldListValue: {msgOf(map[int][]any{compwire.VarValueFieldInt64Value: {uint64(700001)}}),
+			msgOf(map[int][]any{compwire.VarValueFieldInt64Value: {uint64(700099)}})},
 	})
 	// GetReplicationData's prop operand sits at position 1 (registry role).
 	dummy := msgOf(nil)
 	nested := msgOf(map[int][]any{
-		funcCallerFieldName:       {"Invoke GetReplicationData"},
-		funcCallerFieldType:       {uint64(100901)},
-		funcCallerFieldReturnType: {uint64(100902)},
-		funcCallerFieldParams:     {dummy, msgOf(map[int][]any{varValueFieldInt64Value: {uint64(700002)}})},
+		compwire.FuncCallerFieldName:       {"Invoke GetReplicationData"},
+		compwire.FuncCallerFieldType:       {uint64(100901)},
+		compwire.FuncCallerFieldReturnType: {uint64(100902)},
+		compwire.FuncCallerFieldParams:     {dummy, msgOf(map[int][]any{compwire.VarValueFieldInt64Value: {uint64(700002)}})},
 	})
-	funcValParam := msgOf(map[int][]any{varValueFieldFuncValue: {nested}})
+	funcValParam := msgOf(map[int][]any{compwire.VarValueFieldFuncValue: {nested}})
 	fnRoot := msgOf(map[int][]any{
-		funcCallerFieldName:          {"Invoke GetReplicationData"},
-		funcCallerFieldType:          {uint64(100501)},
-		funcCallerFieldReturnType:    {uint64(100502)},
-		funcCallerFieldParamTypes:    {[]uint64{100503, 100504}},
-		funcCallerFieldDefParamInfos: {msgOf(map[int][]any{funcDefParamFieldType: {uint64(100505)}, funcDefParamFieldOutType: {uint64(100506)}})},
-		funcCallerFieldParams:        {dummy, propParam, funcValParam},
-		funcCallerFieldSubCallerData: {msgOf(map[int][]any{
-			funcCallerFieldName:       {"Invoke Foo"},
-			funcCallerFieldType:       {uint64(100601)},
-			funcCallerFieldReturnType: {uint64(100602)},
-			funcCallerFieldParams:     {msgOf(map[int][]any{varValueFieldInt64Value: {uint64(700003)}})},
+		compwire.FuncCallerFieldName:          {"Invoke GetReplicationData"},
+		compwire.FuncCallerFieldType:          {uint64(100501)},
+		compwire.FuncCallerFieldReturnType:    {uint64(100502)},
+		compwire.FuncCallerFieldParamTypes:    {[]uint64{100503, 100504}},
+		compwire.FuncCallerFieldDefParamInfos: {msgOf(map[int][]any{compwire.FuncDefParamFieldType: {uint64(100505)}, compwire.FuncDefParamFieldOutType: {uint64(100506)}})},
+		compwire.FuncCallerFieldParams:        {dummy, propParam, funcValParam},
+		compwire.FuncCallerFieldSubCallerData: {msgOf(map[int][]any{
+			compwire.FuncCallerFieldName:       {"Invoke Foo"},
+			compwire.FuncCallerFieldType:       {uint64(100601)},
+			compwire.FuncCallerFieldReturnType: {uint64(100602)},
+			compwire.FuncCallerFieldParams:     {msgOf(map[int][]any{compwire.VarValueFieldInt64Value: {uint64(700003)}})},
 		})},
 	})
 	varCaller := msgOf(map[int][]any{
-		funcCallerFieldName: {"Invoke VarGetter"},
-		funcCallerFieldType: {uint64(100801)},
+		compwire.FuncCallerFieldName: {"Invoke VarGetter"},
+		compwire.FuncCallerFieldType: {uint64(100801)},
 	})
-	varVal := msgOf(map[int][]any{varValueFieldListValue: {msgOf(map[int][]any{varValueFieldFuncValue: {varCaller}})}})
+	varVal := msgOf(map[int][]any{compwire.VarValueFieldListValue: {msgOf(map[int][]any{compwire.VarValueFieldFuncValue: {varCaller}})}})
 	varDef := msgOf(map[int][]any{
-		varDefFieldTypeID: {uint64(100777)},
-		varDefFieldValue:  {varVal},
+		compwire.VarDefFieldTypeID: {uint64(100777)},
+		compwire.VarDefFieldValue:  {varVal},
 	})
 	ruleCaller := msgOf(map[int][]any{
-		funcCallerFieldName: {"Invoke Bar"},
-		funcCallerFieldType: {uint64(100701)},
-		funcCallerFieldParams: {msgOf(map[int][]any{varValueFieldMapValue: {msgOf(map[int][]any{
-			mapValueFieldKeys:   {msgOf(map[int][]any{varValueFieldInt64Value: {uint64(700004)}})},
-			mapValueFieldValues: {msgOf(map[int][]any{varValueFieldInt64Value: {uint64(700005)}})},
+		compwire.FuncCallerFieldName: {"Invoke Bar"},
+		compwire.FuncCallerFieldType: {uint64(100701)},
+		compwire.FuncCallerFieldParams: {msgOf(map[int][]any{compwire.VarValueFieldMapValue: {msgOf(map[int][]any{
+			compwire.MapValueFieldKeys:   {msgOf(map[int][]any{compwire.VarValueFieldInt64Value: {uint64(700004)}})},
+			compwire.MapValueFieldValues: {msgOf(map[int][]any{compwire.VarValueFieldInt64Value: {uint64(700005)}})},
 		})}})},
 	})
 	rule := msgOf(map[int][]any{
-		ruleFieldEventType:  {uint64(555001)},
-		ruleFieldCallerData: {ruleCaller},
+		compwire.RuleFieldEventType:  {uint64(555001)},
+		compwire.RuleFieldCallerData: {ruleCaller},
 	})
 	return msgOf(map[int][]any{
-		graphFieldRules:     {rule},
-		graphFieldVariables: {varDef},
-		graphFieldFunctions: {fnRoot},
+		compwire.GraphFieldRules:     {rule},
+		compwire.GraphFieldVariables: {varDef},
+		compwire.GraphFieldFunctions: {fnRoot},
 	})
 }
 
@@ -74,8 +75,8 @@ func TestScanGraphIDsCharacterization(t *testing.T) {
 	isoPropByID := map[uint64]string{700001: "T._p1", 700002: "T._p2", 700004: "T._p4"}
 	sets := map[string]map[uint64]bool{}
 	var order []string
-	scanGraphIDs(ctx, g, sets, isoPropByID, map[uint64]string{800001: "Ev"}, func(f *Msg) {
-		order = append(order, msgStr(f, funcCallerFieldName))
+	scanGraphIDs(ctx, g, sets, isoPropByID, map[uint64]string{800001: "Ev"}, func(f *compwire.Msg) {
+		order = append(order, compwire.MsgStr(f, compwire.FuncCallerFieldName))
 	})
 	// Entry order: rules, variables, functions; pre-order within a
 	// caller: self, params (incl. FuncValue nests), subcallers.
@@ -121,19 +122,19 @@ func TestValidateSignaturesDeclaredSkipsTypeCheck(t *testing.T) {
 	// A declared (top-level) function never takes the call-site Type
 	// check: anonymous func-point types have no name to resolve.
 	decl := msgOf(map[int][]any{
-		funcCallerFieldType:       {uint64(999999)},
-		funcCallerFieldReturnType: {uint64(5)},
+		compwire.FuncCallerFieldType:       {uint64(999999)},
+		compwire.FuncCallerFieldReturnType: {uint64(5)},
 	})
-	g := msgOf(map[int][]any{graphFieldFunctions: {decl}})
-	if err := validateGraphSignatures(wrapBlob(encodeMsg(g, "Graph")), GenMaps{}, ctx); err != nil {
+	g := msgOf(map[int][]any{compwire.GraphFieldFunctions: {decl}})
+	if err := validateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g, "Graph")), GenMaps{}, ctx); err != nil {
 		t.Fatalf("declared function must skip Type check: %v", err)
 	}
 	// The same shape as a nested FuncValue in a param is a call site
 	// and must be checked (Type 999999 unresolved).
-	param := msgOf(map[int][]any{varValueFieldFuncValue: {decl}})
-	root := msgOf(map[int][]any{funcCallerFieldParams: {param}})
-	g2 := msgOf(map[int][]any{graphFieldFunctions: {root}})
-	if err := validateGraphSignatures(wrapBlob(encodeMsg(g2, "Graph")), GenMaps{}, ctx); err == nil {
+	param := msgOf(map[int][]any{compwire.VarValueFieldFuncValue: {decl}})
+	root := msgOf(map[int][]any{compwire.FuncCallerFieldParams: {param}})
+	g2 := msgOf(map[int][]any{compwire.GraphFieldFunctions: {root}})
+	if err := validateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g2, "Graph")), GenMaps{}, ctx); err == nil {
 		t.Fatal("nested FuncValue with unresolved Type accepted")
 	}
 }
@@ -148,18 +149,18 @@ func TestValidateSignaturesChecksEveryFuncValue(t *testing.T) {
 	}
 	defer processGeneration.CompareAndSwap(ctx, nil)
 	good := msgOf(map[int][]any{
-		funcCallerFieldType:       {uint64(12)},
-		funcCallerFieldReturnType: {uint64(5)},
+		compwire.FuncCallerFieldType:       {uint64(12)},
+		compwire.FuncCallerFieldReturnType: {uint64(5)},
 	})
 	bad := msgOf(map[int][]any{
-		funcCallerFieldType:       {uint64(12)},
-		funcCallerFieldReturnType: {uint64(9999)},
-		funcCallerFieldName:       {"Invoke Bad"},
+		compwire.FuncCallerFieldType:       {uint64(12)},
+		compwire.FuncCallerFieldReturnType: {uint64(9999)},
+		compwire.FuncCallerFieldName:       {"Invoke Bad"},
 	})
-	param := msgOf(map[int][]any{varValueFieldFuncValue: {good, bad}})
-	root := msgOf(map[int][]any{funcCallerFieldParams: {param}})
-	g := msgOf(map[int][]any{graphFieldFunctions: {root}})
-	err := validateGraphSignatures(wrapBlob(encodeMsg(g, "Graph")), GenMaps{}, ctx)
+	param := msgOf(map[int][]any{compwire.VarValueFieldFuncValue: {good, bad}})
+	root := msgOf(map[int][]any{compwire.FuncCallerFieldParams: {param}})
+	g := msgOf(map[int][]any{compwire.GraphFieldFunctions: {root}})
+	err := validateGraphSignatures(compwire.WrapBlob(compwire.EncodeMsg(g, "Graph")), GenMaps{}, ctx)
 	if err == nil || !strings.Contains(err.Error(), "9999") {
 		t.Fatalf("second FuncValue entry must be validated too, err = %v", err)
 	}

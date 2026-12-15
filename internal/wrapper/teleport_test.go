@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -28,8 +30,8 @@ func TestTeleportReplay(t *testing.T) {
 	}
 	defer processGeneration.CompareAndSwap(ctx, nil)
 	q := filepath.Join(b, compiledDirName)
-	read := func(dir string) *Msg {
-		return decodeMsg(unwrapBlob(readFileBytes(findBlobKind(dir, rel, false))), "Graph")
+	read := func(dir string) *compwire.Msg {
+		return compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(dir, rel, false))), "Graph")
 	}
 	want := read(q)
 	if meta, ok := loadMeta(a); !ok || !compilerHashGateOK(meta, os.Getenv("FC_TEST_COMPILER")) {
@@ -51,7 +53,7 @@ func TestTeleportReplay(t *testing.T) {
 		t.Fatal("source mismatch")
 	}
 	path := filepath.Join(project, rel)
-	src := string(readFileBytes(path))
+	src := string(pathutil.ReadFileBytes(path))
 	anchor := "    var center Vector2 = GridMath.GetGardenCenterPosition(gardenIndex)"
 	if strings.Count(src, anchor) < 1 {
 		t.Fatal("anchor")
@@ -74,7 +76,7 @@ func TestTeleportReplay(t *testing.T) {
 	if err := validateReplication(merged); err != nil {
 		t.Fatal(err)
 	}
-	canon := func(g *Msg, dir string) string {
+	canon := func(g *compwire.Msg, dir string) string {
 		return canonGraphStr(processGeneration.Load(), g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
 	}
 	if canon(read(merged), merged) != canon(want, q) {

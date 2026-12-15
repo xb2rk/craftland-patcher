@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -79,8 +81,8 @@ func TestProjectParallelAB(t *testing.T) {
 			if filepath.Ext(rel) != ".fcg" {
 				continue
 			}
-			data := unwrapBlob(readFileBytes(filepath.Join(merged, gid)))
-			before := unwrapBlob(readFileBytes(filepath.Join(clean, gid)))
+			data := compwire.UnwrapBlob(pathutil.ReadFileBytes(filepath.Join(merged, gid)))
+			before := compwire.UnwrapBlob(pathutil.ReadFileBytes(filepath.Join(clean, gid)))
 			if len(data) == 0 || len(before) == 0 {
 				t.Fatalf("missing graph %s", rel)
 			}
@@ -88,21 +90,21 @@ func TestProjectParallelAB(t *testing.T) {
 				actual[rel] = "unchanged"
 				continue
 			}
-			if !sameReplication(processGeneration.Load(), decodeMsg(data, "Graph"), decodeMsg(before, "Graph"), props, baselineProps) {
+			if !sameReplication(processGeneration.Load(), compwire.DecodeMsg(data, "Graph"), compwire.DecodeMsg(before, "Graph"), props, baselineProps) {
 				t.Fatalf("replication mismatch %s", rel)
 			}
 
-			actual[rel] = canonGraphStr(processGeneration.Load(), decodeMsg(data, "Graph"), maps, props, events)
+			actual[rel] = canonGraphStr(processGeneration.Load(), compwire.DecodeMsg(data, "Graph"), maps, props, events)
 			if raw, ok := refRaw[rel]; !ok {
 				refRaw[rel] = data
 			} else if !bytes.Equal(raw, data) {
-				a, b := parseFields(raw), parseFields(data)
+				a, b := compwire.ParseFields(raw), compwire.ParseFields(data)
 				diff := map[int]bool{}
 				for i, f := range a {
 					if i >= len(b) || !reflect.DeepEqual(f, b[i]) {
-						if !diff[f.Num] && f.Num == graphFieldVariables && i < len(b) {
-							av, bv := decodeMsg(f.Data, "VarDef"), decodeMsg(b[i].Data, "VarDef")
-							t.Logf("variable %s vs %s, id %s vs %s, type %v vs %v", msgStr(av, 2), msgStr(bv, 2), msgStr(av, 1), msgStr(bv, 1), reprVarLocal(av, 3), reprVarLocal(bv, 3))
+						if !diff[f.Num] && f.Num == compwire.GraphFieldVariables && i < len(b) {
+							av, bv := compwire.DecodeMsg(f.Data, "VarDef"), compwire.DecodeMsg(b[i].Data, "VarDef")
+							t.Logf("variable %s vs %s, id %s vs %s, type %v vs %v", compwire.MsgStr(av, 2), compwire.MsgStr(bv, 2), compwire.MsgStr(av, 1), compwire.MsgStr(bv, 1), reprVarLocal(av, 3), reprVarLocal(bv, 3))
 						}
 						diff[f.Num] = true
 					}

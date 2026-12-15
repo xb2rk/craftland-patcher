@@ -1,6 +1,8 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -15,16 +17,16 @@ func TestAccountReplay(t *testing.T) {
 		t.Skip("requires adjacent PVZ snapshots")
 	}
 	rel := "Assets/Scripts/Systems/Account/Server_AccountManager.fcg"
-	read := func(root string) *Msg {
+	read := func(root string) *compwire.Msg {
 		dir := filepath.Join(root, compiledDirName)
-		g := decodeMsg(unwrapBlob(readFileBytes(findBlobKind(dir, rel, false))), "Graph")
+		g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(dir, rel, false))), "Graph")
 		if g == nil {
 			t.Fatal("missing graph")
 		}
 		s := map[string]int{}
-		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *Msg) {
-			if id, _ := msgVar(f, funcCallerFieldType); id == 1050 {
-				s[msgStr(f, funcCallerFieldName)]++
+		scanGraphIDs(processGeneration.Load(), g, nil, nil, nil, func(f *compwire.Msg) {
+			if id, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType); id == 1050 {
+				s[compwire.MsgStr(f, compwire.FuncCallerFieldName)]++
 			}
 		})
 		t.Log("1050", s)
@@ -39,7 +41,7 @@ func TestAccountReplay(t *testing.T) {
 	}
 	load := func(root string) map[string]string {
 		var m map[string]string
-		if err := json.Unmarshal(readFileBytes(filepath.Join(root, "hashes.json")), &m); err != nil {
+		if err := json.Unmarshal(pathutil.ReadFileBytes(filepath.Join(root, "hashes.json")), &m); err != nil {
 			t.Fatal(err)
 		}
 		return m
@@ -60,8 +62,8 @@ func TestAccountReplay(t *testing.T) {
 	if err := validateReplication(merged); err != nil {
 		t.Fatal(err)
 	}
-	got := decodeMsg(unwrapBlob(readFileBytes(findBlobKind(merged, rel, false))), "Graph")
-	canon := func(g *Msg, dir string) string {
+	got := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(findBlobKind(merged, rel, false))), "Graph")
+	canon := func(g *compwire.Msg, dir string) string {
 		return canonGraphStr(processGeneration.Load(), g, genMaps(dir), propNameIndex(dir), eventIndexByID(dir))
 	}
 	a, b := canon(got, merged), canon(want, filepath.Join(full, compiledDirName))

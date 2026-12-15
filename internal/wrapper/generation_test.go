@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
 	"craftland/internal/generation"
 	"io"
 	"os"
@@ -73,8 +74,8 @@ func TestGenerationIdentity(t *testing.T) {
 	if len(c.Registry.TypeAliases[10]) != 2 || c.ScalarNames()[10] != "" {
 		t.Fatal("ambiguous alias selected")
 	}
-	call := func(name string) *Msg {
-		return msgOf(map[int][]any{funcCallerFieldName: {"Invoke " + name}, funcCallerFieldType: {uint64(16)}, funcCallerFieldReturnType: {uint64(8)}, funcCallerFieldParams: {&Msg{}}})
+	call := func(name string) *compwire.Msg {
+		return msgOf(map[int][]any{compwire.FuncCallerFieldName: {"Invoke " + name}, compwire.FuncCallerFieldType: {uint64(16)}, compwire.FuncCallerFieldReturnType: {uint64(8)}, compwire.FuncCallerFieldParams: {&compwire.Msg{}}})
 	}
 	if id, _ := builtinCall(processGeneration.Load(), call("Display")); id != 16 {
 		t.Fatal("signature not resolved")

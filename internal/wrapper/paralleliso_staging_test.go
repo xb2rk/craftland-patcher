@@ -2,6 +2,8 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
+	"craftland/internal/pathutil"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -207,7 +209,7 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 			if pp == "" {
 				t.Fatalf("%s: blob for %s missing after merge", name, rel)
 			}
-			g := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
+			g := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
 			canonByRel[rel] = canonGraphStr(processGeneration.Load(), g, mapsNow, propNow, evNow)
 		}
 		// Untouched graph blob must stay byte-identical to baseline;
@@ -322,8 +324,8 @@ func TestParallelIsoStagingWithFakeCompiler(t *testing.T) {
 			pp := findBlobKind(parCompiled, rel, false)
 			sp := findBlobKind(seqCompiled, rel, false)
 			if pp != "" && sp != "" {
-				parG := decodeMsg(unwrapBlob(readFileBytes(pp)), "Graph")
-				seqG := decodeMsg(unwrapBlob(readFileBytes(sp)), "Graph")
+				parG := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(pp)), "Graph")
+				seqG := compwire.DecodeMsg(compwire.UnwrapBlob(pathutil.ReadFileBytes(sp)), "Graph")
 				mapsPar := genMaps(parCompiled)
 				propPar := propNameIndex(parCompiled)
 				evPar := eventIndexByID(parCompiled)

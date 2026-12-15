@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"bytes"
+	"craftland/internal/compwire"
 	"reflect"
 	"testing"
 )
@@ -11,29 +12,29 @@ import (
 // hasUnknownFields gate depends on the latter).
 
 func TestWireGraphRoundTrip(t *testing.T) {
-	g := &Msg{V: map[int][]any{
+	g := &compwire.Msg{V: map[int][]any{
 		1: {"./Assets/Scripts/A.fcg"},
 		5: {"GraphA"},
-		3: {&Msg{V: map[int][]any{
+		3: {&compwire.Msg{V: map[int][]any{
 			1: {"fakevar_regID"},
 			2: {"regID"},
 			3: {uint64(5)},
-			4: {&Msg{V: map[int][]any{5: {uint64(42)}, 7: {"reg-1"}}}},
+			4: {&compwire.Msg{V: map[int][]any{5: {uint64(42)}, 7: {"reg-1"}}}},
 		}}},
 	}}
-	b := wrapBlob(encodeMsg(g, "Graph"))
-	g2 := decodeMsg(unwrapBlob(b), "Graph")
-	if msgStr(g2, graphFieldID) != "./Assets/Scripts/A.fcg" {
-		t.Fatalf("ID = %q", msgStr(g2, graphFieldID))
+	b := compwire.WrapBlob(compwire.EncodeMsg(g, "Graph"))
+	g2 := compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph")
+	if compwire.MsgStr(g2, compwire.GraphFieldID) != "./Assets/Scripts/A.fcg" {
+		t.Fatalf("ID = %q", compwire.MsgStr(g2, compwire.GraphFieldID))
 	}
-	if msgStr(g2, graphFieldName) != "GraphA" {
-		t.Fatalf("Name = %q", msgStr(g2, graphFieldName))
+	if compwire.MsgStr(g2, compwire.GraphFieldName) != "GraphA" {
+		t.Fatalf("Name = %q", compwire.MsgStr(g2, compwire.GraphFieldName))
 	}
-	vars := msgList(g2, graphFieldVariables)
+	vars := compwire.MsgList(g2, compwire.GraphFieldVariables)
 	if len(vars) != 1 {
 		t.Fatalf("variables = %d, want 1", len(vars))
 	}
-	if id, ok := msgVar(vars[0], varDefFieldTypeID); !ok || id != 5 {
+	if id, ok := compwire.MsgVar(vars[0], compwire.VarDefFieldTypeID); !ok || id != 5 {
 		t.Fatalf("var TypeID = %d ok=%v, want 5", id, ok)
 	}
 	if hasUnknownFields(g2) {
@@ -42,17 +43,17 @@ func TestWireGraphRoundTrip(t *testing.T) {
 }
 
 func TestWireUnknownFieldPreservedAndDetected(t *testing.T) {
-	g := &Msg{V: map[int][]any{1: {"./x.fcg"}, 5: {"X"}}}
-	raw := append(encodeMsg(g, "Graph"), encodeFields([]RawField{{Num: 99, Wire: 0, Var: 7}})...)
-	g2 := decodeMsg(raw, "Graph")
+	g := &compwire.Msg{V: map[int][]any{1: {"./x.fcg"}, 5: {"X"}}}
+	raw := append(compwire.EncodeMsg(g, "Graph"), compwire.EncodeFields([]compwire.RawField{{Num: 99, Wire: 0, Var: 7}})...)
+	g2 := compwire.DecodeMsg(raw, "Graph")
 	if !hasUnknownFields(g2) {
-		t.Fatal("field 99 must land in Msg.U (hasUnknownFields)")
+		t.Fatal("field 99 must land in compwire.Msg.U (hasUnknownFields)")
 	}
 	if len(g2.U) != 1 || g2.U[0].Num != 99 || g2.U[0].Var != 7 {
 		t.Fatalf("unknown field not preserved verbatim: %+v", g2.U)
 	}
 	// Re-encode keeps the unknown field (verbatim re-emission).
-	g3 := decodeMsg(encodeMsg(g2, "Graph"), "Graph")
+	g3 := compwire.DecodeMsg(compwire.EncodeMsg(g2, "Graph"), "Graph")
 	if len(g3.U) != 1 || g3.U[0].Num != 99 {
 		t.Fatalf("unknown field lost on re-encode: %+v", g3.U)
 	}
@@ -65,12 +66,12 @@ func TestWireUnknownFieldPreservedAndDetected(t *testing.T) {
 // -fuzz for a bounded duration is a manual audit step.
 func FuzzWireRoundTrip(f *testing.F) {
 	f.Add([]byte{})
-	f.Add(encodeFields([]RawField{{Num: 1, Wire: 2, Data: []byte("hello")}, {Num: 5, Wire: 0, Var: 300}}))
-	f.Add(encodeFields([]RawField{{Num: 9, Wire: 5, Data: []byte{1, 2, 3, 4}}, {Num: 10, Wire: 1, Data: []byte{5, 6, 7, 8, 9, 10, 11, 12}}}))
+	f.Add(compwire.EncodeFields([]compwire.RawField{{Num: 1, Wire: 2, Data: []byte("hello")}, {Num: 5, Wire: 0, Var: 300}}))
+	f.Add(compwire.EncodeFields([]compwire.RawField{{Num: 9, Wire: 5, Data: []byte{1, 2, 3, 4}}, {Num: 10, Wire: 1, Data: []byte{5, 6, 7, 8, 9, 10, 11, 12}}}))
 	f.Add([]byte{0xff, 0xff, 0x01, 0x08, 0x96, 0x01})
 	f.Fuzz(func(t *testing.T, data []byte) {
-		fields1 := parseFields(data)
-		fields2 := parseFields(encodeFields(fields1))
+		fields1 := compwire.ParseFields(data)
+		fields2 := compwire.ParseFields(compwire.EncodeFields(fields1))
 		if len(fields1) != len(fields2) {
 			t.Fatalf("field count changed: %d -> %d (input %x)", len(fields1), len(fields2), data)
 		}
@@ -80,15 +81,15 @@ func FuzzWireRoundTrip(f *testing.F) {
 				t.Fatalf("field %d changed: %+v -> %+v (input %x)", i, a, b, data)
 			}
 		}
-		// decodeMsg must never panic on arbitrary bytes for any schema.
-		for schema := range Schemas {
-			m := decodeMsg(data, schema)
+		// compwire.DecodeMsg must never panic on arbitrary bytes for any schema.
+		for schema := range compwire.Schemas {
+			m := compwire.DecodeMsg(data, schema)
 			if m == nil {
-				t.Fatalf("decodeMsg(%q) returned nil", schema)
+				t.Fatalf("compwire.DecodeMsg(%q) returned nil", schema)
 			}
-			_ = encodeMsg(m, schema)
+			_ = compwire.EncodeMsg(m, schema)
 		}
-		if !reflect.DeepEqual(parseFields(encodeFields(fields1)), fields1) {
+		if !reflect.DeepEqual(compwire.ParseFields(compwire.EncodeFields(fields1)), fields1) {
 			t.Fatalf("round-trip not stable for %x", data)
 		}
 	})

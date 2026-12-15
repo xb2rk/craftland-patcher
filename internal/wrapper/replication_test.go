@@ -1,6 +1,7 @@
 package wrapper
 
 import (
+	"craftland/internal/compwire"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,25 +30,27 @@ func TestReplicationLegacySnapshot(t *testing.T) {
 }
 func TestReplicationPayload(t *testing.T) {
 	pinLegacyProfile(t)
-	value := func(id uint64) *Msg { return &Msg{V: map[int][]any{varValueFieldInt64Value: {id}}} }
-	f := &Msg{V: map[int][]any{funcCallerFieldName: {"Invoke SetReplicationData"}, funcCallerFieldParams: {&Msg{}, value(100873), value(100873)}}}
-	g := &Msg{V: map[int][]any{graphFieldFunctions: {f}}}
+	value := func(id uint64) *compwire.Msg {
+		return &compwire.Msg{V: map[int][]any{compwire.VarValueFieldInt64Value: {id}}}
+	}
+	f := &compwire.Msg{V: map[int][]any{compwire.FuncCallerFieldName: {"Invoke SetReplicationData"}, compwire.FuncCallerFieldParams: {&compwire.Msg{}, value(100873), value(100873)}}}
+	g := &compwire.Msg{V: map[int][]any{compwire.GraphFieldFunctions: {f}}}
 	iso := map[uint64]string{100873: "ZombieStateComp._Owner"}
 	out, missing := transformGraph(processGeneration.Load(), g, flatMaps{"prop": {100873: 100604}}, GenMaps{}, iso, nil)
 	if len(missing) != 0 || !sameReplication(processGeneration.Load(), g, out, iso, map[uint64]string{100604: iso[100873]}) || sameReplication(processGeneration.Load(), g, out, iso, map[uint64]string{100604: "ZombieStateComp.ZombieEID"}) {
 		t.Fatal("property remap")
 	}
-	args := msgList(msgList(out, graphFieldFunctions)[0], funcCallerFieldParams)
-	if id, _ := msgVar(args[2], varValueFieldInt64Value); id != 100873 {
+	args := compwire.MsgList(compwire.MsgList(out, compwire.GraphFieldFunctions)[0], compwire.FuncCallerFieldParams)
+	if id, _ := compwire.MsgVar(args[2], compwire.VarValueFieldInt64Value); id != 100873 {
 		t.Fatal("payload remapped")
 	}
 }
 func TestReplicationProperty(t *testing.T) {
 	pinLegacyProfile(t)
 	for _, id := range []uint64{100604, 100873} {
-		arg := &Msg{V: map[int][]any{varValueFieldInt64Value: {id}}}
-		f := &Msg{V: map[int][]any{funcCallerFieldName: {"Invoke GetReplicationData"}, funcCallerFieldParams: {&Msg{}, arg}}}
-		g := &Msg{V: map[int][]any{graphFieldFunctions: {f}}}
+		arg := &compwire.Msg{V: map[int][]any{compwire.VarValueFieldInt64Value: {id}}}
+		f := &compwire.Msg{V: map[int][]any{compwire.FuncCallerFieldName: {"Invoke GetReplicationData"}, compwire.FuncCallerFieldParams: {&compwire.Msg{}, arg}}}
+		g := &compwire.Msg{V: map[int][]any{compwire.GraphFieldFunctions: {f}}}
 		err := checkReplicationGraph(processGeneration.Load(), g, map[uint64]string{100604: "ZombieStateComp._Owner"}, map[uint64]bool{100604: true})
 		if id == 100604 && err != nil || id == 100873 && (err == nil || !strings.Contains(err.Error(), "100873")) {
 			t.Fatalf("%d: %v", id, err)

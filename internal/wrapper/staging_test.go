@@ -2,6 +2,7 @@ package wrapper
 
 import (
 	"craftland/internal/generation"
+	"craftland/internal/pathutil"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -31,7 +32,7 @@ func stageTestCompilers(t *testing.T) (stage, wrapperExe string) {
 	fake := filepath.Join(bin, realExePrimaryName)
 	writeTestFile(t, filepath.Join(bin, "StdLibrary.fcc"), "event StageStart()\nfunc StageCall()\n")
 	build("-o", fake, "./cmd/fakefc")
-	if err := os.WriteFile(filepath.Join(stage, realExePrimaryName), readFileBytes(fake), 0755); err != nil {
+	if err := os.WriteFile(filepath.Join(stage, realExePrimaryName), pathutil.ReadFileBytes(fake), 0755); err != nil {
 		t.Fatal(err)
 	}
 	writeTestFile(t, filepath.Join(bin, "BuiltinSymbol.json"), `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object"},{"ID":3,"Name":"int"},{"ID":5,"Name":"string"}],"Events":[{"ID":1,"Name":"StageStart"}],"APIs":[{"ID":1,"Name":"StageCall"}]}}]}`)
