@@ -132,6 +132,20 @@
       ],
       "specs": [],
       "note": "Negative control (v2-asar-loader B1 seed list / section 2.3): 15128 is a CacheServerUrl path fallback sharing the .~@FFFUB literal with mesh LOD path construction in 14635/21370 — same marker, different logic; every hit needs an explicit disposition so a future real copy cannot hide behind the literal."
+    },
+    {
+      "id": "ffmc-loops",
+      "moduleIds": [
+        24010,
+        47938
+      ],
+      "markers": [
+        "case\".~@FFFUB\":case\".~@FFSKIN\":"
+      ],
+      "specs": [
+        "mesh2collider-parallel"
+      ],
+      "note": "Mesh2Collider conversion loops: module 24010 embedded in GD (chunk:4311) and editorview (switch on .~@FFFUB/.~@FFSKIN extension, replace to .~@FFMC, exec conversion), plus the separate EGD 47938 loop (endsWith variant). All three patched by mesh2collider-parallel (v2-asar-loader section 2.3). The 1370 (21370) ~@FFMC hits are loadPacItem path construction, not loops, and deliberately do not match this signature's marker."
     }
   ],
   "dispositions": [
@@ -265,6 +279,24 @@
       "moduleId": 15128,
       "disposition": "accepted-miss",
       "reason": "negative control: the index-entry 15128 copy is the same CacheServerUrl path fallback as the ED copy (v2-asar-loader section 2.3); nothing to patch"
+    },
+    {
+      "signature": "ffmc-loops",
+      "chunk": "chunk:4311",
+      "moduleId": 24010,
+      "disposition": "patched"
+    },
+    {
+      "signature": "ffmc-loops",
+      "chunk": "name:editorview",
+      "moduleId": 24010,
+      "disposition": "patched"
+    },
+    {
+      "signature": "ffmc-loops",
+      "chunk": "name:common~EGD",
+      "moduleId": 47938,
+      "disposition": "patched"
     }
   ]
 }
