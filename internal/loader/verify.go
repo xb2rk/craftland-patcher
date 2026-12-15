@@ -83,9 +83,15 @@ func VerifyAnchors(opts AnchorsOptions) error {
 	fmt.Fprintf(out, "leaves: %d total, %d window .js (excl. node_modules)\n", len(parsed.Leaves), len(jsLeaves))
 	fmt.Fprintf(out, "spec: %s (id=%s)\n\n", opts.SpecPath, spec.ID)
 
+	chunkMap, _ := specs.ChunkMap(blobs)
 	failures := 0
 	for _, entry := range spec.Files {
-		path := entry.Path
+		path, rerr := specs.ResolvePath(entry.Path, blobs, chunkMap)
+		if rerr != nil {
+			fmt.Fprintf(out, "FAIL target leaf missing in stock: %s (%v)\n", entry.Path, rerr)
+			failures++
+			continue
+		}
 		blob, ok := blobs[path]
 		if !ok {
 			fmt.Fprintf(out, "FAIL target leaf missing in stock: %s\n", path)
@@ -385,13 +391,20 @@ func VerifyCandidate(opts VerifyOptions) error {
 	}
 	record("no compile-dedupe/warn-off code in candidate2 leaves (external only)", len(hits) == 0, extDetail)
 
+	chunkMap, _ := specs.ChunkMap(sBlobs)
 	specByPath := map[string][]asar.TextReplacement{}
 	for _, e := range spec.Files {
 		rules := make([]asar.TextReplacement, len(e.Replacements))
 		for i, r := range e.Replacements {
 			rules[i] = asar.TextReplacement{Find: r.Find, Replace: r.Replace, Count: r.CountOrDefault()}
 		}
-		specByPath[e.Path] = rules
+		// Spec paths may be chunk:/name: identities; the proof below is
+		// keyed by actual stock leaf paths.
+		resolvedPath := e.Path
+		if resolved, rerr := specs.ResolvePath(e.Path, sBlobs, chunkMap); rerr == nil {
+			resolvedPath = resolved
+		}
+		specByPath[resolvedPath] = rules
 	}
 	for _, p := range differing {
 		rebuilt, err := asar.ApplyTextReplacements(sBlobs[p], specByPath[p])
