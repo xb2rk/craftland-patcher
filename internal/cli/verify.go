@@ -23,9 +23,43 @@ type verifyRunner struct {
 	failures     []string
 	skipped      []string
 	coverProfile string
+	// only, when non-empty, runs just the steps whose name contains
+	// it (case-insensitive substring); fast skips the slow
+	// subprocess batteries (fake-compiler scenarios, node harnesses,
+	// synthetic stock replay) while keeping vet/gofmt/go-test/
+	// coverage/specs/generated checks. Defaults off preserve the
+	// full battery byte-for-byte.
+	only string
+	fast bool
+}
+
+func (r *verifyRunner) want(name string) bool {
+	if r.only != "" && !strings.Contains(strings.ToLower(name), strings.ToLower(r.only)) {
+		// The coverage-floors step consumes the coverprofile the
+		// go-test step produces; filtering to floors alone would
+		// always fail with "no coverage data". Keep its producer.
+		if strings.Contains(strings.ToLower(name), "go test") && strings.Contains(strings.ToLower(r.only), "coverage") {
+			return true
+		}
+		return false
+	}
+	if r.fast {
+		lower := strings.ToLower(name)
+		for _, slow := range []string{"fake-compiler scenarios", "loader tests", "loader dedupe", "loader freeze", "loader read-probe", "loader cache", "loader log", "loader startup", "harness ", "synthetic stock"} {
+			if strings.Contains(lower, slow) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (r *verifyRunner) step(name string, run func() error) bool {
+	if !r.want(name) {
+		fmt.Printf("SKIP %s (filtered)\n", name)
+		r.skipped = append(r.skipped, name+" (filtered)")
+		return true
+	}
 	fmt.Printf("== %s ==\n", name)
 	start := time.Now()
 	err := run()
@@ -78,6 +112,8 @@ func runVerify(args []string) int {
 	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
 	skipAsar := fs.Bool("skip-asar", false, "skip stock-dependent asar builds (loader node tests still run)")
 	verifyName := fs.String("verify-name", "app.verify.asar", "candidate filename inside the private verification directory if an earlier ASAR is open")
+	fast := fs.Bool("fast", false, "skip slow subprocess batteries (fake scenarios, node harnesses, synthetic stock); keep vet/gofmt/go-test/coverage/specs/generated checks")
+	only := fs.String("only", "", "run only steps whose name contains this substring (case-insensitive)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -93,7 +129,7 @@ func runVerify(args []string) int {
 		return fail("%v", err)
 	}
 	fmt.Println("verification output:", work)
-	r := &verifyRunner{root: root, work: work}
+	r := &verifyRunner{root: root, work: work, only: *only, fast: *fast}
 	if f, err := os.CreateTemp("", "crafttool-cover-*.out"); err == nil {
 		r.coverProfile = f.Name()
 		f.Close()
