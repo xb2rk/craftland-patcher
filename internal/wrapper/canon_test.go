@@ -26,6 +26,7 @@ func TestResolveTypeID(t *testing.T) {
 }
 
 func TestReplSpaceOfFunc(t *testing.T) {
+	pinLegacyProfile(t)
 	cases := map[string]string{
 		"Entity.GetReplicationData":    "prop",
 		"SetReplicationData":           "prop",

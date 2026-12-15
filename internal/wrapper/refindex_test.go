@@ -39,6 +39,7 @@ func deltaGraph(vars, funcs []*Msg) *Msg {
 }
 
 func TestComputeInterfaceDelta(t *testing.T) {
+	pinLegacyProfile(t)
 	prev := deltaGraph(
 		[]*Msg{deltaVar("Assets/G.fcg:4:2", "A"), deltaVar("Assets/G.fcg:5:2", "B")},
 		[]*Msg{deltaFunc("Assets/G.fcg:7:7", "Foo")},
@@ -142,6 +143,7 @@ func TestComputeInterfaceDelta(t *testing.T) {
 }
 
 func TestFuncRetypeClassificationAndCanon(t *testing.T) {
+	pinLegacyProfile(t)
 	mkFunc := func(typ, ret uint64, defType, defOut uint64) *Msg {
 		return msgOf(map[int][]any{
 			funcCallerFieldID:            {"Assets/G.fcg:7:7"},

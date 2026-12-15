@@ -131,17 +131,23 @@ func harvestRegistry(files map[string][]byte, mirror []byte, p compatibility) (s
 	return r, nil
 }
 
+// scalarNames/currentRoles/reserved/stableOperand fail closed when no
+// generation is pinned: production always pins via runProfiled (or
+// passthroughs), so an unpinned caller gets no identity evidence rather
+// than the reviewed profile's baked-in fallback tables. Tests that need
+// registry semantics pin a fixture context explicitly (staging_test.go
+// pinLegacyProfile, generation_test.go generationFixture).
 func scalarNames() map[uint64]string {
 	if c := processGeneration.Load(); c != nil {
 		return c.registry.Types
 	}
-	return builtinScalarTypeNames
+	return map[uint64]string{}
 }
 func currentRoles() map[string]operandRole {
 	if c := processGeneration.Load(); c != nil {
 		return c.registry.Roles
 	}
-	return profiles[0].Roles
+	return map[string]operandRole{}
 }
 func roleOf(f *Msg) operandRole {
 	name := strings.TrimPrefix(msgStr(f, funcCallerFieldName), "Invoke ")
@@ -161,11 +167,11 @@ func replSpaceOfFunc(f *Msg) string { return roleOf(f).Space }
 // The interval from the floor to UIDSeed may contain editor-owned partials
 // that still require owner and manifest checks, never blanket identity.
 func reserved(id uint64) bool {
-	floor := profiles[0].Floor
-	if c := processGeneration.Load(); c != nil {
-		floor = c.profile.Floor
+	c := processGeneration.Load()
+	if c == nil {
+		return false
 	}
-	return id < floor
+	return id < c.profile.Floor
 }
 func stableOperand(space string, id uint64) bool {
 	if int64(id) < 0 || id == 0 {
@@ -173,7 +179,7 @@ func stableOperand(space string, id uint64) bool {
 	}
 	c := processGeneration.Load()
 	if c == nil {
-		return reserved(id)
+		return false
 	}
 	switch space {
 	case "event":
@@ -194,7 +200,9 @@ func protectedID(id uint64) bool {
 	if c := processGeneration.Load(); c != nil {
 		return id < max(c.symbol.Seed, c.profile.Floor)
 	}
-	return reserved(id)
+	// Unpinned: protect everything (fail closed — positional pairs in
+	// the stable range must not translate between different numbers).
+	return true
 }
 
 // A declaration on both sides supplies the alias. A bare ID is never

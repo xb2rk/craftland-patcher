@@ -28,6 +28,7 @@ func TestReplicationLegacySnapshot(t *testing.T) {
 	}
 }
 func TestReplicationPayload(t *testing.T) {
+	pinLegacyProfile(t)
 	value := func(id uint64) *Msg { return &Msg{V: map[int][]any{varValueFieldInt64Value: {id}}} }
 	f := &Msg{V: map[int][]any{funcCallerFieldName: {"Invoke SetReplicationData"}, funcCallerFieldParams: {&Msg{}, value(100873), value(100873)}}}
 	g := &Msg{V: map[int][]any{graphFieldFunctions: {f}}}
@@ -42,6 +43,7 @@ func TestReplicationPayload(t *testing.T) {
 	}
 }
 func TestReplicationProperty(t *testing.T) {
+	pinLegacyProfile(t)
 	for _, id := range []uint64{100604, 100873} {
 		arg := &Msg{V: map[int][]any{varValueFieldInt64Value: {id}}}
 		f := &Msg{V: map[int][]any{funcCallerFieldName: {"Invoke GetReplicationData"}, funcCallerFieldParams: {&Msg{}, arg}}}

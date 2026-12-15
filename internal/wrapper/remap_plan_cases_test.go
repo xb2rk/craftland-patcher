@@ -89,6 +89,7 @@ func TestBuildRemapPlanRetypePerField(t *testing.T) {
 // validatePairSpaces branch coverage: every verdict it can return, with
 // fixtures that isolate one rule at a time.
 func TestValidatePairSpacesBranches(t *testing.T) {
+	pinLegacyProfile(t)
 	makeIdx := func() *mergeIndexes {
 		return &mergeIndexes{
 			iso: generationIndex{

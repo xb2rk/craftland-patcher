@@ -133,6 +133,7 @@ func TestTransformGraphTypeSpacesAndUnmapped(t *testing.T) {
 }
 
 func TestTransformGraphField17PropSpace(t *testing.T) {
+	pinLegacyProfile(t)
 	mkCall := func(ids ...uint64) *Msg {
 		param := msgOf(map[int][]any{varValueFieldInt64Value: {}})
 		for _, id := range ids {

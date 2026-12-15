@@ -6,6 +6,7 @@ import "testing"
 // identity, named custom IDs seed by name, unnamed custom IDs must
 // never silently alias a prev-space number.
 func TestAddedTypeSeeds(t *testing.T) {
+	pinLegacyProfile(t)
 	isoTypes := map[uint64]string{100001: "FakeComp", 100050: "OnlyInIso"}
 	prevByName := map[string]uint64{"FakeComp": 100007}
 

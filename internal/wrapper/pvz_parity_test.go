@@ -95,6 +95,11 @@ func TestPVZCleanReplication(t *testing.T) {
 	dir := compileProjectCopy(t, cwd)
 	eg := "Temp/UGCLanguage/editorGen"
 	clean := filepath.Join(dir, "compiled")
+	if processGeneration.Load() == nil {
+		if ctx, err := newGeneration(os.Getenv("FC_TEST_COMPILER"), filepath.Join(dir, eg)); err == nil && processGeneration.CompareAndSwap(nil, ctx) {
+			defer processGeneration.CompareAndSwap(ctx, nil)
+		}
+	}
 	if err := validateReplication(clean); err != nil {
 		t.Fatal(err)
 	}

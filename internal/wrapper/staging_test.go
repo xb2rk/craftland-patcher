@@ -83,3 +83,31 @@ func fileHashes(cwd string, inDirs []string) (map[string]string, bool) {
 	hashes, _, hashOK := hashCandidatesParallel(cands, defaultWorkers())
 	return hashes, complete && hashOK
 }
+
+// pinLegacyProfile pins a generation context built from the reviewed
+// profile[0] data for tests that exercise role/scalar resolution without
+// a full toolchain fixture. It fails the test if a generation is already
+// pinned, so accidental double-pins surface immediately.
+func pinLegacyProfile(t *testing.T) {
+	t.Helper()
+	prof := compatibility{Floor: 100000}
+	if len(profiles) > 0 {
+		prof = profiles[0]
+	}
+	aliases := make(map[uint64][]string, len(builtinScalarTypeNames))
+	for id, name := range builtinScalarTypeNames {
+		aliases[id] = []string{name}
+	}
+	ctx := &generationContext{
+		profile: prof,
+		registry: semanticRegistry{
+			Types:       builtinScalarTypeNames,
+			TypeAliases: aliases,
+			Roles:       prof.Roles,
+		},
+	}
+	if !processGeneration.CompareAndSwap(nil, ctx) {
+		t.Fatal("generation already active")
+	}
+	t.Cleanup(func() { processGeneration.CompareAndSwap(ctx, nil) })
+}

@@ -45,6 +45,12 @@ func TestPreflightGraphs(t *testing.T) {
 	}
 }
 func TestBuiltinCallSignature(t *testing.T) {
+	pinLegacyProfile(t)
+	// The pinned legacy registry has no API harvest; declare the one
+	// builtin this test exercises (Length returns builtin type 7).
+	processGeneration.Load().registry.APIs = map[string]apiEntry{
+		apiKey(1050, "Length"): {ID: 1050, Name: "Length", Signatures: []declaration{{Name: "Length", Return: "Number"}}},
+	}
 	makeCall := func(id, ret uint64, name string) *Msg {
 		return msgOf(map[int][]any{funcCallerFieldType: {id}, funcCallerFieldName: {name}, funcCallerFieldReturnType: {ret}})
 	}

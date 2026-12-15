@@ -7,6 +7,7 @@ import (
 )
 
 func TestPartialFieldIdentity(t *testing.T) {
+	pinLegacyProfile(t)
 	const symbols = `{"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"Name":"UIWidgetButton","ID":41,"Props":[{"ID":100006,"Name":"Arg0"}]},{"Name":"Collider","ID":165,"Props":[{"ID":100009,"Name":"Arg0"}]}]}}]}`
 	for _, tc := range []struct {
 		name, from, to string
