@@ -1,24 +1,19 @@
 {
   "id": "scene-gzip-stash-p2",
-  "title": "Scene P2: gzip stash P2a in common~E + reuse stashed gzip P2b in common~",
+  "title": "Scene P2: gzip stash P2a in packagePrebuild + reuse stashed gzip P2b in uploadGSResource (OB56: both callsites in common~ chunk:2650)",
   "risk": "high",
   "files": [
-    {
-      "path": "chunk:6867",
-      "replacements": [
-        {
-          "find": "this.zipContentData(g);let f=R.ju.encode(g).finish();u.WriteFileSync(t,f);",
-          "replace": "this.zipContentData(g);e._gzPrebuild=g;let f=R.ju.encode(g).finish();u.WriteFileSync(t,f);",
-          "count": 1
-        }
-      ]
-    },
     {
       "path": "chunk:2650",
       "replacements": [
         {
-          "find": "let P=new i.i.UGCVersionControlData({PublicVersion:h.PublicVersion,CompatibleVersion:h.CompatibleVersion,ContentData:h.ContentData,DownloadDesc:i.i.UGCGameDataDownloadDesc.encode(u).finish()});this.zipContentData(P);",
-          "replace": "let _z=a._gzPrebuild;let P=new i.i.UGCVersionControlData({PublicVersion:h.PublicVersion,CompatibleVersion:h.CompatibleVersion,ContentData:_z?_z.ContentData:h.ContentData,IsGzip:_z?_z.IsGzip:h.IsGzip,DownloadDesc:i.i.UGCGameDataDownloadDesc.encode(u).finish()});_z||this.zipContentData(P);",
+          "find": "this.zipContentData(r);let l=o.JoinPath(c,\"FEUserLevelData.bytes\"),f=L.ju.encode(r).finish();o.WriteFileSync(l,f);",
+          "replace": "this.zipContentData(r);e._gzPrebuild=r;let l=o.JoinPath(c,\"FEUserLevelData.bytes\"),f=L.ju.encode(r).finish();o.WriteFileSync(l,f);",
+          "count": 1
+        },
+        {
+          "find": "let S=new n.i.UGCVersionControlData({PublicVersion:p.PublicVersion,CompatibleVersion:p.CompatibleVersion,ContentData:p.ContentData,DownloadDesc:n.i.UGCGameDataDownloadDesc.encode(d).finish()});this.zipContentData(S);",
+          "replace": "let _z=s._gzPrebuild;let S=new n.i.UGCVersionControlData({PublicVersion:p.PublicVersion,CompatibleVersion:p.CompatibleVersion,ContentData:_z?_z.ContentData:p.ContentData,IsGzip:_z?_z.IsGzip:p.IsGzip,DownloadDesc:n.i.UGCGameDataDownloadDesc.encode(d).finish()});_z||this.zipContentData(S);",
           "count": 1
         }
       ]

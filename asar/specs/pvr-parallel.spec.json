@@ -4,11 +4,11 @@
   "risk": "low",
   "files": [
     {
-      "path": "name:common~EGD",
+      "path": "chunk:2650",
       "replacements": [
         {
-          "find": "await f(a,\"Android\"),await f(a,\"WebGL\"),await f(a,\"Ios\");",
-          "replace": "await Promise.allSettled([f(a,\"Android\"),f(a,\"WebGL\"),f(a,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "find": "await y(s,\"Android\"),await y(s,\"WebGL\"),await y(s,\"Ios\");",
+          "replace": "await Promise.allSettled([y(s,\"Android\"),y(s,\"WebGL\"),y(s,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
           "count": 1
         }
       ]
