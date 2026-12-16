@@ -101,6 +101,28 @@ func main() {
 		case "invalidate":
 			runDeltaInvalidate(os.Args[2], os.Args[3], true)
 			return
+		case "alloc":
+			// alloc <projectRoot> <seed> [groundTruth.json]
+			idx, err := indexProject(os.Args[2])
+			if err != nil {
+				panic(err)
+			}
+			var seed uint64
+			fmt.Sscan(os.Args[3], &seed)
+			res := allocate(idx, seed)
+			if len(os.Args) > 4 {
+				gt := readGroundTruth(os.Args[4])
+				fmt.Println(compareAllocVsGroundTruth(res, gt.Types, gt.Props, gt.Events))
+			} else {
+				enc := json.NewEncoder(os.Stdout)
+				enc.SetEscapeHTML(false)
+				_ = enc.Encode(map[string]any{
+					"seedEff": res.SeedEff, "types": len(res.Types),
+					"props": len(res.Props), "events": len(res.Events),
+					"order": res.Order,
+				})
+			}
+			return
 		case "resolve":
 			builtin := ""
 			if len(os.Args) > 3 {
