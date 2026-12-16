@@ -7,7 +7,6 @@
     "loader",
     "loader-protocol-hook",
     "log-noise",
-    "merge-wait",
     "mesh-parallel",
     "mesh2collider-parallel",
     "no-throttle",

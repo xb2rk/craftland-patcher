@@ -4,10 +4,10 @@
   "risk": "medium",
   "files": [
     {
-      "path": "chunk:1393",
+      "path": "chunk:8734",
       "replacements": [
         {
-          "find": "let e=(0,gi.oB)();if(!e){const t=a.V.Get(h.B);e=new dt.i(t)}return e.GenerateSymbolTableResourceEnumInfo()",
+          "find": "let e=(0,ga.oB)();if(!e){const t=o.V.Get(f.B);e=new vi.i(t)}return e.GenerateSymbolTableResourceEnumInfo()",
           "replace": "let e=(0,gi.oB)();const fcFresh=!e;if(!e){const t=a.V.Get(h.B);e=new dt.i(t)}const fcResult=e.GenerateSymbolTableResourceEnumInfo();if(globalThis.FCC_TRACE_EDITORGEN===true){try{const hud=fcResult.find(x=>x.Name==='EResUI')?.Items||[];console.info('[FCC EditorGen]',JSON.stringify({fresh:fcFresh,context:!!e.exportContext,hud:hud.length,empty:hud.filter(x=>!x.Value).length}))}catch{}}return fcResult",
           "count": 1
         }
@@ -17,8 +17,8 @@
       "path": "name:editorview",
       "replacements": [
         {
-          "find": "h={cwd:this.projectModule.CurrentProjectFolder},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",
-          "replace": "h={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:fcMode,...(typeof fcTrace==='string'&&!p.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},g=await this.CallCompiler(n,p,h,this.compiledOutputPath",
+          "find": "_={cwd:this.projectModule.CurrentProjectFolder},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+          "replace": "_={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:fcMode,...(typeof fcTrace==='string'&&!h.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
           "count": 1
         }
       ]

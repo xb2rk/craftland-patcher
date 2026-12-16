@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "name:common~EGD",
+      "path": "chunk:2650",
       "replacements": [
         {
           "find": "for(let n of t){await this.packageAtlas(n);for(let e of n.spriteInfos){const t=i.FindGFile(e.fileId);t&&this.addCustomResourcePreview(l.yO.UI,t.treeViewData.GetIcon())}}",

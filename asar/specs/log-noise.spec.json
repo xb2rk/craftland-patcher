@@ -27,25 +27,10 @@
       "path": "chunk:8349",
       "replacements": [
         {
-          "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),o=u.q",
-          "replace": "o=u.q",
+          "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),o=_.q",
+          "replace": "o=_.q",
           "count": 1
-        }
-      ]
-    },
-    {
-      "path": "name:common~LGP",
-      "replacements": [
-        {
-          "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),r=m.q",
-          "replace": "r=m.q",
-          "count": 1
-        }
-      ]
-    },
-    {
-      "path": "name:common~EGD",
-      "replacements": [
+        },
         {
           "find": "!!e.includes(\"Filename: currently not available on il2cpp Line\")",
           "replace": "(!!e.includes(\"Filename: currently not available on il2cpp Line\")||!!e.includes(\"is missing!\"))",
@@ -57,13 +42,23 @@
           "count": 2
         },
         {
-          "find": "console.userLogWarning=function(){t.enquePending([...arguments],i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
-          "replace": "console.userLogWarning=function(){const __a=arguments[0];if(\"string\"==typeof __a&&__a.includes(\"is missing!\"))return;t.enquePending([...arguments],i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+          "find": "console.userLogWarning=function(...e){t.enquePending(e,i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+          "replace": "console.userLogWarning=function(...e){const __a=e[0];if(\"string\"==typeof __a&&__a.includes(\"is missing!\"))return;t.enquePending(e,i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
           "count": 1
         },
         {
-          "find": "console.warn=function(){0!=t.enableDevWarning&&(t.enquePending([...arguments],r,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
-          "replace": "console.warn=function(){if([...arguments].some(_a=>\"string\"==typeof _a&&_a.includes(\"is missing!\")))return;0!=t.enableDevWarning&&(t.enquePending([...arguments],r,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+          "find": "console.warn=function(...e){0!=t.enableDevWarning&&(t.enquePending(e,n,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+          "replace": "console.warn=function(...e){if(e.some(_a=>\"string\"==typeof _a&&_a.includes(\"is missing!\")))return;0!=t.enableDevWarning&&(t.enquePending(e,n,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:common~LGP",
+      "replacements": [
+        {
+          "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),i=g.q",
+          "replace": "i=g.q",
           "count": 1
         }
       ]
