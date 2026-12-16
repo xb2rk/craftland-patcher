@@ -131,6 +131,13 @@ func main() {
 			}
 			runEmit(os.Args[2], os.Args[3], os.Args[4], seed)
 			return
+		case "emit-graph":
+			var seed uint64 = 100010
+			if len(os.Args) > 5 {
+				fmt.Sscan(os.Args[5], &seed)
+			}
+			runEmitGraph(os.Args[2], os.Args[3], os.Args[4], seed)
+			return
 		case "resolve":
 			builtin := ""
 			if len(os.Args) > 3 {

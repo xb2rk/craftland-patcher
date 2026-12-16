@@ -34,13 +34,42 @@ Allocator xác định hoàn toàn: hai lần chạy cho cùng một trace
 ảnh hưởng canonical (tên+owner là khóa đối chiếu), nhưng ghi nhận
 để emitter dùng đúng khóa tên khi so khớp.
 
+### Slice 3: emitter graph (.fcg) — CHƯA XONG, báo cáo trung thực
+
+Code: `emitgraph.go`. Đã khớp được ở mức cấu trúc: Variables (đúng
+tên/type/default cho các scalar thường gặp), Functions/Rules với
+params list luôn ghi kể cả rỗng, DefParamInfos, declare bitfield
+(12/13/20/21 = base/static/server), cột vị trí 0-based của ANTLR.
+
+Chưa khớp — các nhóm lệch còn lại, theo thứ tự xuất hiện trong diff
+đầu của corpus:
+
+1. **ReturnType field 9**: chỉ một số caller mang nó (Compare có r=2,
+   đa số subcaller không có). Ta đang ghi thừa ở GetSelfGraphProperty
+   và thiếu ở chỗ khác.
+2. **Operand literal**: stock để raw VarValue trong slot toán hạng;
+   bản nháp bọc thành FuncValue(Literal) — cần literal-aware lowering
+   ở mọi vị trí operand, không chỉ gán field.
+3. **Vị trí CodeBlock**: của câu lệnh điều khiển bao ngoài (`if`
+   token), không phải của `{`.
+4. **Vector defaults**: field 8/11 opaque lồng nhau (đã dump mẫu,
+   chưa decode cấu trúc con).
+5. **Opcode table theo API**: callTypeOf cho builtin API cần bảng
+   ID từ BuiltinSymbol APIs (hiện fallback 1012 + unresolved). Đây
+   là phần lớn của 18.569 unresolved ban đầu; phần còn lại là
+   shape khác nhau của từng opcode (Connect/Arithmetic operand
+   codes, List/Map ops, entity cast `ui<T>.M()`, `player<Hud>.M()`).
+
+Kết luận slice 3: graph emitter là một dự án RE riêng, ước lượng
+theo hàng chục chi tiết đóng gói độc lập trên 282 graph. Không nên
+coi là “gần xong”. Phần allocator + assembly (slice 1–2) vẫn khớp
+hoàn toàn và là nền dùng được cho CC12.8/planner.
+
 ## Lát cắt tiếp theo (chưa làm trong đợt này)
 
-1. **Emitter graph**: sinh Graph protobuf cho từng `.fcg`. Đây là
-   phần nặng nhất (logic types, caller fields, string collection).
-2. **Manifest**: ScriptManifest gồm GraphID2Path + ScriptDepend
+1. **Manifest**: ScriptManifest gồm GraphID2Path + ScriptDepend
    (đã có bộ đọc trong `generation`).
-3. Mỗi lát cắt phải qua corpus canonical compare trước khi sang lát
+2. Mỗi lát cắt phải qua corpus canonical compare trước khi sang lát
    tiếp; Publish giữ stock cho tới khi có runtime test mở game thật.
 
 ### Slice 2 đã xong: emitter assembly (.fccb)

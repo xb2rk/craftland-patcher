@@ -63,7 +63,6 @@ func parsePositioned(src string) (*gnode, []tokInfo, int) {
 		}
 		if n.Rule == "" {
 			if n.Channel == 0 {
-				n.TokType = n.TokType // keep
 				toks = append(toks, tokInfo{Text: n.Tok, Type: n.TokType, Pos: pos})
 				pos++
 			}

@@ -34,13 +34,15 @@ type gnode struct {
 	Tok      string
 	TokType  int
 	Channel  int
+	Line     int
+	Col      int
 	Children []*gnode
 }
 
 func dumpTree(t antlr.Tree) *gnode {
 	if tn, ok := t.(antlr.TerminalNode); ok {
 		sym := tn.GetSymbol()
-		return &gnode{Tok: sym.GetText(), TokType: sym.GetTokenType(), Channel: sym.GetChannel()}
+		return &gnode{Tok: sym.GetText(), TokType: sym.GetTokenType(), Channel: sym.GetChannel(), Line: sym.GetLine(), Col: sym.GetColumn()}
 	}
 	rc, ok := t.(antlr.RuleContext)
 	if !ok {
@@ -66,6 +68,20 @@ type Member struct {
 	InitHash string `json:"initHash,omitempty"`
 	InitText string `json:"initText,omitempty"`
 	TypeText string `json:"typeText,omitempty"`
+	// func/event members only:
+	Params []Param `json:"params,omitempty"`
+	Result string  `json:"result,omitempty"`
+	Line   int     `json:"line,omitempty"`
+	Col    int     `json:"col,omitempty"`
+	Owner  string  `json:"owner,omitempty"`
+}
+
+type Param struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	IsOut bool   `json:"isOut,omitempty"`
+	Line  int    `json:"line,omitempty"`
+	Col   int    `json:"col,omitempty"`
 }
 
 type Decl struct {
@@ -73,6 +89,8 @@ type Decl struct {
 	Kind       string   `json:"kind"` // type|enum|tuple|alias|funcpoint|component|graph|func|event
 	SigHash    string   `json:"sigHash,omitempty"`
 	TargetText string   `json:"targetText,omitempty"`
+	IsStatic   bool     `json:"isStatic,omitempty"`
+	Platform   string   `json:"platform,omitempty"` // client|server from [platform_*] decorator
 	Members    []Member `json:"members,omitempty"`
 }
 
@@ -242,6 +260,11 @@ func unquoteStringTok(n *gnode) string {
 // memberFromField builds a Member from a fieldDecl node.
 func memberFromField(fd *gnode) Member {
 	m := Member{Name: identOf(findChild(fd, "qualifiedIdent")), Kind: "field"}
+	if q := findChild(fd, "qualifiedIdent"); q != nil {
+		if t := firstTok(q); t != nil {
+			m.Line, m.Col = t.Line, t.Col
+		}
+	}
 	if dt := findChild(fd, "domainType"); dt != nil {
 		m.TypeText = tokTextJoined(dt)
 		m.SigHash = hashNode(dt)
@@ -255,12 +278,47 @@ func memberFromField(fd *gnode) Member {
 	return m
 }
 
+func paramsOf(sig *gnode) []Param {
+	var out []Param
+	if sig == nil {
+		return out
+	}
+	for _, pw := range findChildren(sig, "parametersWithOut") {
+		for _, pd := range findChildren(pw, "parameterWithOutDecl") {
+			p := Param{}
+			if q := findChild(pd, "qualifiedIdent"); q != nil {
+				p.Name = identOf(q)
+				if t := firstTok(q); t != nil {
+					p.Line, p.Col = t.Line, t.Col
+				}
+			}
+			if dt := findChild(pd, "domainType"); dt != nil {
+				p.Type = tokTextJoined(dt)
+			}
+			p.IsOut = findChild(pd, "outVar") != nil
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func memberFromFunc(fd *gnode) Member {
 	m := Member{Name: "", Kind: "func"}
 	if h := findChild(fd, "funcHeaderDecl"); h != nil {
 		m.Name = identOf(findChild(h, "qualifiedIdent"))
+		if q := findChild(h, "qualifiedIdent"); q != nil {
+			if t := firstTok(q); t != nil {
+				m.Line, m.Col = t.Line, t.Col
+			}
+		}
 		if sig := findChild(h, "signature"); sig != nil {
 			m.SigHash = hashNode(sig)
+			m.Params = paramsOf(sig)
+			if r := findChild(sig, "result"); r != nil {
+				if dt := findChild(r, "domainType"); dt != nil {
+					m.Result = tokTextJoined(dt)
+				}
+			}
 		}
 	}
 	if cb := findChild(fd, "codeBlock"); cb != nil {
@@ -279,9 +337,28 @@ func memberFromEvent(ed *gnode) Member {
 		qs := findChildren(hdr, "qualifiedIdent")
 		if len(qs) > 0 {
 			m.Name = identOf(qs[len(qs)-1])
+			if t := firstTok(qs[len(qs)-1]); t != nil {
+				m.Line, m.Col = t.Line, t.Col
+			}
+			if len(qs) > 1 {
+				m.Owner = identOf(qs[0])
+			}
 		}
 		if p := findChild(hdr, "parameters"); p != nil {
 			m.SigHash = hashNode(p)
+			for _, pd := range findChildren(p, "parameterDecl") {
+				par := Param{}
+				if q := findChild(pd, "qualifiedIdent"); q != nil {
+					par.Name = identOf(q)
+					if t := firstTok(q); t != nil {
+						par.Line, par.Col = t.Line, t.Col
+					}
+				}
+				if dt := findChild(pd, "domainType"); dt != nil {
+					par.Type = tokTextJoined(dt)
+				}
+				m.Params = append(m.Params, par)
+			}
 		}
 	}
 	if cb := findChild(ed, "codeBlock"); cb != nil {
@@ -497,6 +574,16 @@ func indexFile(rel string, src string) *FileIndex {
 		case "graphDecl":
 			d := Decl{Kind: "graph"}
 			for _, c := range n.Children {
+				if c.Rule == "decoratorForGraph" {
+					if strings.HasPrefix(tokTextJoined(c), "[platform_server]") {
+						d.Platform = "server"
+					} else if strings.HasPrefix(tokTextJoined(c), "[platform_client]") {
+						d.Platform = "client"
+					}
+				}
+				if c.Rule == "" && c.Tok == "static" {
+					d.IsStatic = true
+				}
 				if c.Rule == "" && c.TokType == 60 {
 					d.Name = c.Tok
 					break
