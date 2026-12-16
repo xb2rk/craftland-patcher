@@ -64,6 +64,7 @@ type Member struct {
 	SigHash  string `json:"sigHash,omitempty"`
 	BodyHash string `json:"bodyHash,omitempty"`
 	InitHash string `json:"initHash,omitempty"`
+	InitText string `json:"initText,omitempty"`
 	TypeText string `json:"typeText,omitempty"`
 }
 
@@ -248,6 +249,7 @@ func memberFromField(fd *gnode) Member {
 	for _, c := range fd.Children {
 		if c.Rule == "operand" || c.Rule == "identLiteralValue" {
 			m.InitHash = hashNode(c)
+			m.InitText = tokTextJoined(c)
 		}
 	}
 	return m
@@ -390,13 +392,22 @@ func indexFile(rel string, src string) *FileIndex {
 			if h != nil {
 				d.Name = domainTypeName(findChild(h, "domainType"))
 			}
-			if blk := findChild(n, "enumBlock"); blk != nil {
+			var blk *gnode
+			if h != nil {
+				blk = findChild(h, "enumBlock")
+			}
+			if blk == nil {
+				blk = findChild(n, "enumBlock")
+			}
+			if blk != nil {
 				var walkM func(x *gnode)
 				walkM = func(x *gnode) {
 					if x.Rule == "enumStmt" {
 						m := Member{Kind: "enum-member", Name: identOf(findChild(x, "qualifiedIdent"))}
 						if bl := findChild(x, "basicLit"); bl != nil {
 							m.SigHash = hashNode(bl)
+							m.InitHash = hashNode(bl)
+							m.InitText = tokTextJoined(bl)
 						}
 						d.Members = append(d.Members, m)
 						return

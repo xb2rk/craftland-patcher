@@ -36,16 +36,31 @@ Allocator xác định hoàn toàn: hai lần chạy cho cùng một trace
 
 ## Lát cắt tiếp theo (chưa làm trong đợt này)
 
-1. **Emitter assembly (.fccb)**: sinh TypeMap/EnumData từ index +
-   allocation, so canonical với stock bằng replay comparator. Cần
-   đọc schema assembly qua `compwire` (đã có) — không cần viết lại
-   wire format.
-2. **Emitter graph**: sinh Graph protobuf cho từng `.fcg`. Đây là
+1. **Emitter graph**: sinh Graph protobuf cho từng `.fcg`. Đây là
    phần nặng nhất (logic types, caller fields, string collection).
-3. **Manifest**: ScriptManifest gồm GraphID2Path + ScriptDepend
+2. **Manifest**: ScriptManifest gồm GraphID2Path + ScriptDepend
    (đã có bộ đọc trong `generation`).
-4. Mỗi lát cắt phải qua corpus canonical compare trước khi sang lát
+3. Mỗi lát cắt phải qua corpus canonical compare trước khi sang lát
    tiếp; Publish giữ stock cho tới khi có runtime test mở game thật.
+
+### Slice 2 đã xong: emitter assembly (.fccb)
+
+Code: `emit.go` + bản vendored của codec ở `wire/` (bản sao tối
+thiểu của `internal/compwire`, có ghi chú đồng bộ ở đầu file).
+Schema được xác minh bằng dump .fccb thật (test opt-in
+`TestPhase3DumpAssembly` trong package wrapper): enum ghi
+`declare:1, base:[itemType]`, component ghi `declare:2, base:[164]`
+cùng CmpProps/TypeComp, entity<T> resolve tới ID của T.
+
+Kết quả trên corpus PVZ (`TestEmitCorpusCanonical`):
+**9/9 file assembly khớp canonical tuyệt đối với stock, 0 unresolved**
+(Enums với cả int/string itemType và giá trị tự tăng, component
+ZombieStateComp đầy đủ props/default, 118 events theo tên, các file
+tuple-only assembly rỗng đúng như stock). Lỗi tìm được trên đường đi:
+aliasStmt prefix làm mất một nửa builtin decls (đã sửa ở Phase 1),
+enumBlock nằm trong header node, và comparator phải bỏ ID số khỏi
+dạng canonical (props/events) vì số khác stock là chủ đích của
+allocator xác định.
 
 ## Giới hạn đã biết
 
