@@ -469,19 +469,14 @@ func (c *graphCtx) defLocal(lv *gnode) []*wire.Msg {
 	c.locals[name] = idx
 	pos := c.pos(nameTok)
 	c.localPos = append(c.localPos, pos)
-	// type from optional domainType child
-	typeText := ""
-	if dt := findChild(lv, "domainType"); dt != nil {
-		typeText = tokTextJoined(dt)
-	}
-	_ = typeText
-	var val *wire.Msg
-	if ex := findChild(lv, "expression"); ex != nil {
-		val = c.expr(ex)
-	}
 	params := []*wire.Msg{strVal(pos)}
-	if val != nil {
-		params = append(params, funcVal(val))
+	if ex := findChild(lv, "expression"); ex != nil {
+		if v, _ := c.operandVal(ex); v != nil {
+			params = append(params, v)
+		}
+	} else if af := findChild(lv, "anonFuncDecl"); af != nil {
+		_ = af
+		c.unres("def-local-anonfunc")
 	}
 	params = append(params, &wire.Msg{V: map[int][]any{
 		wire.VarValueFieldIsInt64:    v64(1),
@@ -501,12 +496,11 @@ func (c *graphCtx) assignField(vm *gnode) []*wire.Msg {
 	lhs, rhs := kids[0], kids[len(kids)-1]
 	opTok := kids[1]
 	if idx, ok := c.locals[nameOfExpr(lhs)]; ok {
-		// local assignment -> SetLocalVarByIndex(94) [index, valueCaller]
-		val := c.expr(rhs)
+		// local assignment -> SetLocalVarByIndex(94) [index, operand]
 		_ = opTok
 		params := []*wire.Msg{intVal(int64(idx))}
-		if val != nil {
-			params = append(params, funcVal(val))
+		if v, _ := c.operandVal(rhs); v != nil {
+			params = append(params, v)
 		}
 		fc := caller(c.pos(tokAt(lhs)), "Invoke SetLocalVarByIndex", 94, params, nil)
 		fc.V[wire.FuncCallerFieldReturnType] = v64(retSub)
@@ -517,8 +511,8 @@ func (c *graphCtx) assignField(vm *gnode) []*wire.Msg {
 		if lv := literalOnly(rhs); lv != "" {
 			// literal RHS: stock puts the raw VarValue in slot 2
 			params = append(params, literalVarValue(lv, m.TypeText, c))
-		} else if val := c.expr(rhs); val != nil {
-			params = append(params, funcVal(val))
+		} else if v, _ := c.operandVal(rhs); v != nil {
+			params = append(params, v)
 		}
 		params = append(params, intVal(0))
 		fc := caller(c.pos(tokAt(lhs)), "Invoke SetSelfGraphProperty", opSetSelfGraphProperty, params, nil)
@@ -576,7 +570,13 @@ func (c *graphCtx) selfModify(vm *gnode) []*wire.Msg {
 		delta = -1
 	}
 	if idx, ok := c.locals[name]; ok {
-		params := []*wire.Msg{intVal(int64(idx)), funcVal(c.binaryCallerAt("Invoke Arithmetic", opArithmetic, c.pos(kids[1]), c.expr(lhs), intVal(1), "+"))}
+		op := "+"
+		if delta < 0 {
+			op = "-"
+		}
+		lhsVal, _ := c.operandVal(lhs)
+		val := c.binaryCallerValsAt("Invoke Arithmetic", opArithmetic, c.pos(kids[1]), lhsVal, intVal(1), op)
+		params := []*wire.Msg{intVal(int64(idx)), funcVal(val)}
 		fc := caller(c.pos(tokAt(lhs)), "Invoke SetLocalVarByIndex", 94, params, nil)
 		fc.V[wire.FuncCallerFieldReturnType] = v64(retSub)
 		return []*wire.Msg{fc}
@@ -584,11 +584,6 @@ func (c *graphCtx) selfModify(vm *gnode) []*wire.Msg {
 	if pos, m := c.fieldPos(name); m != nil {
 		_ = m
 		params := []*wire.Msg{strVal(pos), intVal(delta), intVal(delta)}
-		// normalize -1 to uint64 max for wire parity with stock dumps
-		if delta < 0 {
-			params[1] = intVal(-1)
-			params[2] = intVal(-1)
-		}
 		fc := caller(c.pos(tokAt(lhs)), "Invoke SetSelfGraphProperty", opSetSelfGraphProperty, params, nil)
 		fc.V[wire.FuncCallerFieldReturnType] = v64(retSub)
 		return []*wire.Msg{fc}
@@ -627,7 +622,7 @@ func (c *graphCtx) ifStmt(is *gnode) *wire.Msg {
 		}
 	}
 	thenCB := findChild(branch, "codeBlock")
-	subs := []*wire.Msg{c.codeBlockCaller(thenCB)}
+	subs := []*wire.Msg{c.codeBlockCallerAt(thenCB, is)}
 	for _, eb := range findChildren(is, "elseIfBranchStmt") {
 		// else-if modelled as a nested if inside an else CodeBlock in
 		// stock dumps: append a synthetic CodeBlock wrapping the if.
@@ -636,7 +631,7 @@ func (c *graphCtx) ifStmt(is *gnode) *wire.Msg {
 		c.unres("elseif")
 	}
 	if eb := findChild(is, "elseBranchStmt"); eb != nil {
-		subs = append(subs, c.codeBlockCaller(findChild(eb, "codeBlock")))
+		subs = append(subs, c.codeBlockCallerAt(findChild(eb, "codeBlock"), eb))
 	}
 	params := []*wire.Msg{}
 	if cond != nil {
@@ -647,12 +642,22 @@ func (c *graphCtx) ifStmt(is *gnode) *wire.Msg {
 	return fc
 }
 
-func (c *graphCtx) codeBlockCaller(cb *gnode) *wire.Msg {
+// codeBlockCallerAt builds a CodeBlock subcaller. Stock positions the
+// CodeBlock caller at its opening-brace token while the enclosing
+// ProcessCtlIf/for caller sits at the control keyword (verified:
+// ProcessCtlIf :120:4, CodeBlock :120:7, condition starts :120:21).
+func (c *graphCtx) codeBlockCallerAt(cb *gnode, ctrl *gnode) *wire.Msg {
 	if cb == nil {
 		return caller("", "CodeBlock", opCodeBlock, nil, nil)
 	}
-	fc := caller(c.pos(tokAt(cb)), "CodeBlock", opCodeBlock, []*wire.Msg{listVal(nil)}, c.blockStatements(cb))
+	_ = ctrl
+	pos := c.pos(tokAt(cb))
+	fc := caller(pos, "CodeBlock", opCodeBlock, []*wire.Msg{listVal(nil)}, c.blockStatements(cb))
 	return fc
+}
+
+func (c *graphCtx) codeBlockCaller(cb *gnode) *wire.Msg {
+	return c.codeBlockCallerAt(cb, cb)
 }
 
 func (c *graphCtx) forStmt(fs *gnode) *wire.Msg {
@@ -680,8 +685,7 @@ func (c *graphCtx) forStmt(fs *gnode) *wire.Msg {
 			}
 		}
 		_ = varName
-		fc2 := caller(c.pos(tokAt(fs)), "Invoke ProcessCtlForIndex", 1002, params, []*wire.Msg{c.codeBlockCaller(cb)})
-		fc2.V[wire.FuncCallerFieldReturnType] = v64(retSub)
+		fc2 := caller(c.pos(tokAt(fs)), "Invoke ProcessCtlForIndex", 1002, params, []*wire.Msg{c.codeBlockCallerAt(cb, fs)})
 		return fc2
 	}
 	c.unres("for-range")
@@ -760,15 +764,16 @@ func (c *graphCtx) expr(e *gnode) *wire.Msg {
 	if len(kids) >= 2 && kids[0].Rule == "" {
 		op := kids[0].Tok
 		if op == "!" || op == "~" || op == "+" || op == "-" {
+			innerVal, _ := c.operandVal(kids[1])
 			inner := c.expr(kids[1])
 			if op == "!" {
-				return c.unaryCaller("Invoke Not", opNot, inner, c.pos(tokAt(e)))
+				return c.unaryCallerVal("Invoke Not", opNot, inner, c.pos(tokAt(e)), innerVal)
 			}
 			if op == "-" {
 				// stock: unary minus on literal folds into integer node;
 				// on expressions it is Arithmetic with 0 - x in dumps we
 				// approximate as Sub(1076) wrapping; verify vs canon.
-				return c.unaryCaller("Invoke Sub", opSub, inner, c.pos(tokAt(e)))
+				return c.unaryCallerVal("Invoke Sub", opSub, inner, c.pos(tokAt(e)), innerVal)
 			}
 			return inner
 		}
@@ -778,27 +783,27 @@ func (c *graphCtx) expr(e *gnode) *wire.Msg {
 		k := kids[i]
 		if k.Rule == "" && k.Channel == 0 {
 			op := k.Tok
-			left := c.expr(kids[0])
 			rest := kids[i+1:]
+			leftNode := kids[0]
+			rightNode := firstExpr(rest)
+			leftVal, leftIsLit := c.operandVal(leftNode)
+			rightVal, rightIsLit := c.operandVal(rightNode)
+			_ = leftIsLit
+			_ = rightIsLit
 			switch op {
 			case "==", "!=", "<", "<=", ">", ">=":
-				right := c.expr(firstExpr(rest))
-				return c.binaryCallerAt("Invoke Compare", opCompare, c.pos(k), left, right, op)
+				return c.binaryCallerValsAt("Invoke Compare", opCompare, c.pos(k), leftVal, rightVal, op)
 			case "+", "-", "*", "/", "%":
-				right := c.expr(firstExpr(rest))
-				return c.binaryCallerAt("Invoke Arithmetic", opArithmetic, c.pos(k), left, right, op)
+				return c.binaryCallerValsAt("Invoke Arithmetic", opArithmetic, c.pos(k), leftVal, rightVal, op)
 			case "<<", ">>":
-				right := c.expr(firstExpr(rest))
-				return c.binaryCallerAt("Invoke BitwiseCommon", opBitwiseCommon, c.pos(k), left, right, op)
+				return c.binaryCallerValsAt("Invoke BitwiseCommon", opBitwiseCommon, c.pos(k), leftVal, rightVal, op)
 			case "&", "|", "^":
-				right := c.expr(firstExpr(rest))
-				return c.binaryCallerAt("Invoke BitwiseCommon", opBitwiseCommon, c.pos(k), left, right, op)
+				return c.binaryCallerValsAt("Invoke BitwiseCommon", opBitwiseCommon, c.pos(k), leftVal, rightVal, op)
 			case "&&", "||":
 				// stock lowers logical ops via nested Compare/Connect in
 				// dumps; Connect(1069) is the connective used in
 				// canonical forms. Emit Connect with both operands.
-				right := c.expr(firstExpr(rest))
-				return c.binaryCallerAt("Invoke Connect", opConnect, c.pos(k), left, right, op)
+				return c.binaryCallerValsAt("Invoke Connect", opConnect, c.pos(k), leftVal, rightVal, op)
 			case ".":
 				// member access / qualified call: handled by call path
 				return c.memberExpr(kids, i)
@@ -806,11 +811,11 @@ func (c *graphCtx) expr(e *gnode) *wire.Msg {
 				return c.callExpr(kids, i)
 			case "[":
 				c.unres("index-expr")
-				return left
+				return c.expr(leftNode)
 			}
 			if op == "as" {
 				c.unres("as-cast")
-				return left
+				return c.expr(leftNode)
 			}
 		}
 		if k.Rule == "index" {
@@ -836,9 +841,32 @@ func firstExpr(nodes []*gnode) *gnode {
 	return nil
 }
 
+// operandVal returns the VarValue to embed for an expression used as an
+// operand: raw literal VarValues stay raw (stock dumps), everything else
+// wraps the lowered caller in FuncValue. The second return reports the
+// literal case so callers that need a caller Msg can skip wrapping.
+func (c *graphCtx) operandVal(e *gnode) (*wire.Msg, bool) {
+	if e == nil {
+		return nil, false
+	}
+	if lv := literalOnly(e); lv != "" {
+		return literalVarValue(lv, "", c), true
+	}
+	if v := c.expr(e); v != nil {
+		return funcVal(v), false
+	}
+	return nil, false
+}
+
 func (c *graphCtx) unaryCaller(name string, typ uint64, inner *wire.Msg, pos string) *wire.Msg {
+	return c.unaryCallerVal(name, typ, inner, pos, nil)
+}
+
+func (c *graphCtx) unaryCallerVal(name string, typ uint64, inner *wire.Msg, pos string, innerVal *wire.Msg) *wire.Msg {
 	params := []*wire.Msg{}
-	if inner != nil {
+	if innerVal != nil {
+		params = append(params, innerVal)
+	} else if inner != nil {
 		params = append(params, funcVal(inner))
 	}
 	fc := caller(pos, name, typ, params, nil)
@@ -846,12 +874,22 @@ func (c *graphCtx) unaryCaller(name string, typ uint64, inner *wire.Msg, pos str
 }
 
 func (c *graphCtx) binaryCaller(name string, typ uint64, left, right *wire.Msg, op string) *wire.Msg {
+	return c.binaryCallerVals(name, typ, left, right, op, nil, nil)
+}
+
+// binaryCallerVals is binaryCaller with pre-lowered operand VarValues
+// (raw literals stay raw; callers pass the result of operandVal).
+func (c *graphCtx) binaryCallerVals(name string, typ uint64, left, right *wire.Msg, op string, leftVal, rightVal *wire.Msg) *wire.Msg {
 	params := []*wire.Msg{}
-	if left != nil {
+	if leftVal != nil {
+		params = append(params, leftVal)
+	} else if left != nil {
 		params = append(params, funcVal(left))
 	}
 	params = append(params, intVal(opCodeFor(op)))
-	if right != nil {
+	if rightVal != nil {
+		params = append(params, rightVal)
+	} else if right != nil {
 		params = append(params, funcVal(right))
 	}
 	// Stock binary callers carry the operator position as their ID and
@@ -869,6 +907,18 @@ func (c *graphCtx) binaryCaller(name string, typ uint64, left, right *wire.Msg, 
 // binaryCallerAt is binaryCaller with an explicit operator position.
 func (c *graphCtx) binaryCallerAt(name string, typ uint64, pos string, left, right *wire.Msg, op string) *wire.Msg {
 	fc := c.binaryCaller(name, typ, left, right, op)
+	fc.V[wire.FuncCallerFieldID] = s1(pos)
+	if name == "Invoke Compare" {
+		fc.V[wire.FuncCallerFieldReturnType] = v64(2)
+	}
+	return fc
+}
+
+// binaryCallerValsAt is binaryCallerVals with an explicit operator
+// position. Literal operands stay raw VarValues (already wrapped by
+// operandVal); non-literal operands arrive as FuncValue VarValues.
+func (c *graphCtx) binaryCallerValsAt(name string, typ uint64, pos string, leftVal, rightVal *wire.Msg, op string) *wire.Msg {
+	fc := c.binaryCallerVals(name, typ, nil, nil, op, leftVal, rightVal)
 	fc.V[wire.FuncCallerFieldID] = s1(pos)
 	if name == "Invoke Compare" {
 		fc.V[wire.FuncCallerFieldReturnType] = v64(2)
@@ -976,7 +1026,6 @@ func (c *graphCtx) nameRead(q *gnode) *wire.Msg {
 		_ = m
 		params := []*wire.Msg{strVal(fpos)}
 		fc := caller(pos, "Invoke GetSelfGraphProperty", opGetSelfGraphProperty, params, nil)
-		fc.V[wire.FuncCallerFieldReturnType] = v64(retSub)
 		return fc
 	}
 	c.unres("name-read:" + name)
@@ -1071,14 +1120,75 @@ func (c *graphCtx) emitCall(calleeExpr *wire.Msg, name string, rest []*gnode, lh
 		}
 	}
 	for _, a := range argExprs {
-		if v := c.expr(a); v != nil {
-			params = append(params, funcVal(v))
+		if v, _ := c.operandVal(a); v != nil {
+			params = append(params, v)
 		}
 	}
-	typ := c.callTypeOf(name)
+	typ := c.callTypeOfOwner(name, callOwner(lhsNode))
 	fc := caller(pos, "Invoke "+name, typ, params, nil)
-	fc.V[wire.FuncCallerFieldReturnType] = v64(retSub)
+	if typ == opInvokeLocalFunc {
+		// Stock local-call shapes: params = [targetPosString,
+		// IsListVarValue] and the caller carries returnType -2.
+		// Our params currently hold only argument operands, so
+		// rebuild: [targetPos, IsList, args...] with the target
+		// position resolved from the callee declaration.
+		tgtPos := c.localFuncPos(name)
+		if tgtPos != "" {
+			wrapped := []*wire.Msg{strVal(tgtPos), listVal(nil)}
+			wrapped = append(wrapped, params...)
+			fc.V[wire.FuncCallerFieldParams] = msgsToAny(wrapped)
+		}
+		fc.V[wire.FuncCallerFieldReturnType] = v64(retSub)
+	}
 	return fc
+}
+
+func (c *graphCtx) localFuncPos(name string) string {
+	fi := c.idx.Files[c.file]
+	if fi == nil {
+		return ""
+	}
+	for _, d := range fi.Decls {
+		if d.Kind != "graph" {
+			continue
+		}
+		for _, m := range d.Members {
+			if m.Name == name && m.Kind == "func" {
+				return fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)
+			}
+		}
+	}
+	return ""
+}
+
+// callOwner returns the qualifier before the final member name in a
+// dotted lhs ("" for bare calls).
+func callOwner(lhs *gnode) string {
+	var idents []string
+	var walk func(n *gnode)
+	walk = func(n *gnode) {
+		if n == nil {
+			return
+		}
+		if n.Rule == "qualifiedIdent" {
+			idensAppend(&idents, identOf(n))
+			return
+		}
+		for _, ch := range n.Children {
+			walk(ch)
+		}
+	}
+	walk(lhs)
+	if len(idents) >= 2 {
+		return idents[len(idents)-2]
+	}
+	return ""
+}
+
+func idensAppend(s *[]string, v string) {
+	if v != "" {
+		*s = append(*s, v)
+	}
 }
 
 func isMethodCall(lhs *gnode) bool {
@@ -1100,10 +1210,12 @@ func isMethodCall(lhs *gnode) bool {
 	return found
 }
 
-func (c *graphCtx) callTypeOf(name string) uint64 {
-	// Local graph functions use 1014 in dumps; builtin APIs use their
-	// BuiltinSymbol API IDs (loaded in a later slice). Bare-name calls
-	// to this graph's own funcs are 1014.
+func (c *graphCtx) callTypeOf(name string) uint64 { return c.callTypeOfOwner(name, "") }
+
+func (c *graphCtx) callTypeOfOwner(name, owner string) uint64 {
+	// Local graph functions use 1014 in dumps. Bare-name calls to this
+	// graph's own funcs are 1014; qualified calls Owner.Func resolve
+	// through the imported file that declares Owner.
 	fi := c.idx.Files[c.file]
 	if fi != nil {
 		for _, d := range fi.Decls {
@@ -1116,11 +1228,38 @@ func (c *graphCtx) callTypeOf(name string) uint64 {
 			}
 		}
 	}
-	// extern builtin function by name (LogError=58 etc. are in
-	// BuiltinSymbol APIs, not Components; table filled when the API
-	// loader lands). Fall back to 1012 (method-call shape in dumps).
+	// Builtin APIs by owner file stem, then by name anywhere.
+	if owner != "" {
+		for _, im := range fiImports(fi) {
+			if im.Alias == owner {
+				base := pathBase(im.Target)
+				if byName, ok := c.bs.APIsByFile[base]; ok {
+					if id, ok2 := byName[name]; ok2 {
+						return id
+					}
+				}
+			}
+		}
+	}
+	// Unqualified builtin API (e.g. LogError, GetLocalPlayer): search
+	// APIsByFile values for the name; first hit wins (IDs are stable
+	// in BuiltinSymbol and name collisions are rare; duplicates are
+	// recorded when the same name maps to different IDs).
+	if id, ok := c.bs.APIsByName(name); ok {
+		return id
+	}
+	if id, ok := c.bs.APIsByName(name); ok {
+		return id
+	}
 	c.unres("call-type:" + name)
 	return 1012
+}
+
+func fiImports(fi *FileIndex) []Import {
+	if fi == nil {
+		return nil
+	}
+	return fi.Imports
 }
 
 // exprAsCall handles funcCallStatement nodes (START/WAIT prefix or bare).
@@ -1149,6 +1288,18 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 		return nil
 	}
 	switch {
+	case typeText == "Vector3" || strings.HasPrefix(t, "Vector3{"):
+		if vals, ok := parseFloatList(t); ok && len(vals) == 3 {
+			return vector3Value(vals[0], vals[1], vals[2])
+		}
+		c.unres("literal:" + t)
+		return nil
+	case typeText == "Vector2" || strings.HasPrefix(t, "Vector2{"):
+		if vals, ok := parseFloatList(t); ok && len(vals) == 2 {
+			return vector2Value(vals[0], vals[1])
+		}
+		c.unres("literal:" + t)
+		return nil
 	case typeText == "bool" || t == "true" || t == "false":
 		return boolVal(t == "true")
 	case typeText == "float":
@@ -1174,6 +1325,53 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 }
 
 func float32bits(f float32) uint32 { return math.Float32bits(f) }
+
+// parseFloatList extracts comma-separated floats inside {...}.
+func parseFloatList(t string) ([]float64, bool) {
+	i := strings.Index(t, "{")
+	j := strings.LastIndex(t, "}")
+	if i < 0 || j <= i {
+		return nil, false
+	}
+	parts := strings.Split(t[i+1:j], ",")
+	out := make([]float64, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		f, err := strconv.ParseFloat(p, 64)
+		if err != nil {
+			return nil, false
+		}
+		out = append(out, f)
+	}
+	return out, true
+}
+
+// vector payloads are opaque nested messages (VarValue fields 8/11)
+// whose wire form is: for each nonzero float32 component, tag
+// (field<<3|5) + 4-byte little-endian float. Zero components are
+// omitted entirely — verified against stock dumps of {0,0,0} (empty),
+// {1,1} Vector2, and nonzero Vector3 defaults.
+func vectorPayload(vals []float64) []byte {
+	var b []byte
+	for i, f := range vals {
+		if f == 0 {
+			continue
+		}
+		bits := math.Float32bits(float32(f))
+		b = append(b, byte((i+1)<<3|5), byte(bits), byte(bits>>8), byte(bits>>16), byte(bits>>24))
+	}
+	return b
+}
+
+func vector3Value(x, y, z float64) *wire.Msg {
+	return &wire.Msg{V: map[int][]any{8: {vectorPayload([]float64{x, y, z})}}}
+}
+func vector2Value(x, y float64) *wire.Msg {
+	return &wire.Msg{V: map[int][]any{11: {vectorPayload([]float64{x, y})}}}
+}
 
 // emitGraphAssemblies is the driver used by the emit-graph command.
 func runEmitGraph(projectRoot, builtinPath, outDir string, seed uint64) {

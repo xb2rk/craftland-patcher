@@ -28,8 +28,20 @@ import (
 )
 
 type builtinSymbol struct {
-	TypesByName map[string]uint64
-	EnumsByName map[string]uint64
+	TypesByName  map[string]uint64
+	EnumsByName  map[string]uint64
+	APIsByFile   map[string]map[string]uint64 // basename(.fcc) -> api name -> ID
+	EventsByFile map[string]map[string]uint64
+	apiByName    map[string]uint64
+	apiAmbiguous map[string]bool
+}
+
+func (bs *builtinSymbol) APIsByName(name string) (uint64, bool) {
+	if bs == nil || bs.apiAmbiguous[name] {
+		return 0, false
+	}
+	id, ok := bs.apiByName[name]
+	return id, ok
 }
 
 type builtinFile struct {
@@ -43,6 +55,14 @@ type builtinFile struct {
 			Name string `json:"Name"`
 			ID   uint64 `json:"ID"`
 		} `json:"Enums"`
+		APIs []struct {
+			Name string `json:"Name"`
+			ID   uint64 `json:"ID"`
+		} `json:"APIs"`
+		Events []struct {
+			Name string `json:"Name"`
+			ID   uint64 `json:"ID"`
+		} `json:"Events"`
 	} `json:"Symbol"`
 }
 
@@ -57,7 +77,14 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
 	}
-	bs := &builtinSymbol{TypesByName: map[string]uint64{}, EnumsByName: map[string]uint64{}}
+	bs := &builtinSymbol{
+		TypesByName:  map[string]uint64{},
+		EnumsByName:  map[string]uint64{},
+		APIsByFile:   map[string]map[string]uint64{},
+		EventsByFile: map[string]map[string]uint64{},
+		apiByName:    map[string]uint64{},
+		apiAmbiguous: map[string]bool{},
+	}
 	for _, fs := range doc.FileSpaces {
 		for _, c := range fs.Symbol.Components {
 			if _, dup := bs.TypesByName[c.Name]; !dup {
@@ -68,6 +95,26 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 			if _, dup := bs.EnumsByName[e.Name]; !dup {
 				bs.EnumsByName[e.Name] = e.ID
 			}
+		}
+		base := filepath.Base(fs.Path)
+		if len(fs.Symbol.APIs) > 0 {
+			m := map[string]uint64{}
+			for _, a := range fs.Symbol.APIs {
+				m[a.Name] = a.ID
+				if prev, dup := bs.apiByName[a.Name]; dup && prev != a.ID {
+					bs.apiAmbiguous[a.Name] = true
+				} else {
+					bs.apiByName[a.Name] = a.ID
+				}
+			}
+			bs.APIsByFile[base] = m
+		}
+		if len(fs.Symbol.Events) > 0 {
+			m := map[string]uint64{}
+			for _, e := range fs.Symbol.Events {
+				m[e.Name] = e.ID
+			}
+			bs.EventsByFile[base] = m
 		}
 	}
 	return bs, nil
