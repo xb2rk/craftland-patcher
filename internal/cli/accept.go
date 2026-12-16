@@ -5,9 +5,25 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"craftland/internal/accept"
 )
+
+// resolveExtractedChunk finds the unique <prefix>.<hash>.js leaf under
+// an extracted js/ directory, so callers do not pin a Studio-version
+// chunk hash in code.
+func resolveExtractedChunk(jsDir, prefix string) (string, error) {
+	matches, err := filepath.Glob(filepath.Join(jsDir, prefix+".*.js"))
+	if err != nil {
+		return "", err
+	}
+	sort.Strings(matches)
+	if len(matches) != 1 {
+		return "", fmt.Errorf("expected exactly 1 extracted chunk %q under %s, got %d %v", prefix+".*.js", jsDir, len(matches), matches)
+	}
+	return matches[0], nil
+}
 
 func acceptCowTest(args []string) int {
 	root, err := findRepoRoot()
@@ -15,12 +31,20 @@ func acceptCowTest(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("accept cow-test", flag.ContinueOnError)
-	chunk := fs.String("chunk", filepath.Join(root, "out", "asar", "extracted", "js", "common~E.09b29c2c.js"), "patched common~E chunk (from an extracted candidate build)")
+	chunk := fs.String("chunk", "", "patched common~E chunk (from an extracted candidate build; default: unique common~E.*.js under out/asar/extracted/js)")
 	outPath := fs.String("out", filepath.Join(root, "out", "asar", "cow-test.mjs"), "generated test output path")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := accept.GenerateCowTest(*chunk, *outPath, os.Stdout); err != nil {
+	chunkPath := *chunk
+	if chunkPath == "" {
+		resolved, err := resolveExtractedChunk(filepath.Join(root, "out", "asar", "extracted", "js"), "common~E")
+		if err != nil {
+			return fail("%v", err)
+		}
+		chunkPath = resolved
+	}
+	if err := accept.GenerateCowTest(chunkPath, *outPath, os.Stdout); err != nil {
 		return fail("%v", err)
 	}
 	return 0

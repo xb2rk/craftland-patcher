@@ -1,29 +1,29 @@
 {
   "id": "trial-atlas-sub",
-  "title": "TRIAL ONLY: atlas packageAtlas sub-phase timings (hash/pvr/pack/save) for EGD 14635 and 1370 21370 copies via __fcTrialTime",
+  "title": "TRIAL ONLY: atlas packageAtlas sub-phase timings (hash/pvr/pack/save) for common~ 14635 (chunk:2650) and 1370 21370 copies via __fcTrialTime (OB56: EGD copy now in common~; SaveOrDelete awaited only in the common~ copy per tier3)",
   "risk": "low",
   "files": [
     {
-      "path": "name:common~EGD",
+      "path": "chunk:2650",
       "replacements": [
         {
-          "find": "async packageAtlas(e){const t=n.V.Get(u.B),i=n.V.Get(d.Ol),o=i.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),s=i.JoinPath(o,\"merged_image.png\");",
-          "replace": "async packageAtlas(e){const __fcAt=Date.now();const t=n.V.Get(u.B),i=n.V.Get(d.Ol),o=i.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),s=i.JoinPath(o,\"merged_image.png\");",
+          "find": "async packageAtlas(e){const t=n.V.Get(p.B),i=n.V.Get(u.Ol),a=i.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),o=i.JoinPath(a,\"merged_image.png\");",
+          "replace": "async packageAtlas(e){const __fcAt=Date.now();const t=n.V.Get(p.B),i=n.V.Get(u.Ol),a=i.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),o=i.JoinPath(a,\"merged_image.png\");",
           "count": 1
         },
         {
-          "find": "await Promise.allSettled([f(a,\"Android\"),f(a,\"WebGL\"),f(a,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
-          "replace": "globalThis.__fcTrialTime?.(\"atlas.hash\",__fcAt,true);const __fcAt1=Date.now();await Promise.allSettled([f(a,\"Android\"),f(a,\"WebGL\"),f(a,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "find": "await Promise.allSettled([y(s,\"Android\"),y(s,\"WebGL\"),y(s,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "replace": "globalThis.__fcTrialTime?.(\"atlas.hash\",__fcAt,true);const __fcAt1=Date.now();await Promise.allSettled([y(s,\"Android\"),y(s,\"WebGL\"),y(s,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
           "count": 1
         },
         {
-          "find": "let c=We(e,o);await this.SaveOrDelete(i.JoinPath(o,\"Android.pck\"),c.Android)",
-          "replace": "globalThis.__fcTrialTime?.(\"atlas.pvr\",__fcAt1,true);const __fcAt2=Date.now();let c=We(e,o);globalThis.__fcTrialTime?.(\"atlas.pack\",__fcAt2,true);const __fcAt3=Date.now();await this.SaveOrDelete(i.JoinPath(o,\"Android.pck\"),c.Android)",
+          "find": "let c=Je(e,a);await this.SaveOrDelete(i.JoinPath(a,\"Android.pck\"),c.Android)",
+          "replace": "globalThis.__fcTrialTime?.(\"atlas.pvr\",__fcAt1,true);const __fcAt2=Date.now();let c=Je(e,a);globalThis.__fcTrialTime?.(\"atlas.pack\",__fcAt2,true);const __fcAt3=Date.now();await this.SaveOrDelete(i.JoinPath(a,\"Android.pck\"),c.Android)",
           "count": 1
         },
         {
-          "find": "}(0,v.Cd)(o,s)}async pacItem(e,t){",
-          "replace": "}globalThis.__fcTrialTime?.(\"atlas.save\",__fcAt3,true);(0,v.Cd)(o,s)}async pacItem(e,t){",
+          "find": "}(0,P.Cd)(a,o)}async pacItem(e,t){",
+          "replace": "}globalThis.__fcTrialTime?.(\"atlas.save\",__fcAt3,true);(0,P.Cd)(a,o)}async pacItem(e,t){",
           "count": 1
         }
       ]

@@ -12,9 +12,9 @@ const { readExtracted } = require("./_lib");
 const code = readExtracted(file);
 const patch = file.replacements[0].replace;
 assert(code.includes(patch));
-const tail = ":t==_i.Dq.RENAME&&this.selectSingleFile(e.treeViewData)";
+const tail = ":t==Ui.Dq.RENAME&&this.selectSingleFile(e.treeViewData)";
 assert(code.includes(patch + tail));
-const run = new Function("e", "t", "_i", "cu", patch + tail);
+const run = new Function("e", "t", "Ui", "Du", patch + tail);
 const queue = [],
   types = [],
   children = ["old"];

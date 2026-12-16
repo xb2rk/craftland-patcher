@@ -4,8 +4,8 @@
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const { readExtracted, cut } = require("./_lib");
-const editor = readExtracted("js/editorview.fb057455.js");
-const spans = readExtracted("js/common~EGD.b50e4727.js");
+const editor = readExtracted("name:editorview");
+const spans = readExtracted("chunk:2650");
 for (const s of [
   "fc-trial-build.jsonl",
   "__fcFocusProbe",
@@ -94,23 +94,31 @@ async function checkChild(kind, code, flags = []) {
     stderr: new PassThrough(),
   });
   const log = [];
+  // OB56 renames the OB55 sandbox globals: iN.spawn, vV.ComplierLogBoundary,
+  // Oo.CI; oG/AV/co no longer exist in the editorview method span.
   const sandbox = {
     ...context,
     console: { userLog() {}, error() {} },
     f: { V: { Get: () => ({ AddLog: (msg) => log.push(msg) }) } },
-    _: {},
-    oG: { spawn: () => child },
-    AV: { ComplierLogBoundary: "----" },
-    co: { CI: /never-matches/ },
+    _: { g: "log-host" },
+    iN: { spawn: () => child },
+    vV: { ComplierLogBoundary: "----" },
+    Oo: { CI: /never-matches/ },
     mi: { FY: {} },
     Ha: { rW: "ok", eo: Error },
     J: { $t: () => "compile error" },
   };
   const helper = vm.runInNewContext(`({${method}})`, sandbox);
-  helper.RefreshManifest = async () => log.push("read");
+  helper.RefreshManifest = async () => {
+    log.push("read");
+    return "ok";
+  };
+  helper.HandleWrapped = () => {};
+  helper.GetLicense = () => "";
+  helper.TryOpenFileFromComplierMessage = () => {};
   const env = { FCC_BUILD_KIND: kind, FCC_TRACE_ID: traceId };
   events.length = 0;
-  const result = helper._CallCompilerInternal("fc", flags, { env }, "dir", () => {});
+  const result = helper._CallCompilerInternal("fc", flags, { env: { ...env } }, "dir", () => {});
   child.stdout.write("one");
   child.stderr.write("two");
   child.emit("exit", code);

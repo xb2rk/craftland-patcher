@@ -7,7 +7,7 @@
 const assert = require("node:assert/strict");
 const spec = require("../../specs/editorgen-trace.spec.json");
 const { replace } = require("../../specs/editorgen-trace.spec.json").files[0].replacements[0];
-const run = new Function("gi", "dt", "a", "h", "globalThis", "console", replace);
+const run = new Function("ga", "vi", "o", "f", "globalThis", "console", replace);
 for (const fresh of [true, false]) {
   for (const enabled of [true, false]) {
     const rows = [{ Name: "EResUI", Items: [{ Value: fresh ? "" : "private" }] }];
@@ -40,13 +40,14 @@ const spawn = spec.files[1].replacements[0];
 const options = new Function(
   "process",
   "fcMode",
-  "return " + spawn.replace.slice(2, spawn.replace.indexOf(",g=await")),
+  "fcTrace",
+  "return " + spawn.replace.slice(2, spawn.replace.indexOf(",m=await")),
 );
 const project = { projectModule: { CurrentProjectFolder: "fixture" } };
 const env = Object.freeze({ PATH: "example", FCC_STUB_SLIM: "0" });
 for (const mode of ["publish", "build", "preview", "editor"])
-  assert.deepEqual(options.call(project, { env }, mode), {
+  assert.deepEqual(options.call(project, { env }, mode, undefined), {
     cwd: "fixture",
     env: { ...env, FCC_EDITORGEN_READY: "1", FCC_BUILD_KIND: mode },
   });
-assert.deepEqual(options.call(project, undefined), { cwd: "fixture" });
+assert.deepEqual(options.call(project, undefined, undefined, undefined), { cwd: "fixture" });

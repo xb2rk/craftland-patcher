@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "stockPackage": "1.19.4689915",
+  "stockPackage": "1.20.4813431",
   "modules": [
     {
       "id": "warn-off",
@@ -27,7 +27,7 @@
       "file": "modules/cache-uptodate.js",
       "contexts": ["renderer"],
       "options": {
-        "moduleId": 57706
+        "moduleId": 80115
       }
     },
     {

@@ -43,6 +43,24 @@
       "reason": "34-char trial-only atlas.save boundary marker at the Cd snapshot write; broadening would couple this trial spec to the pacItem signature that later trial specs rewrite (fcQ/probe), and exact occurrence count is enforced by Apply"
     },
     {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "5ac3041086448b46690307644540c7ff67c92b1817e7ef8baf04029cbfba4738",
+      "reason": "OB56 trial-only atlas.save boundary marker at the Cd snapshot write (34 chars); broadening would couple this trial spec to the pacItem signature that later trial specs rewrite (fcQ/probe), and exact occurrence count is enforced by Apply"
+    },
+    {
+      "specId": "ui-zz-wasm",
+      "path": "chunk:8349",
+      "findSha256": "9fc2f3f2ac32ed785c8613b9a33ef90e8e47f4b4e213b0aecc69034eb0d20e4e",
+      "reason": "OB56 32-char UnityLoader codeUrl fragment in common~ED; exact-once presence is enforced by Apply and the WASM profile URL swap is hash-pinned in the injected __fcU4 module"
+    },
+    {
+      "specId": "zz-runtime-hud",
+      "path": "chunk:8349",
+      "findSha256": "3792d234f4821aa2664e2b968bf268dd6ffc1d143428eaa590e0656dc3c59c4c",
+      "reason": "OB56 38-char createUnityInstance attach point in common~ED; exact-once presence is enforced by Apply and the GameApp profile swap is hash-pinned in the injected __fcGameProfile module"
+    },
+    {
       "specId": "trial-export",
       "path": "name:editorview",
       "findSha256": "46630236d10991aae9dbfdeb1341996708a88a18d34e33d363334dc50bb6061d",

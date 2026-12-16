@@ -172,8 +172,57 @@
       "specId": "trial-atlas-sub",
       "path": "chunk:1370",
       "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "chunk:8349",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; merged_image.png in other chunks is build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "name:debugView",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; merged_image.png in other chunks is build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
       "candidateChunk": "name:editorview",
       "reason": "editorview atlas/PVR helper code shares the merged_image.png literal but is not a packaging definition; instrumentation is scoped to 14635/21370"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "name:gameview",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; merged_image.png in other chunks is build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "chunk:6867",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "chunk:8349",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "name:debugView",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "name:gameview",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
     },
     {
       "specId": "trial-atlas-sub",
