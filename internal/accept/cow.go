@@ -10,12 +10,12 @@ import (
 // cowHead and cowTail are the fixed harness scaffolding around the
 // functions extracted from the patched chunk (verbatim from
 // gen_cow_test.py).
-const cowHead = `const i = { i: { EntityDataChunk: { decode: d => structuredClone(d), encode: o => ({ finish: () => o }) } } };
+const cowHead = `const n = { i: { EntityDataChunk: { decode: d => structuredClone(d), encode: o => ({ finish: () => o }) } } };
 const q = { A: v => structuredClone(v) };
-const bt=4;function vt(e=0){return 0!==(e&8)}function Et(e=0){return 0!==(e&16)}`
+const Et=4,Dt=8,St=16;function bt(e=0){return 0!==(e&Dt)}function Pt(e=0){return 0!==(e&St)}`
 
-const cowTail = `function AtStock(chunks, removed){ if(chunks&&removed.size!==0) for(const s of chunks){ const e=s?.Data; if(!e||0===e.length) continue; let o; try{ o=structuredClone(e); }catch(n){ continue; } const r=Mt(o.LogicEntityDatas,removed); if(r>0) s.Data=o; } }
-function splitStock(e){ const t=structuredClone(e),n=new Set,i=t.GraphData??[]; for(let s=i.length-1;s>=0;s--){ const e=i[s]; if(e&&St(e.declare??0)){ if(e.ID) n.add(e.ID); i.splice(s,1); } } return t.GraphData=i, 0===n.size||(Mt(t.LogicEntityDatas,n), t.ChunkData&&(AtStock(t.ChunkData.SceneChunks,n),AtStock(t.ChunkData.PrefabChunks,n))), {client:t}; }
+const cowTail = `function AtStock(chunks, removed){ if(chunks&&removed.size!==0) for(const s of chunks){ const e=s?.Data; if(!e||0===e.length) continue; let o; try{ o=structuredClone(e); }catch(n){ continue; } const r=Gt(o.LogicEntityDatas,removed); if(r>0) s.Data=o; } }
+function splitStock(e){ const t=structuredClone(e),n=new Set,i=t.GraphData??[]; for(let s=i.length-1;s>=0;s--){ const e=i[s]; if(e&&Tt(e.declare??0)){ if(e.ID) n.add(e.ID); i.splice(s,1); } } return t.GraphData=i, 0===n.size||(Gt(t.LogicEntityDatas,n), t.ChunkData&&(AtStock(t.ChunkData.SceneChunks,n),AtStock(t.ChunkData.PrefabChunks,n))), {client:t}; }
 const cases = [];
 cases.push(['mixed', { GraphData:[{ID:'g20',declare:20,Rules:[{x:1}]},{ID:'g12',declare:12,Rules:[]},{ID:'g16',declare:16},{ID:'g0',declare:0},{ID:'g8',declare:8},{ID:null,declare:20},null,{ID:'gno'}], LogicEntityDatas:[{ID:'l1',GraphIDs:['g20','g12']},{ID:'l2',GraphIDs:['g0']},{ID:'l3',GraphIDs:[]},null,{ID:'l5'}], ChunkData:{SceneChunks:[{Data:{LogicEntityDatas:[{GraphIDs:['g20','g8']},{GraphIDs:['g12']}]}},{Data:null},{Data:{LogicEntityDatas:[]}}], PrefabChunks:[{Data:{LogicEntityDatas:[{GraphIDs:['g0','g0']}]}}]}, Other:{nested:[1,2,3]} }]);
 cases.push(['noGraphData', {LogicEntityDatas:[{GraphIDs:['x']}], ChunkData:{SceneChunks:[{Data:{LogicEntityDatas:[{GraphIDs:['x']}]}}]}}]);
@@ -27,7 +27,7 @@ for (const [name, se0] of cases) {
   const seS = structuredClone(se0), seP = structuredClone(se0);
   const orig = JSON.stringify(se0);
   const cS = JSON.stringify(splitStock(seS).client);
-  const cP = JSON.stringify(Dt.split(seP).client);
+  const cP = JSON.stringify(vt.split(seP).client);
   const eq = cS === cP, unP = JSON.stringify(seP) === orig, unS = JSON.stringify(seS) === orig;
   console.log(name, 'clientEqual=' + eq, 'patchedFullUnchanged=' + unP, 'stockFullUnchanged=' + unS);
   if (!eq || !unP) fail++;
@@ -94,7 +94,10 @@ func runePrefix(s string, n int) string {
 }
 
 // GenerateCowTest builds the COW equivalence test (.mjs) from the
-// patched common~E chunk at extractedChunkPath and writes it to outPath.
+// patched common~ chunk at extractedChunkPath and writes it to outPath.
+// OB56 helper names in the GameDataSplitter span: declare predicate Tt,
+// LogicEntityDatas stripper Gt, chunk stripper Rt, splitter class vt
+// (OB55: St/Mt/At/Dt in common~E).
 func GenerateCowTest(extractedChunkPath, outPath string, out io.Writer) error {
 	if out == nil {
 		out = io.Discard
@@ -104,31 +107,31 @@ func GenerateCowTest(extractedChunkPath, outPath string, out io.Writer) error {
 		return err
 	}
 	chunk := string(data)
-	st, err := extractCowFn(chunk, "function St(")
+	st, err := extractCowFn(chunk, "function Tt(")
 	if err != nil {
 		return err
 	}
-	mt, err := extractCowFn(chunk, "function Mt(")
+	mt, err := extractCowFn(chunk, "function Gt(")
 	if err != nil {
 		return err
 	}
-	at, err := extractCowFn(chunk, "function At(")
+	at, err := extractCowFn(chunk, "function Rt(")
 	if err != nil {
 		return err
 	}
-	dt, err := extractCowFn(chunk, "class Dt{")
+	dt, err := extractCowFn(chunk, "class vt{")
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "St len %d\n%s\n", len([]rune(st)), runePrefix(st, 300))
-	fmt.Fprintf(out, "Mt len %d\n%s\n", len([]rune(mt)), runePrefix(mt, 300))
-	fmt.Fprintf(out, "At len %d\n%s\n", len([]rune(at)), runePrefix(at, 400))
-	fmt.Fprintf(out, "Dt len %d\n%s\n", len([]rune(dt)), runePrefix(dt, 500))
+	fmt.Fprintf(out, "Tt len %d\n%s\n", len([]rune(st)), runePrefix(st, 300))
+	fmt.Fprintf(out, "Gt len %d\n%s\n", len([]rune(mt)), runePrefix(mt, 300))
+	fmt.Fprintf(out, "Rt len %d\n%s\n", len([]rune(at)), runePrefix(at, 400))
+	fmt.Fprintf(out, "vt len %d\n%s\n", len([]rune(dt)), runePrefix(dt, 500))
 	if !strings.Contains(dt, "__chunkArr") {
-		return fmt.Errorf("assertion failed: __chunkArr not in Dt")
+		return fmt.Errorf("assertion failed: __chunkArr not in vt")
 	}
-	if !strings.Contains(dt, "i.i.EntityDataChunk.decode") {
-		return fmt.Errorf("assertion failed: EntityDataChunk.decode not in Dt")
+	if !strings.Contains(dt, "n.i.EntityDataChunk.decode") {
+		return fmt.Errorf("assertion failed: EntityDataChunk.decode not in vt")
 	}
 	test := strings.Join([]string{cowHead, st, mt, at, dt, cowTail}, "\n") + "\n"
 	if err := os.WriteFile(outPath, []byte(test), 0o644); err != nil {

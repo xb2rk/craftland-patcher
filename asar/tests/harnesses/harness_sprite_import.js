@@ -48,12 +48,16 @@ async function test(mode) {
         fileId: files.get(p + ".meta") || "",
         Save(dest) {
           saves++;
-          if (mode !== "retry" || saves > 1) files.set(dest + ".meta", this.fileId);
+          if (mode !== "retry" || saves > 1) {
+            files.set(dest + ".meta", this.fileId);
+            if (mode === "source") this.fileId = "source";
+          }
         },
       };
     },
   };
-  // OB56 module locals: n/o/s/h/d/_.X/g/T; Meta is _.X, GetDesc is h.A.
+  // OB56 module locals: n/o/s/h/d/_.X/g/T; Meta is _.X, GetDesc is h.A,
+  // and _importSingle reads preparedImports/fe/U/$t/W from its module scope.
   const Project = new Function(
     "n",
     "o",
@@ -100,16 +104,25 @@ async function test(mode) {
     { g: () => "fresh" },
     { Dq: { CREATE: "create" } },
     {},
+    { $t: () => "import-error" },
+    { v: () => "fp" },
+    { A: { show() {} } },
     {},
     {},
+    { Ay: { ERR_OK: 0 } },
     {},
-    {},
-    {},
-    {},
-    {},
-    (k) => (k === "fs" ? { appendFile: (p, row) => logs.push(JSON.parse(row).phase) } : require(k)),
+    (k) =>
+      k === "fs"
+        ? { appendFile: (p, row) => logs.push(JSON.parse(row).phase) }
+        : k === "path"
+          ? path.posix
+          : k === "os"
+            ? { tmpdir: () => "/tmp" }
+            : require(k),
     { error() {}, warn() {} },
   );
+  Project.prototype.preparedImports = new Map();
+  Project.prototype.combineEntityDatas = [];
   const project = new Project();
   if (mode === "stale") registered = { fileId: "old", IsDirty: () => false };
   if (mode === "source") files.set("/src/a.png.meta", "source");

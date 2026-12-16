@@ -28,8 +28,10 @@ async function prefab() {
     }
   }
   const h = host(part("async exportSceneEntity(", "TryExportNavmeshInfo("), {
-    S: { S: Entity },
-    T: { Zl: { MergeChildren: 1 } },
+    D: { S: Entity },
+    E: { Zl: { MergeChildren: 1 } },
+    v: { E: { RegsiterStreamingEntity() {} } },
+    a: { isStatic: false },
   });
   let order = [];
   Object.assign(h, {
@@ -106,35 +108,9 @@ async function textures(serial, fail) {
   assert.equal(probes.size, 1);
 }
 
-function probes() {
-  for (const [index, file] of spec.files.slice(1).entries()) {
-    const [fmt, p, h] = index ? ["p", "a", "y"] : ["u", "i", "f"];
-    const run = new Function(
-      fmt,
-      p,
-      h,
-      index ? "i" : "n",
-      "s",
-      "fcProbe",
-      "L",
-      file.replacements[1].replace + ";return " + fmt,
-    );
-    let calls = 0;
-    const probe = {},
-      L = (fmt, path, mip, size) => {
-        calls++;
-        return fmt + "-" + mip + "-" + size;
-      };
-    for (const platform of ["a", "b", "c"])
-      assert.equal(run(platform, "path", "hash", true, 64, probe, L), platform + "-true-64");
-    assert.equal(calls, 1);
-    run("a", "path", "new", true, 64, probe, L);
-    run("a", "path", "new", true, 128, probe, L);
-    run("a", "path", "new", false, 128, probe, L);
-    run("a", "other", "new", false, 128, probe, L);
-    assert.equal(calls, 5);
-  }
-}
+// OB56 dropped the editorview/GD G-probe entries (G writes a unique
+// tmp suffix per call and already Ensures the cache dir), so there is
+// no fcProbe path-suffix mechanism left to exercise here.
 
 async function meshes(serial, duplicate, fail) {
   const items = Array.from({ length: 7 }, (_, i) => ({
@@ -155,9 +131,11 @@ async function meshes(serial, duplicate, fail) {
   };
   const h = host(part("async buildMeshCombinedResources(", "async buildAtlas("), {
     n: { V: { Get: () => api } },
-    u: {},
-    d: {},
-    R: {},
+    p: { B: "project" },
+    u: { Ol: "io" },
+    R: { j: "unity" },
+    pjs: undefined,
+    ve: { g: { AddLog() {} } },
     Xe: {},
     globalThis: {
       __fcTrialTime: (p, t, ok, s) => {
@@ -166,7 +144,7 @@ async function meshes(serial, duplicate, fail) {
       },
     },
     process: { env: { FCC_COLLIDER_BATCH: serial ? "1" : "4" } },
-    A: { Reader: { create: (rows) => ({ uint32() {}, string: () => JSON.stringify(rows) }) } },
+    v: { Reader: { create: (rows) => ({ uint32() {}, string: () => JSON.stringify(rows) }) } },
     x: {
       async mK(input, output) {
         assert.equal(output, input + "-mc");
@@ -227,7 +205,6 @@ async function meshes(serial, duplicate, fail) {
       assert(s.includes(patch.replace) || sNorm.includes(patch.replace), patch.find);
   }
   await prefab();
-  probes();
   for (const serial of [true, false]) {
     await textures(serial, false);
     await textures(serial, true);

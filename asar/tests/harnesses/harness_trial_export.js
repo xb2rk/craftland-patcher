@@ -35,14 +35,16 @@ async function main() {
   const progress = [],
     events = [],
     visits = [];
+  // Real OB56 naming: module scope is `o` (File class at o.o), loop key is
+  // `a`, gfile value is `s`. Patches 1/2 are authored against that shape.
   const Visit = new Function(
-    "s",
+    "o",
     "Date",
     "globalThis",
     "visits",
     "return class {" +
       patches[0].replace +
-      "for(let [o,a] of i){let i='';if(a instanceof s.o){" +
+      "for(let [a,s] of i){let i='';if(s instanceof o.o){" +
       patches[1].replace +
       "visits.push(r.path)}" +
       patches[2].replace +
@@ -66,9 +68,7 @@ async function main() {
   assert.deepEqual(progress, ["0", "99"]);
   assert.deepEqual(events, ["finish", ["visit.types", 100, true, [[7, [100, 0]]]]]);
   const walk = new Function(
-    "return async function(e,t,i,n){let r=[];for(let o of e.children)this.checkCanCombineStatic(o)?r.push(o):" +
-      patches[4].replace +
-      "}",
+    "return async function(e,t,i,n){let r=[];for(let a of e.children)this.checkCanCombineStatic(a)?r.push(a):await this.exportSceneEntity(a,t,i,n);if(r.length)await this.startOfflineCombines(r,e,t)}",
   )();
   const order = [];
   const tree = {

@@ -12,8 +12,20 @@ const { readExtracted, cut: cutFrom } = require("./_lib");
 const src = readExtracted("chunk:2650");
 const cut = (start, end) => cutFrom(src, start, end);
 const save = cut("async SaveOrDelete(e,t,i=!1)", "async Export(e,t,i,o,s)");
-const lookupText = cut("function Ze(e,t,i){", "async SaveOrDelete");
-const lookup = lookupText.slice(0, lookupText.indexOf("Ze.main"));
+// Extract the whole Ze function by brace depth instead of an end marker.
+const zeStart = src.indexOf("function Ze(e,t,i){");
+assert(zeStart >= 0, "function Ze(e,t,i){");
+let zeDepth = 0,
+  zeEnd = -1;
+for (let i = src.indexOf("{", zeStart); i < src.length; i++) {
+  if (src[i] === "{") zeDepth++;
+  else if (src[i] === "}" && --zeDepth === 0) {
+    zeEnd = i + 1;
+    break;
+  }
+}
+assert(zeEnd > zeStart, "Ze function end");
+const lookup = src.slice(zeStart, zeEnd);
 const disk = { existsSync: fs.existsSync };
 require("../../../asar/runtime/modules/freeze-guard.js")({ ctx: "renderer", fs: disk });
 const He = {
@@ -26,7 +38,7 @@ const He = {
   DeleteSync: (p) => fs.rmSync(p, { force: true }),
 };
 const root = fs.mkdtempSync(path.join(require("os").tmpdir(), "fc-publish-"));
-const registry = { GetPackageInfo: () => ({}) };
+const registry = { ProjectInfo: {}, GetPackageInfo: () => ({}) };
 const make = new Function(
   "He",
   "Ke",

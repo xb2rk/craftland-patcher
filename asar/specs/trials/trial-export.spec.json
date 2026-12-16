@@ -38,7 +38,7 @@
         },
         {
           "find": "this.m_visitedCount++}this.m_ResourceCollector.FinishLastCollect()",
-          "replace": "if(a instanceof s.o){const stat=fcStats.get(fcType)||[0,0];stat[0]++;stat[1]+=Date.now()-fcStart;fcStats.set(fcType,stat)}this.m_visitedCount++}if(fcLast)this.reportProgress(fcLast);this.m_ResourceCollector.FinishLastCollect();globalThis.__fcTrialTime?.('visit.types',Date.now(),true,Array.from(fcStats))",
+          "replace": "if(s instanceof o.o){const stat=fcStats.get(fcType)||[0,0];stat[0]++;stat[1]+=Date.now()-fcStart;fcStats.set(fcType,stat)}this.m_visitedCount++}if(fcLast)this.reportProgress(fcLast);this.m_ResourceCollector.FinishLastCollect();globalThis.__fcTrialTime?.('visit.types',Date.now(),true,Array.from(fcStats))",
           "count": 1
         },
         {

@@ -13,7 +13,7 @@
         },
         {
           "find": "MergeModel(e){let t=new Map,a=[];if(this.printWarningECA(e),e.children)for(let s of e.children)this.collectModelMergeList(s,t,a);const r=nN.z,i=e instanceof hg.S?r.GetWorldToLocalMatrix(e):oN.u.identity(4);let n=[];",
-          "replace": "MergeModel(e){\n const fcStart=Date.now(),fc={fileId:e.Root?.__gfile?.fileId,entityId:e._entityId,loadMs:0,requestMs:0,switched:false};\n let fcOk=false;\n try{\n let t=new Map,a=[];\n this.printWarningECA(e,{root:e,black:t,ids:a,project:f.V.Get(V.B)});\n if(e.children)for(let s of e.children)this.collectModelMergeList(s,t,a);\n fc.entities=a.length;fc.black=t.size;\n const r=nN.z,i=e instanceof hg.S?r.GetWorldToLocalMatrix(e):oN.u.identity(4);let n=[];",
+          "replace": "MergeModel(e){\n const fcStart=Date.now(),fc={fileId:e.Root?.__gfile?.fileId,entityId:e._entityId,loadMs:0,requestMs:0,switched:false};\n let fcOk=false;\n try{\n let t=new Map,a=[];\n this.printWarningECA(e,{root:e,black:t,ids:a,project:f.V.Get(V.B)});\n fc.entities=a.length;fc.black=t.size;\n const r=nN.z,i=e instanceof hg.S?r.GetWorldToLocalMatrix(e):oN.u.identity(4);let n=[];",
           "count": 1
         },
         {
@@ -23,7 +23,7 @@
         },
         {
           "find": "printWarningECA(e){const t=f.V.Get(V.B);let a=e;",
-          "replace": "printWarningECA(e,fc){const t=fc?fc.project:f.V.Get(V.B);let a=e;if(fc&&a!==fc.root){if(a instanceof hg.S&&a.allowStatic)fc.ids.push(a._entityId);else fc.black.set(a._entityId,a)}",
+          "replace": "printWarningECA(e,fc){const t=fc?fc.project:f.V.Get(V.B);let a=e;if(fc&&a!==fc.root){if(a instanceof hg.S&&a.allowStatic)fc.ids.push(a);else fc.black.set(a._entityId,a)}",
           "count": 1
         },
         {

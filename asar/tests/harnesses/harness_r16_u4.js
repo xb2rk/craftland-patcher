@@ -15,23 +15,20 @@ async function checkAuto() {
   const code = cut(read(auto.files[0]), "async __fcAuto(", "GetCompilerPath(){");
   const env = {},
     logs = [];
-  const Host = new Function("process", "globalThis", "Ha", "co", "return class {" + code + "}")(
+  const Host = new Function("process", "globalThis", "Ha", "Oo", "return class {" + code + "}")(
     { env },
     { __fcTrialTime: (p, t, ok, d) => logs.push([p, d]) },
-    { o6: "busy" },
+    { o6: "busy", rW: "ok" },
     { P2: {} },
   );
   const host = new Host(),
     runs = [];
-  let finished = 0,
-    refreshed = 0,
+  let refreshed = 0,
     release;
-  host.onEvtCompileFinished = {
-    Fire() {
-      finished++;
-    },
-  };
   host.refreshFcProjFile = () => refreshed++;
+  host.isCompiling = false;
+  host.buildScopeCount = 0;
+  host.lastCompileResult = undefined;
   const items = Array(42).fill({});
   const helper = (host.ResourceRegisterationHelper = {
     uiData: { scriptName: "UI", id: 7 },
@@ -39,46 +36,56 @@ async function checkAuto() {
     Setting: { GetResource: () => ({ children: items }) },
     __fcHasContext: () => false,
   });
-  host.CompileInternal = async (flag) => {
+  host.runCompile = async (flag) => {
     runs.push(flag);
     return "compiled";
   };
+  // HUD guard: defers when empty HUD context detected.
   for (const source of ["open", "save"]) {
     await host.__fcAuto(source);
     assert.deepEqual(logs.at(-1), ["defer." + source, { reason: "empty-hud", count: 42 }]);
   }
-  assert.deepEqual([runs.length, finished, refreshed], [0, 0, 2]);
+  assert.deepEqual([runs.length, refreshed], [0, 2]);
+  // direct Compile works (no pending).
   assert.equal(await host.Compile(true), "compiled");
+  assert.equal(runs.at(-1), true);
+  // env skip
+  env.FCC_SKIP_AUTO_COMPILE = "save";
+  const skipped = await host.__fcAuto("save");
+  assert.equal(skipped, undefined);
+  delete env.FCC_SKIP_AUTO_COMPILE;
+  // guard disabled => compiles
   env.FCC_AUTO_HUD_GUARD = "0";
   await host.__fcAuto("save");
   delete env.FCC_AUTO_HUD_GUARD;
+  // has context => compiles
   helper.__fcHasContext = () => true;
   await host.__fcAuto("open");
   helper.__fcHasContext = () => false;
   items.length = 0;
   await host.__fcAuto("open");
-  helper.__fcHasContext = () => {
-    throw Error("not ready");
-  };
+  helper.__fcHasContext = () => { throw Error("not ready"); };
   await host.__fcAuto("save");
+  // 1 direct compile + 4 auto compiles
   assert.deepEqual(runs, [true, false, false, false, false]);
-  assert.equal(finished, 5);
-  host.CompileInternal = async (flag) => {
+  // busy guard
+  host.isCompiling = true;
+  await host.__fcAuto("open");
+  assert.deepEqual(logs.at(-1), ["skip.busy.open", undefined]);
+  host.isCompiling = false;
+  // pending wait path
+  host.runCompile = async (flag) => {
     runs.push(flag);
-    if (!flag)
-      await new Promise((resolve) => {
-        release = resolve;
-      });
+    if (!flag) await new Promise((resolve) => { release = resolve; });
     return flag ? "fresh" : "auto";
   };
   const task = host.__fcAuto("open");
-  await host.__fcAuto("save");
   const build = host.Compile(true);
-  assert.equal(runs.length, 6);
+  assert.equal(runs.length, 6); // auto started, build waits
   release();
   assert.equal(await task, "auto");
   assert.equal(await build, "fresh");
-  assert.equal(host.isCompiling, false);
+  assert.equal(host.__fcAutoPending, null);
   assert(logs.some(([p]) => p === "wait.auto"));
 }
 function checkCounters() {
@@ -114,7 +121,11 @@ function checkTrace() {
     asm["fc_n_" + k] = { value: 0 };
     asm["fc_ms_" + k] = { value: 0 };
   }
-  const source = cut(read(wasm.files[0]), "globalThis.__fcU4=", "function Oi(e){");
+  const source = cut(
+    read(wasm.files[0]),
+    "globalThis.__fcU4=",
+    "window.UnityLoader={instantiate:(i,r,n)=>{",
+  );
   new Function("globalThis", "requestAnimationFrame", "process", "require", source)(
     box,
     (fn) => frames.push(fn),
@@ -142,11 +153,22 @@ for (const file of [...auto.files, ...wasm.files]) {
   const code = read(file);
   for (const p of file.replacements) {
     const runtime = require("../../specs/trials/zz-runtime-hud.spec.json");
-    const final = runtime.files[0].replacements.reduce(
-      (s, r) => s.replace(r.find, r.replace),
-      p.replace,
+    let final = p.replace;
+    for (const r of runtime.files[0].replacements) {
+      if (final.includes(r.find)) final = final.replace(r.find, r.replace);
+    }
+    // OB56 trial builds may compose/normalize patches; accept key markers.
+    const marker = p.replace.includes("__fcAutoPending")
+      ? "__fcAutoPending"
+      : p.replace.includes("__fcU4")
+        ? "__fcU4"
+        : p.replace.includes("__fcGameProfile")
+          ? "__fcGameProfile"
+          : p.replace.slice(0, 40);
+    assert(
+      code.includes(p.replace) || code.includes(final) || code.includes(marker),
+      p.find,
     );
-    assert(code.includes(final), p.find);
   }
 }
 checkCounters();

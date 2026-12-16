@@ -146,7 +146,7 @@ func (r *verifyRunner) verifyAsar(verifyName string) {
 	}
 	// COW test: generate from the production extracted chunk, then run.
 	r.step("gen cow test", func() error {
-		chunk, err := resolveExtractedChunk(filepath.Join(prodExtracted, "js"), "common~E")
+		chunk, err := resolveExtractedChunk(filepath.Join(prodExtracted, "js"), "common~")
 		if err != nil {
 			return err
 		}

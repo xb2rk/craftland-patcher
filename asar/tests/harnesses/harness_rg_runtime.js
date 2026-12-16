@@ -14,18 +14,21 @@ for (const file of [...rg.files, ...hud.files]) {
   const src = readExtracted(file);
   for (const p of file.replacements) assert(src.includes(p.replace), p.find);
 }
+// OB56 zz-release-route caller passes fcMode positionally:
+// (()=>_e.Export(e,n,k||f?"publish":n?"build":"preview")) returns a handler fn.
 const expr = rg.files[0].replacements[0].replace;
-for (const [O, f, P, we, want] of [
-  [true, true, false, true, "publish"],
-  [true, false, false, false, "publish"],
-  [false, true, true, true, "build"],
-  [false, false, false, false, "build"],
-  [false, false, true, false, "preview"],
+for (const [k, f, n, want] of [
+  [true, true, true, "publish"],
+  [true, false, false, "publish"],
+  [false, true, true, "publish"],
+  [false, true, false, "publish"],
+  [false, false, true, "build"],
+  [false, false, false, "preview"],
 ]) {
-  const call = new Function("O", "f", "P", "we", "ye", "const e=f&&!we;return " + expr + "()");
-  assert.deepEqual(call(O, f, P, we, { Export: (...a) => a }), [f && !we, want]);
+  const call = new Function("k", "f", "n", "e", "_e", "return (" + expr + ")();");
+  assert.deepEqual(call(k, f, n, "scene", { Export: (...a) => a.slice(1) }), [n, want]);
 }
-const code = hud.files[0].replacements[0].replace.split("window.UnityLoader=")[0];
+const code = hud.files[0].replacements[0].replace.split("window.UnityLoader={instantiate:(i,r,n)=>{")[0];
 const box = {},
   frames = [],
   lines = [],

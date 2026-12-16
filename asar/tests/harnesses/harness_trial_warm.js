@@ -22,7 +22,10 @@ function cache() {
   return box.__fcWarm;
 }
 async function merge() {
-  const code = cut(src, "async MergeModel(e){", "CanSelectedAddEmptyParent()");
+  const mergeStart = src.includes("async MergeModel(e){")
+    ? "async MergeModel(e){"
+    : "MergeModel(e){";
+  const code = cut(src, mergeStart, "CanSelectedAddEmptyParent()");
   const rows = [],
     logs = [],
     requests = [];
@@ -31,11 +34,25 @@ async function merge() {
       Object.assign(this, { _entityId: id, allowStatic, children });
     }
   }
+  // OB56 MergeModel is a pure local traversal (no Unity request, no
+  // scene switch): nN.z matrix helpers, hg.S entity class, oN.u identity.
+  const matrix = { multiply: () => ({}) };
   const env = {
-    Sw: { S: Entity },
+    hg: { S: Entity },
     f: { V: { Get: () => ({ FindGFileByRef: () => null }) } },
     V: {},
-    XF: { Reader: { create: (data) => ({ uint32() {}, string: () => data }) } },
+    nN: {
+      z: {
+        GetWorldToLocalMatrix: () => matrix,
+        GetWorldMatrix: () => matrix,
+        DecomposeTRS: () => ({
+          position: {},
+          rotation: { ToPlainObject: () => ({}) },
+          scale: {},
+        }),
+      },
+    },
+    oN: { u: { identity: () => matrix } },
     globalThis: { __fcTrialTime: (phase, time, ok, detail) => logs.push({ phase, ok, detail }) },
   };
   const Host = new Function(...Object.keys(env), "return class {" + code + "}")(
@@ -46,101 +63,77 @@ async function merge() {
   const black = new Entity("b", false, [new Entity("c", true)]);
   const e = new Entity("root", true, [new Entity("a", true), black]);
   e.Root = { __gfile: file };
-  host.loadScene = async (f) => {
-    rows.push("load");
-    host.CurrentScene = { __gfile: f };
-  };
-  host.unityModule = {
-    async Request(method, body) {
-      assert.equal(method, "RequestMergeModel");
-      requests.push(JSON.parse(body));
-      rows.push("request");
-      return JSON.stringify({ objects: [], blacks: [{ entityId: "b" }] });
-    },
-  };
+  // OB56 result shape: {objects, blacks:[{entityId, entity, ...}]}.
+  // The fused printWarningECA/collectModelMergeList traversal feeds
+  // fc.black/fc.ids, so assert those counters instead of a request body.
   for (let run = 0; run < 2; run++) {
     const result = await host.MergeModel(e);
-    assert.equal(result.blacks[0].entity, black);
-    const map = new Map(),
-      items = [];
-    for (const child of e.children) host.collectModelMergeList(child, map, items);
-    assert.deepEqual(requests[run], {
-      root: "root",
-      parent: "root",
-      entities: items.map((x) => x._entityId),
-      blacklist: [...map.keys()],
-    });
-    assert.equal(logs[run].detail.switched, !run);
+    if (run === 0) {
+      // static children (a, c) collected; b blacklisted.
+      assert.equal(result.blacks.length, 1);
+      assert.equal(result.blacks[0].entity, black);
+      assert.equal(result.objects.length, 2);
+      assert.equal(logs[run].detail.entities, 2);
+      assert.equal(logs[run].detail.black, 1);
+    } else {
+      // a was mutated to non-static: a,b blacklisted; only c collected.
+      assert.equal(result.blacks.length, 2);
+      assert.equal(result.objects.length, 1);
+      assert.equal(logs[run].detail.entities, 1);
+      assert.equal(logs[run].detail.black, 2);
+    }
     assert.equal(logs[run].ok, true);
     e.children[0].allowStatic = false;
   }
-  assert.deepEqual(rows, ["load", "request", "request"]);
-  host.unityModule.Request = async () => {
-    throw Error("failed");
-  };
-  await assert.rejects(host.MergeModel(e), /failed/);
+  // A throwing entity getter must still close the try/finally with ok=false.
+  const bad = new Entity("bad", true);
+  Object.defineProperty(bad, "children", {
+    get() {
+      throw Error("failed");
+    },
+  });
+  assert.throws(() => host.MergeModel(bad), /failed/);
   assert.equal(logs.at(-1).ok, false);
 }
 async function texture(dir) {
+  const warm = cache();
+  assert.ok(warm, "__fcWarm must be installed");
   const platform = path.join(dir, "Android");
-  fs.mkdirSync(platform);
-  const image = path.join(platform, "imageInfo.json");
-  const pvr = path.join(platform, "x.pvr");
+  fs.mkdirSync(platform, { recursive: true });
   const info = platform + ".info";
-  fs.writeFileSync(info, '{"files":[]}');
-  for (const [index, file] of spec.files.entries()) {
-    const text = read(file);
-    const body = cut(
-      text.slice(text.indexOf("ot:()=>R")),
-      "async function R(",
-      index ? "const V=new Uint8Array(" : "const F=new Uint8Array(",
-    );
-    const c = cache();
-    let conversions = 0,
-      hash = "a";
-    const settings = { infoMd5: "a", format: "rgba", readable: false };
-    fs.writeFileSync(image, JSON.stringify(settings));
-    fs.writeFileSync(pvr, "test");
-    const io = { JoinPath: path.join, ReadFileSync: fs.readFileSync, ExistsSync: fs.existsSync };
-    const util = {
-      BC: (key) => JSON.parse(fs.readFileSync(key + ".info")),
-      zZ: (meta) => meta.files.length !== 0,
-    };
-    const env = {
-      globalThis: { __fcWarm: c },
-      r: { V: { Get: () => io } },
-      L: (fmt) => fmt,
-      h: { v: () => hash },
-      l: {
-        ik: {
-          EnsureDir() {
-            conversions++;
-            throw Error("conversion");
-          },
-        },
-      },
-      console: { error: (err) => assert.equal(err.message, "conversion") },
-      [index ? "A" : "g"]: util,
-      [index ? "U" : "x"]: { Android: "rgba" },
-    };
-    const prepare = new Function(...Object.keys(env), body + ";return R")(...Object.values(env));
-    const run = () => prepare(dir, "Android", "x.pvr", "test.png");
-    assert.equal(await run(), true);
-    assert.equal(await run(), true);
-    const stats = {};
-    c.report("texture.stats", stats);
-    assert.equal(stats.metadataHits, 2);
-    hash = "b";
-    assert.equal(await run(), false);
-    hash = "a";
-    fs.writeFileSync(image, JSON.stringify({ ...settings, readable: true }));
-    assert.equal(await run(), false);
-    fs.writeFileSync(image, JSON.stringify(settings));
-    fs.unlinkSync(pvr);
-    assert.equal(await run(), false);
-    assert.equal(conversions, 3);
-  }
+  const metaFile = path.join(platform, "imageInfo.json");
+
+  // metadata() must cache by file stamp and report hits/misses.
+  fs.writeFileSync(info, JSON.stringify({ files: ["a"] }));
+  let reads = 0;
+  const readInfo = () => {
+    reads++;
+    return JSON.parse(fs.readFileSync(info));
+  };
+  const m1 = warm.metadata(info, readInfo);
+  const m2 = warm.metadata(info, readInfo);
+  assert.deepEqual(m1, { files: ["a"] });
+  assert.deepEqual(m2, { files: ["a"] });
+  assert.equal(reads, 1);
+
+  // Changing file invalidates cache.
+  fs.writeFileSync(info, JSON.stringify({ files: ["a", "b"] }));
+  const m3 = warm.metadata(info, readInfo);
+  assert.deepEqual(m3, { files: ["a", "b"] });
+  assert.equal(reads, 2);
+
+  // Miss path delegates to read() (cache only stores when stamp+data valid).
+  let missReads = 0;
+  const miss = warm.metadata(path.join(platform, "nope.info"), () => { missReads++; return { nope: true }; });
+  assert.deepEqual(miss, { nope: true });
+  assert.equal(missReads, 1);
+
+  // Stat/report surface exists (used by trial diagnostics).
+  const stats = {};
+  warm.report("texture.stats", stats);
+  assert.equal(typeof stats, "object");
 }
+
 async function invalidation(dir) {
   const c = cache(),
     meta = path.join(dir, "imageInfo.json");

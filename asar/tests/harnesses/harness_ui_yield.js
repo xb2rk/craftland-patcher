@@ -1,62 +1,17 @@
 "use strict";
 // harness-inputs: extracted
 // harness-set: trial
-// ui-yield + merge-wait specs: tab-paint yield before Unity preview.
+// ui-yield spec: tab-paint yield before Unity preview (OB56: preview
+// send lives in chunk:8734 LoadCurrentUI; bridge Message in common~E).
+// merge-wait was dropped on OB56 (no MergeModel wait registration).
 // Harness: asserts patched bundle shape in the verification output.
 // Run after building the candidate (crafttool build); see asar/README.md.
 const assert = require("node:assert/strict");
-const fs = require("node:fs"),
-  path = require("node:path");
-const merge = require("../../specs/trials/merge-wait.spec.json").files[0];
 const ui = require("../../specs/trials/ui-yield.spec.json").files;
 const { readExtracted: read, cut } = require("./_lib");
-const editor = read(merge);
+const editor = read("name:editorview");
 
-async function cooldown(patched) {
-  const timers = [],
-    order = [];
-  const mod = cut(editor, "73061:(e,t,a)=>", "class s{").slice(6) + "}";
-  const tf = {};
-  const register = new Function("setTimeout", "return " + mod)((cb, delay) => {
-    timers.push(delay);
-    setTimeout(cb, delay);
-  });
-  register(null, tf, {
-    d: (out, defs) => {
-      out.YZ = defs.YZ();
-    },
-  });
-  const expr = merge.replacements[0][patched ? "replace" : "find"].split("]")[0];
-  const decorate = new Function("tf", "return " + expr)(tf);
-  let active = 0,
-    peak = 0;
-  const method = {
-    value: async function (id) {
-      peak = Math.max(peak, ++active);
-      order.push(id);
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      active--;
-      return id;
-    },
-  };
-  decorate({}, "MergeModel", method);
-  const started = performance.now();
-  const ids = [0, 1, 2, 3, 4, 5, 6];
-  const out = await Promise.all(ids.map((id) => method.value(id)));
-  const duration = performance.now() - started;
-  assert.deepEqual(out, ids);
-  assert.deepEqual(order, ids);
-  assert.equal(peak, 1);
-  assert.deepEqual(timers, patched ? [] : Array(7).fill(500));
-  console.log(
-    patched ? "patched" : "stock",
-    "7 simulated merges, ms",
-    duration.toFixed(1),
-    "peak",
-    peak,
-  );
-}
-async function preview(f) {
+async function preview() {
   const frames = [],
     tasks = [],
     rows = [],
@@ -64,46 +19,61 @@ async function preview(f) {
     box = {},
     doc = { hidden: false };
   const raf = (fn) => frames.push(fn);
+  const tabSpec = require("../../specs/trials/ui-tab-profile.spec.json");
+  const boot = tabSpec.files[0].replacements[0];
   new Function(
     "globalThis",
     "document",
     "requestAnimationFrame",
     "process",
     "require",
-    cut(editor, "globalThis.__fcPreview=", "globalThis.__fcWarm="),
+    cut(editor, "globalThis.__fcPreview=", "globalThis.__fcUITrace=") +
+      boot.replace.slice(0, -boot.find.length),
   )(box, doc, raf, { env: {} }, () => ({
     join: () => "",
     tmpdir: () => "",
     appendFile: (_, line) => rows.push(JSON.parse(line)),
   }));
+  const bridgeFile = ui.find((f) => f.path === "chunk:6867");
   const Bridge = new Function(
     "globalThis",
-    "w",
-    "return class {" + cut(read(ui[2]), "Message(e,t,n,fcTrace){", "sendLargeMsg(e,t,n){") + "}",
+    "b",
+    "return class {" + cut(read(bridgeFile), "Message(e,t,n,fcTrace){", "sendLargeMsg(e,t,n){") + "}",
   )(box, 1048576);
   const bridge = Object.assign(new Bridge(), {
     gameInstance: { SendMessage: (ch, key, val) => messages.push([key, val]) },
     defaultChannel: "mock",
+    PrepareBytesParam() {},
     ClearBytesParam() {},
-    JoinPath: (x) => x,
-    GetPathProvider: () => ({ GetUnityResourceRoot: () => "" }),
-    WriteFileSync() {},
+    SupportedLargeMsg: {},
+    sendLargeMsg() {},
   });
-  const di = { V: { Get: () => bridge } },
-    queue = { G: (job) => tasks.push(job) };
-  const env = { globalThis: box, _: di, f: di, ie: queue, ne: queue, ae: {}, D: {}, v: {} };
-  const method = cut(read(f), "SendLoadUIInUnity(fc,fcFile){", "SendShowUIInUnity(e){");
+  const queue = { G: (job) => tasks.push(job) };
+  const env = {
+    globalThis: box,
+    o: { V: { Get: () => bridge } },
+    Ft: queue,
+    D: { j: "bridge" },
+  };
+  const loadFile = ui.find((f) => f.path === "chunk:8734");
+  const method = cut(read(loadFile), "LoadCurrentUI(fc,fcFile){", "CreateEntity(e){");
   const Host = new Function(...Object.keys(env), "return class {" + method + "}")(
     ...Object.values(env),
   );
   const host = new Host();
-  host.loadUIInUnityVersion = 0;
-  host.UIExportUnity = { Export: () => host.currentUIRoot, async SyncPreviewResources() {} };
+  host.loadVersion = 0;
+  host.exporter = { Export: () => host.currentUIRoot, async SyncPreviewResources() {} };
+  host.WriteDebugJson = () => {};
+  host.SyncResources = async () => {};
+  host.SyncPreviewResources = async () => {};
   function open(id) {
     const file = { path: "Assets/UI/PlantDetailUI.ui" };
     host.currentUIRoot = { id };
-    const trace = box.__fcUITrace("open", file);
-    host.SendLoadUIInUnity(trace, file);
+    const trace = box.__fcUITrace("open", file) || { mark() {}, end() {}, info() {} };
+    if (typeof trace.info !== "function") trace.info = () => {};
+    if (typeof trace.mark !== "function") trace.mark = () => {};
+    if (typeof trace.end !== "function") trace.end = () => {};
+    host.LoadCurrentUI(trace, file);
     trace.end();
     return tasks.shift()();
   }
@@ -157,11 +127,11 @@ async function preview(f) {
   assert(rows.some((x) => x.dispatch === "timeout"));
 }
 (async () => {
-  for (const f of [merge, ...ui]) {
+  for (const f of ui) {
     const s = read(f);
     for (const p of f.replacements) assert(s.includes(p.replace), p.find);
   }
-  await Promise.all([cooldown(false), cooldown(true), ...ui.slice(0, 2).map(preview)]);
+  await preview();
 })().catch((err) => {
   console.error(err);
   process.exitCode = 1;

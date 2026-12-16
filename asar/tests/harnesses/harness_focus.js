@@ -105,6 +105,8 @@ async function checkChild(kind, code, flags = []) {
     vV: { ComplierLogBoundary: "----" },
     Oo: { CI: /never-matches/ },
     mi: { FY: {} },
+    ji: { FY: {} },
+    Z: { $t: () => "compile error" },
     Ha: { rW: "ok", eo: Error },
     J: { $t: () => "compile error" },
   };

@@ -151,13 +151,13 @@ func TestPackagesSnapshotAndCompare(t *testing.T) {
 
 func TestGenerateCowTestSynthetic(t *testing.T) {
 	chunk := strings.Join([]string{
-		"function St(e){return 0!==(e&8)}",
-		"function Mt(e,t){return 0}",
-		"function At(e,t){}",
-		"class Dt{static split(e){const __chunkArr=[];return i.i.EntityDataChunk.decode(e)}}",
+		"function Tt(e){return 0!==(e&8)}",
+		"function Gt(e,t){return 0}",
+		"function Rt(e,t){}",
+		"class vt{static split(e){const __chunkArr=[];return n.i.EntityDataChunk.decode(e)}}",
 	}, "\n")
 	dir := t.TempDir()
-	chunkPath := filepath.Join(dir, "common~E.js")
+	chunkPath := filepath.Join(dir, "common~.js")
 	outPath := filepath.Join(dir, "cow-test.mjs")
 	writeBytes(t, chunkPath, []byte(chunk))
 	var out bytes.Buffer
@@ -169,16 +169,16 @@ func TestGenerateCowTestSynthetic(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(generated)
-	for _, want := range []string{"function St(", "class Dt{", "__chunkArr", "COW TEST PASS", "splitStock"} {
+	for _, want := range []string{"function Tt(", "class vt{", "__chunkArr", "COW TEST PASS", "splitStock"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("generated cow test missing %q", want)
 		}
 	}
-	// Missing Dt marker must error, not write a partial test silently.
+	// Missing vt marker must error, not write a partial test silently.
 	badChunk := filepath.Join(dir, "bad.js")
-	writeBytes(t, badChunk, []byte("function St(e){}\n"))
+	writeBytes(t, badChunk, []byte("function Tt(e){}\n"))
 	if err := GenerateCowTest(badChunk, filepath.Join(dir, "bad.mjs"), &bytes.Buffer{}); err == nil {
-		t.Fatal("missing Dt must error")
+		t.Fatal("missing vt must error")
 	}
 }
 

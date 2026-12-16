@@ -195,7 +195,7 @@ try {
       ok(
         "renderer api identity (ctx/stockPackage/modulesDir/has)",
         api.ctx === "renderer" &&
-          api.stockPackage === "1.19.4689915" &&
+          api.stockPackage === "1.20.4813431" &&
           api.modulesDir === dir &&
           api.has("warn-off"),
       );
@@ -280,7 +280,7 @@ try {
     const dir = makeFixture(
       {
         version: 1,
-        stockPackage: "1.19.4689915",
+        stockPackage: "1.20.4813431",
         modules: [{ id: "warn-off", file: "modules/warn-off.js", contexts: ["renderer"] }],
       },
       {},
@@ -418,7 +418,7 @@ try {
     const dir = makeFixture(
       {
         version: 1,
-        stockPackage: "1.19.4689915",
+        stockPackage: "1.20.4813431",
         modules: [
           { id: "bad-main", file: "modules/bad-main.js", contexts: ["main"] },
           { id: "good-main", file: "modules/good-main.js", contexts: ["main"] },
@@ -462,7 +462,7 @@ try {
     const dir = makeFixture(
       {
         version: 1,
-        stockPackage: "1.19.4689915",
+        stockPackage: "1.20.4813431",
         modules: [{ id: "good-main", file: "modules/good-main.js", contexts: ["main"] }],
       },
       { "modules/good-main.js": goodSrc2, DISABLE: "" },

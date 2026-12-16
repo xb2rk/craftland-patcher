@@ -8,7 +8,7 @@
       "replacements": [
         {
           "find": "let e=(0,ga.oB)();if(!e){const t=o.V.Get(f.B);e=new vi.i(t)}return e.GenerateSymbolTableResourceEnumInfo()",
-          "replace": "let e=(0,gi.oB)();const fcFresh=!e;if(!e){const t=a.V.Get(h.B);e=new dt.i(t)}const fcResult=e.GenerateSymbolTableResourceEnumInfo();if(globalThis.FCC_TRACE_EDITORGEN===true){try{const hud=fcResult.find(x=>x.Name==='EResUI')?.Items||[];console.info('[FCC EditorGen]',JSON.stringify({fresh:fcFresh,context:!!e.exportContext,hud:hud.length,empty:hud.filter(x=>!x.Value).length}))}catch{}}return fcResult",
+          "replace": "let e=(0,ga.oB)();const fcFresh=!e;if(!e){const t=o.V.Get(f.B);e=new vi.i(t)}const fcResult=e.GenerateSymbolTableResourceEnumInfo();if(globalThis.FCC_TRACE_EDITORGEN===true){try{const hud=fcResult.find(x=>x.Name==='EResUI')?.Items||[];console.info('[FCC EditorGen]',JSON.stringify({fresh:fcFresh,context:!!e.exportContext,hud:hud.length,empty:hud.filter(x=>!x.Value).length}))}catch{}}return fcResult",
           "count": 1
         }
       ]
