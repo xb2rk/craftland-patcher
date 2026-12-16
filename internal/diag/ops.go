@@ -87,11 +87,22 @@ func CollectStatus(root, studioDir, cacheRoot string) (*StatusReport, error) {
 		CacheRoot:    cacheRoot,
 	}
 	releaseDir := filepath.Join(studioDir, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
-	wrapperLive := artifactState(filepath.Join(releaseDir, "fccompile_external.exe"), man.Artifacts["fccompile_wrapper"].SHA256)
+	liveName := "fccompile_external.exe"
+	livePath := filepath.Join(releaseDir, liveName)
+	if _, err := os.Stat(filepath.Join(releaseDir, "fccompile.exe")); err == nil {
+		liveName = "fccompile.exe"
+		livePath = filepath.Join(releaseDir, liveName)
+	}
+	wrapperLive := artifactState(livePath, man.Artifacts["fccompile_wrapper"].SHA256)
 	wrapperLive.Name = "fccompile_wrapper (live)"
 	rep.Artifacts = append(rep.Artifacts, wrapperLive)
 
 	rep.RealExePath = filepath.Join(releaseDir, "fccompile_external.real.exe")
+	if _, err := os.Stat(rep.RealExePath); err != nil {
+		// OB56 fresh layout: no parked sibling yet; the live
+		// fccompile.exe itself is the genuine compiler.
+		rep.RealExePath = livePath
+	}
 	if _, err := os.Stat(rep.RealExePath); err != nil {
 		rep.RealExeState = "missing"
 	} else {

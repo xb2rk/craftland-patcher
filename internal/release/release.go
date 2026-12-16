@@ -20,8 +20,8 @@ import (
 )
 
 // StockSHAPrefix is the pinned SHA-256 prefix of the genuine stock
-// app.asar this toolchain builds against (Studio 1.19.4689915).
-const StockSHAPrefix = "d3105967bad905d2"
+// app.asar this toolchain builds against (Studio 1.20.4813431, OB56).
+const StockSHAPrefix = "50f8678cf434c15d"
 
 // StockBackupName is the conventional backup filename for the pinned
 // stock app.asar under the Studio resources dir. Single source for

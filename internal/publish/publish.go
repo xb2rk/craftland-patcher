@@ -22,8 +22,10 @@ import (
 // compiler SHA-256, used only when the release manifest predates
 // stock.fccompile_real. Publish prefers the manifest pin so a Studio
 // update bumps exactly one place (releases/<version>.json). It is a
-// var so tests can substitute a fixture hash.
-var realCompilerSHA256 = "a5d003dd8319428d4a5c9630689c0b832ac875c9a058c5fa4bb6c8e72816c970"
+// var so tests can substitute a fixture hash. OB56 ships the genuine
+// compiler as fccompile.exe; the older fccompile_external* names are
+// still recognised when present (see wrapperTarget/resolveRealName).
+var realCompilerSHA256 = "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c"
 
 // Options configures one Publish run.
 type Options struct {
@@ -36,6 +38,37 @@ type Options struct {
 	// running; injectable for tests. Nil uses the tasklist default.
 	Running func(image string) bool
 	Out     io.Writer
+}
+
+// compilerExeNames lists the live compiler filenames across Studio
+// generations, newest first. OB56 ships only fccompile.exe; older
+// installs used fccompile_external.exe with a parked
+// fccompile_external.real.exe sibling.
+var compilerExeNames = []string{"fccompile.exe", "fccompile_external.exe"}
+
+// resolveWrapperTarget picks the live wrapper target and its genuine
+// sibling in releaseDir. OB56 layout (fccompile.exe present) parks
+// the genuine copy as fccompile_external.real.exe beside it, which
+// the wrapper resolver already prefers; legacy layout keeps the
+// historical pair. When neither live name exists it defaults to the
+// legacy target so the not-found error stays stable for tests.
+func resolveWrapperTarget(releaseDir string) (target, realSibling string) {
+	for _, name := range compilerExeNames {
+		p := filepath.Join(releaseDir, name)
+		if _, err := os.Stat(p); err == nil {
+			return p, filepath.Join(releaseDir, "fccompile_external.real.exe")
+		}
+	}
+	return filepath.Join(releaseDir, "fccompile_external.exe"), filepath.Join(releaseDir, "fccompile_external.real.exe")
+}
+
+// graduatedParkName names the parked copy of the previous live exe.
+func graduatedParkName(target string, old8 string) string {
+	base := filepath.Base(target)
+	if base == "fccompile.exe" {
+		return "fccompile_" + old8 + ".exe"
+	}
+	return "fccompile_external_" + old8 + ".exe"
 }
 
 // DefaultRunning reports whether a Windows image is currently running.
@@ -114,8 +147,7 @@ func Publish(opts Options) error {
 	}
 
 	if opts.What == "all" || opts.What == "wrapper" {
-		target := filepath.Join(releaseDir, "fccompile_external.exe")
-		realSibling := filepath.Join(releaseDir, "fccompile_external.real.exe")
+		target, realSibling := resolveWrapperTarget(releaseDir)
 		src := filepath.Join(root, "out", "bin", "fccompile_wrapper.exe")
 		want, err := checked("fccompile_wrapper", src)
 		if err != nil {
@@ -125,7 +157,7 @@ func Publish(opts Options) error {
 		if art, ok := man.Artifacts["fccompile_wrapper"]; ok && art.Mode != "" {
 			mode = art.Mode
 		}
-		if opts.Execute && running("fccompile_external.exe") {
+		if opts.Execute && (running("fccompile_external.exe") || running("fccompile.exe")) {
 			return fmt.Errorf("fccompile is running now; aborting wrapper publish")
 		}
 		if _, err := os.Stat(target); err != nil {
@@ -149,10 +181,10 @@ func Publish(opts Options) error {
 			// Park a copy as the .real.exe sibling first (never move —
 			// the live path keeps a working compiler until the swap).
 			if !strings.EqualFold(oldSHA, realSHA) {
-				return fmt.Errorf("no fccompile_external.real.exe sibling and the live exe is not " +
-					"the pinned genuine compiler; refusing to guess which file is real")
+				return fmt.Errorf("no genuine-compiler sibling and the live exe (%s) is not "+
+					"the pinned genuine compiler; refusing to guess which file is real", filepath.Base(target))
 			}
-			fmt.Fprintln(out, " wrapper: fresh stock install -- parking genuine compiler as fccompile_external.real.exe")
+			fmt.Fprintln(out, " wrapper: fresh stock install -- parking genuine compiler as "+filepath.Base(realSibling))
 			if opts.Execute {
 				if err := pathutil.CopyPreserve(target, realSibling); err != nil {
 					return err
@@ -167,9 +199,10 @@ func Publish(opts Options) error {
 				fmt.Fprintln(out, " genuine compiler parked:", sibSHA)
 			}
 		}
-		fmt.Fprintf(out, " wrapper (mode=%s): %s -> %s (live parked as fccompile_external_%s.exe)\n", mode, old, want[:12], old)
+		parkName := graduatedParkName(target, old)
+		fmt.Fprintf(out, " wrapper (mode=%s): %s -> %s (live parked as %s)\n", mode, old, want[:12], parkName)
 		if opts.Execute {
-			if err := pathutil.CopyPreserve(target, filepath.Join(releaseDir, fmt.Sprintf("fccompile_external_%s.exe", old))); err != nil {
+			if err := pathutil.CopyPreserve(target, filepath.Join(releaseDir, parkName)); err != nil {
 				return err
 			}
 			if err := swapWrapperExe(src, target, want); err != nil {

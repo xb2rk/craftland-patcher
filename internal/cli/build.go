@@ -190,20 +190,24 @@ func runBuild(args []string) int {
 
 	releaseDir := filepath.Join(release.StudioDir(), "resources", "LocalData", "Utilities", "UGCLanguage", "release")
 	real := filepath.Join(releaseDir, "fccompile_external.real.exe")
+	liveName := "fccompile_external.exe"
+	if pathutil.FileExists(filepath.Join(releaseDir, "fccompile.exe")) {
+		liveName = "fccompile.exe"
+	}
 	if _, err := os.Stat(real); err == nil {
 		sha, err := release.SHA256File(real)
 		if err != nil {
 			return fail("%v", err)
 		}
 		doc.Stock.FCCompileReal = &manifestArtifact{File: filepath.Base(real), SHA256: sha}
-	} else if live := filepath.Join(releaseDir, "fccompile_external.exe"); pathutil.FileExists(live) {
+	} else if live := filepath.Join(releaseDir, liveName); pathutil.FileExists(live) {
 		sha, err := release.SHA256File(live)
 		if err != nil {
 			return fail("%v", err)
 		}
 		doc.Stock.FCCompileRealLive = &manifestArtifact{File: filepath.Base(live), SHA256: sha}
 	}
-	doc.Rollback.WrapperPark = "park live fccompile_external.exe before publish (see crafttool publish)"
+	doc.Rollback.WrapperPark = "park live " + liveName + " before publish (see crafttool publish)"
 	doc.Rollback.AsarStockBackup = stockName
 	doc.Rollback.LoaderPatchmods = "delete LocalData/Utilities/_patchmods to disable the loader"
 
