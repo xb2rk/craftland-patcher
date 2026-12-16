@@ -4,7 +4,7 @@
   "risk": "medium",
   "files": [
     {
-      "path": "name:common~EGD",
+      "path": "chunk:2650",
       "replacements": [
         {
           "find": "async visitResources(e,t){",
@@ -37,8 +37,8 @@
           "count": 1
         },
         {
-          "find": "if(e.fileType===l.yO.PREFAB){let t=Ve.LoadGFile(e);",
-          "replace": "if(e.fileType===l.yO.PREFAB){const fcStats=fcQ?.stats||{},fcLoad=Date.now();let t=Ve.LoadGFile(e);fcStats.loadMs+=Date.now()-fcLoad;const fcExport=Date.now();",
+          "find": "if(e.fileType===l.yO.PREFAB){let t=Ke.LoadGFile(e);",
+          "replace": "if(e.fileType===l.yO.PREFAB){const fcStats=fcQ?.stats||{},fcLoad=Date.now();let t=Ke.LoadGFile(e);fcStats.loadMs+=Date.now()-fcLoad;const fcExport=Date.now();",
           "count": 1
         },
         {
@@ -47,18 +47,18 @@
           "count": 1
         },
         {
-          "find": "this.buildBoundingBox)try{if(t.children[0]instanceof le.S){let e=t.CloneVariant();",
-          "replace": "fcStats.scene++,fcStats.sceneMs+=Date.now()-fcExport,this.buildBoundingBox){if(fcQ?.seen.has(t))await fcQ.flush();const fcJob=async()=>{try{if(t.children[0]instanceof le.S){const fcStart=Date.now();let e=t.CloneVariant();",
+          "find": "this.buildBoundingBox)try{if(t.children[0]instanceof ue.S){let e=t.CloneVariant();",
+          "replace": "fcStats.scene++,fcStats.sceneMs+=Date.now()-fcExport,this.buildBoundingBox){if(fcQ?.seen.has(t))await fcQ.flush();const fcJob=async()=>{try{if(t.children[0]instanceof ue.S){const fcStart=Date.now();let e=t.CloneVariant();",
           "count": 1
         },
         {
-          "find": "const o=await n.V.Get(R.j).Request(\"RequestBoundingBox\",JSON.stringify(r));",
-          "replace": "const fcPayload=JSON.stringify(r);fcStats.prepareMs+=Date.now()-fcStart;fcStats.requests++;const o=await n.V.Get(R.j).Request(\"RequestBoundingBox\",fcPayload);",
+          "find": "const a=await n.V.Get(R.j).Request(\"RequestBoundingBox\",JSON.stringify(r));",
+          "replace": "const fcPayload=JSON.stringify(r);fcStats.prepareMs+=Date.now()-fcStart;fcStats.requests++;const a=await n.V.Get(R.j).Request(\"RequestBoundingBox\",fcPayload);",
           "count": 1
         },
         {
-          "find": "Ae.FY.ERROR,{category:Ae.nh.RESOURCE})}}return null}if(e.fileType===l.yO.SCENE)",
-          "replace": "Ae.FY.ERROR,{category:Ae.nh.RESOURCE})}};if(!fcQ||fcStats.limit===1){const fcWait=Date.now();await fcJob();fcStats.waitMs+=Date.now()-fcWait}else{fcQ.seen.add(t);fcQ.jobs.push(fcJob().catch(error=>({error})));if(fcQ.jobs.length>=fcStats.limit)await fcQ.flush()}}}return null}if(e.fileType===l.yO.SCENE)",
+          "find": "Fe.FY.ERROR,{category:Fe.nh.RESOURCE})}}return null}if(e.fileType===l.yO.SCENE)",
+          "replace": "Fe.FY.ERROR,{category:Fe.nh.RESOURCE})}};if(!fcQ||fcStats.limit===1){const fcWait=Date.now();await fcJob();fcStats.waitMs+=Date.now()-fcWait}else{fcQ.seen.add(t);fcQ.jobs.push(fcJob().catch(error=>({error})));if(fcQ.jobs.length>=fcStats.limit)await fcQ.flush()}}}return null}if(e.fileType===l.yO.SCENE)",
           "count": 1
         }
       ]

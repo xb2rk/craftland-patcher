@@ -1,6 +1,6 @@
 {
   "id": "trial-warm",
-  "title": "Profile Unity merge and fuse model list traversal, validate session collider and PVR metadata caches",
+  "title": "Profile Unity merge and fuse model list traversal, validate PVR metadata cache (OB56: MergeModel is now a pure local traversal - no Unity RequestMergeModel/loadScene switch; loadScene fcMerge hooks and Y/Q/J/K collider-exec wrappings dropped because OB56 exec helpers use (0,G.f) execFile with structured results; metadata cache hooks retargeted to the G function in common~E)",
   "risk": "medium",
   "files": [
     {
@@ -12,88 +12,38 @@
           "count": 1
         },
         {
-          "find": "async MergeModel(e){if(this.CurrentScene?.__gfile!==e.Root?.__gfile){let t=e.Root?.__gfile;if(null==t)return null;await this.loadScene(t,!0)}let t=new Map,a=[];if(this.printWarningECA(e),e.children)for(let p of e.children)this.collectModelMergeList(p,t,a);let r=[];for(let p of t)r.push(p[0]);let i=a.map((e=>e._entityId)),n={parent:e._entityId,root:e._entityId,entities:i,blacklist:r},o=await this.unityModule.Request(\"RequestMergeModel\",JSON.stringify(n)),s=XF.Reader.create(o)",
-          "replace": "async MergeModel(e){\n const fcStart=Date.now(),fcRoot=e.Root?.__gfile,fc={fileId:fcRoot?.fileId,entityId:e._entityId,loadMs:0,requestMs:0,switched:false};\n let fcOk=false;\n try{\n if(this.CurrentScene?.__gfile!==fcRoot){\n if(null==fcRoot)return null;\n fc.switched=true;\n const before=performance.now();await this.loadScene(fcRoot,!0,!1,fc);fc.loadMs=performance.now()-before\n }\n const fcPrep=performance.now();\n let t=new Map,a=[];\n this.printWarningECA(e,{root:e,black:t,ids:a,project:f.V.Get(V.B)});\n let n={parent:e._entityId,root:e._entityId,entities:a,blacklist:Array.from(t.keys())};\n const payload=JSON.stringify(n);\n fc.entities=a.length;fc.black=t.size;fc.prepareMs=performance.now()-fcPrep;\n const before=performance.now();\n let o=await this.unityModule.Request(\"RequestMergeModel\",payload);\n fc.requestMs=performance.now()-before;\n let s=XF.Reader.create(o)",
+          "find": "MergeModel(e){let t=new Map,a=[];if(this.printWarningECA(e),e.children)for(let s of e.children)this.collectModelMergeList(s,t,a);const r=nN.z,i=e instanceof hg.S?r.GetWorldToLocalMatrix(e):oN.u.identity(4);let n=[];",
+          "replace": "MergeModel(e){\n const fcStart=Date.now(),fc={fileId:e.Root?.__gfile?.fileId,entityId:e._entityId,loadMs:0,requestMs:0,switched:false};\n let fcOk=false;\n try{\n let t=new Map,a=[];\n this.printWarningECA(e,{root:e,black:t,ids:a,project:f.V.Get(V.B)});\n if(e.children)for(let s of e.children)this.collectModelMergeList(s,t,a);\n fc.entities=a.length;fc.black=t.size;\n const r=nN.z,i=e instanceof hg.S?r.GetWorldToLocalMatrix(e):oN.u.identity(4);let n=[];",
           "count": 1
         },
         {
-          "find": "return{objects:c.objects,blacks:u,warnings:c.warnings}}collectModelMergeList(e,t,a){",
-          "replace": "fcOk=true;return{objects:c.objects,blacks:u,warnings:c.warnings}}finally{globalThis.__fcTrialTime?.(\"merge.detail\",fcStart,fcOk,fc)}}collectModelMergeList(e,t,a){",
+          "find": "return{objects:n,blacks:o}}collectModelMergeList(e,t,a){",
+          "replace": "fcOk=true;return{objects:n,blacks:o}}finally{globalThis.__fcTrialTime?.(\"merge.detail\",fcStart,fcOk,fc)}}collectModelMergeList(e,t,a){",
           "count": 1
         },
         {
           "find": "printWarningECA(e){const t=f.V.Get(V.B);let a=e;",
-          "replace": "printWarningECA(e,fc){const t=fc?fc.project:f.V.Get(V.B);let a=e;if(fc&&a!==fc.root){if(a instanceof Sw.S&&a.allowStatic)fc.ids.push(a._entityId);else fc.black.set(a._entityId,a)}",
+          "replace": "printWarningECA(e,fc){const t=fc?fc.project:f.V.Get(V.B);let a=e;if(fc&&a!==fc.root){if(a instanceof hg.S&&a.allowStatic)fc.ids.push(a._entityId);else fc.black.set(a._entityId,a)}",
           "count": 1
         },
         {
           "find": "if(a.children)for(let r of a.children)this.printWarningECA(r)}CanSelectedAddEmptyParent",
           "replace": "if(a.children)for(let r of a.children)this.printWarningECA(r,fc)}CanSelectedAddEmptyParent",
           "count": 1
-        },
-        {
-          "find": "async loadScene(e,t,a=!1){let r=f.V.Get(R_.$u).StartTransaction",
-          "replace": "async loadScene(e,t,a=!1,fcMerge){const fcBegin=fcMerge?performance.now():0;let r=f.V.Get(R_.$u).StartTransaction",
-          "count": 1
-        },
-        {
-          "find": "this.RegisterLoadedEntities(i);let o=this.OpenSceneFromSceneLikeData(i,r);",
-          "replace": "this.RegisterLoadedEntities(i);if(fcMerge)fcMerge.registerMs=performance.now()-fcBegin;let o=this.OpenSceneFromSceneLikeData(i,r,fcMerge);",
-          "count": 1
-        },
-        {
-          "find": "OpenSceneFromSceneLikeData(e,t){this.CurrentScene=e,",
-          "replace": "OpenSceneFromSceneLikeData(e,t,fcMerge){const fcBuildStart=fcMerge?performance.now():0;this.CurrentScene=e,",
-          "count": 1
-        },
-        {
-          "find": "let o=this.unityModule.Request(\"RequestLoadScene\",i,K.y.String);",
-          "replace": "const fcLoadStart=fcMerge?performance.now():0;let o=this.unityModule.Request(\"RequestLoadScene\",i,K.y.String);if(fcMerge){fcMerge.serializeMs=fcLoadStart-fcBuildStart;fcMerge.characters=i.length;o.then(()=>{fcMerge.unityLoadMs=performance.now()-fcLoadStart},()=>{})}",
-          "count": 1
-        },
-        {
-          "find": "let y=(0,g.BC)(_);",
-          "replace": "let y=globalThis.__fcWarm?globalThis.__fcWarm.metadata(_+\".info\",()=>(0,g.BC)(_)):(0,g.BC)(_);",
-          "count": 1
-        },
-        {
-          "find": "v=JSON.parse(p.ReadFileSync(b,\"utf8\"))",
-          "replace": "v=globalThis.__fcWarm?globalThis.__fcWarm.metadata(b,()=>JSON.parse(p.ReadFileSync(b,\"utf8\"))):JSON.parse(p.ReadFileSync(b,\"utf8\"))",
-          "count": 1
-        },
-        {
-          "find": "function Y(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,a,r)=>{t({stdout:a,stderr:r})}))}))}",
-          "replace": "function Y(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,a,r)=>{t({fcSuccess:!e,stdout:a,stderr:r})}))}))}",
-          "count": 1
-        },
-        {
-          "find": "let o=await Y(n);console.log(o.stderr),console.log(o.stdout)}async function Q(e,t={globalscale:",
-          "replace": "const fcRun=async()=>{const out=await Y(n);console.log(out.stderr),console.log(out.stdout);return out.fcSuccess};if(globalThis.__fcWarm)await globalThis.__fcWarm.collider(r,e,t,fcRun);else await fcRun()}async function Q(e,t={globalscale:",
-          "count": 1
         }
       ]
     },
     {
-      "path": "chunk:4311",
+      "path": "chunk:6867",
       "replacements": [
         {
-          "find": "let b=(0,A.BC)(f);",
-          "replace": "let b=globalThis.__fcWarm?globalThis.__fcWarm.metadata(f+\".info\",()=>(0,A.BC)(f)):(0,A.BC)(f);",
+          "find": "let C=(0,A.BC)(f);",
+          "replace": "let C=globalThis.__fcWarm?globalThis.__fcWarm.metadata(f+\".info\",()=>(0,A.BC)(f)):(0,A.BC)(f);",
           "count": 1
         },
         {
-          "find": "C=JSON.parse(d.ReadFileSync(g,\"utf8\"))",
-          "replace": "C=globalThis.__fcWarm?globalThis.__fcWarm.metadata(g,()=>JSON.parse(d.ReadFileSync(g,\"utf8\"))):JSON.parse(d.ReadFileSync(g,\"utf8\"))",
-          "count": 1
-        },
-        {
-          "find": "function J(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,n,r)=>{t({stdout:n,stderr:r})}))}))}",
-          "replace": "function J(e){return console.log(e),new Promise((t=>{(0,c.exec)(e,((e,n,r)=>{t({fcSuccess:!e,stdout:n,stderr:r})}))}))}",
-          "count": 1
-        },
-        {
-          "find": "let o=await J(i);console.log(o.stderr),console.log(o.stdout)}async function K(e,t={globalscale:",
-          "replace": "const fcRun=async()=>{const out=await J(i);console.log(out.stderr),console.log(out.stdout);return out.fcSuccess};if(globalThis.__fcWarm)await globalThis.__fcWarm.collider(r,e,t,fcRun);else await fcRun()}async function K(e,t={globalscale:",
+          "find": "b=JSON.parse(p.ReadFileSync(y,\"utf8\"))",
+          "replace": "b=globalThis.__fcWarm?globalThis.__fcWarm.metadata(y,()=>JSON.parse(p.ReadFileSync(y,\"utf8\"))):JSON.parse(p.ReadFileSync(y,\"utf8\"))",
           "count": 1
         }
       ]
