@@ -127,7 +127,7 @@ func runBuild(args []string) int {
 		fmt.Println("wrapper:", sha)
 	}
 
-	stockName := "app.asar.stock-d3105967"
+	stockName := release.StockBackupName()
 	if !*skipAsar {
 		stock, err := release.FindStockAsar(false)
 		if err != nil {

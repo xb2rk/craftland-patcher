@@ -23,6 +23,12 @@ import (
 // app.asar this toolchain builds against (Studio 1.19.4689915).
 const StockSHAPrefix = "d3105967bad905d2"
 
+// StockBackupName is the conventional backup filename for the pinned
+// stock app.asar under the Studio resources dir. Single source for
+// the literal (previously repeated in cli/asar_build.go,
+// cli/build.go and loader/build.go).
+func StockBackupName() string { return "app.asar.stock-" + StockSHAPrefix[:8] }
+
 // StudioDir resolves the Craftland Studio install directory:
 // $CRAFTLAND_STUDIO_DIR, else %LOCALAPPDATA%\Programs\Craftland Studio.
 func StudioDir() string {

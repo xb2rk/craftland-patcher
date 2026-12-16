@@ -26,13 +26,13 @@ func DefaultStock() string {
 		return env
 	}
 	res := filepath.Join(release.StudioDir(), "resources")
-	for _, name := range []string{"app.asar.stock-d3105967", "app.asar"} {
+	for _, name := range []string{release.StockBackupName(), "app.asar"} {
 		cand := filepath.Join(res, name)
 		if _, err := os.Stat(cand); err == nil {
 			return cand
 		}
 	}
-	return filepath.Join(res, "app.asar.stock-d3105967")
+	return filepath.Join(res, release.StockBackupName())
 }
 
 // BuildOptions configures BuildCandidate.

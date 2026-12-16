@@ -165,6 +165,16 @@ func canonVarValueStr(genCtx *generation.Context, v *compwire.Msg, maps generati
 				sub = append(sub, "K["+strings.Join(ks, ";")+"]V["+strings.Join(vs, ";")+"]")
 			}
 			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
+		case compwire.VarValueFieldBigFloatValue:
+			var sub []string
+			for _, x := range vals {
+				if sm, ok := x.(*compwire.Msg); ok {
+					sub = append(sub, "M"+ReprVarLocal(sm, compwire.BigFloatValueFieldMantissa)+"E"+ReprVarLocal(sm, compwire.BigFloatValueFieldExponent))
+				} else {
+					sub = append(sub, "?")
+				}
+			}
+			parts = append(parts, name+"["+strings.Join(sub, ";")+"]")
 		default:
 			parts = append(parts, name+"="+reprValsLocal(vals))
 		}

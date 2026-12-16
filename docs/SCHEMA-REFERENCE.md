@@ -17,6 +17,13 @@ numbers are part of the compiler protocol; named constants live in
 | 4 | CustomAPIData | embedded message | CustomAPI |
 | 5 | OriginalScriptPath | string (len-delim) |  |
 
+## BigFloatValue
+
+| # | Field | Kind | Submessage |
+|---:|---|---|---|
+| 1 | Mantissa | varint |  |
+| 2 | Exponent | varint |  |
+
 ## CustomAPI
 
 | # | Field | Kind | Submessage |
@@ -179,3 +186,4 @@ numbers are part of the compiler protocol; named constants live in
 | 15 | IsFuncPoint | varint |  |
 | 16 | IsInt64 | varint |  |
 | 17 | Int64Value | varint |  |
+| 18 | BigFloatValue | embedded message | BigFloatValue |

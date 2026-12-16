@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"craftland/internal/asarbuild"
+	"craftland/internal/release"
 	"craftland/internal/specs"
 )
 
@@ -19,10 +20,10 @@ func baseCandidates(root string) []string {
 		out = append(out, env)
 	}
 	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
-		out = append(out, filepath.Join(studio, "resources", "app.asar.stock-d3105967"))
+		out = append(out, filepath.Join(studio, "resources", release.StockBackupName()))
 	}
 	res := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio", "resources")
-	out = append(out, filepath.Join(res, "app.asar.stock-d3105967"), filepath.Join(res, "app.asar"))
+	out = append(out, filepath.Join(res, release.StockBackupName()), filepath.Join(res, "app.asar"))
 	return out
 }
 
@@ -32,7 +33,7 @@ func asarBuild(args []string) int {
 		return fail("%v", err)
 	}
 	fs := flag.NewFlagSet("asar build", flag.ContinueOnError)
-	base := fs.String("base", "", "stock app.asar (default: app.asar.stock-d3105967, else installed app.asar)")
+	base := fs.String("base", "", "stock app.asar (default: "+release.StockBackupName()+", else installed app.asar)")
 	out := fs.String("out", "", "output asar path (default: out/asar/app.spec.asar)")
 	specsDir := fs.String("specs-dir", defaultSpecsDir(root), "directory holding *.spec.json files")
 	extractedDir := fs.String("extracted-dir", "", "where patched files are extracted (default: <out>.parent/extracted; managed dir, cleared first)")

@@ -145,6 +145,23 @@ func (t *graphTransformer) transformVV(v *compwire.Msg, enumName string, replSpa
 				copy(nv, vals)
 				out.V[num] = nv
 			}
+		case compwire.VarValueFieldBigFloatValue:
+			// Literal mantissa/exponent pair; no generation-local IDs
+			// to remap. Deep-copy the sub-message so the transform
+			// never aliases the iso message.
+			nv := make([]any, len(vals))
+			for i, x := range vals {
+				if sm, ok := x.(*compwire.Msg); ok {
+					cp := &compwire.Msg{V: map[int][]any{}, U: sm.U}
+					for fn, fv := range sm.V {
+						cp.V[fn] = append([]any(nil), fv...)
+					}
+					nv[i] = cp
+				} else {
+					nv[i] = x
+				}
+			}
+			out.V[num] = nv
 		default:
 			out.V[num] = vals
 		}

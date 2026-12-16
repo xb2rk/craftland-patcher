@@ -169,7 +169,10 @@ var Schemas = map[string]map[int]FSpec{
 		7: {"StringValue", KStr, ""}, 8: {"Vector3Value", KOpaque, ""}, 9: {"EntityRefValue", KStr, ""},
 		10: {"QuaternionValue", KOpaque, ""}, 11: {"Vector2Value", KOpaque, ""}, 12: {"LocStringValue", KStr, ""},
 		13: {"IsMap", KVar, ""}, 14: {"MapValue", KMsg, "MapValue"}, 15: {"IsFuncPoint", KVar, ""},
-		16: {"IsInt64", KVar, ""}, 17: {"Int64Value", KVar, ""},
+		16: {"IsInt64", KVar, ""}, 17: {"Int64Value", KVar, ""}, 18: {"BigFloatValue", KMsg, "BigFloatValue"},
+	},
+	"BigFloatValue": {
+		1: {"Mantissa", KVar, ""}, 2: {"Exponent", KVar, ""},
 	},
 	"MapValue": {
 		1: {"Keys", KMsg, "VarValue"}, 2: {"Values", KMsg, "VarValue"},

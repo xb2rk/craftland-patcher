@@ -114,12 +114,16 @@ const (
 	FuncDefParamFieldType      = 2
 	FuncDefParamFieldOutType   = 3
 
-	VarValueFieldListValue   = 2
-	VarValueFieldFuncValue   = 3
-	VarValueFieldStringValue = 7
-	VarValueFieldMapValue    = 14
-	VarValueFieldIsInt64     = 16
-	VarValueFieldInt64Value  = 17
+	VarValueFieldListValue     = 2
+	VarValueFieldFuncValue     = 3
+	VarValueFieldStringValue   = 7
+	VarValueFieldMapValue      = 14
+	VarValueFieldIsInt64       = 16
+	VarValueFieldInt64Value    = 17
+	VarValueFieldBigFloatValue = 18
+
+	BigFloatValueFieldMantissa = 1
+	BigFloatValueFieldExponent = 2
 
 	MapValueFieldKeys   = 1
 	MapValueFieldValues = 2
