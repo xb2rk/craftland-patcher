@@ -26,7 +26,7 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.5",
-  "built_at": "2026-12-17T12:16:22.579034Z",
+  "built_at": "2026-12-17T12:25:51.230233Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
@@ -35,7 +35,7 @@
     },
     "app_asar_candidate": {
       "file": "out/asar/app.candidate.asar",
-      "sha256": "dc18f313b9e6717d509564ac123504d53fd0f31fd44eb25508e43d26d0ef0ffe"
+      "sha256": "8d94b30bff33a0e69b3cde14e5b602e8091e0bcf62e9364766ef80cdd846ac49"
     },
     "app_asar_loader": {
       "file": "out/loader/app.loader-dedupe.asar",

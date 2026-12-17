@@ -286,6 +286,20 @@
       "findSha256": "ead15d36484ce76dedd7954bf075d6255f65234873b3eabd317940cf0b147025",
       "candidateChunk": "name:editorview",
       "reason": "'ExportPackage' here is the editorview Init deps-collector call (ExportPackage(this.gfiles)); a different feature from the common~E release-route progress callsite zz-release-route anchors"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "676cb09cf923fb91ad92ab7fa1ef678bac9daafeb5a114fc3167eac30cf69a49",
+      "candidateChunk": "chunk:8349",
+      "reason": "ED gif/atlas helper shares the PVR filename literal. The trial counts conversions only inside the two packageAtlas definitions."
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "63548a0e9e1abcc95cc532a29ceaa4832ee56734291be2950d792bde9aed18a5",
+      "candidateChunk": "chunk:8349",
+      "reason": "ED gif/atlas helper shares the PVR filename literal. The trial counts conversions only inside the two packageAtlas definitions."
     }
   ]
 }

@@ -117,6 +117,8 @@ PVR tranh CPU, RAM và đĩa với Studio.
 Tham khảo [profile ASAR và thử nghiệm atlas](../APP-ASAR-REFACTOR-PLAN.md)
 và [spec đo sub-phase](../../../asar/specs/trials/trial-atlas-sub.spec.json).
 
+[Handoff đợt đo A/B và thứ tự merge/refactor tiếp theo](OB56-NEXT.md)
+
 ## Kế hoạch compiler và tích hợp codebase
 
 | Đợt | Hướng | Gate |
