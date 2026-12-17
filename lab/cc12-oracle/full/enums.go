@@ -20,6 +20,11 @@ func enumDecl(n *gnode) Decl {
 		if element := findChild(decorator, "decoratorElementDecl"); element != nil {
 			d.ElementType = tokTextJoined(findChild(element, "domainType"))
 		}
+		if accept := findChild(decorator, "decoratorAcceptDecl"); accept != nil {
+			for _, typ := range findChildren(accept, "domainType") {
+				d.acceptedTypes = append(d.acceptedTypes, tokTextJoined(typ))
+			}
+		}
 	}
 	blk := findChild(h, "enumBlock")
 	if blk == nil {
@@ -116,7 +121,104 @@ func (bs *builtinSymbol) builtinEnum(fi *FileIndex, typeName string) (builtinEnu
 	return matches[0], visible == 1
 }
 
-func (c *graphCtx) bindEnum(typeName, item string) (typedOperand, bool) {
+// A scalar default looks up an enum value directly. An executable bare
+// identifier also resolves its enum as a type in the current file.
+func recordsBareEnumType(expr *gnode, qualifier string) bool {
+	return qualifier == "" && expr.Rule != "identLiteralValue"
+}
+
+func (c *graphCtx) projectEnumType(file, typ string) (storage, declared uint64) {
+	name := typ[strings.LastIndex(typ, ".")+1:]
+	id := c.alloc.Types[name]
+	if id == 0 {
+		return 0, 0
+	}
+	d, ok := c.visibleDeclAt(file, "enum", typ)
+	if !ok || d.ElementType != "" {
+		return 0, 0
+	}
+	_, base, valid := enumValues(*d)
+	if !valid {
+		return 0, 0
+	}
+	switch base {
+	case enumBaseInt:
+		return scalarInt, id
+	case scalarString:
+		return scalarString, id
+	}
+	return 0, 0
+}
+
+func (c *graphCtx) builtinEnumStorage(file, typ string) uint64 {
+	match, ok := c.bs.builtinEnum(c.idx.Files[file], typ)
+	if !ok {
+		return 0
+	}
+	if match.decl.ElementType != "" {
+		return c.bs.TypesByName[match.decl.ElementType]
+	}
+	_, kind, valid := enumValues(match.decl)
+	if valid && kind == enumBaseInt {
+		return scalarInt
+	}
+	if valid && kind == scalarString {
+		return scalarString
+	}
+	return 0
+}
+
+func (c *graphCtx) enumElement(file, typ string) string {
+	if d, ok := c.visibleDeclAt(file, "enum", typ); ok {
+		return d.ElementType
+	}
+	if e := c.alloc.editor; e != nil && e.enumBases[typ] != "" {
+		return e.enumBases[typ]
+	}
+	if d, ok := c.bs.builtinEnum(c.idx.Files[file], typ); ok {
+		return d.decl.ElementType
+	}
+	return ""
+}
+
+func (c *graphCtx) enumAcceptsValue(file, typ string, value typedOperand) bool {
+	d, ok := c.bs.builtinEnum(c.idx.Files[file], typ)
+	if !ok {
+		return false
+	}
+	actual := c.enumElement(value.source.file, value.typ)
+	if actual == "" {
+		actual = value.typ
+	}
+	for _, accepted := range d.decl.acceptedTypes {
+		if accepted == actual || c.nominalAssignable(value.source.file, accepted, actual) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *graphCtx) enumScalar(file, typ string) string {
+	id, _ := c.projectEnumType(file, typ)
+	if e := c.alloc.editor; id == 0 && e != nil {
+		id = e.enumStorage[typ]
+	}
+	if id == 0 {
+		id = c.builtinEnumStorage(file, typ)
+	}
+	switch id {
+	case scalarInt:
+		return "int"
+	case scalarString:
+		return "string"
+	}
+	return ""
+}
+
+func (c *graphCtx) bindEnum(expr *gnode, qualifier, typeName, item string) (typedOperand, bool) {
+	if qualifier != "" {
+		typeName = qualifier + "." + typeName
+	}
 	head, _, _ := strings.Cut(typeName, ".")
 	if _, shadowed := c.value(head); shadowed {
 		return typedOperand{}, false
@@ -145,7 +247,7 @@ func (c *graphCtx) bindEnum(typeName, item string) (typedOperand, bool) {
 	if value == nil {
 		return typedOperand{}, false
 	}
-	out := typedOperand{typ: d.Name, enum: value, enumLocal: c.alloc.Types[d.Name]}
+	out := typedOperand{typ: d.Name, enum: value, enumBase: d.ElementType, enumLocal: c.alloc.Types[d.Name]}
 	if d.ElementType != "" {
 		out.elementEnum = out.enumLocal
 		if out.elementEnum == 0 {
@@ -159,6 +261,6 @@ func (c *graphCtx) bindEnum(typeName, item string) (typedOperand, bool) {
 			out.enum = &witness
 		}
 	}
-	c.alloc.recordEnum(c.file, out)
+	c.alloc.recordEnum(c.file, out, recordsBareEnumType(expr, qualifier))
 	return out, true
 }

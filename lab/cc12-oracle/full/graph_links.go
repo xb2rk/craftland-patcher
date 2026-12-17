@@ -44,8 +44,14 @@ func (b *labBundle) validateGraphLinks() error {
 			}
 			to := wire.MsgStr(p[1], wire.VarValueFieldStringValue)
 			at := wire.MsgStr(p[2], wire.VarValueFieldStringValue)
+			if ext, external := b.editor.graphIDs[to]; external {
+				if b.manifest.GraphID2Path[to] != "" || slices.Contains(row.Scripts, to) {
+					return fmt.Errorf("external graph registration appears in project inventory")
+				}
+				return b.validateEditorGraphLink(op, ext, at, p[0])
+			}
 			target, ok := members[to]
-			if !ok || b.manifest.GraphID2Path[to] == "" || !slices.Contains(row.Scripts, to) {
+			if !ok || b.manifest.GraphID2Path[to] == "" || to != from && !slices.Contains(row.Scripts, to) {
 				return fmt.Errorf("unknown graph link or missing script dependency")
 			}
 			if fn {

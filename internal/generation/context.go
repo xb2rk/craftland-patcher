@@ -132,17 +132,24 @@ func reviewedProfiles() []Compatibility {
 var Profiles = reviewedProfiles()
 
 func NewGeneration(exe, eg string) (*Context, error) {
+	return NewGenerationFromProfiles(exe, eg, Profiles)
+}
+
+// NewGenerationFromProfiles pins a local consumer's explicitly reviewed
+// profiles alongside the exact toolchain and EditorGen input. The wrapper
+// continues to use only its embedded production profiles.
+func NewGenerationFromProfiles(exe, eg string, profiles []Compatibility) (*Context, error) {
 	tc, files, b, err := ReadToolchain(exe)
 	if err != nil {
 		return nil, fmt.Errorf("toolchain_unreadable: %w", err)
 	}
 	var matched *Compatibility
-	for i := range Profiles {
-		if Profiles[i].Toolchain == tc {
+	for i := range profiles {
+		if profiles[i].Toolchain == tc {
 			if matched != nil {
 				return nil, fmt.Errorf("ambiguous_profile")
 			}
-			matched = &Profiles[i]
+			matched = &profiles[i]
 		}
 	}
 	if matched == nil || matched.Adapter != "fcc-v1" || matched.Schema == "" || matched.Floor == 0 {

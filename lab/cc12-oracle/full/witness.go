@@ -133,6 +133,12 @@ func bindStockEventTypes(idx *ProjectIndex, stock map[string]*wire.Msg, ids bind
 					continue
 				}
 				id := types[i]
+				if name := ids[tupleSpace][id]; name != "" {
+					if shape.kind != "tuple" || shape.name != name {
+						return fmt.Errorf("stock tuple %d has incompatible witness %s", id, shape.key)
+					}
+					continue
+				}
 				key := "struct:" + shape.key
 				if id <= seed || (seen[key] != 0 && seen[key] != id) {
 					return fmt.Errorf("stock type %d has incompatible witness %s", id, key)

@@ -115,13 +115,16 @@ const (
 	FuncDefParamFieldType      = 2
 	FuncDefParamFieldOutType   = 3
 
-	VarValueFieldListValue   = 2
-	VarValueFieldFuncValue   = 3
-	VarValueFieldStringValue = 7
-	VarValueFieldIsMap       = 13
-	VarValueFieldMapValue    = 14
-	VarValueFieldIsInt64     = 16
-	VarValueFieldInt64Value  = 17
+	VarValueFieldListValue      = 2
+	VarValueFieldIsFuncPoint    = 15
+	VarValueFieldFuncValue      = 3
+	VarValueFieldStringValue    = 7
+	VarValueFieldEntityRefValue = 9
+	VarValueFieldLocStringValue = 12
+	VarValueFieldIsMap          = 13
+	VarValueFieldMapValue       = 14
+	VarValueFieldIsInt64        = 16
+	VarValueFieldInt64Value     = 17
 
 	MapValueFieldKeys   = 1
 	MapValueFieldValues = 2

@@ -308,8 +308,12 @@ func PropNameIndex(compiledDir string) map[uint64]string {
 			}
 		}
 		compName := map[uint64]string{}
+		tuple := map[uint64]bool{}
 		for _, t := range compwire.MsgList(tt, typeTreeFieldTypeMap) {
 			if id, ok := compwire.MsgVar(t, ugcTypeFieldID); ok {
+				if tag, _ := compwire.MsgVar(t, 1); tag == compwire.UgcTypeDeclareTuple {
+					tuple[id] = true
+				}
 				if nm := compwire.MsgStr(t, ugcTypeFieldName); nm != "" {
 					compName[id] = nm
 				}
@@ -317,7 +321,7 @@ func PropNameIndex(compiledDir string) map[uint64]string {
 		}
 		for _, c := range compwire.MsgList(tt, typeTreeFieldComponents) {
 			cid, ok := compwire.MsgVar(c, typeCompFieldID)
-			if !ok {
+			if !ok || tuple[cid] {
 				continue
 			}
 			cn, exists := compName[cid]

@@ -20,19 +20,42 @@ type editorProperty struct {
 }
 
 type editorSnapshot struct {
-	profile      *generation.Context
-	prefix       []byte
-	files        map[string]string
-	types        map[string]uint64
-	reserved     map[uint64]bool
-	props        map[uint64]editorProperty
-	enums        map[string]map[string]enumValue
-	enumTypes    map[uint64]string
-	resourceKeys map[uint64]string
-	components   map[string]uint64
-	events       map[string]listenerSignature
-	libraries    []string
-	directory    string
+	profile     *generation.Context
+	contract    emitterContract
+	prefix      []byte
+	files       map[string]string
+	types       map[string]uint64
+	reserved    map[uint64]bool
+	props       map[uint64]editorProperty
+	enums       map[string]map[string]enumValue
+	enumBases   map[string]string
+	enumStorage map[string]uint64
+	enumTypes   map[uint64]string
+	components  map[string]uint64
+	events      map[string]listenerSignature
+	graphs      map[string]editorGraph
+	graphIDs    map[string]editorGraph
+	libraries   []string
+	directory   string
+}
+
+func (e *editorSnapshot) validateOutput(dir, editorGen string) error {
+	paired := generation.EditorDeclarations{
+		Components: make(map[uint64]string, len(e.components)),
+		Enums:      e.enumTypes,
+		Events:     make(map[uint64]string, len(e.events)),
+		Properties: make(generation.PartialFields, len(e.props)),
+	}
+	for name, id := range e.components {
+		paired.Components[id] = name
+	}
+	for name, event := range e.events {
+		paired.Events[event.id] = name
+	}
+	for id, prop := range e.props {
+		paired.Properties[id] = generation.PartialField{Owner: prop.owner, Component: prop.component, Name: prop.name}
+	}
+	return generation.ValidateGenerationBindingsWithEditor(dir, editorGen, e.profile, paired)
 }
 
 type editorSymbols struct {
@@ -63,12 +86,13 @@ type editorSymbols struct {
 				ID   int64
 				Name string
 			}
+			Graphs []editorGraphSymbol
 		}
 	}
 }
 
 func readEditorSnapshot(exe, dir string) (*editorSnapshot, error) {
-	ctx, err := generation.NewGeneration(exe, dir)
+	ctx, contract, err := compilerContract(exe, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +114,7 @@ func readEditorSnapshot(exe, dir string) (*editorSnapshot, error) {
 		return nil, err
 	}
 	e.directory = dir
+	e.contract = contract
 	for _, file := range e.libraries {
 		if file == editorGenLibrary {
 			continue
@@ -121,8 +146,10 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 	e := &editorSnapshot{
 		profile: ctx, prefix: prefix, files: map[string]string{generation.EditorGenSymbolName: digestHex(data), editorGenLibrary: digestHex(library)},
 		types: map[string]uint64{}, reserved: map[uint64]bool{}, props: map[uint64]editorProperty{},
-		enums: map[string]map[string]enumValue{}, enumTypes: map[uint64]string{}, resourceKeys: map[uint64]string{},
+		enums: map[string]map[string]enumValue{}, enumBases: map[string]string{},
+		enumStorage: map[string]uint64{}, enumTypes: map[uint64]string{},
 		components: map[string]uint64{}, events: map[string]listenerSignature{},
+		graphs: map[string]editorGraph{}, graphIDs: map[string]editorGraph{},
 	}
 	fi := indexFile(editorGenLibrary, string(library))
 	if fi.ParseErrs != 0 {
@@ -132,7 +159,14 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 	editorEnums := map[string]map[string]bool{}
 	sourceEnums := map[string]Decl{}
 	sourceEvents := map[string]Decl{}
+	sourceGraphs := map[string]Decl{}
 	for _, d := range fi.Decls {
+		if d.Kind == "graph" && d.IsStatic {
+			if _, exists := sourceGraphs[d.Name]; exists {
+				return nil, fmt.Errorf("ambiguous EditorGen graph %s", d.Name)
+			}
+			sourceGraphs[d.Name] = d
+		}
 		if d.Kind == "event" {
 			if _, exists := sourceEvents[d.Name]; exists {
 				return nil, fmt.Errorf("ambiguous EditorGen event %s", d.Name)
@@ -175,6 +209,11 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 		}
 		files[f.Path] = true
 		e.libraries = append(e.libraries, f.Path)
+		if f.Path == editorGenLibrary {
+			if err := e.pairGraphDeclarations(f.Path, sourceGraphs, f.Symbol.Graphs); err != nil {
+				return nil, err
+			}
+		}
 		for _, c := range f.Symbol.Components {
 			if err := e.addType(c.Name, c.ID); err != nil {
 				return nil, err
@@ -228,10 +267,11 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 						return nil, fmt.Errorf("ambiguous EditorGen enum %d", id)
 					}
 					e.enums[n.Name] = items
-					e.enumTypes[id] = n.Name
-					if resourceKey {
-						e.resourceKeys[id] = n.Name
+					e.enumBases[n.Name] = d.ElementType
+					if d.ElementType == "" {
+						e.enumStorage[n.Name] = kind
 					}
+					e.enumTypes[id] = n.Name
 				}
 				continue
 			}
@@ -259,6 +299,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 			}
 			if len(items) > 0 {
 				e.enums[n.Name] = items
+				e.enumBases[n.Name] = sourceEnums[n.Name].ElementType
 			}
 		}
 		for _, n := range f.Symbol.Events {

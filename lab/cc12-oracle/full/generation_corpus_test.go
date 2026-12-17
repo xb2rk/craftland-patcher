@@ -17,11 +17,40 @@ func TestGenerationCorpus(t *testing.T) {
 	if assets == "" || stockDir == "" || editorGen == "" {
 		t.Skip("set FC_TEST_INDEX_ROOT, FC_PHASE3_STOCK_DIR and FC_PHASE3_EDITORGEN")
 	}
+	compareGenerationCorpus(t, assets, stockDir, editorGen, os.Getenv("FC_PHASE3_CANDIDATE_DIR"))
+}
+
+func TestGenerationProjectCorpus(t *testing.T) {
+	root := os.Getenv("FC_PHASE3_PROJECT_ROOT")
+	if root == "" {
+		t.Skip("set FC_PHASE3_PROJECT_ROOT to a Craftland project with paired EditorGen")
+	}
+	exe := os.Getenv("FC_TEST_COMPILER")
+	if exe == "" {
+		t.Fatal("set FC_TEST_COMPILER to the reviewed stock compiler")
+	}
+	editorGen := os.Getenv("FC_PHASE3_EDITORGEN")
+	if editorGen == "" {
+		editorGen = filepath.Join(root, "Temp", "UGCLanguage", "editorGen")
+	}
+	assets := filepath.Join(root, "Assets")
+	staged, stockDir, stagedGen := compileStockSources(t, exe, assets, editorGen)
+	compareGenerationCorpus(t, staged, stockDir, stagedGen, "")
+}
+
+func compareGenerationCorpus(t *testing.T, assets, stockDir, editorGen, candidateDir string) {
+	t.Helper()
 	e, bs, roles := loadBundleToolchain(t, editorGen)
 	idx := mustIndex(t, assets)
-	b, err := generateBundle(idx, assets, bs, e, roles)
-	if err != nil {
-		t.Fatal("candidate bundle:", err)
+	var b *labBundle
+	if candidateDir != "" {
+		b = readWrittenBundle(t, candidateDir, editorGen, idx, e, bs)
+	} else {
+		var err error
+		b, err = generateBundleMode(idx, assets, bs, e, roles, os.Getenv("FC_PHASE3_DEBUG") == "1")
+		if err != nil {
+			t.Fatal("candidate bundle:", err)
+		}
 	}
 	stored := readScriptManifest(t, stockDir)
 	asms := stockAssemblies(t, stockDir)
@@ -32,6 +61,12 @@ func TestGenerationCorpus(t *testing.T) {
 	if err = bindEditorIDs(stockIDs, e); err != nil {
 		t.Fatal("stock EditorGen bindings:", err)
 	}
+	if err = bindAssemblyGenerics(asms, stockIDs, bs); err != nil {
+		t.Fatal("stock generic declarations:", err)
+	}
+	if err = bs.bindPropertyNames(stockIDs); err != nil {
+		t.Fatal("stock builtin property bindings:", err)
+	}
 	if err = bindStockEventTypes(idx, asms, stockIDs, e.profile.Symbol.Seed); err != nil {
 		// A rejected witness is an independent failure, but preserve the
 		// rest of the differential report for diagnosis.
@@ -40,24 +75,16 @@ func TestGenerationCorpus(t *testing.T) {
 	want := canonicalizer{stockIDs, roles, map[string]bool{}}
 	got := canonicalizer{b.bindings, roles, map[string]bool{}}
 	assembly := compareCorpus(t, "Assembly", b.assemblies, asms, got, want)
-	graphs := map[string]*wire.Msg{}
-	for id, path := range stored.GraphID2Path {
-		p := sourcePath(path)
-		if !filepath.IsLocal(id) || filepath.Base(id) != id || generation.BlobSourcePath(id) != path || graphs[p] != nil {
-			t.Fatalf("unproved stock graph binding %s: %s", id, path)
-		}
-		g := decodeFixture(t, filepath.Join(stockDir, id), "Graph")
-		if wire.MsgStr(g, wire.GraphFieldID) != id {
-			t.Fatalf("stock graph ID differs from manifest: %s", p)
-		}
-		graphs[p] = g
-	}
+	graphs := corpusGraphs(t, stockDir, stored)
 	emitted := map[string]*wire.Msg{}
 	for p, g := range b.graphs {
 		emitted[sourcePath(displayPath(p))] = g
 	}
 	if err := bindStockReceiverTypes(graphs, stockIDs, e.profile.Symbol.Seed); err != nil {
 		t.Error("stock receiver witness:", err)
+	}
+	if err := bindStockReturnTypes(graphs, idx, bs, e, stockIDs); err != nil {
+		t.Error("stock return-type witness:", err)
 	}
 	graph := compareCorpus(t, "Graph", emitted, graphs, got, want)
 	deps, err := buildDependencyIndex(b.assemblies, e, b.bindings)
@@ -84,12 +111,32 @@ func TestGenerationCorpus(t *testing.T) {
 	t.Logf("graph canonical: stock=%d candidate=%d %+v unproved operands stock=%d candidate=%d", len(graphs), len(emitted), graph, len(want.unproven), len(got.unproven))
 	t.Logf("manifest property rows: matched=%d different=%d missing=%d candidate-edges=%d stock-edges=%d", propertyPass, propertyDiff, propertyMissing, len(propertyRows(b.manifest)), len(propertyRows(stored)))
 	t.Logf("manifest dependency rows: matched=%d different=%d missing=%d module-parity=%t force-export-parity=%t resource-parity=%t", rowPass, rowDiff, rowMissing, modules, force, resources)
+	if candidateDir != "" {
+		verifyWrittenPropertySites(t, stored, graphs, emitted, stockDeps, deps, e)
+	}
 	if os.Getenv("FC_PHASE3_GAP_REPORT") == "1" {
-		reportCorpusGaps(t, b, graphs, emitted, stored, stockDeps, deps, stockIDs)
+		reportCorpusGaps(t, b, graphs, emitted, stored, stockDeps, deps, stockIDs, roles)
 	}
 	if graph.failures()+assembly.failures()+propertyDiff+propertyMissing+rowDiff+rowMissing+len(b.diagnostics)+len(want.unproven)+len(got.unproven) != 0 || !modules || !force || !resources {
 		t.Fatal("generation parity gate failed")
 	}
+}
+
+func corpusGraphs(t *testing.T, dir string, manifest scriptManifest) map[string]*wire.Msg {
+	t.Helper()
+	graphs := map[string]*wire.Msg{}
+	for id, path := range manifest.GraphID2Path {
+		p := sourcePath(path)
+		if !filepath.IsLocal(id) || filepath.Base(id) != id || generation.BlobSourcePath(id) != path || graphs[p] != nil {
+			t.Fatalf("unproved graph binding %s in %s: %s", id, dir, path)
+		}
+		g := decodeFixture(t, filepath.Join(dir, id), "Graph")
+		if wire.MsgStr(g, wire.GraphFieldID) != id {
+			t.Fatalf("graph ID differs from manifest in %s: %s", dir, p)
+		}
+		graphs[p] = g
+	}
+	return graphs
 }
 
 func sameStrings(a, b []string) bool {

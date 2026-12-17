@@ -16,6 +16,16 @@ func TestStockProjectLinksAndResources(t *testing.T) {
 	}
 }
 
+func TestStockGraphImportSpelling(t *testing.T) {
+	assets := filepath.Join("testdata", "casepaths")
+	if _, err := os.Stat(filepath.Join(assets, "PEER.fcg")); os.IsNotExist(err) {
+		t.Skip("requires case-insensitive source paths")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	compareStockProjectLinks(t, "casepaths")
+}
+
 func compareStockProjectLinks(t *testing.T, fixture string) {
 	editorGen := os.Getenv("FC_TEST_PVZ_EDITORGEN")
 	e, bs, roles := loadBundleToolchain(t, editorGen)
@@ -38,7 +48,11 @@ func compareStockProjectLinks(t *testing.T, fixture string) {
 	for gid, path := range manifest.GraphID2Path {
 		graphs[sourcePath(path)] = decodeFixture(t, filepath.Join(stock, gid), "Graph")
 	}
-	if len(graphs) != 2 || len(b.graphs) != 2 {
+	toPath, count := "Peer.fcg", 2
+	if fixture == "casepaths" {
+		toPath, count = "PEER.fcg", 3
+	}
+	if len(graphs) != count || len(b.graphs) != count {
 		t.Fatal("missing linked graphs")
 	}
 	if err = bindStockReceiverTypes(graphs, ids, e.profile.Symbol.Seed); err != nil {
@@ -56,7 +70,7 @@ func compareStockProjectLinks(t *testing.T, fixture string) {
 		}
 	}
 	from, _ := e.blobID("Probe.fcg")
-	to, _ := e.blobID("Peer.fcg")
+	to, _ := e.blobID(toPath)
 	if !slices.Contains(b.manifest.ScriptDepend[from].Scripts, to) || !slices.Contains(manifest.ScriptDepend[from].Scripts, to) {
 		t.Fatal("missing cross-graph dependency")
 	}
@@ -98,7 +112,7 @@ func compareStockProjectLinks(t *testing.T, fixture string) {
 }
 
 func TestStockCollectionsAndAssignments(t *testing.T) {
-	for _, fixture := range []string{"collections", "collectionwrites", "outargs"} {
+	for _, fixture := range []string{"collections", "collectionwrites", "outargs", "graphbody", "tuplefields", "editorresources", "bindingeffects", "vectorexpr", "callaliases", "initializers", "callmodes", "propertyvalues", "bodyir"} {
 		t.Run(fixture, func(t *testing.T) { compareStockSingleGraph(t, fixture) })
 	}
 }
@@ -107,7 +121,8 @@ func compareStockSingleGraph(t *testing.T, fixture string) {
 	e, bs, roles := loadBundleToolchain(t, os.Getenv("FC_TEST_PVZ_EDITORGEN"))
 	assets := filepath.Join("testdata", fixture)
 	stock := compileLabFixture(t, assets)
-	b, err := generateBundle(mustIndex(t, assets), assets, bs, e, roles)
+	idx := mustIndex(t, assets)
+	b, err := generateBundle(idx, assets, bs, e, roles)
 	if err != nil || len(b.diagnostics) != 0 {
 		t.Fatalf("collection fixture: %v diagnostics=%v", err, b.diagnostics)
 	}
@@ -123,11 +138,25 @@ func compareStockSingleGraph(t *testing.T, fixture string) {
 		t.Fatal(err)
 	}
 	stockGraph := decodeFixture(t, filepath.Join(stock, gid), "Graph")
-	stockIDs := bindings{}
+	asms := stockAssemblies(t, stock)
+	stockIDs, err := assemblyBindings(asms)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := bindEditorIDs(stockIDs, e); err != nil {
 		t.Fatal(err)
 	}
-	stockDeps, err := buildDependencyIndex(nil, e, stockIDs)
+	if err := bs.bindPropertyNames(stockIDs); err != nil {
+		t.Fatal(err)
+	}
+	graphs := map[string]*wire.Msg{"Assets/Probe.fcg": stockGraph}
+	if err := bindStockReceiverTypes(graphs, stockIDs, e.profile.Symbol.Seed); err != nil {
+		t.Fatal(err)
+	}
+	if err := bindStockReturnTypes(graphs, idx, bs, e, stockIDs); err != nil {
+		t.Fatal(err)
+	}
+	stockDeps, err := buildDependencyIndex(asms, e, stockIDs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,6 +169,11 @@ func compareStockSingleGraph(t *testing.T, fixture string) {
 	}
 	candidate := canonicalizer{ids: b.bindings, roles: roles}
 	oracle := canonicalizer{ids: stockIDs, roles: roles}
+	if fixture == "bodyir" {
+		if diff := compareCorpus(t, "Assembly", b.assemblies, asms, candidate, oracle); diff.failures() != 0 {
+			t.Fatalf("body IR header assemblies do not match: %+v", diff)
+		}
+	}
 	diff := compareCorpus(t, "Graph", b.graphs, map[string]*wire.Msg{"Probe.fcg": stockGraph}, candidate, oracle)
 	if diff.matched != 1 || diff.failures() != 0 {
 		graphKey, _ := candidate.key(b.graphs["Probe.fcg"], "Graph", "")
@@ -175,5 +209,22 @@ func compareStockSingleGraph(t *testing.T, fixture string) {
 			}
 		}
 		t.Fatalf("collection graph does not match: %+v", diff)
+	}
+	if fixture == "editorresources" {
+		var fieldID *wire.Msg
+		err := walkCallers(b.graphs["Probe.fcg"], "Graph", func(f *wire.Msg) error {
+			op, _ := wire.MsgVar(f, wire.FuncCallerFieldType)
+			if op == opGetGraphField && fieldID == nil {
+				fieldID = wire.MsgList(f, wire.FuncCallerFieldParams)[2]
+			}
+			return nil
+		})
+		if err != nil || fieldID == nil {
+			t.Fatal("missing graph resource lookup", err)
+		}
+		fieldID.V[wire.VarValueFieldStringValue] = s1("unpaired resource field")
+		if err := b.validateGraphLinks(); err == nil {
+			t.Fatal("accepted an unpaired field in a valid EditorGen registration")
+		}
 	}
 }

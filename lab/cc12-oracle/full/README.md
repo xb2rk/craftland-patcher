@@ -77,3 +77,23 @@ known limits. Shadow-only; wrapper routing is untouched.
 ## Driver env helpers (debugging, off by default):
 `FULL_SNIPPET` parses one in-memory sourceFile and prints errors+tree;
 `FULL_CANON_OUT=<dir>` writes canonical trees per file.
+
+## Project generation corpus
+
+Use this opt-in test with the reviewed compiler, its library bundle and the
+project's matching EditorGen. It copies scripts and EditorGen to a temporary
+directory, compiles with the stock compiler, then runs the same graph,
+assembly, dependency and ID gate as `TestGenerationCorpus`.
+
+```powershell
+$env:FC_PHASE3_PROJECT_ROOT = 'D:\Craftland Projects\Bee-Swarm'
+go test -v -count=1 -run '^TestGenerationProjectCorpus$' .
+```
+
+Set `FC_TEST_COMPILER`, `FC_TEST_BUILTIN_DIR` and
+`FC_TEST_BUILTIN_SYMBOL` to the paired toolchain. The default EditorGen
+directory is `Temp/UGCLanguage/editorGen` under the project root.
+`FC_PHASE3_EDITORGEN` can point to the matching EditorGen of a source
+snapshot. `FC_PHASE3_GAP_REPORT=1` prints mismatched dependency identities,
+property wire operands and caller summaries. A stock compile failure precedes
+the parity gate and should be investigated against the chosen inputs.

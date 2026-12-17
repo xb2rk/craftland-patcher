@@ -12,11 +12,16 @@ type propertyIR struct {
 	component, member, typ, position string
 	id                               uint64
 	receiver                         typedOperand
+	readOnly                         bool
 }
 
 // Bind declarations visible in this file. Reject duplicate allocation names
 // even when only one duplicate is imported, since the allocator keys by name.
 func (c *graphCtx) visibleDecl(kind, qualified string) (*Decl, bool) {
+	return c.visibleDeclAt(c.file, kind, qualified)
+}
+
+func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*Decl, bool) {
 	qualifier, name, ok := strings.Cut(qualified, ".")
 	if !ok {
 		qualifier, name = "", qualifier
@@ -26,9 +31,9 @@ func (c *graphCtx) visibleDecl(kind, qualified string) (*Decl, bool) {
 	}
 	visible := map[string]bool{}
 	if qualifier == "" {
-		visible[c.file] = true
+		visible[file] = true
 	}
-	fi := c.idx.Files[c.file]
+	fi := c.idx.Files[file]
 	if fi == nil {
 		return nil, false
 	}
@@ -39,7 +44,7 @@ func (c *graphCtx) visibleDecl(kind, qualified string) (*Decl, bool) {
 		if im.Ident != "" && im.Ident != name {
 			continue
 		}
-		if target := resolveImportTarget(c.file, im.Target, c.idx); target != "" {
+		if target := resolveImportTarget(file, im.Target, c.idx); target != "" {
 			visible[target] = true
 		}
 	}
@@ -70,12 +75,16 @@ func (c *graphCtx) bindProperty(expr *gnode) (propertyIR, bool) {
 	owner := tokTextJoined(sel.Children[2])
 	d, local := c.visibleDecl("component", owner)
 	host, ok := c.bindOperand(sel.Children[0])
-	if !ok || !isEntity(host.typ) {
+	if !ok || !host.isEntity() {
 		return propertyIR{}, false
 	}
 	name := identOf(member)
 	if !local {
-		return c.bindEditorProperty(owner, name, c.pos(expr.Children[1]), host)
+		pos := c.pos(expr.Children[1])
+		if p, ok := c.bindEditorProperty(owner, name, pos, host); ok {
+			return p, true
+		}
+		return c.bindBuiltinProperty(owner, name, pos, host)
 	}
 	var typ string
 	for _, field := range d.Members {
@@ -127,6 +136,23 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host typedOperand
 	return propertyIR{component: p.component, member: p.name, typ: p.typ, position: pos, id: p.id, receiver: host}, true
 }
 
+// A named property can be passed as a value without an entity receiver.
+// Only the paired declarations with a proved ID are eligible here.
+func (c *graphCtx) bindPropertyValue(qualifier, owner, member string) (typedOperand, bool) {
+	head := owner
+	if qualifier != "" {
+		head, owner = qualifier, qualifier+"."+owner
+	}
+	if _, shadowed := c.value(head); shadowed {
+		return typedOperand{}, false
+	}
+	p, ok := c.bindEditorProperty(owner, member, "", typedOperand{})
+	if !ok {
+		p, ok = c.bindBuiltinProperty(owner, member, "", typedOperand{})
+	}
+	return typedOperand{typ: "Property", propertyValue: p.id}, ok
+}
+
 func (c *graphCtx) recordBoundProperty(owner, id uint64) {
 	if f := c.alloc.graphFacts(c.file); f != nil {
 		f.properties[boundProperty{owner: owner, id: id}] = true
@@ -136,8 +162,69 @@ func isEntity(typ string) bool {
 	return typ == "entity" || (strings.HasPrefix(typ, "entity<") && strings.HasSuffix(typ, ">"))
 }
 
+func componentBases(n *gnode) []string {
+	var bases []string
+	for _, decorator := range findChildren(n, "decoratorForComponentDecl") {
+		if combine := findChild(decorator, "decoratorCombineDecl"); combine != nil {
+			for _, child := range combine.Children {
+				if child.Rule == "domainType" || child.Rule == "qualifiedIdent" {
+					bases = append(bases, tokTextJoined(child))
+				}
+			}
+		}
+	}
+	return bases
+}
+
+func componentName(typ string) string {
+	name, prefix := strings.CutPrefix(typ, "entity<")
+	name, suffix := strings.CutSuffix(name, ">")
+	if prefix && suffix {
+		return name
+	}
+	return ""
+}
+
+func (c *graphCtx) entityComponentAssignable(file, want, actual string) bool {
+	want, actual = componentName(want), componentName(actual)
+	if want == "" || actual == "" {
+		return false
+	}
+	seen := map[[2]string]bool{}
+	var extends func(string, string) bool
+	extends = func(at, name string) bool {
+		key := [2]string{at, name}
+		if seen[key] {
+			return false
+		}
+		seen[key] = true
+		if name == want {
+			return true
+		}
+		bases := c.bs.componentBases[name]
+		if d, ok := c.visibleDeclAt(at, "component", name); ok {
+			at, bases = d.file, d.componentBases
+		}
+		for _, base := range bases {
+			if extends(at, base) {
+				return true
+			}
+		}
+		return false
+	}
+	return extends(file, actual)
+}
+
 func int64Val(id uint64) *wire.Msg {
 	return msg(map[int][]any{wire.VarValueFieldIsInt64: v64(1), wire.VarValueFieldInt64Value: v64(id)})
+}
+
+func boxedTypeOrInt64(id uint64) *wire.Msg {
+	value := int64Val(id)
+	if id == 0 {
+		delete(value.V, wire.VarValueFieldInt64Value)
+	}
+	return value
 }
 
 func (c *graphCtx) lowerPropertyRead(p propertyIR) *wire.Msg {
@@ -152,11 +239,11 @@ func (c *graphCtx) lowerPropertyRead(p propertyIR) *wire.Msg {
 
 func (c *graphCtx) lowerPropertyWrite(p propertyIR, read typedOperand, assignment, pos string) *wire.Msg {
 	mode, allowed := propertyAssignmentMode(p.typ, assignment)
-	if !allowed {
+	if !allowed || p.readOnly {
 		c.unres("replication-assignment:" + assignment + ":" + p.component + "." + p.member)
 		return nil
 	}
-	if !operandAssignable(p.typ, read) {
+	if !c.assignmentCompatible(p.typ, read) {
 		c.unres("replication-value:" + p.component + "." + p.member)
 		return nil
 	}

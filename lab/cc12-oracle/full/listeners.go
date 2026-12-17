@@ -1,9 +1,10 @@
 package main
 
 type listenerSignature struct {
-	module string
-	id     uint64
-	params []Param
+	module   string
+	id       uint64
+	params   []Param
+	platform string
 }
 
 // Pin a listener to either a source event declaration or an unambiguous
@@ -31,15 +32,18 @@ func (c *graphCtx) listenerID(qualifier, name string, params []Param) (uint64, b
 			return 0, false
 		}
 	}
-	var id uint64
+	var selected listenerSignature
 	for _, candidate := range c.bs.listeners[name] {
 		if (module != "" && candidate.module != module) || !sameParams(candidate.params, params) {
 			continue
 		}
-		if id != 0 && id != candidate.id {
+		if selected.id != 0 && (selected.id != candidate.id || selected.platform != candidate.platform) {
 			return 0, false
 		}
-		id = candidate.id
+		selected = candidate
 	}
-	return id, id != 0
+	if selected.id != 0 {
+		c.checkPlatform(selected.platform, name, "")
+	}
+	return selected.id, selected.id != 0
 }

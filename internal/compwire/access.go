@@ -72,6 +72,7 @@ const (
 	TypeTreeFieldTypeMap        = 1
 	UgcTypeFieldID              = 4
 	UgcTypeFieldName            = 5
+	UgcTypeDeclareTuple         = 64
 	EnumTypeFieldTypeID         = 1
 	EnumTypeFieldItemData       = 3
 	EnumTypeFieldName           = 4

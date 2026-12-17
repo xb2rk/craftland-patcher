@@ -11,7 +11,7 @@ type operatorIR struct {
 	binary      binaryOperator
 	pos         string
 	left, right typedOperand
-	not         bool
+	not, concat bool
 }
 
 var binaryOperators = map[string]binaryOperator{
@@ -44,6 +44,16 @@ func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
 		v, ok := c.bindOperand(k[1])
 		return typedOperand{typ: "bool", operator: &operatorIR{pos: c.pos(k[0]), left: v, not: true}}, ok && v.typ == "bool"
 	}
+	if len(k) == 2 && k[0].Tok == "-" {
+		v, ok := c.bindOperand(k[1])
+		if !ok || !numberType(v.typ) {
+			return typedOperand{}, false
+		}
+		minusOne := typedOperand{typ: "int", literal: "-1"}
+		return typedOperand{typ: v.typ, operator: &operatorIR{
+			binary: binaryOperators["*"], pos: c.pos(k[0]), left: minusOne, right: v,
+		}}, true
+	}
 	if len(k) != 3 {
 		return typedOperand{}, false
 	}
@@ -56,11 +66,28 @@ func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
 		return typedOperand{}, false
 	}
 	l, lOK := c.bindOperand(k[0])
-	r, rOK := c.bindOperand(k[2])
+	r, rOK := c.bindAfter([]typedOperand{l}, k[2], "")
+	if !lOK || !rOK {
+		return typedOperand{}, false
+	}
+	if value, ok := c.bindVectorOperator(token, c.pos(tokAt(k[1])), l, r); ok {
+		return value, true
+	}
+	if token == "+" && (l.typ == "string" || r.typ == "string") {
+		return typedOperand{typ: "string", operator: &operatorIR{pos: c.pos(tokAt(k[1])), left: l, right: r, concat: true}}, true
+	}
 	equality := token == "==" || token == "!="
-	nilCmp := equality && ((l.isNil && operandAssignable(r.typ, l)) || (r.isNil && operandAssignable(l.typ, r)))
-	enumCmp := equality && (enumAssignableTo(l, r.typ) || enumAssignableTo(r, l.typ))
-	if !lOK || !rOK || (l.typ != r.typ && !nilCmp && !enumCmp) {
+	nilCmp := equality && (l.isNil || r.isNil)
+	objectCmp := equality && c.comparableTypes(l, r)
+	enumCmp := op.op == opCompare && (enumAssignableTo(l, r.typ) || enumAssignableTo(r, l.typ))
+	if op.op == opCompare && token != "&&" && token != "||" {
+		enumCmp = enumCmp || l.typ == "int" && c.enumScalar(c.file, r.typ) == "int" ||
+			r.typ == "int" && c.enumScalar(c.file, l.typ) == "int"
+	}
+	entityCmp := equality && l.isEntity() && r.isEntity()
+	numeric := numberType(l.typ) && numberType(r.typ)
+	numericMix := numeric && (op.op == opArithmetic || op.op == opCompare)
+	if l.typ != r.typ && !nilCmp && !objectCmp && !enumCmp && !entityCmp && !numericMix {
 		return typedOperand{}, false
 	}
 	pos := c.pos(tokAt(k[1]))
@@ -72,8 +99,13 @@ func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
 		}
 		pos = c.pos(tokAt(k[0]))
 	case opArithmetic:
-		if typ != "int" && typ != "float" {
+		if !numeric {
 			return typedOperand{}, false
+		}
+		if l.typ == "float" || r.typ == "float" {
+			typ = "float"
+		} else if l.typ == "Number" || r.typ == "Number" {
+			typ = "Number"
 		}
 	case opCompare:
 		if (token == "&&" || token == "||") && typ != "bool" {
@@ -94,7 +126,18 @@ func (c *graphCtx) lowerOperator(op operatorIR) *wire.Msg {
 		f.V[wire.FuncCallerFieldReturnType] = v64(scalarBool)
 		return f
 	}
-	return c.lowerBinary(op.binary, op.pos, l, c.lowerOperand(op.right))
+	r := c.lowerOperand(op.right)
+	if op.concat {
+		id, ok := c.bs.uniqueAPI("Connect")
+		if !ok || l == nil || r == nil {
+			c.unres("string-connect:" + op.pos)
+			return nil
+		}
+		f := caller(op.pos, "Invoke Connect", id, []*wire.Msg{l, r}, nil)
+		f.V[wire.FuncCallerFieldReturnType] = v64(scalarString)
+		return f
+	}
+	return c.lowerBinary(op.binary, op.pos, l, r)
 }
 
 func (c *graphCtx) lowerBinary(op binaryOperator, pos string, left, right *wire.Msg) *wire.Msg {

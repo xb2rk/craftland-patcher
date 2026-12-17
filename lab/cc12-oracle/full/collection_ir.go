@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 
 	"craftland/lab/cc12-oracle/full/wire"
@@ -9,6 +10,7 @@ import (
 type collectionReadIR struct {
 	family, typ, position string
 	base, key             typedOperand
+	source                sourceType
 }
 
 type collectionABI struct {
@@ -20,8 +22,21 @@ var collectionAPIs = map[string]collectionABI{
 	"Map":  {"Map.fcc", "MapGetValue", "SetElement", "Map<object, object>"},
 }
 
+func collectionConstructorFits(typ string, target callable) bool {
+	family, _, _, ok := collectionTypes(typ)
+	// List.New supplies an untyped container. A read or clone of an
+	// existing List<object> keeps its object element type.
+	return ok && family == "List" && target.builtin && target.file == collectionAPIs[family].library && target.name == "New"
+}
+
 func (c *graphCtx) bindCollectionRead(n *gnode) (collectionReadIR, bool) {
-	if n == nil || n.Rule != "expression" || len(n.Children) != 2 || n.Children[1].Rule != "index" {
+	if n == nil || n.Rule != "expression" {
+		return collectionReadIR{}, false
+	}
+	if len(n.Children) == 3 && n.Children[1].Tok == "." && n.Children[2].Rule == "qualifiedIdent" {
+		return c.bindTupleField(n)
+	}
+	if len(n.Children) != 2 || n.Children[1].Rule != "index" {
 		return collectionReadIR{}, false
 	}
 	index := n.Children[1]
@@ -29,15 +44,19 @@ func (c *graphCtx) bindCollectionRead(n *gnode) (collectionReadIR, bool) {
 	if !ok {
 		return collectionReadIR{}, false
 	}
-	family, keyType, valueType, ok := collectionTypes(base.typ)
+	typ := base.source
+	if typ.text == "" {
+		typ = sourceType{text: base.typ, file: c.file}
+	}
+	family, keyType, valueType, ok := typ.collection()
 	if !ok {
 		return collectionReadIR{}, false
 	}
-	key, ok := c.bindOperand(findChild(index, "expression"))
-	if !ok || !operandAssignable(keyType, key) {
+	key, ok := c.bindAfterType([]typedOperand{base}, findChild(index, "expression"), keyType)
+	if !ok || !c.assignmentCompatibleAt(keyType.file, keyType.text, key) {
 		return collectionReadIR{}, false
 	}
-	return collectionReadIR{family, valueType, c.pos(tokAt(index)), base, key}, true
+	return collectionReadIR{family: family, typ: valueType.text, position: c.pos(tokAt(index)), base: base, key: key, source: valueType}, true
 }
 
 func (c *graphCtx) lowerCollectionRead(n collectionReadIR) *wire.Msg {
@@ -51,15 +70,53 @@ func (c *graphCtx) lowerCollectionRead(n collectionReadIR) *wire.Msg {
 	return caller(n.position, "Invoke "+spec.read, id, []*wire.Msg{base, key}, nil)
 }
 
-func (c *graphCtx) lowerCollectionWrite(n collectionReadIR, pos string, v typedOperand, assignment string) *wire.Msg {
-	// EnterVarModify checks arithmetic and bitwise types before lowering.
-	// The stock indexed setter takes only the collection, key and value.
+func collectionWriteOperator(typ, assignment string) (binaryOperator, bool) {
 	compound, hasEquals := strings.CutSuffix(assignment, "=")
 	op := binaryOperators[compound]
-	allowed := assignment == "=" || hasEquals &&
-		(op.op == opArithmetic && (n.typ == "int" || n.typ == "float") || op.op == opBitwiseCommon && n.typ == "int")
-	if !operandAssignable(n.typ, v) || !allowed {
-		c.unres("collection-write:" + n.family + ":" + assignment)
+	return op, assignment == "=" || hasEquals &&
+		(op.op == opArithmetic && (typ == "int" || typ == "float") || op.op == opBitwiseCommon && typ == "int")
+}
+
+// Capture dynamic address operands once, then use the same typed address
+// for reading and writing the element. Native temp slots live to block exit.
+func (c *graphCtx) bindIndexedUpdate(ir *assignmentIR) bool {
+	n := ir.index
+	op, allowed := collectionWriteOperator(n.typ, ir.assignment)
+	if !allowed || !c.assignmentCompatibleAt(n.source.file, n.typ, ir.value) {
+		c.unres("indexed update:" + ir.pos)
+		return false
+	}
+	capture := func(value typedOperand) typedOperand {
+		if value.literal != "" || value.enum != nil || value.isNil {
+			return value
+		}
+		typ := value.source
+		if typ.text == "" {
+			typ = sourceType{text: value.typ, file: c.file}
+		}
+		slot := c.nextSlot
+		c.nextSlot++
+		id := fmt.Sprintf("%s:$modify:%d", ir.pos, slot-c.scope.baseSlot)
+		ir.locals = append(ir.locals, localIR{pos: ir.pos, typ: typ, declaration: id, value: value})
+		return typedOperand{
+			typ: typ.text, source: typ, position: ir.pos,
+			symbol: valueSymbol{kind: localSlot, typ: typ.text, source: typ, position: id, slot: slot},
+		}
+	}
+	n.base, n.key = capture(n.base), capture(n.key)
+	current := typedOperand{typ: n.typ, source: n.source, collectionRead: n}
+	ir.value = typedOperand{
+		typ: n.typ, source: n.source,
+		operator: &operatorIR{binary: op, pos: ir.pos, left: current, right: ir.value},
+	}
+	ir.assignment = "="
+	return true
+}
+
+func (c *graphCtx) lowerCollectionWrite(n collectionReadIR, pos string, v typedOperand, assignment string) *wire.Msg {
+	_, allowed := collectionWriteOperator(n.typ, assignment)
+	if !c.assignmentCompatibleAt(n.source.file, n.typ, v) || !allowed {
+		c.unres("collection-write:" + pos + ":" + n.family + ":" + n.typ + assignment + v.typ)
 		return nil
 	}
 	spec := collectionAPIs[n.family]
@@ -76,25 +133,25 @@ type mapEntry struct {
 	key, value typedOperand
 }
 
-func (c *graphCtx) bindCollectionLiteral(expr *gnode, expected string) (typedOperand, bool) {
+func (c *graphCtx) bindCollectionLiteral(expr *gnode, expected sourceType) (typedOperand, bool) {
 	if n := unwrapTo(expr, "mapV"); n != nil {
-		typ := tokTextJoined(findChild(n, "mapT"))
-		if typ == "" {
+		typ := typeAt(findChild(n, "mapT"), c.file)
+		if typ.text == "" {
 			typ = expected
 		}
-		family, keyType, valueType, ok := collectionTypes(typ)
+		family, keyType, valueType, ok := typ.collection()
 		if !ok || family != "Map" {
 			return typedOperand{}, false
 		}
-		out := typedOperand{typ: typ, entries: []mapEntry{}}
+		out := typedOperand{typ: typ.text, source: typ, entries: []mapEntry{}}
 		for _, entry := range findChildren(findChild(n, "mapLiteralList"), "mapLiteralListItem") {
 			operands := findChildren(entry, "expression")
 			if len(operands) != 2 {
 				return typedOperand{}, false
 			}
-			k, keyOK := c.bindExpectedOperand(operands[0], keyType)
-			v, valueOK := c.bindExpectedOperand(operands[1], valueType)
-			if !keyOK || !valueOK || !operandAssignable(keyType, k) || !operandAssignable(valueType, v) {
+			k, keyOK := c.bindTypedValue(operands[0], keyType)
+			v, valueOK := c.bindTypedValue(operands[1], valueType)
+			if !keyOK || !valueOK {
 				return typedOperand{}, false
 			}
 			out.entries = append(out.entries, mapEntry{k, v})
@@ -105,23 +162,26 @@ func (c *graphCtx) bindCollectionLiteral(expr *gnode, expected string) (typedOpe
 	if n == nil {
 		return typedOperand{}, false
 	}
-	typ := tokTextJoined(findChild(n, "listT"))
+	typ := typeAt(findChild(n, "listT"), c.file)
 	items := findChildren(findChild(n, "literalList"), "expression")
-	if typ == "" {
+	if typ.text == "" {
 		typ = expected
 		// Empty braces use the list grammar alternative even in Map context.
-		if family, _, _, ok := collectionTypes(typ); ok && family == "Map" && len(items) == 0 {
-			return typedOperand{typ: typ, entries: []mapEntry{}}, true
+		if family, _, _, ok := typ.collection(); ok && family == "Map" && len(items) == 0 {
+			return typedOperand{typ: typ.text, source: typ, entries: []mapEntry{}}, true
+		}
+		if len(items) == 0 && (typ.text == "" || typ.text == "object") {
+			typ = sourceType{text: "List<object>", file: c.file}
 		}
 	}
-	family, _, element, ok := collectionTypes(typ)
+	family, _, element, ok := typ.collection()
 	if !ok || family != "List" {
 		return typedOperand{}, false
 	}
-	out := typedOperand{typ: typ, list: []typedOperand{}}
+	out := typedOperand{typ: typ.text, source: typ, list: []typedOperand{}}
 	for _, item := range items {
-		v, ok := c.bindExpectedOperand(item, element)
-		if !ok || !operandAssignable(element, v) {
+		v, ok := c.bindTypedValue(item, element)
+		if !ok {
 			return typedOperand{}, false
 		}
 		out.list = append(out.list, v)
@@ -151,8 +211,8 @@ func (c *graphCtx) lowerMap(entries []mapEntry) *wire.Msg {
 // debug identity. Modes are the same as project-property setters.
 func (c *graphCtx) lowerValueWrite(target valueSymbol, pos string, v typedOperand, assignment string) *wire.Msg {
 	mode, ok := propertyAssignmentMode(target.typ, assignment)
-	if !ok || !operandAssignable(target.typ, v) {
-		c.unres("value-write:" + target.name + ":" + assignment)
+	if !ok || !c.assignmentCompatibleAt(target.source.file, target.typ, v) {
+		c.unres("value-write:" + pos + ":" + target.name + ":" + target.typ + assignment + v.typ)
 		return nil
 	}
 	rhs := c.lowerOperand(v)

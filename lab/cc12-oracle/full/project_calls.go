@@ -21,6 +21,9 @@ type graphFieldIR struct {
 	gid, member, typ, position                          string
 	qualifierPosition, selectorPosition, memberPosition string
 	receiver                                            *typedOperand
+	source                                              sourceType
+	external                                            bool
+	self                                                bool
 }
 
 func (c *graphCtx) graphImport(qualifier string, instance bool) (*FileIndex, *Decl, string, bool) {
@@ -35,6 +38,15 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*FileIndex, *De
 	caller := c.idx.Files[c.file]
 	if caller == nil {
 		return nil, nil, "", false
+	}
+	if qualifier == c.owner {
+		for i := range caller.Decls {
+			d := &caller.Decls[i]
+			if d.Kind == "graph" && d.Name == qualifier && d.IsStatic != instance {
+				gid, err := c.alloc.editor.blobID(c.file)
+				return caller, d, gid, err == nil
+			}
+		}
 	}
 	var target string
 	for _, im := range caller.Imports {
@@ -62,6 +74,23 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*FileIndex, *De
 	return nil, nil, "", false
 }
 
+func (c *graphCtx) bindGraphRef(name string) (typedOperand, bool) {
+	if _, _, id, ok := c.graphImport(name, true); ok {
+		return typedOperand{typ: "ScriptID", graphRef: id}, true
+	}
+	if _, _, id, ok := c.graphImport(name, false); ok {
+		return typedOperand{typ: "StaticScriptID", graphRef: id}, true
+	}
+	return typedOperand{}, false
+}
+
+func (c *graphCtx) graphProjection(qualifier string, receiver *typedOperand) (*FileIndex, *Decl, string, bool) {
+	file, graph, id, ok := c.graphImport(qualifier, receiver != nil)
+	if !ok && receiver != nil && receiver.entity == "globalEntity" {
+		return c.graphImport(qualifier, false)
+	}
+	return file, graph, id, ok
+}
 func (c *graphCtx) projectSelector(left *gnode) (string, *typedOperand, bool) {
 	if alias := bareValueName(left); alias != "" {
 		return alias, nil, true
@@ -74,7 +103,7 @@ func (c *graphCtx) projectSelector(left *gnode) (string, *typedOperand, bool) {
 		return "", nil, false
 	}
 	receiver, ok := c.bindOperand(k[0])
-	if !ok || !isEntity(receiver.typ) {
+	if !ok || !receiver.isEntity() {
 		return "", nil, false
 	}
 	return tokTextJoined(k[2]), &receiver, true
@@ -92,21 +121,30 @@ func (c *graphCtx) bindGraphField(n *gnode) (graphFieldIR, bool) {
 	if !linked {
 		return graphFieldIR{}, false
 	}
-	fi, d, gid, ok := c.graphImport(qualifier, receiver != nil)
-	if !ok {
-		return graphFieldIR{}, false
-	}
 	name := identOf(right)
-	field := graphFieldIR{gid: gid, member: name, qualifierPosition: c.pos(tokAt(left)),
+	field := graphFieldIR{member: name, qualifierPosition: c.pos(tokAt(left)),
 		selectorPosition: c.pos(dot), memberPosition: c.pos(tokAt(right)), receiver: receiver}
+	fi, d, gid, ok := c.graphProjection(qualifier, receiver)
+	if !ok {
+		if receiver != nil {
+			return graphFieldIR{}, false
+		}
+		g, member, known := c.bindEditorGraphField(qualifier, name)
+		field.gid, field.typ, field.position, field.external = g.id, member.typ, member.id, known
+		field.source = sourceType{text: member.typ, file: c.file}
+		return field, known
+	}
+	field.gid = gid
+	field.self = fi.Path == c.file
 	for _, m := range d.Members {
 		if m.Kind != "field" || m.Name != name {
 			continue
 		}
-		if field.typ != "" || m.TypeText == "" {
+		typ := c.graphMemberType(fi.Path, d.Name, &m)
+		if field.typ != "" || typ.text == "" {
 			return graphFieldIR{}, false
 		}
-		field.typ = m.TypeText
+		field.typ, field.source = typ.text, typ
 		field.position = fmt.Sprintf("%s:%d:%d", displayPath(fi.Path), m.Line, m.Col)
 	}
 	return field, field.typ != ""
@@ -138,8 +176,14 @@ func (c *graphCtx) lowerGraphField(field graphFieldIR) *wire.Msg {
 }
 
 func (c *graphCtx) lowerGraphFieldWrite(field graphFieldIR, v typedOperand, assignment string) *wire.Msg {
+	// Stock addresses writes to a declaration in the current graph by
+	// its local field key, including qualified writes through a receiver.
+	if field.self {
+		return c.lowerValueWrite(valueSymbol{kind: graphField, name: field.member, typ: field.typ,
+			position: field.position, source: field.source}, field.qualifierPosition, v, assignment)
+	}
 	mode, ok := propertyAssignmentMode(field.typ, assignment)
-	if !ok || !operandAssignable(field.typ, v) {
+	if field.external || !ok || !c.assignmentCompatibleAt(field.source.file, field.typ, v) {
 		c.unres("graph-field-write:" + field.member)
 		return nil
 	}
@@ -175,5 +219,6 @@ func propertyAssignmentMode(typ, assignment string) (int64, bool) {
 		return 0, true
 	}
 	op := binaryOperators[strings.TrimSuffix(assignment, "=")]
-	return op.selector, strings.HasSuffix(assignment, "=") && op.op == opArithmetic && (typ == "int" || typ == "float")
+	return op.selector, strings.HasSuffix(assignment, "=") &&
+		(op.op == opArithmetic && (typ == "int" || typ == "int64" || typ == "float") || op.op == opBitwiseCommon && typ == "int")
 }

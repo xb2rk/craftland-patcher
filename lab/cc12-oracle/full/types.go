@@ -36,8 +36,8 @@ func (a *allocResult) derivedTypes() []derivedType {
 }
 
 type typeShape struct {
-	kind, key string
-	parts     []string
+	kind, key, name string
+	parts           []string
 }
 
 func findTypeShape(idx *ProjectIndex, typ string) (typeShape, bool) {
@@ -77,7 +77,7 @@ func findTypeShape(idx *ProjectIndex, typ string) (typeShape, bool) {
 		fields = append(fields, [2]string{m.Name, parts[len(parts)-1]})
 	}
 	sig, _ := json.Marshal(fields)
-	return typeShape{kind: "tuple", key: "tuple:" + tuple.Name + ":" + string(sig), parts: parts}, true
+	return typeShape{kind: "tuple", key: "tuple:" + tuple.Name + ":" + string(sig), name: tuple.Name, parts: parts}, true
 }
 
 func cleanType(s string) string { return strings.Join(strings.Fields(s), "") }
@@ -89,6 +89,9 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 	shape, ok := findTypeShape(c.idx, cleanType(text))
 	if !ok {
 		return 0, false
+	}
+	if shape.kind == "tuple" && c.alloc.editor != nil && c.alloc.editor.contract.TupleAssembly {
+		return c.alloc.Types[shape.name], true
 	}
 	if id := c.alloc.derived[shape.key].ID; id != 0 {
 		return id, true
@@ -110,6 +113,11 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 			return 0, true
 		}
 		parts = append(parts, id)
+	}
+	if c.alloc.editor != nil && c.alloc.editor.contract.TupleAssembly {
+		if family := assemblyGenericFamily[shape.kind]; family != 0 && allObjectTypes(parts) {
+			return family, true
+		}
 	}
 	return c.alloc.internType(shape.key, shape.kind, parts), true
 }

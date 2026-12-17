@@ -18,9 +18,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,25 +31,37 @@ import (
 )
 
 type builtinSymbol struct {
-	TypesByName  map[string]uint64
-	EnumsByName  map[string]uint64
-	APIsByFile   map[string]map[string]uint64 // basename(.fcc) -> api name -> ID
-	EventsByFile map[string]map[string]uint64
-	callables    map[string][]callable
-	libraries    map[string]bool
-	components   map[string]bool
-	listeners    map[string][]listenerSignature
-	enumDecls    map[string][]builtinEnum
+	TypesByName     map[string]uint64
+	EnumsByName     map[string]uint64
+	APIsByFile      map[string]map[string]uint64 // basename(.fcc) -> api name -> ID
+	EventsByFile    map[string]map[string]uint64
+	callables       map[string][]callable
+	libraries       map[string]bool
+	components      map[string]bool
+	componentBases  map[string][]string
+	listeners       map[string][]listenerSignature
+	enumDecls       map[string][]builtinEnum
+	aliases         map[string][][]string
+	nominalBases    map[string]string
+	componentMirror map[string]map[string]builtinComponent
+	properties      map[string][]builtinProperty
+	propertyNames   map[uint64]string
+}
+
+type builtinComponent struct {
+	Name  string
+	ID    uint64
+	Props []struct {
+		Name string
+		ID   int64
+	}
 }
 
 type builtinFile struct {
 	Path   string `json:"Path"`
 	Symbol struct {
-		Components []struct {
-			Name string `json:"Name"`
-			ID   uint64 `json:"ID"`
-		} `json:"Components"`
-		Enums []struct {
+		Components []builtinComponent `json:"Components"`
+		Enums      []struct {
 			Name string `json:"Name"`
 			ID   uint64 `json:"ID"`
 		} `json:"Enums"`
@@ -74,23 +88,33 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 		return nil, err
 	}
 	bs := &builtinSymbol{
-		TypesByName:  map[string]uint64{},
-		EnumsByName:  map[string]uint64{},
-		APIsByFile:   map[string]map[string]uint64{},
-		EventsByFile: map[string]map[string]uint64{},
+		TypesByName:     map[string]uint64{},
+		EnumsByName:     map[string]uint64{},
+		APIsByFile:      map[string]map[string]uint64{},
+		EventsByFile:    map[string]map[string]uint64{},
+		componentMirror: map[string]map[string]builtinComponent{},
 	}
 	for _, fs := range doc.FileSpaces {
+		base := filepath.Base(fs.Path)
+		components := bs.componentMirror[base]
+		if components == nil {
+			components = map[string]builtinComponent{}
+			bs.componentMirror[base] = components
+		}
 		for _, c := range fs.Symbol.Components {
 			if _, dup := bs.TypesByName[c.Name]; !dup {
 				bs.TypesByName[c.Name] = c.ID
 			}
+			if _, duplicate := components[c.Name]; duplicate {
+				return nil, fmt.Errorf("duplicate component %q in builtin library %s", c.Name, base)
+			}
+			components[c.Name] = c
 		}
 		for _, e := range fs.Symbol.Enums {
 			if _, dup := bs.EnumsByName[e.Name]; !dup {
 				bs.EnumsByName[e.Name] = e.ID
 			}
 		}
-		base := filepath.Base(fs.Path)
 		if len(fs.Symbol.APIs) > 0 {
 			m, exists := bs.APIsByFile[base]
 			if exists {
@@ -134,11 +158,12 @@ const (
 )
 
 type emitCtx struct {
-	alloc      *allocResult
-	idx        *ProjectIndex
-	bs         *builtinSymbol
-	unresolved map[string]bool
-	file       string
+	alloc         *allocResult
+	idx           *ProjectIndex
+	bs            *builtinSymbol
+	unresolved    map[string]bool
+	file          string
+	assemblyTypes map[uint64]*wire.Msg
 }
 
 func (c *emitCtx) unres(what string) {
@@ -221,6 +246,10 @@ type emitResult struct {
 // nil when the file declares nothing assembly-shaped.
 func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 	var typeMap, cmpProps, compList, enums, events []*wire.Msg
+	ctx.assemblyTypes = nil
+	if ctx.alloc.editor != nil && ctx.alloc.editor.contract.TupleAssembly {
+		ctx.assemblyTypes = map[uint64]*wire.Msg{}
+	}
 	for _, d := range fi.Decls {
 		switch d.Kind {
 		case "enum":
@@ -241,7 +270,15 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 		case "alias":
 			typeMap = append(typeMap, ugcTypeMsg(1, []uint64{ctx.typeIDOf(d.TargetText)}, ctx.alloc.Types[d.Name], d.Name))
 		case "funcpoint":
-			typeMap = append(typeMap, ugcTypeMsg(1, []uint64{scalarObject}, ctx.alloc.Types[d.Name], d.Name))
+			// Function declaration types are bound from code sites. The stock
+			// header blob carries no runtime type declaration for them.
+		case "tuple":
+			if ctx.assemblyTypes != nil {
+				typ, props, layout := ctx.emitTupleDeclaration(d)
+				typeMap = append(typeMap, typ)
+				cmpProps = append(cmpProps, props...)
+				compList = append(compList, layout)
+			}
 		case "component":
 			cid := ctx.alloc.Types[d.Name]
 			typeMap = append(typeMap, ugcTypeMsg(2, []uint64{componentBase}, cid, d.Name))
@@ -254,7 +291,7 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 				propIDs = append(propIDs, pid)
 				pm := &wire.Msg{V: map[int][]any{
 					wire.TypePropFieldID:   {pid},
-					wire.TypePropFieldType: {ctx.typeIDOf(m.TypeText)},
+					wire.TypePropFieldType: {ctx.assemblyPropertyType(m.TypeText)},
 					4:                      {uint64(4)},
 					wire.TypePropFieldName: {m.Name},
 				}}
@@ -284,6 +321,9 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 			}
 			events = append(events, ev)
 		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(ctx.assemblyTypes)) {
+		typeMap = append(typeMap, ctx.assemblyTypes[id])
 	}
 	// Stock emits an (often empty) assembly for every header file,
 	// including tuple-only files, but never for graph (.fcg) files.

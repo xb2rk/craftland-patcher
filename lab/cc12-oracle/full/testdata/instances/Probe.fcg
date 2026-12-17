@@ -18,6 +18,12 @@ static graph Probe {
     start target<Peer>.Pause(delay)
     wait target<Peer>.Pause(delay)
   }
+  func ReadGlobal(x int) int {
+    return globalEntity<Peer>.Increase(x)
+  }
+  func HasPeer(target entity) bool {
+    return HasComponent(target, typeof(Peer))
+  }
   func AssetKey() string {
     return EResKeyPrefab.ConsumableEffect as string
   }

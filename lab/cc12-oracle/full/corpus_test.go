@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -189,10 +191,11 @@ func compareCorpus(t *testing.T, schema string, generated, stock map[string]*wir
 	t.Helper()
 	stats := corpusCounts{}
 	var families map[string]int
-	if schema == "Graph" && os.Getenv("FC_PHASE3_GAP_REPORT") == "1" {
+	if os.Getenv("FC_PHASE3_GAP_REPORT") == "1" {
 		families = map[string]int{}
 	}
-	for path, expected := range stock {
+	for _, path := range slices.Sorted(maps.Keys(stock)) {
+		expected := stock[path]
 		actual, ok := generated[path]
 		if !ok {
 			stats.missing++
@@ -208,8 +211,11 @@ func compareCorpus(t *testing.T, schema string, generated, stock map[string]*wir
 			if families != nil {
 				families[firstCanonicalDifference(b, a, schema)]++
 			}
-			if stats.mismatched <= 3 {
+			if stats.mismatched <= 3 || families != nil && os.Getenv("FC_PHASE3_GAP_SITES") == "1" {
 				t.Logf("%s differs: %s (%d vs %d canonical bytes)", schema, path, len(a), len(b))
+			}
+			if families != nil && os.Getenv("FC_PHASE3_GAP_SITES") == "1" {
+				t.Logf("first difference at %s: %s", path, canonicalDifference(b, a, schema, true))
 			}
 		} else {
 			stats.matched++
@@ -221,7 +227,7 @@ func compareCorpus(t *testing.T, schema string, generated, stock map[string]*wir
 		}
 	}
 	if families != nil {
-		t.Logf("first graph mismatch by schema and field: %v", mostFrequent(families, 16))
+		t.Logf("first %s mismatch by schema and field: %v", schema, mostFrequent(families, 16))
 	}
 	return stats
 }

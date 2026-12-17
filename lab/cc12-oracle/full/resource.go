@@ -33,36 +33,56 @@ func (c *graphCtx) bindEditorEnum(expr *gnode) (typedOperand, bool) {
 			return typedOperand{}, false
 		}
 	}
-	fi := c.idx.Files[c.file]
-	if fi == nil {
-		return typedOperand{}, false
-	}
-	visible := 0
-	for _, im := range fi.Imports {
-		if qualifier != "" && im.Alias != qualifier {
-			continue
-		}
-		if im.Target == editorGenLibrary && (im.Ident == "" || im.Ident == owner) {
-			visible++
-		}
-	}
-	if visible != 1 {
+	if !c.editorEnumVisible(qualifier, owner) {
 		return typedOperand{}, false
 	}
 	v, ok := e.enums[owner][name]
 	if !ok {
 		return typedOperand{}, false
 	}
-	out := typedOperand{typ: owner, enum: &v}
+	out := typedOperand{typ: owner, enum: &v, enumBase: e.enumBases[owner]}
 	id := e.types[owner]
 	if e.enumTypes[id] == owner {
 		out.enumLocal = id
-		c.alloc.recordEnum(c.file, out)
-	}
-	if e.resourceKeys[id] == owner {
-		out.componentView = id
+		c.alloc.recordEnum(c.file, out, recordsBareEnumType(expr, qualifier))
 	}
 	return out, true
+}
+
+func (c *graphCtx) editorEnumVisible(qualifier, name string) bool {
+	fi := c.idx.Files[c.file]
+	if fi == nil {
+		return false
+	}
+	visible := 0
+	for _, im := range fi.Imports {
+		if qualifier != "" && im.Alias != qualifier {
+			continue
+		}
+		if im.Target == editorGenLibrary && (im.Ident == "" || im.Ident == name) {
+			visible++
+		}
+	}
+	return visible == 1
+}
+
+// A cast to a generated enum of the same scalar layout is a source type
+// assertion. The stock caller retains the input value and its debug site.
+func (c *graphCtx) editorEnumCast(value typedOperand, target string) (string, bool) {
+	e := c.alloc.editor
+	if e == nil {
+		return "", false
+	}
+	qualifier, name, qualified := strings.Cut(target, ".")
+	if !qualified {
+		name, qualifier = qualifier, ""
+	}
+	store := e.enumStorage[name]
+	if store == 0 || c.alloc.Types[name] != 0 || !c.editorEnumVisible(qualifier, name) {
+		return "", false
+	}
+	allowed := value.hasRuntimeValue() || store == scalarString && value.typ == "string" || store == scalarInt && value.typ == "int"
+	return name, allowed
 }
 
 func (c *graphCtx) bindComponentView(n *gnode) (typedOperand, bool) {
@@ -75,14 +95,27 @@ func (c *graphCtx) bindComponentView(n *gnode) (typedOperand, bool) {
 	}
 	text := tokTextJoined(k[2])
 	host, ok := c.bindOperand(k[0])
-	if !ok || !isEntity(host.typ) {
+	if !ok || !host.isEntity() {
 		return typedOperand{}, false
 	}
-	d, local := c.visibleDecl("component", text)
+	id := c.componentType(text)
+	if id == 0 {
+		if _, _, _, graph := c.graphImport(text, true); !graph {
+			return typedOperand{}, false
+		}
+	}
+	host.typ = "entity<" + text + ">"
+	host.source = sourceType{text: host.typ, file: c.file}
+	host.componentView = id
+	return host, true
+}
+
+func (c *graphCtx) componentType(text string) uint64 {
+	if d, local := c.visibleDecl("component", text); local {
+		return c.alloc.Types[d.Name]
+	}
 	var id uint64
-	if local {
-		id = c.alloc.Types[d.Name]
-	} else if !strings.Contains(text, ".") && c.alloc.Types[text] == 0 {
+	if !strings.Contains(text, ".") && c.alloc.Types[text] == 0 {
 		if c.alloc.editor != nil {
 			id = c.alloc.editor.components[text]
 		}
@@ -90,10 +123,48 @@ func (c *graphCtx) bindComponentView(n *gnode) (typedOperand, bool) {
 			id = c.bs.TypesByName[text]
 		}
 	}
-	if id == 0 {
-		return typedOperand{}, false
+	return id
+}
+
+func (c *graphCtx) bindTypeValue(n *gnode) (typedOperand, bool) {
+	if expr := unwrapTo(n, "typeofExpr"); expr != nil {
+		if id, ok := c.literalTypeID(tokTextJoined(findChild(expr, "domainType"))); ok {
+			return typedOperand{typ: "Type", typeValue: &id}, true
+		}
 	}
-	host.typ = "entity<" + text + ">"
-	host.componentView = id
-	return host, true
+	return typedOperand{}, false
+}
+
+func (c *graphCtx) literalTypeID(typ string) (uint64, bool) {
+	if id := c.componentType(typ); id != 0 {
+		return id, true
+	}
+	if family, key, value, ok := collectionTypes(typ); ok {
+		if family == "List" {
+			typ = "List<" + value + ">"
+		} else {
+			typ = "Map<" + key + ", " + value + ">"
+		}
+	}
+	if id, ok := c.bs.TypesByName[typ]; ok {
+		return id, true
+	}
+	if id, ok := c.bs.EnumsByName[typ]; ok {
+		return id, true
+	}
+	if _, ok := c.bindGraphRef(typ); ok {
+		// typeof on a graph import produces the stock unresolved type
+		// sentinel, rather than a component or a script registration ID.
+		return retVoid, true
+	}
+	if e := c.alloc.editor; e != nil {
+		qualifier, name, qualified := strings.Cut(typ, ".")
+		if !qualified {
+			name, qualifier = qualifier, ""
+		}
+		if id := e.types[name]; id != 0 && e.enumTypes[id] == name && c.editorEnumVisible(qualifier, name) {
+			return id, true
+		}
+	}
+	return 0, typ == "object"
 }

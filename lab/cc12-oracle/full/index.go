@@ -22,6 +22,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/antlr/antlr4/runtime/Go/antlr"
 
@@ -68,33 +69,45 @@ type Member struct {
 	InitHash string `json:"initHash,omitempty"`
 	InitText string `json:"initText,omitempty"`
 	TypeText string `json:"typeText,omitempty"`
+	typeNode *gnode
+	initNode *gnode
 	// func/event members only:
-	Params  []Param `json:"params,omitempty"`
-	Result  string  `json:"result,omitempty"`
-	Line    int     `json:"line,omitempty"`
-	Col     int     `json:"col,omitempty"`
-	Owner   string  `json:"owner,omitempty"`
-	IsAsync bool    `json:"isAsync,omitempty"`
+	Params     []Param `json:"params,omitempty"`
+	Result     string  `json:"result,omitempty"`
+	resultNode *gnode
+	funcHeader *gnode
+	Line       int    `json:"line,omitempty"`
+	Col        int    `json:"col,omitempty"`
+	Owner      string `json:"owner,omitempty"`
+	IsAsync    bool   `json:"isAsync,omitempty"`
 }
 
 type Param struct {
-	Name  string `json:"name"`
-	Type  string `json:"type"`
-	IsOut bool   `json:"isOut,omitempty"`
-	Line  int    `json:"line,omitempty"`
-	Col   int    `json:"col,omitempty"`
+	Name        string `json:"name"`
+	Type        string `json:"type"`
+	IsOut       bool   `json:"isOut,omitempty"`
+	Line        int    `json:"line,omitempty"`
+	Col         int    `json:"col,omitempty"`
+	defaultExpr *gnode
+	typeNode    *gnode
 }
 
 type Decl struct {
-	Name        string   `json:"name"`
-	Kind        string   `json:"kind"` // type|enum|tuple|alias|funcpoint|component|graph|func|event
-	SigHash     string   `json:"sigHash,omitempty"`
-	TargetText  string   `json:"targetText,omitempty"`
-	IsStatic    bool     `json:"isStatic,omitempty"`
-	Platform    string   `json:"platform,omitempty"` // client|server from [platform_*] decorator
-	Members     []Member `json:"members,omitempty"`
-	Params      []Param  `json:"params,omitempty"`
-	ElementType string   `json:"elementType,omitempty"`
+	Name           string `json:"name"`
+	Kind           string `json:"kind"` // type|enum|tuple|alias|funcpoint|component|graph|func|event
+	SigHash        string `json:"sigHash,omitempty"`
+	TargetText     string `json:"targetText,omitempty"`
+	aliasTypes     []string
+	functionHeader *gnode
+	file           string
+	nominalBase    string
+	componentBases []string
+	acceptedTypes  []string
+	IsStatic       bool     `json:"isStatic,omitempty"`
+	Platform       string   `json:"platform,omitempty"` // client|server from [platform_*] decorator
+	Members        []Member `json:"members,omitempty"`
+	Params         []Param  `json:"params,omitempty"`
+	ElementType    string   `json:"elementType,omitempty"`
 }
 
 type Import struct {
@@ -111,11 +124,13 @@ type FileIndex struct {
 	RefChains    []string `json:"refChains,omitempty"`
 	ParseErrs    int      `json:"parseErrs"`
 	sourceDigest string
+	graphTree    *gnode
 }
 
 type ProjectIndex struct {
-	Files map[string]*FileIndex `json:"files"`
-	Order []string              `json:"order"`
+	Files   map[string]*FileIndex `json:"files"`
+	Order   []string              `json:"order"`
+	profile *bundleProfile
 }
 
 func chan0Toks(n *gnode, out *[]*gnode) {
@@ -262,6 +277,26 @@ func unquoteStringTok(n *gnode) string {
 }
 
 // memberFromField builds a Member from a fieldDecl node.
+func nominalTypeDecl(n *gnode) Decl {
+	d := Decl{Kind: "type"}
+	h := findChild(n, "defineTypeHeader")
+	if h == nil {
+		return d
+	}
+	d.Name = typeNameOf(findChild(h, "type_"))
+	for i, ch := range h.Children {
+		if d.Name == "" && ch.Rule == "" && ch.TokType == 60 {
+			d.Name = ch.Tok
+		}
+		if ch.Tok == ":" && i+1 < len(h.Children) {
+			base := h.Children[i+1]
+			d.nominalBase, d.SigHash = tokTextJoined(base), hashNode(base)
+			break
+		}
+	}
+	return d
+}
+
 func memberFromField(fd *gnode) Member {
 	m := Member{Name: identOf(findChild(fd, "qualifiedIdent")), Kind: "field"}
 	if q := findChild(fd, "qualifiedIdent"); q != nil {
@@ -270,11 +305,13 @@ func memberFromField(fd *gnode) Member {
 		}
 	}
 	if dt := findChild(fd, "domainType"); dt != nil {
+		m.typeNode = dt
 		m.TypeText = tokTextJoined(dt)
 		m.SigHash = hashNode(dt)
 	}
 	for _, c := range fd.Children {
 		if c.Rule == "operand" || c.Rule == "identLiteralValue" {
+			m.initNode = c
 			m.InitHash = hashNode(c)
 			m.InitText = tokTextJoined(c)
 		}
@@ -298,6 +335,7 @@ func paramsOf(sig *gnode) []Param {
 			}
 			if dt := findChild(pd, "domainType"); dt != nil {
 				p.Type = tokTextJoined(dt)
+				p.typeNode = dt
 			}
 			if out := findChild(pd, "outVar"); out != nil {
 				p.IsOut = true
@@ -305,6 +343,7 @@ func paramsOf(sig *gnode) []Param {
 					p.Line, p.Col = t.Line, t.Col
 				}
 			}
+			p.defaultExpr = findChild(pd, "basicLit")
 			out = append(out, p)
 		}
 	}
@@ -314,6 +353,7 @@ func paramsOf(sig *gnode) []Param {
 func memberFromFunc(fd *gnode) Member {
 	m := Member{Name: "", Kind: "func"}
 	if h := findChild(fd, "funcHeaderDecl"); h != nil {
+		m.funcHeader = h
 		if t := firstTok(h); t != nil {
 			m.IsAsync = t.Tok == "async"
 		}
@@ -329,6 +369,7 @@ func memberFromFunc(fd *gnode) Member {
 			if r := findChild(sig, "result"); r != nil {
 				if dt := findChild(r, "domainType"); dt != nil {
 					m.Result = tokTextJoined(dt)
+					m.resultNode = dt
 				}
 			}
 		}
@@ -410,18 +451,45 @@ func collectMembers(block *gnode) []Member {
 }
 
 func indexFile(rel string, src string) *FileIndex {
-	lexer := lex.NewFCGLexer(antlr.NewInputStream(src))
-	stream := antlr.NewCommonTokenStream(lexer, 0)
-	parser := gen.NewFCGParser(stream)
-	el := &errListener{}
-	parser.RemoveErrorListeners()
-	parser.AddErrorListener(el)
-	lexErrs := &errListener{}
-	lexer.RemoveErrorListeners()
-	lexer.AddErrorListener(lexErrs)
-	tree := parser.SourceFile()
-	root := dumpTree(tree)
-	fi := &FileIndex{Path: rel, ParseErrs: len(el.msgs) + len(lexErrs.msgs), sourceDigest: digestHex([]byte(src))}
+	root, errs := parseSourceTree(src)
+	return indexParsedFile(rel, src, root, errs)
+}
+
+func parseSourceTree(src string) (*gnode, int) {
+	var parser sourceParser
+	return parser.parse(src)
+}
+
+// One project owns the ANTLR recognizers and their prediction tables. The
+// copied tree has no references to the recognizers or their input streams.
+type sourceParser struct {
+	lexer        *lex.FCGLexer
+	parser       *gen.FCGParser
+	lexerErrors  errListener
+	parserErrors errListener
+}
+
+func (s *sourceParser) parse(src string) (*gnode, int) {
+	input := antlr.NewInputStream(src)
+	if s.lexer == nil {
+		s.lexer = lex.NewFCGLexer(input)
+		s.lexer.RemoveErrorListeners()
+		s.lexer.AddErrorListener(&s.lexerErrors)
+		s.parser = gen.NewFCGParser(antlr.NewCommonTokenStream(s.lexer, 0))
+		s.parser.RemoveErrorListeners()
+		s.parser.AddErrorListener(&s.parserErrors)
+	} else {
+		s.lexer.SetInputStream(input)
+		s.parser.SetInputStream(antlr.NewCommonTokenStream(s.lexer, 0))
+	}
+	s.lexerErrors.msgs = s.lexerErrors.msgs[:0]
+	s.parserErrors.msgs = s.parserErrors.msgs[:0]
+	tree := s.parser.SourceFile()
+	return dumpTree(tree), len(s.lexerErrors.msgs) + len(s.parserErrors.msgs)
+}
+
+func indexParsedFile(rel, src string, root *gnode, errs int) *FileIndex {
+	fi := &FileIndex{Path: rel, ParseErrs: errs, sourceDigest: digestHex([]byte(src))}
 
 	var visit func(n *gnode)
 	visit = func(n *gnode) {
@@ -450,30 +518,7 @@ func indexFile(rel string, src string) *FileIndex {
 			fi.Imports = append(fi.Imports, imp)
 			return
 		case "defineType":
-			h := findChild(n, "defineTypeHeader")
-			d := Decl{Kind: "type"}
-			if h != nil {
-				if tn := findChild(h, "type_"); tn != nil {
-					d.Name = typeNameOf(tn)
-				}
-				if d.Name == "" {
-					// bare form: define UUID : object (identifier token directly)
-					for _, c := range h.Children {
-						if c.Rule == "" && c.TokType == 60 {
-							d.Name = c.Tok
-							break
-						}
-					}
-				}
-				// underlying type after COLON
-				kids := h.Children
-				for i, c := range kids {
-					if c.Rule == "" && c.Tok == ":" && i+1 < len(kids) {
-						d.SigHash = hashNode(kids[i+1])
-					}
-				}
-			}
-			fi.Decls = append(fi.Decls, d)
+			fi.Decls = append(fi.Decls, nominalTypeDecl(n))
 			return
 		case "defineEnum":
 			fi.Decls = append(fi.Decls, enumDecl(n))
@@ -499,6 +544,7 @@ func indexFile(rel string, src string) *FileIndex {
 				if a := findChild(h, "aliasStmt"); a != nil {
 					d.TargetText = tokTextJoined(a)
 					d.SigHash = hashNode(a)
+					d.aliasTypes = aliasAlternatives(a)
 				}
 			}
 			fi.Decls = append(fi.Decls, d)
@@ -510,12 +556,13 @@ func indexFile(rel string, src string) *FileIndex {
 			}
 			if a := findChild(n, "anonFuncHeaderDecl"); a != nil {
 				d.SigHash = hashNode(a)
+				d.functionHeader = a
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
 		case "defineComponent":
 			h := findChild(n, "defineComponentHeader")
-			d := Decl{Kind: "component"}
+			d := Decl{Kind: "component", componentBases: componentBases(n)}
 			if h != nil {
 				// partial flag = ABSTRACT/PARTIAL tokens before COMPONENT
 				var pre []string
@@ -541,6 +588,9 @@ func indexFile(rel string, src string) *FileIndex {
 			d := Decl{Kind: "graph"}
 			if dg := findChild(n, "declareGraph"); dg != nil {
 				for _, c := range dg.Children {
+					if c.Tok == "static" {
+						d.IsStatic = true
+					}
 					if c.Rule == "" && c.TokType == 60 {
 						d.Name = c.Tok
 						break
@@ -556,9 +606,10 @@ func indexFile(rel string, src string) *FileIndex {
 			d := Decl{Kind: "graph"}
 			for _, c := range n.Children {
 				if c.Rule == "decoratorForGraph" {
-					if strings.HasPrefix(tokTextJoined(c), "[platform_server]") {
+					platform := strings.ToLower(tokTextJoined(c))
+					if platform == "[platform_server]" {
 						d.Platform = "server"
-					} else if strings.HasPrefix(tokTextJoined(c), "[platform_client]") {
+					} else if platform == "[platform_client]" {
 						d.Platform = "client"
 					}
 				}
@@ -645,6 +696,9 @@ func indexFile(rel string, src string) *FileIndex {
 		fi.RefChains = append(fi.RefChains, c)
 	}
 	sort.Strings(fi.RefChains)
+	for i := range fi.Decls {
+		fi.Decls[i].file = rel
+	}
 	sort.Slice(fi.Decls, func(a, b int) bool {
 		if fi.Decls[a].Name != fi.Decls[b].Name {
 			return fi.Decls[a].Name < fi.Decls[b].Name
@@ -696,7 +750,11 @@ func hashStrings(ss []string) string {
 }
 
 func indexProject(root string) (*ProjectIndex, error) {
-	idx := &ProjectIndex{Files: map[string]*FileIndex{}}
+	return buildProjectIndex(root, false, nil, 1)
+}
+
+func buildProjectIndex(root string, keepGraphs bool, profile *bundleProfile, workers int) (*ProjectIndex, error) {
+	var paths []string
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -708,22 +766,123 @@ func indexProject(root string) (*ProjectIndex, error) {
 		if ext != ".fcg" && ext != ".fcc" && ext != ".fcgt" {
 			return nil
 		}
-		rel, _ := filepath.Rel(root, p)
-		relSlash := filepath.ToSlash(rel)
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
+		rel, err := filepath.Rel(root, p)
+		if err == nil {
+			paths = append(paths, filepath.ToSlash(rel))
 		}
-		fi := indexFile(relSlash, string(data))
-		idx.Files[relSlash] = fi
-		idx.Order = append(idx.Order, relSlash)
-		return nil
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	workers = min(max(1, workers), max(1, len(paths)))
+	entries := make([]*FileIndex, len(paths))
+	failures := make([]error, len(paths))
+	workerProfiles := make([]*bundleProfile, workers)
+	run := func(worker int) {
+		var parser sourceParser
+		var stats *bundleProfile
+		if profile != nil {
+			stats = startBundleProfile()
+		}
+		for i := worker; i < len(paths); i += workers {
+			entries[i], failures[i] = indexSourceFile(root, paths[i], keepGraphs, &parser, stats)
+		}
+		workerProfiles[worker] = stats
+	}
+	start := profile.start()
+	if workers == 1 {
+		run(0)
+	} else {
+		var group sync.WaitGroup
+		for worker := range workers {
+			group.Go(func() { run(worker) })
+		}
+		group.Wait()
+	}
+	profile.record("indexWall", start)
+	if profile != nil {
+		for _, stats := range workerProfiles {
+			profile.merge(stats)
+		}
+		profile.counts["parseWorkers"] = workers
+	}
+
+	// Workers produce file-local trees only. Identity allocation still consumes
+	// the same ordered index, independent of when any worker finishes.
+	idx := &ProjectIndex{Files: make(map[string]*FileIndex, len(paths)), Order: paths, profile: profile}
+	for i, path := range paths {
+		if failures[i] != nil {
+			return nil, failures[i]
+		}
+		idx.Files[path] = entries[i]
+	}
+	indexGraphImportSpellings(root, idx)
 	sort.Strings(idx.Order)
 	return idx, nil
+}
+
+func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, profile *bundleProfile) (*FileIndex, error) {
+	start := profile.start()
+	data, err := os.ReadFile(filepath.Join(root, path))
+	profile.record("sourceRead", start)
+	if err != nil {
+		return nil, err
+	}
+	src := string(data)
+	start = profile.start()
+	tree, errs := parser.parse(src)
+	profile.record("parseIndex", start)
+	start = profile.start()
+	fi := indexParsedFile(path, src, tree, errs)
+	profile.record("index", start)
+	if keepGraphs && filepath.Ext(path) == ".fcg" {
+		fi.graphTree = tree
+	}
+	return fi, nil
+}
+
+// Stock assigns graph blob and debug identities to the logical source path.
+// On a case-insensitive filesystem an import may name the same file under a
+// second spelling. Prove the physical identity before indexing that unit.
+func indexGraphImportSpellings(root string, idx *ProjectIndex) {
+	byFoldedPath := make(map[string]string, len(idx.Files))
+	for file := range idx.Files {
+		if filepath.Ext(file) != ".fcg" {
+			continue
+		}
+		key := strings.ToLower(file)
+		if _, duplicate := byFoldedPath[key]; duplicate {
+			byFoldedPath[key] = ""
+		} else {
+			byFoldedPath[key] = file
+		}
+	}
+	for i := 0; i < len(idx.Order); i++ {
+		file := idx.Order[i]
+		for _, im := range idx.Files[file].Imports {
+			name := localImportPath(file, im.Target)
+			if name == "" || idx.Files[name] != nil {
+				continue
+			}
+			physical := byFoldedPath[strings.ToLower(name)]
+			if physical == "" {
+				continue
+			}
+			want, err := os.Stat(filepath.Join(root, name))
+			if err != nil {
+				continue
+			}
+			actual, err := os.Stat(filepath.Join(root, physical))
+			if err != nil || !os.SameFile(want, actual) {
+				continue
+			}
+			unit := *idx.Files[physical]
+			unit.Path = name
+			idx.Files[name] = &unit
+			idx.Order = append(idx.Order, name)
+		}
+	}
 }
 
 // ---------- delta classification ----------

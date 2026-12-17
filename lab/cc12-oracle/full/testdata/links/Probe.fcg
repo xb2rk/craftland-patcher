@@ -6,6 +6,9 @@ import "./Peer.fcg" as Peer
 [platform_server]
 static graph Probe {
   func Run(x int, target entity) int {
+    Peer.Increase(x)
+    Peer.MakeRecord(x)
+    Peer.AcceptRecord(Peer.MakeRecord(x))
     var y int = Peer.Increase(x)
     Peer.Items = y
     var other int = Peer.Items

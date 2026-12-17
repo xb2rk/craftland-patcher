@@ -3,9 +3,50 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestSourceParserResetsBetweenFiles(t *testing.T) {
+	const valid = "\nstatic graph Next {\n  func Run() { var x int = 1 }\n}\n"
+	var parser sourceParser
+	_, errs := parser.parse("static graph { $")
+	if errs == 0 {
+		t.Fatal("expected invalid input to report errors")
+	}
+	got, errs := parser.parse(valid)
+	want, freshErrs := parseSourceTree(valid)
+	if errs != 0 || freshErrs != 0 || !reflect.DeepEqual(got, want) {
+		t.Fatalf("reused recognizers changed tree or diagnostics: reused=%d fresh=%d", errs, freshErrs)
+	}
+}
+
+func TestProjectIndexParserWorkers(t *testing.T) {
+	root := t.TempDir()
+	for i, name := range []string{"A.fcg", "B.fcg", "C.fcg", "D.fcg", "E.fcg", "F.fcg"} {
+		source := synthPrev["Main.fcg"]
+		if i == 1 || i == 4 {
+			source = "static graph { $"
+		}
+		if err := os.WriteFile(filepath.Join(root, name), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	serial, err := buildProjectIndex(root, true, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, workers := range []int{2, 4} {
+		parallel, err := buildProjectIndex(root, true, nil, workers)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(serial, parallel) {
+			t.Errorf("%d workers changed index, parse tree or diagnostics", workers)
+		}
+	}
+}
 
 var synthPrev = map[string]string{
 	"Lib.fcg": `import "StdLibrary.fcc" as StdLibrary

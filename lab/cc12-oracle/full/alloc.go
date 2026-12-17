@@ -64,6 +64,7 @@ type allocResult struct {
 	facts          map[string]*graphFacts
 	elements       map[string]enumValue
 	elementStorage map[string]uint64
+	debug          bool
 }
 
 const allocFloor = 100000
@@ -122,6 +123,10 @@ func allocateWithEditor(idx *ProjectIndex, seed uint64, e *editorSnapshot) *allo
 				if d.Name != "" {
 					alloc(res.Types, d.Name, file)
 				}
+			case "tuple":
+				if e != nil && e.contract.TupleAssembly && d.Name != "" {
+					alloc(res.Types, d.Name, file)
+				}
 			case "event":
 				if d.Name != "" {
 					alloc(res.Events, d.Name, file)
@@ -132,7 +137,7 @@ func allocateWithEditor(idx *ProjectIndex, seed uint64, e *editorSnapshot) *allo
 				case "field", "tuple-field":
 					// Stock PropNameIndex covers component fields only
 					// (Owner.Member); graph fields are locals, not props.
-					if m.Name != "" && d.Kind == "component" {
+					if m.Name != "" && (d.Kind == "component" || (d.Kind == "tuple" && res.Types[d.Name] != 0)) {
 						alloc(res.Props, d.Name+"."+m.Name, file)
 					}
 				case "event":

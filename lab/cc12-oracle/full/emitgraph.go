@@ -58,17 +58,22 @@ import (
 )
 
 type graphCtx struct {
-	alloc        *allocResult
-	bs           *builtinSymbol
-	idx          *ProjectIndex
-	unresolved   map[string]bool
-	file         string // slash rel path
-	display      string // "./Assets/..."
-	owner        string // enclosing graph name
-	scope        *valueScope
-	nextSlot     int
-	loopDepth    int
-	asyncContext bool
+	alloc         *allocResult
+	bs            *builtinSymbol
+	idx           *ProjectIndex
+	unresolved    map[string]bool
+	file          string // slash rel path
+	display       string // "./Assets/..."
+	owner         string // enclosing graph name
+	platform      string // effective execution target of the graph
+	scope         *valueScope
+	nextSlot      int
+	loopDepth     int
+	asyncContext  bool
+	returnSource  sourceType
+	anonymous     *anonymousTable
+	tupleDefaults map[*Decl]bool
+	fieldTypes    map[fieldTypeKey]sourceType
 }
 
 func (c *graphCtx) unres(what string) {
@@ -196,12 +201,45 @@ func (c *graphCtx) typeID(text string) uint64 {
 // Graph variables, function signatures and local slots erase the collection
 // shape on the wire while the source binder retains the key/element types.
 func (c *graphCtx) storageTypeID(typ string) uint64 {
+	return c.storageTypeIDAt(c.file, typ)
+}
+
+func (c *graphCtx) storageTypeIDAt(file, typ string) uint64 {
+	if strings.HasPrefix(typ, "func(") || strings.HasPrefix(typ, "asyncfunc(") {
+		return c.bs.TypesByName["FuncPoint"]
+	}
+	if typ == "Property" {
+		return scalarInt64
+	}
+	if id, _ := c.projectEnumType(file, typ); id != 0 {
+		return id
+	}
+	if id := c.builtinEnumStorage(file, typ); id != 0 {
+		return id
+	}
 	if id := c.alloc.elementStorage[typ]; id != 0 {
 		return id
 	}
-	if family, _, _, ok := collectionTypes(typ); ok {
-		resolver := emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: c.file}
-		return resolver.baseTypeIDOf(collectionAPIs[family].erased)
+	if e := c.alloc.editor; e != nil {
+		if base := e.enumBases[typ]; base != "" {
+			resolver := emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
+			if id := resolver.baseTypeIDOf(base); id != 0 {
+				return id
+			}
+		}
+		if id := e.enumStorage[typ]; id != 0 {
+			return id
+		}
+	}
+	family, _, _, collection := collectionTypes(typ)
+	if !collection {
+		if _, tuple := c.tupleDeclarationAt(file, typ); tuple {
+			family = "List"
+		}
+	}
+	if abi, ok := collectionAPIs[family]; ok {
+		resolver := emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
+		return resolver.baseTypeIDOf(abi.erased)
 	}
 	return c.typeID(typ)
 }
@@ -219,16 +257,29 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 	if gd == nil {
 		return nil
 	}
-	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: unresolved, file: fi.Path, display: displayPath(fi.Path), owner: gd.Name}
+	platform := gd.Platform
+	if platform == "" {
+		platform = "server"
+	}
+	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: unresolved, file: fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
+		fieldTypes: make(map[fieldTypeKey]sourceType)}
 	gid, err := candidateGraphID(fi.Path, alloc.editor)
 	if err != nil {
 		c.unres(err.Error())
 		return nil
 	}
+	if gd.IsStatic {
+		c.anonymous = &anonymousTable{graph: gid}
+		for _, member := range gd.Members {
+			if member.Kind == "func" {
+				c.anonymous.base++
+			}
+		}
+	}
 	g := &wire.Msg{V: map[int][]any{
 		wire.GraphFieldID:   s1(gid),
 		wire.GraphFieldName: s1(gd.Name),
-		6:                   v64(graphDeclareValue(fi, gd)),
+		6:                   v64(graphDeclareValue(gd)),
 	}}
 	decl := findChild(findChild(root, "graphFile"), "graphDecl")
 	vars := c.emitGraphFields(decl)
@@ -237,7 +288,7 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 	}
 	// Functions and rules: walk the tree to find funcDecl/eventDecl nodes
 	// in source order (index Members loses body subtrees, so re-walk root).
-	var funcs, rules []*wire.Msg
+	var functions, listeners []*functionIR
 	var walk func(n *gnode)
 	walk = func(n *gnode) {
 		if n == nil {
@@ -245,13 +296,13 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 		}
 		switch n.Rule {
 		case "funcDecl":
-			if fc := c.emitFunc(n, false); fc != nil {
-				funcs = append(funcs, fc)
+			if fc := c.bindNamedFunction(n); fc != nil {
+				functions = append(functions, fc)
 			}
 			return
 		case "eventDecl":
-			if r := c.emitEventRule(n); r != nil {
-				rules = append(rules, r)
+			if r := c.bindEventRule(n); r != nil {
+				listeners = append(listeners, r)
 			}
 			return
 		case "codeBlock":
@@ -263,10 +314,21 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 	}
 	// find graphDecl subtree first
 	walk(decl)
-	if len(funcs) > 0 {
+	if c.anonymous != nil {
+		functions = append(functions, c.anonymous.funcs...)
+	}
+	if len(functions) > 0 {
+		funcs := make([]*wire.Msg, 0, len(functions))
+		for _, f := range functions {
+			funcs = append(funcs, c.lowerFunction(f))
+		}
 		g.V[wire.GraphFieldFunctions] = msgsToAny(funcs)
 	}
-	if len(rules) > 0 {
+	if len(listeners) > 0 {
+		rules := make([]*wire.Msg, 0, len(listeners))
+		for _, f := range listeners {
+			rules = append(rules, c.lowerFunction(f))
+		}
 		g.V[wire.GraphFieldRules] = msgsToAny(rules)
 	}
 	return g
@@ -284,15 +346,18 @@ func (c *graphCtx) emitGraphFields(decl *gnode) []*wire.Msg {
 		}
 		var value *wire.Msg
 		typ := m.TypeText
-		if init != nil {
-			op, ok := c.bindExpectedOperand(init, typ)
+		if init == nil {
+			value = c.scalarDefault(typ)
+		} else {
+			op, ok := c.bindExpectedType(init, typeAt(m.typeNode, c.file))
 			if ok && typ == "" {
 				typ = op.typ
 			}
-			if ok && operandAssignable(typ, op) && (op.enum != nil || op.list != nil || op.entries != nil || op.isNil) {
+			if ok && !op.isNil && c.assignmentCompatible(typ, op) {
 				value = c.lowerOperand(op)
-			} else {
-				value = literalVarValue(m.InitText, typ, c)
+			}
+			if !ok || (value == nil && !op.isNil) {
+				c.unres("graph-default:" + m.Name)
 			}
 		}
 		pos := fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)
@@ -325,58 +390,38 @@ func candidateGraphID(file string, editor *editorSnapshot) (string, error) {
 	return graphRegistrationID(file), nil
 }
 
-func graphDeclareValue(fi *FileIndex, gd *Decl) uint64 {
-	// Bitfield verified against stock census (values {12,13,20,21}):
-	// base 12 (client, non-static); +1 static; +8 server platform.
+func graphDeclareValue(gd *Decl) uint64 {
+	// Stock uses the server flags when the platform decorator is omitted.
 	v := uint64(12)
 	if gd.IsStatic {
 		v += 1
 	}
-	if gd.Platform == "server" {
+	if gd.Platform != "client" {
 		v += 8
 	}
 	return v
 }
 
-// emitFunc builds one FuncCaller for a funcDecl node.
-func (c *graphCtx) emitFunc(fd *gnode, isRule bool) *wire.Msg {
+func (c *graphCtx) bindNamedFunction(fd *gnode) *functionIR {
 	h := findChild(fd, "funcHeaderDecl")
 	if h == nil {
 		return nil
 	}
 	name := identOf(findChild(h, "qualifiedIdent"))
 	nameTok := tokAt(findChild(h, "qualifiedIdent"))
-	sig := findChild(h, "signature")
-	params := paramsOf(sig)
-	ret := ""
-	if sig != nil {
-		if r := findChild(sig, "result"); r != nil {
-			if dt := findChild(r, "domainType"); dt != nil {
-				ret = tokTextJoined(dt)
-			}
-		}
-	}
-	c.scope = newValueScope(nil)
-	c.nextSlot = 0
-	c.asyncContext = firstTok(h) != nil && firstTok(h).Tok == "async"
-	fc := caller(c.pos(nameTok), name, opCodeBlock, nil, nil)
-	c.lowerParams(fc, params)
-	// return type: void functions carry -1 in dumps when they have no
-	// result and are top-level funcs; subs carry -2. Top-level: -1 or result id.
-	if ret == "" {
-		fc.V[wire.FuncCallerFieldReturnType] = v64(retVoid)
-	} else {
-		if id := c.storageTypeID(ret); id != 0 {
-			fc.V[wire.FuncCallerFieldReturnType] = v64(id)
-		}
-	}
-	if cb := findChild(fd, "codeBlock"); cb != nil {
-		fc.V[wire.FuncCallerFieldSubCallerData] = msgsToAny(c.blockStatements(cb))
-	}
-	return fc
+	return c.bindFunction(h, name, c.pos(nameTok), findChild(fd, "codeBlock"), 0)
 }
 
-func (c *graphCtx) emitEventRule(ed *gnode) *wire.Msg {
+func (c *graphCtx) bindFunction(h *gnode, name, pos string, body *gnode, firstSlot int) *functionIR {
+	sig := findChild(h, "signature")
+	params := paramsOf(sig)
+	result := typeAt(findChild(findChild(sig, "result"), "domainType"), c.file)
+	f := &functionIR{name: name, pos: pos, result: result, params: params}
+	f.body = c.bindFunctionBody(f, body, firstSlot, firstTok(h) != nil && firstTok(h).Tok == "async")
+	return f
+}
+
+func (c *graphCtx) bindEventRule(ed *gnode) *functionIR {
 	hdr := findChild(ed, "eventListenHeaderDecl")
 	if hdr == nil {
 		hdr = findChild(ed, "eventHeaderDecl")
@@ -400,25 +445,40 @@ func (c *graphCtx) emitEventRule(ed *gnode) *wire.Msg {
 		c.unres("event-type:" + name)
 		return nil
 	}
-	c.scope = newValueScope(nil)
-	c.nextSlot = 0
-	c.asyncContext = false
-	fc := caller(c.pos(nameTok), name, opCodeBlock, nil, nil)
-	c.lowerParams(fc, params)
-	if cb := findChild(ed, "codeBlock"); cb != nil {
-		fc.V[wire.FuncCallerFieldSubCallerData] = msgsToAny(c.blockStatements(cb))
+	f := &functionIR{name: name, pos: c.pos(nameTok), result: sourceType{file: c.file}, params: params, eventID: &evType}
+	f.body = c.bindFunctionBody(f, findChild(ed, "codeBlock"), 0, true)
+	return f
+}
+
+func (c *graphCtx) bindFunctionBody(f *functionIR, body *gnode, firstSlot int, async bool) blockIR {
+	binder := *c
+	binder.scope, binder.nextSlot = newValueScope(nil), firstSlot
+	binder.loopDepth, binder.asyncContext, binder.returnSource = 0, async, f.result
+	for _, p := range f.params {
+		pos := fmt.Sprintf("%s:%d:%d", binder.display, p.Line, p.Col)
+		binder.declareTypedSlot(p.Name, sourceType{p.Type, binder.file, p.typeNode}, pos)
 	}
-	return &wire.Msg{V: map[int][]any{
-		1: v64(evType),
-		2: sub(fc),
-	}}
+	return binder.bindBlockFrom(body, firstSlot)
+}
+
+func (c *graphCtx) lowerFunction(f *functionIR) *wire.Msg {
+	fc := caller(f.pos, f.name, opCodeBlock, nil, c.lowerBlock(f.body))
+	c.lowerParams(fc, f.params)
+	if f.eventID != nil {
+		return msg(map[int][]any{1: v64(*f.eventID), 2: sub(fc)})
+	}
+	if f.result.text == "" {
+		fc.V[wire.FuncCallerFieldReturnType] = v64(retVoid)
+	} else if id := c.returnTypeID(f.result); id != 0 {
+		fc.V[wire.FuncCallerFieldReturnType] = v64(id)
+	}
+	return fc
 }
 
 func (c *graphCtx) lowerParams(fc *wire.Msg, params []Param) {
 	var keys, defs []*wire.Msg
 	for _, p := range params {
 		pos := fmt.Sprintf("%s:%d:%d", c.display, p.Line, p.Col)
-		c.declareSlot(p.Name, p.Type, pos)
 		keys = append(keys, strVal(pos))
 		tid := c.storageTypeID(p.Type)
 		def := msg(map[int][]any{})
@@ -451,142 +511,179 @@ func sameParams(a, b []Param) bool {
 	return true
 }
 
-// blockStatements lowers a codeBlock's statementList to subcallers.
-func (c *graphCtx) blockStatements(cb *gnode) []*wire.Msg {
-	sl := findChild(cb, "statementList")
-	if sl == nil {
+func (c *graphCtx) bindLocal(lv *gnode) *localIR {
+	name := identOf(findChild(lv, "qualifiedIdent"))
+	nameTok := tokAt(findChild(lv, "qualifiedIdent"))
+	pos := c.pos(nameTok)
+	expected := typeAt(findChild(lv, "domainType"), c.file)
+	ir := &localIR{pos: pos, typ: expected}
+	valid := true
+	var anonymousHeader, anonymousBody *gnode
+	if ex := findChild(lv, "expression"); ex != nil {
+		if op, ok := c.bindExpectedType(ex, expected); ok {
+			if ir.typ.text == "" {
+				ir.typ = op.source
+				ir.typ.text = op.typ
+			}
+			ir.value = op
+			c.commitOutputs(op)
+		} else {
+			c.unres("local-value:" + pos)
+			valid = false
+		}
+	} else if anon := findChild(lv, "anonFuncDecl"); anon != nil {
+		header := findChild(anon, "anonFuncHeaderDecl")
+		body := findChild(anon, "codeBlock")
+		actual := typeAt(header, c.file)
+		if ir.typ.text == "" {
+			ir.typ = actual
+		}
+		if c.anonymous == nil || header == nil || body == nil || !c.sameFunctionType(ir.typ, actual) {
+			c.unres("def-local-anonfunc:" + pos)
+			valid = false
+		} else {
+			anonymousHeader, anonymousBody = header, body
+		}
+	} else {
+		ir.value = typedOperand{typ: expected.text, defaultValue: true}
+	}
+	c.declareTypedSlot(name, ir.typ, pos)
+	if anonymousHeader != nil {
+		fn := c.bindAnonymous(anonymousHeader, anonymousBody)
+		ir.value = typedOperand{typ: ir.typ.text, source: ir.typ, functionValue: &fn}
+	}
+	if ir.typ.text == "" {
+		c.unres("local-type:" + pos)
+		valid = false
+	}
+	if !valid {
 		return nil
 	}
-	parent, slot := c.scope, c.nextSlot
-	c.scope = newValueScope(parent)
-	defer func() { c.scope, c.nextSlot = parent, slot }()
-	var out []*wire.Msg
-	for _, st := range findChildren(sl, "statement") {
-		out = append(out, c.statement(st)...)
-	}
-	return out
+	return ir
 }
 
-func (c *graphCtx) statement(st *gnode) []*wire.Msg {
-	for _, ch := range st.Children {
-		switch ch.Rule {
-		case "localVarDecl":
-			return c.defLocal(ch)
-		case "varModify":
-			return c.assignField(ch)
-		case "varSelfModify":
-			return c.selfModify(ch)
-		case "returnStmt":
-			return c.retStmt(ch)
-		case "ifStmt", "forStmt", "whileStmt":
-			if fc := c.controlStmt(ch); fc != nil {
-				return []*wire.Msg{fc}
-			}
-			return nil
-		case "breakStmt", "continueStmt":
-			if c.loopDepth == 0 {
-				c.unres("jump-outside-loop:" + ch.Rule)
-				return nil
-			}
-			if ch.Rule == "breakStmt" {
-				return []*wire.Msg{statementCaller(c.pos(tokAt(ch)), "Invoke ProcessCtlBreak", opProcessCtlBreak, nil, nil)}
-			}
-			return []*wire.Msg{statementCaller(c.pos(tokAt(ch)), "Invoke ProcessCtlContinue", opProcessCtlContinue, nil, nil)}
-		case "funcCallStatement":
-			if fc := c.callStatement(ch); fc != nil {
-				return []*wire.Msg{fc}
-			}
-		case "funcPointModify":
-			c.unres("funcPointModify")
-		}
+func (c *graphCtx) lowerLocal(ir localIR) *wire.Msg {
+	value := c.lowerOperand(ir.value)
+	if value == nil {
+		c.unres("local-encoding:" + ir.pos)
+		return nil
+	}
+	file := ir.typ.file
+	if file == "" {
+		file = c.file
+	}
+	tid := c.storageTypeIDAt(file, ir.typ.text)
+	typeOperand := int64Val(tid)
+	if tid == 0 {
+		delete(typeOperand.V, wire.VarValueFieldInt64Value)
+	}
+	declaration := ir.declaration
+	if declaration == "" {
+		declaration = ir.pos
+	}
+	return statementCaller(ir.pos, "Invoke DefLocalVar", opDefLocalVar, []*wire.Msg{strVal(declaration), value, typeOperand}, nil)
+}
+
+// Scalar defaults use the same carrier in named fields and local slots.
+// Missing reference defaults are represented separately by each storage site.
+func (c *graphCtx) scalarDefault(typ string) *wire.Msg {
+	switch typ {
+	case "int", "Color":
+		return intVal(0)
+	case "int64":
+		return boxedTypeOrInt64(0)
+	case "float":
+		return literalVarValue("0", typ, c)
+	case "bool":
+		return boolVal(false)
+	case "string":
+		return strVal("")
+	case "Vector2":
+		return vector2Value(0, 0)
+	case "Vector3":
+		return vector3Value(0, 0, 0)
+	case "Quaternion":
+		return quaternionValue([]float64{0, 0, 0, 0})
 	}
 	return nil
 }
 
-func (c *graphCtx) defLocal(lv *gnode) []*wire.Msg {
-	name := identOf(findChild(lv, "qualifiedIdent"))
-	nameTok := tokAt(findChild(lv, "qualifiedIdent"))
-	pos := c.pos(nameTok)
-	typ := tokTextJoined(findChild(lv, "domainType"))
-	params := []*wire.Msg{strVal(pos)}
-	if ex := findChild(lv, "expression"); ex != nil {
-		var v *wire.Msg
-		if op, ok := c.bindExpectedOperand(ex, typ); ok {
-			if typ == "" {
-				typ = op.typ
-			}
-			v = c.lowerOperand(op)
-		} else {
-			v, _ = c.operandVal(ex)
-		}
-		if v != nil {
-			params = append(params, v)
-		}
-	} else if af := findChild(lv, "anonFuncDecl"); af != nil {
-		_ = af
-		c.unres("def-local-anonfunc")
-	} else if _, _, _, collection := collectionTypes(typ); collection {
-		params = append(params, msg(map[int][]any{}))
+func (c *graphCtx) localDefault(typ string) *wire.Msg {
+	if value := c.scalarDefault(typ); value != nil {
+		return value
 	}
-	if typ == "" {
-		c.unres("local-type:" + name)
-		return nil
+	if _, _, _, collection := collectionTypes(typ); collection || isEntity(typ) || typ == "object" {
+		return msg(map[int][]any{})
 	}
-	c.declareSlot(name, typ, pos)
-	tid := c.storageTypeID(typ)
-	params = append(params, &wire.Msg{V: map[int][]any{
-		wire.VarValueFieldIsInt64:    v64(1),
-		wire.VarValueFieldInt64Value: v64(tid),
-	}})
-	fc := caller(pos, "Invoke DefLocalVar", opDefLocalVar, params, nil)
-	fc.V[wire.FuncCallerFieldReturnType] = v64(retSub)
-	return []*wire.Msg{fc}
+	if _, tuple := c.tupleDeclaration(typ); tuple {
+		return msg(map[int][]any{})
+	}
+	if len(c.visibleAliasTypes(c.file, typ)) != 0 || c.nominalAssignable(c.file, "object", typ) {
+		return msg(map[int][]any{})
+	}
+	return nil
 }
 
-func (c *graphCtx) assignField(vm *gnode) []*wire.Msg {
+func (c *graphCtx) bindAssignmentStatement(vm *gnode) *assignmentIR {
 	kids := vm.Children
 	if len(kids) < 3 {
 		c.unres("assignment-syntax")
 		return nil
 	}
-	return c.lowerAssignment(kids[0], kids[len(kids)-1], kids[1].Tok, false)
+	return c.bindAssignment(kids[0], kids[len(kids)-1], kids[1].Tok, false)
 }
 
-func (c *graphCtx) lowerAssignment(lhs, rhs *gnode, assignment string, unitStep bool) []*wire.Msg {
-	pos := c.pos(tokAt(lhs))
-	var typ string
-	var lower func(typedOperand) *wire.Msg
+func (c *graphCtx) bindAssignment(lhs, rhs *gnode, assignment string, unitStep bool) *assignmentIR {
+	ir := &assignmentIR{pos: c.pos(tokAt(lhs)), assignment: assignment}
+	typ := sourceType{file: c.file}
+	var address []typedOperand
+	var vector *vectorAxisIR
 	if index, ok := c.bindCollectionRead(lhs); ok {
-		typ = index.typ
-		lower = func(v typedOperand) *wire.Msg { return c.lowerCollectionWrite(index, pos, v, assignment) }
+		typ, ir.index = index.source, &index
+		typ.text = index.typ
+		address = []typedOperand{index.base, index.key}
 	} else if field, ok := c.bindGraphField(lhs); ok {
-		typ = field.typ
-		lower = func(v typedOperand) *wire.Msg { return c.lowerGraphFieldWrite(field, v, assignment) }
+		typ, ir.field = field.source, &field
+		if field.receiver != nil {
+			address = []typedOperand{*field.receiver}
+		}
 	} else if property, ok := c.bindProperty(lhs); ok {
-		typ = property.typ
-		lower = func(v typedOperand) *wire.Msg { return c.lowerPropertyWrite(property, v, assignment, pos) }
+		typ.text, ir.property = property.typ, &property
+		address = []typedOperand{property.receiver}
+	} else if axis, ok := c.bindVectorAddress(lhs); ok {
+		typ.text, vector = "float", &axis
+		address = []typedOperand{axis.base}
 	} else if target, ok := c.value(bareValueName(lhs)); ok {
-		typ = target.typ
-		lower = func(v typedOperand) *wire.Msg { return c.lowerValueWrite(target, pos, v, assignment) }
+		typ, ir.symbol = target.source, &target
+		typ.text = target.typ
 	}
 	value := typedOperand{typ: "int", literal: "1"}
 	if !unitStep {
 		var ok bool
-		value, ok = c.bindExpectedOperand(rhs, typ)
+		value, ok = c.bindAfterType(address, rhs, typ)
 		if !ok {
-			c.unres("assignment-value:" + tokTextJoined(lhs))
+			c.unres("assignment-value:" + ir.pos)
 			return nil
 		}
 	}
-	if lower == nil {
-		c.unres("assignment-target:" + tokTextJoined(lhs))
+	if vector != nil {
+		ir.call = c.bindVectorWrite(*vector, value, ir.pos, assignment)
+		if ir.call == nil {
+			return nil
+		}
+	} else if ir.index == nil && ir.field == nil && ir.property == nil && ir.symbol == nil {
+		c.unres("assignment-target:" + ir.pos)
 		return nil
 	}
-	out := lower(value)
-	if out == nil {
-		return nil
+	c.commitOutputs(address...)
+	ir.value = value
+	if ir.index != nil && assignment != "=" && c.alloc.editor != nil && c.alloc.editor.contract.IndexedUpdate {
+		if !c.bindIndexedUpdate(ir) {
+			return nil
+		}
 	}
-	return []*wire.Msg{out}
+	c.commitOutputs(value)
+	return ir
 }
 
 // literalOnly returns the literal text when rhs is exactly a
@@ -620,193 +717,31 @@ func literalOnly(rhs *gnode) string {
 	return ""
 }
 
-func (c *graphCtx) selfModify(n *gnode) []*wire.Msg {
+func (c *graphCtx) bindSelfModify(n *gnode) *assignmentIR {
 	if len(n.Children) != 2 {
 		c.unres("unit-assignment-syntax")
 		return nil
 	}
 	switch n.Children[1].Tok {
 	case "++":
-		return c.lowerAssignment(n.Children[0], nil, "+=", true)
+		return c.bindAssignment(n.Children[0], nil, "+=", true)
 	case "--":
-		return c.lowerAssignment(n.Children[0], nil, "-=", true)
+		return c.bindAssignment(n.Children[0], nil, "-=", true)
 	}
 	c.unres("unit-assignment-syntax")
 	return nil
 }
 
-func (c *graphCtx) retStmt(n *gnode) []*wire.Msg {
-	value := msg(map[int][]any{})
+func (c *graphCtx) bindReturn(n *gnode) *typedOperand {
 	if expr := findChild(n, "expression"); expr != nil {
-		v, _ := c.operandVal(expr)
-		if v == nil {
-			c.unres("return-value")
-			return nil
+		if bound, ok := c.bindExpectedType(expr, c.returnSource); ok {
+			c.commitOutputs(bound)
+			return &bound
 		}
-		value = v
-	}
-	return []*wire.Msg{caller(c.pos(tokAt(n)), "Invoke ProcessCtlReturn", opProcessCtlReturn, []*wire.Msg{value}, nil)}
-}
-
-func (c *graphCtx) callStatement(cs *gnode) *wire.Msg {
-	// funcCallStatement: [(START|WAIT)] expression '(' args? ')'
-	return c.exprAsCall(cs)
-}
-
-// ---- expressions ----
-
-func nameOfExpr(e *gnode) string {
-	if e == nil {
-		return ""
-	}
-	if e.Rule == "expression" {
-		for _, ch := range e.Children {
-			if ch.Rule == "primaryExpr" {
-				return nameOfExpr(ch)
-			}
-			if ch.Rule == "" && (ch.Tok == "!" || ch.Tok == "~" || ch.Tok == "+" || ch.Tok == "-") {
-				continue
-			}
-		}
-		// first child fallback
-		if len(e.Children) > 0 {
-			return nameOfExpr(e.Children[0])
-		}
-		return ""
-	}
-	if e.Rule == "primaryExpr" {
-		return nameOfExpr(findChild(e, "operand"))
-	}
-	if e.Rule == "operand" {
-		if q := findChild(e, "qualifiedIdent"); q != nil {
-			return identOf(q)
-		}
-		if w := findChild(e, "tupleV"); w != nil {
-			_ = w
-		}
-		return ""
-	}
-	if e.Rule == "qualifiedIdent" {
-		return identOf(e)
-	}
-	return ""
-}
-
-// expr lowers an expression node to a FuncCaller (or nil for literals
-// handled by callers). Literal nodes return a marker caller with Type 0
-// so statement code can embed them via FuncValue uniformly; the literal
-// cases that stock represents as raw VarValue are special-cased at the
-// call sites (field assignment RHS, DefLocalVar value).
-func (c *graphCtx) expr(e *gnode) *wire.Msg {
-	if e == nil {
+		c.unres("return-value:" + c.pos(tokAt(expr)))
 		return nil
 	}
-	if e.Rule != "expression" {
-		return c.exprPrimary(e)
-	}
-	if p, ok := c.bindProperty(e); ok {
-		return c.lowerPropertyRead(p)
-	}
-	kids := e.Children
-	if len(kids) == 1 {
-		return c.expr(kids[0])
-	}
-	// parenthesised
-	if len(kids) >= 3 && kids[0].Tok == "(" && kids[len(kids)-1].Tok == ")" {
-		for _, k := range kids {
-			if k.Rule == "expression" {
-				return c.expr(k)
-			}
-		}
-	}
-	if op, ok := c.bindOperator(e); ok && op.operator != nil {
-		return c.lowerOperator(*op.operator)
-	}
-
-	for i := 1; i < len(kids); i++ {
-		k := kids[i]
-		switch k.Tok {
-		case ".":
-			return c.memberExpr(kids, i)
-		case "(":
-			return c.callExpr(kids, i)
-		}
-	}
-
-	c.unres("expr-shape:" + tokTextJoined(e))
-	return nil
-}
-
-// operand: raw literal VarValues stay raw (stock dumps), everything else
-// wraps the lowered caller in FuncValue. The second return reports the
-// literal case so callers that need a caller Msg can skip wrapping.
-func (c *graphCtx) operandVal(e *gnode) (*wire.Msg, bool) {
-	if e == nil {
-		return nil, false
-	}
-	if value, ok := c.bindOperand(e); ok {
-		return c.lowerOperand(value), value.literal != ""
-	}
-	if lv := literalOnly(e); lv != "" {
-		return literalVarValue(lv, "", c), true
-	}
-	if v := c.expr(e); v != nil {
-		return funcVal(v), false
-	}
-	return nil, false
-}
-
-func (c *graphCtx) exprPrimary(e *gnode) *wire.Msg {
-	if e == nil {
-		return nil
-	}
-	switch e.Rule {
-	case "primaryExpr":
-		return c.exprPrimary(findChild(e, "operand"))
-	case "operand":
-		if bl := findChild(e, "basicLit"); bl != nil {
-			return c.literalCaller(bl)
-		}
-		if q := findChild(e, "qualifiedIdent"); q != nil {
-			return c.nameRead(q)
-		}
-		if th := findChild(e, "typeofExpr"); th != nil {
-			c.unres("typeof")
-			return nil
-		}
-		for _, ch := range e.Children {
-			if ch.Tok == "thisEntity" || ch.Tok == "globalEntity" {
-				name := "Invoke ThisEntity"
-				typ := uint64(10000)
-				if ch.Tok == "globalEntity" {
-					name = "Invoke GetGlobalEntity"
-					typ = 10002
-				}
-				return caller(c.pos(ch), name, typ, nil, nil)
-			}
-		}
-		c.unres("operand:" + tokTextJoined(e))
-		return nil
-	case "qualifiedIdent":
-		return c.nameRead(e)
-	case "expression":
-		return c.expr(e)
-	default:
-		c.unres("primary:" + e.Rule)
-		return nil
-	}
-}
-
-// nameRead lowers a bare qualifiedIdent read: local -> GetLocalVarByIndex,
-// graph field -> GetSelfGraphProperty, param -> index form.
-func (c *graphCtx) nameRead(q *gnode) *wire.Msg {
-	name := identOf(q)
-	value, ok := c.value(name)
-	if !ok {
-		c.unres("name-read:" + name)
-		return nil
-	}
-	return lowerRead(c.pos(tokAt(q)), value)
+	return &typedOperand{isNil: true}
 }
 
 func lowerRead(pos string, value valueSymbol) *wire.Msg {
@@ -817,36 +752,12 @@ func lowerRead(pos string, value valueSymbol) *wire.Msg {
 	return caller(pos, "Invoke GetSelfGraphProperty", opGetSelfGraphProperty, []*wire.Msg{strVal(value.position)}, nil)
 }
 
-func (c *graphCtx) literalCaller(bl *gnode) *wire.Msg {
-	// Literals as standalone expression statements are rare; stock
-	// represents them as raw VarValue in operand slots. Return a
-	// zero-type marker caller so callers embedding via FuncValue
-	// still produce a comparable tree slot.
-	pos := c.pos(tokAt(bl))
-	return caller(pos, "Invoke Literal", 0, nil, nil)
-}
-
-func (c *graphCtx) memberExpr(kids []*gnode, dotIdx int) *wire.Msg {
-	if dotIdx+2 < len(kids) && kids[dotIdx+2].Tok == "(" && kids[dotIdx+1].Rule == "qualifiedIdent" {
-		if qualifier, receiver, ok := c.projectSelector(kids[0]); ok {
-			return c.emitCall(callSyntax{name: identOf(kids[dotIdx+1]), qualifier: qualifier, position: c.pos(tokAt(kids[dotIdx+1])), builtinPosition: c.pos(tokAt(kids[0])), receiver: receiver}, kids[dotIdx+2:])
-		}
-	}
-	c.unres("unbound-member:" + tokTextJoined(kids[0]))
-	return nil
-}
-
-func (c *graphCtx) callExpr(kids []*gnode, parenIdx int) *wire.Msg {
-	lhs := kids[0]
-	if s, ok := c.callTarget(lhs); ok {
-		return c.emitCall(s, kids[parenIdx:])
-	}
-	c.unres("unbound-call:" + tokTextJoined(lhs))
-	return nil
-}
-
 func (c *graphCtx) callTarget(lhs *gnode) (callSyntax, bool) {
 	if name := bareValueName(lhs); name != "" {
+		if sym, found := c.value(name); found {
+			point := typedOperand{typ: sym.typ, source: sym.source, symbol: sym, position: c.pos(tokAt(lhs))}
+			return c.indirectCallTarget(point, lhs)
+		}
 		return callSyntax{name: name, position: c.pos(tokAt(lhs))}, true
 	}
 	if lhs != nil && lhs.Rule == "expression" && len(lhs.Children) == 3 && lhs.Children[1].Tok == "." && lhs.Children[2].Rule == "qualifiedIdent" {
@@ -858,7 +769,17 @@ func (c *graphCtx) callTarget(lhs *gnode) (callSyntax, bool) {
 	if len(toks) == 3 && toks[1].Tok == "." {
 		return callSyntax{name: toks[2].Tok, qualifier: toks[0].Tok, position: c.pos(toks[2]), builtinPosition: c.pos(toks[0])}, true
 	}
+	if point, ok := c.bindOperand(lhs); ok {
+		return c.indirectCallTarget(point, lhs)
+	}
 	return callSyntax{}, false
+}
+
+func (c *graphCtx) indirectCallTarget(point typedOperand, lhs *gnode) (callSyntax, bool) {
+	if _, ok := c.functionSignature(point.source); !ok {
+		return callSyntax{}, false
+	}
+	return callSyntax{position: c.pos(tokAt(lhs)), indirect: &point}, true
 }
 
 func bareValueName(n *gnode) string {
@@ -883,19 +804,6 @@ func tailIdent(e *gnode) *gnode {
 	return nil
 }
 
-// emitCall builds an Invoke caller for `callee(args...)`.
-// calleeExpr is the already-lowered receiver/name expression (may be nil
-// for bare local calls like InitTextNode()).
-func (c *graphCtx) emitCall(s callSyntax, rest []*gnode) *wire.Msg {
-	collectCallArgs(&s, rest)
-	ir, ok := c.bindCall(s)
-	if !ok {
-		c.unres("unbound-call:" + s.qualifier + "." + s.name)
-		return nil
-	}
-	return c.lowerCall(ir)
-}
-
 func collectCallArgs(s *callSyntax, rest []*gnode) {
 	for _, n := range rest {
 		switch n.Rule {
@@ -912,6 +820,8 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 		}
 	}
 	switch {
+	case op.defaultValue:
+		return c.localDefault(op.typ)
 	case op.outName != "":
 		return strVal(op.position)
 	case op.symbol.kind != 0:
@@ -946,10 +856,29 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 		return listVal(items)
 	case op.entries != nil:
 		return c.lowerMap(op.entries)
+	case op.locString != nil:
+		text, args := c.lowerOperand(op.locString.text), c.lowerOperand(op.locString.arguments)
+		if text != nil && args != nil {
+			return msg(map[int][]any{
+				wire.VarValueFieldListValue:      {text, args},
+				wire.VarValueFieldLocStringValue: s1("@LOC_STRING_V2"),
+			})
+		}
 	case op.event != 0:
 		return int64Val(op.event)
+	case op.typeValue != nil:
+		return boxedTypeOrInt64(*op.typeValue)
+	case op.propertyValue != 0:
+		return int64Val(op.propertyValue)
+	case op.functionValue != nil:
+		return c.lowerFunctionValue(*op.functionValue)
+	case op.graphRef != "":
+		return strVal(op.graphRef)
 	case op.enum != nil:
 		if op.enum.isString {
+			if isEntity(op.enumBase) {
+				return msg(map[int][]any{wire.VarValueFieldEntityRefValue: s1(op.enum.str)})
+			}
 			return strVal(op.enum.str)
 		}
 		return intVal(op.enum.integer)
@@ -965,7 +894,36 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	return nil
 }
 
+func (c *graphCtx) lowerFunctionValue(value functionValue) *wire.Msg {
+	receiver := msg(map[int][]any{})
+	if value.receiver != nil {
+		receiver = c.lowerOperand(*value.receiver)
+		if receiver == nil {
+			return nil
+		}
+	}
+	return msg(map[int][]any{
+		wire.VarValueFieldListValue: msgsToAny([]*wire.Msg{
+			receiver, strVal(value.graph), intVal(int64(value.slot)),
+		}),
+		wire.VarValueFieldIsFuncPoint: v64(1),
+	})
+}
+
 func (c *graphCtx) lowerCall(ir callIR) *wire.Msg {
+	f := ir.target
+	var receiver *wire.Msg
+	if ir.indirect != nil {
+		receiver = c.lowerOperand(*ir.indirect)
+		if receiver == nil {
+			return nil
+		}
+	} else if f.graphID != "" {
+		receiver = c.graphReceiver(ir.receiver, ir.position)
+		if receiver == nil {
+			return nil
+		}
+	}
 	var args []*wire.Msg
 	for _, op := range ir.operands {
 		v := c.lowerOperand(op)
@@ -975,69 +933,53 @@ func (c *graphCtx) lowerCall(ir callIR) *wire.Msg {
 		}
 		args = append(args, v)
 	}
-	f := ir.target
-	var receiver *wire.Msg
-	if f.graphID != "" {
-		receiver = c.graphReceiver(ir.receiver, ir.position)
-		if receiver == nil {
-			return nil
+	op, operands := f.apiID, args
+	switch {
+	case f.builtin:
+	case ir.indirect != nil:
+		op = opInvokeFunctionValue
+		if ir.mode == callStart {
+			op = opStartFunctionValue
 		}
-	}
-	for _, op := range ir.operands {
-		if op.outName != "" {
-			c.declareSlot(op.outName, op.typ, op.position)
-		}
-	}
-	if f.builtin {
-		if ir.mode == callExpression {
-			call := caller(ir.position, "Invoke "+f.name, f.apiID, args, nil)
-			if id := c.storageTypeID(f.result); id != 0 {
-				call.V[wire.FuncCallerFieldReturnType] = v64(id)
-			}
-			return call
-		}
-		return statementCaller(ir.position, "Invoke "+f.name, f.apiID, args, nil)
-	}
-	if f.graphID != "" {
-		op := opInvokeGraphFunc
+		operands = []*wire.Msg{receiver, listVal(args)}
+	case f.graphID != "":
+		op = opInvokeGraphFunc
 		if ir.mode == callStart {
 			op = opStartGraphFunc
 		}
-		address := []*wire.Msg{receiver, strVal(f.graphID), strVal(f.position), listVal(args)}
-		if ir.mode == callExpression {
-			call := caller(ir.position, "Invoke "+f.name, op, address, nil)
-			if id := c.storageTypeID(f.result); id != 0 {
-				call.V[wire.FuncCallerFieldReturnType] = v64(id)
-			}
-			return call
+		operands = []*wire.Msg{receiver, strVal(f.graphID), strVal(f.position), listVal(args)}
+	default:
+		op = opInvokeLocalFunc
+		if ir.mode == callStart {
+			op = opInvokeLocalFuncAsync
 		}
-		return statementCaller(ir.position, "Invoke "+f.name, op, address, nil)
+		operands = []*wire.Msg{strVal(f.position), listVal(args)}
 	}
-	op := uint64(opInvokeLocalFunc)
-	if ir.mode == callStart {
-		op = opInvokeLocalFuncAsync
+	call := caller(ir.position, "Invoke "+f.name, op, operands, nil)
+	// Graph calls carry the declared result even when the caller discards it.
+	// A builtin invoked as a statement uses the subcaller marker.
+	if f.result == "" || (f.builtin && ir.mode != callExpression) {
+		call.V[wire.FuncCallerFieldReturnType] = v64(retSub)
+	} else if id := c.returnTypeID(sourceType{f.result, f.file, f.resultType}); id != 0 {
+		call.V[wire.FuncCallerFieldReturnType] = v64(id)
 	}
-	params := []*wire.Msg{strVal(f.position), listVal(args)}
-	if ir.mode == callExpression {
-		call := caller(ir.position, "Invoke "+f.name, op, params, nil)
-		if id := c.storageTypeID(f.result); id != 0 {
-			call.V[wire.FuncCallerFieldReturnType] = v64(id)
-		}
-		return call
-	}
-	return statementCaller(ir.position, "Invoke "+f.name, op, params, nil)
+	return call
 }
 
-const opInvokeLocalFuncAsync uint64 = 1015
+const (
+	opInvokeFunctionValue  uint64 = 55
+	opStartFunctionValue   uint64 = 56
+	opInvokeLocalFuncAsync uint64 = 1015
+)
 
-func (c *graphCtx) exprAsCall(cs *gnode) *wire.Msg {
+func (c *graphCtx) bindStatementCall(cs *gnode) *callIR {
 	mode := callStatement
 	var prefix *gnode
 	for i, ch := range cs.Children {
 		switch ch.Tok {
 		case "start":
 			// Local starts use the callee position.
-			mode = callStart
+			mode, prefix = callStart, ch
 		case "wait":
 			mode, prefix = callWait, ch
 		}
@@ -1049,12 +991,12 @@ func (c *graphCtx) exprAsCall(cs *gnode) *wire.Msg {
 			s.mode = mode
 			collectCallArgs(&s, cs.Children[i+1:])
 			if ir, ok := c.bindCall(s); ok {
-				if ir.target.builtin && prefix != nil {
+				if prefix != nil && (ir.indirect != nil || ir.target.builtin) {
 					ir.position = c.pos(prefix)
 				}
-				return c.lowerCall(ir)
+				return &ir
 			}
-			c.unres("unbound-call-statement:" + s.qualifier + "." + s.name)
+			c.unres("unbound-call-statement:" + s.qualifier + "." + s.name + ":" + s.position)
 			return nil
 		}
 	}
@@ -1070,6 +1012,10 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 		return nil
 	}
 	switch {
+	case typeText == "Color" || strings.HasPrefix(t, "#"):
+		if color, ok := parseColorLiteral(t); ok {
+			return intVal(color)
+		}
 	case typeText == "Vector3" || strings.HasPrefix(t, "Vector3{"):
 		if vals, ok := parseFloatList(t); ok && len(vals) == 3 {
 			return vector3Value(vals[0], vals[1], vals[2])
@@ -1082,6 +1028,12 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 		}
 		c.unres("literal:" + t)
 		return nil
+	case typeText == "Quaternion" || strings.HasPrefix(t, "Quaternion{"):
+		if vals, ok := parseFloatList(t); ok && len(vals) == 4 {
+			return quaternionValue(vals)
+		}
+		c.unres("literal:" + t)
+		return nil
 	case typeText == "bool" || t == "true" || t == "false":
 		return boolVal(t == "true")
 	case typeText == "float":
@@ -1090,10 +1042,12 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 			b := []byte{byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
 			return &wire.Msg{V: map[int][]any{6: {b}}}
 		}
-	case typeText == "string" || strings.HasPrefix(t, "\""):
-		return strValue(strings.Trim(t, "\"`"))
+	case typeText == "string" || t[0] == '"' || t[0] == '\x60':
+		if value, ok := stringLiteralValue(t); ok {
+			return strValue(value)
+		}
 	default:
-		if n, err := strconv.ParseInt(t, 0, 64); err == nil {
+		if n, ok := parseIntegerLiteral(t); ok {
 			return intValue(n)
 		}
 		if f, err := strconv.ParseFloat(t, 64); err == nil {
@@ -1104,6 +1058,10 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 	}
 	c.unres("literal:" + t)
 	return nil
+}
+
+func quaternionValue(values []float64) *wire.Msg {
+	return msg(map[int][]any{10: {vectorPayload(values)}})
 }
 
 func float32bits(f float32) uint32 { return math.Float32bits(f) }
@@ -1131,13 +1089,13 @@ func parseFloatList(t string) ([]float64, bool) {
 	return out, true
 }
 
-// vector payloads are opaque nested messages (VarValue fields 8/11)
+// Vector and quaternion payloads are opaque nested messages
 // whose wire form is: for each nonzero float32 component, tag
 // (field<<3|5) + 4-byte little-endian float. Zero components are
 // omitted entirely — verified against stock dumps of {0,0,0} (empty),
 // {1,1} Vector2, and nonzero Vector3 defaults.
 func vectorPayload(vals []float64) []byte {
-	var b []byte
+	b := make([]byte, 0, 5*len(vals))
 	for i, f := range vals {
 		if f == 0 {
 			continue

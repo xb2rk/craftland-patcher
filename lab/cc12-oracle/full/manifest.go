@@ -49,6 +49,7 @@ type propertyEdge struct {
 type dependencyIndex struct {
 	props                            map[uint64]propertyEdge
 	compPaths, enumPaths, eventPaths map[uint64]string
+	propertyNames                    map[uint64]string
 }
 
 type boundProperty struct {
@@ -57,6 +58,7 @@ type boundProperty struct {
 
 type graphFacts struct {
 	enums      map[uint64]bool
+	events     map[uint64]bool
 	elements   map[uint64]map[any]bool
 	components map[uint64]bool
 	properties map[boundProperty]bool
@@ -69,7 +71,7 @@ func (a *allocResult) graphFacts(file string) *graphFacts {
 	f := a.facts[file]
 	if f == nil {
 		f = &graphFacts{
-			enums: map[uint64]bool{}, elements: map[uint64]map[any]bool{},
+			enums: map[uint64]bool{}, events: map[uint64]bool{}, elements: map[uint64]map[any]bool{},
 			components: map[uint64]bool{}, properties: map[boundProperty]bool{},
 		}
 		a.facts[file] = f
@@ -77,13 +79,19 @@ func (a *allocResult) graphFacts(file string) *graphFacts {
 	return f
 }
 
-func (a *allocResult) recordEnum(file string, op typedOperand) {
+func (a *allocResult) recordEnum(file string, op typedOperand, unqualified bool) {
 	if a.facts == nil || (op.enumLocal == 0 && op.elementEnum == 0) {
 		return
 	}
 	f := a.graphFacts(file)
 	if op.enumLocal != 0 {
 		f.enums[op.enumLocal] = true
+		// Resolving a bare type name in an expression also records the
+		// type load. A declaration annotation or a qualified enum lookup
+		// does not go through that stock identifier path.
+		if unqualified {
+			f.components[op.enumLocal] = true
+		}
 	}
 	if op.elementEnum != 0 && int64(op.elementEnum) > 0 {
 		var value any = op.enum.integer
@@ -98,7 +106,11 @@ func (a *allocResult) recordEnum(file string, op typedOperand) {
 }
 
 func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bindings) (dependencyIndex, error) {
-	d := dependencyIndex{map[uint64]propertyEdge{}, map[uint64]string{}, map[uint64]string{}, map[uint64]string{}}
+	d := dependencyIndex{
+		props: map[uint64]propertyEdge{}, compPaths: map[uint64]string{},
+		enumPaths: map[uint64]string{}, eventPaths: map[uint64]string{},
+		propertyNames: ids[propSpace],
+	}
 	for _, id := range e.components {
 		d.compPaths[id] = ""
 	}
@@ -109,9 +121,6 @@ func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bind
 		d.props[id] = propertyEdge{p.owner, p.name, p.component}
 		d.compPaths[p.owner] = ""
 	}
-	for id := range e.resourceKeys {
-		d.compPaths[id] = ""
-	}
 	for id := range e.enumTypes {
 		d.enumPaths[id] = ""
 	}
@@ -119,6 +128,9 @@ func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bind
 		tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
 		for _, c := range wire.MsgList(tree, wire.TypeTreeFieldComponents) {
 			owner, _ := wire.MsgVar(c, wire.TypeCompFieldID)
+			if ids[tupleSpace][owner] != "" {
+				continue
+			}
 			d.compPaths[owner] = file
 			for _, pid := range wire.MsgPacked(c, wire.TypeCompFieldProps) {
 				ownerName := ids[typeSpace][owner]
@@ -146,6 +158,11 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 	comps, enums, events := map[uint64]bool{}, map[uint64]bool{}, map[uint64]bool{}
 	props := map[uint64]map[uint64]bool{}
 	addProperty := func(id, owner uint64) error {
+		// Native stable properties have a signed mirror identity. They
+		// still need a binding, but are outside PartialPropItems.
+		if int64(id) < 0 && owner == 0 && d.propertyNames[id] != "" {
+			return nil
+		}
 		p, ok := d.props[id]
 		if !ok || owner != 0 && owner != p.owner {
 			return fmt.Errorf("property operand %d does not bind to owner %d", id, owner)
@@ -161,6 +178,12 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 	}
 	var visit func(*wire.Msg, string, operandRole) error
 	if facts != nil {
+		for id := range facts.events {
+			if _, known := d.eventPaths[id]; !known {
+				return row, fmt.Errorf("source event %d has no declaration", id)
+			}
+			events[id] = true
+		}
 		for p := range facts.properties {
 			if p.owner == 0 {
 				return row, fmt.Errorf("unbound owner of source property %d", p.id)
@@ -170,11 +193,15 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 			}
 		}
 		for id := range facts.enums {
-			enums[id] = true
+			if id >= e.profile.Profile.Floor {
+				enums[id] = true
+			}
 		}
 		for id := range facts.components {
 			if id >= e.profile.Profile.Floor {
-				if _, known := d.compPaths[id]; known {
+				_, component := d.compPaths[id]
+				_, enum := d.enumPaths[id]
+				if component || enum {
 					comps[id] = true
 				}
 			}
@@ -216,9 +243,6 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 					if idFields[k] == typeSpace {
 						if _, known := d.compPaths[id]; known && id >= e.profile.Profile.Floor {
 							comps[id] = true
-						}
-						if _, known := d.enumPaths[id]; known {
-							enums[id] = true
 						}
 					}
 					if schema != "VarValue" || field != wire.VarValueFieldInt64Value {
@@ -290,13 +314,23 @@ func newManifest() scriptManifest {
 }
 
 func generateBundle(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole) (*labBundle, error) {
+	return generateBundleMode(idx, root, bs, e, roles, false)
+}
+
+func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, debug bool) (*labBundle, error) {
+	profile := idx.profile
+	start := profile.start()
 	b := &labBundle{
 		editor: e, alloc: allocateWithEditor(idx, e.profile.Symbol.Seed, e),
 		graphs: map[string]*wire.Msg{}, assemblies: map[string]*wire.Msg{},
 		manifest: newManifest(), diagnostics: map[string]bool{},
 		root: root, sourceDigests: map[string]string{},
 	}
+	profile.record("allocate", start)
+	b.alloc.debug = debug
+	start = profile.start()
 	witnesses, err := probeElements(idx, bs, e)
+	profile.record("probeEnum", start)
 	if err != nil {
 		b.diagnostics["element witness: "+err.Error()] = true
 	}
@@ -355,6 +389,12 @@ func generateBundle(idx *ProjectIndex, root string, bs *builtinSymbol, e *editor
 	if err := bindEditorIDs(ids, e); err != nil {
 		return b, err
 	}
+	if err := bindAssemblyGenerics(b.assemblies, ids, bs); err != nil {
+		return b, err
+	}
+	if err := bs.bindPropertyNames(ids); err != nil {
+		return b, err
+	}
 	d, err := buildDependencyIndex(b.assemblies, e, ids)
 	if err != nil {
 		return b, err
@@ -381,24 +421,42 @@ func generateBundle(idx *ProjectIndex, root string, bs *builtinSymbol, e *editor
 		if filepath.Ext(file) != ".fcg" {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
-		if err != nil {
-			return b, err
-		}
-		if digestHex(data) != b.sourceDigests[file] {
-			return b, fmt.Errorf("source changed while generating: %s", file)
-		}
-		tree, _, errs := parsePositioned(string(data))
-		if errs != 0 {
-			b.diagnostics[file+":parse"] = true
+		fi := idx.Files[file]
+		if fi.ParseErrs != 0 {
 			continue
 		}
-		g := emitGraphFile(idx.Files[file], tree, b.alloc, bs, idx, b.diagnostics)
+		tree := fi.graphTree
+		if tree == nil {
+			start = profile.start()
+			data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+			if err != nil {
+				return b, err
+			}
+			if digestHex(data) != b.sourceDigests[file] {
+				return b, fmt.Errorf("source changed while generating: %s", file)
+			}
+			profile.record("sourceRead", start)
+			start = profile.start()
+			var errs int
+			tree, errs = parseSourceTree(string(data))
+			profile.record("parseGraph", start)
+			if errs != 0 {
+				b.diagnostics[file+":parse"] = true
+				continue
+			}
+		}
+		start = profile.start()
+		g := emitGraphFile(fi, tree, b.alloc, bs, idx, b.diagnostics)
+		profile.record("bindLower", start)
+		start = profile.start()
 		if _, err := encodeCandidate(g, "Graph"); err != nil {
 			b.diagnostics[file+":"+err.Error()] = true
 			continue
 		}
+		profile.record("preencode", start)
+		start = profile.start()
 		row, err := d.graphRow(g, roles, e, b.alloc.facts[file])
+		profile.record("dependencies", start)
 		if err != nil {
 			b.diagnostics[file+":"+err.Error()] = true
 			continue
@@ -460,18 +518,26 @@ func generateBundle(idx *ProjectIndex, root string, bs *builtinSymbol, e *editor
 }
 
 func manifestImportTarget(file, target string, idx *ProjectIndex) string {
-	local := strings.TrimPrefix(target, "./Assets/")
-	if local != target && idx.Files[local] != nil {
-		return local
+	name := localImportPath(file, target)
+	if idx.Files[name] != nil {
+		return name
 	}
+	return ""
+}
+
+func localImportPath(file, target string) string {
+	local := strings.TrimPrefix(target, "./Assets/")
 	if filepath.IsAbs(target) {
 		return ""
 	}
-	joined := filepath.ToSlash(filepath.Clean(filepath.Join(filepath.Dir(file), target)))
-	if filepath.IsLocal(joined) && idx.Files[joined] != nil {
-		return joined
+	if local == target {
+		local = filepath.Join(filepath.Dir(file), target)
 	}
-	return ""
+	name := filepath.ToSlash(filepath.Clean(local))
+	if !filepath.IsLocal(name) || name == "." {
+		return ""
+	}
+	return name
 }
 
 // Across both stock corpora every static graph with a listener has a
@@ -575,7 +641,7 @@ func (b *labBundle) writeBundle(output, editorGen string) error {
 	if err := writeJSON(filepath.Join(stage, generation.ScriptManifestName), b.manifest); err != nil {
 		return err
 	}
-	if err := generation.ValidateGenerationBindings(stage, editorGen, b.editor.profile); err != nil {
+	if err := b.editor.validateOutput(stage, editorGen); err != nil {
 		return err
 	}
 	if current, _, _, err := generation.ReadToolchain(b.editor.profile.Exe); err != nil || current != b.editor.profile.Profile.Toolchain {
@@ -599,7 +665,8 @@ func (b *labBundle) writeBundle(output, editorGen string) error {
 		Files   map[string]string
 		Types   []derivedType
 		Sources map[string]string
-	}{b.editor.profile.ProfileHash, b.alloc.SeedEff, b.editor.files, b.alloc.derivedTypes(), b.sourceDigests}
+		Debug   bool `json:"Debug,omitempty"`
+	}{b.editor.profile.ProfileHash, b.alloc.SeedEff, b.editor.files, b.alloc.derivedTypes(), b.sourceDigests, b.alloc.debug}
 	if err := writeJSON(filepath.Join(stage, "LabGeneration.json"), identity); err != nil {
 		return err
 	}
@@ -652,7 +719,15 @@ func elementValueKeys(raw json.RawMessage) []string {
 	return result
 }
 
-func runEmitBundle(assets, compiler, editorGen, output string) error {
+func runEmitBundleWithWorkers(assets, compiler, editorGen, output string, debug bool, workers int) error {
+	profile := startBundleProfile()
+	defer profile.report()
+	stopCPU, err := startBundleCPUProfile()
+	if err != nil {
+		return err
+	}
+	defer stopCPU()
+	start := profile.start()
 	editor, err := readEditorSnapshot(compiler, editorGen)
 	if err != nil {
 		return err
@@ -669,11 +744,12 @@ func runEmitBundle(assets, compiler, editorGen, output string) error {
 	if err != nil {
 		return err
 	}
-	idx, err := indexProject(assets)
+	profile.record("setup", start)
+	idx, err := buildProjectIndex(assets, true, profile, workers)
 	if err != nil {
 		return err
 	}
-	b, err := generateBundle(idx, assets, bs, editor, roles)
+	b, err := generateBundleMode(idx, assets, bs, editor, roles, debug)
 	if err != nil {
 		return err
 	}
@@ -686,7 +762,10 @@ func runEmitBundle(assets, compiler, editorGen, output string) error {
 		sample := issues[:min(10, len(issues))]
 		return fmt.Errorf("%d unresolved diagnostics: %s", len(issues), strings.Join(sample, "; "))
 	}
-	return b.writeBundle(output, editorGen)
+	start = profile.start()
+	err = b.writeBundle(output, editorGen)
+	profile.record("writeValidate", start)
+	return err
 }
 
 func profileOperandRoles(p *generation.Context) map[string]operandRole {

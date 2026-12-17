@@ -194,6 +194,7 @@ static graph Probe {
   event %s() {}
   func Send() {
     BroadcastCustomEvent(Generated.%s, PlatformType.Server, List<object>{})
+    BroadcastCustomEvent(Generated.%s, PlatformType.Server, List<object>{17})
   }
   func Choose(value int) string {
     if value == Generated.%s.%s {
@@ -202,9 +203,30 @@ static graph Probe {
     return VFXType.Thunder as string
   }
 }
-`, signature.module, name, name, enumName, member)
+`, signature.module, name, name, name, enumName, member)
 	if err := os.WriteFile(filepath.Join(assets, "Probe.fcg"), []byte(code), 0600); err != nil {
 		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"Bare":       fmt.Sprintf("func Read() int { return %s.%s as int }", enumName, member),
+		"Annotation": fmt.Sprintf("func Use(value %s) {}", enumName),
+	}
+	for _, id := range slices.Sorted(maps.Keys(e.enumTypes)) {
+		typ := e.enumTypes[id]
+		if id >= e.profile.Profile.Floor || e.enumStorage[typ] != scalarString {
+			continue
+		}
+		items := slices.Sorted(maps.Keys(e.enums[typ]))
+		if len(items) > 0 {
+			cases["BelowFloor"] = fmt.Sprintf("func Read() string { return %s.%s as string }", typ, items[0])
+			break
+		}
+	}
+	for file, body := range cases {
+		src := fmt.Sprintf("import %q as Generated\nstatic graph %s {\n  %s\n}\n", signature.module, file, body)
+		if err := os.WriteFile(filepath.Join(assets, file+".fcg"), []byte(src), 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	stock := compileLabFixture(t, assets)
 	b, err := generateBundle(mustIndex(t, assets), assets, bs, e, roles)
@@ -225,18 +247,34 @@ static graph Probe {
 		len(want.ElementEnumValueIDs) == 0 || !sameElementValues(want.ElementEnumValueIDs, b.manifest.ElementEnumValueIDs) {
 		t.Fatal("EditorGen enum dependency or dependent effect resources differ")
 	}
+	graphs := map[string]*wire.Msg{}
+	files := append(slices.Sorted(maps.Keys(cases)), "Probe")
+	for _, name := range files {
+		file := name + ".fcg"
+		id, err := e.blobID(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		graphs[file] = decodeFixture(t, filepath.Join(stock, id), "Graph")
+		a, z := b.manifest.ScriptDepend[id], want.ScriptDepend[id]
+		if !slices.Equal(a.ComponentItems, z.ComponentItems) || !slices.Equal(a.EnumItems, z.EnumItems) {
+			t.Fatalf("%s compiler type references differ: candidate %v stock %v", file, a, z)
+		}
+	}
 	canon := canonicalizer{ids: b.bindings, roles: roles}
-	stats := compareCorpus(t, "Graph", b.graphs,
-		map[string]*wire.Msg{"Probe.fcg": decodeFixture(t, filepath.Join(stock, gid), "Graph")}, canon, canon)
-	if stats.matched != 1 || stats.failures() != 0 {
+	stats := compareCorpus(t, "Graph", b.graphs, graphs, canon, canon)
+	if stats.matched != len(graphs) || stats.failures() != 0 {
 		t.Fatalf("EditorGen event graph: %+v", stats)
 	}
-	code = strings.Replace(code, "List<object>{}", "List<object>{17}", 1)
+	if err := b.writeBundle(filepath.Join(t.TempDir(), "compiled"), editorGen); err != nil {
+		t.Fatal("write bundle with paired EditorGen enum and event:", err)
+	}
+	code = strings.Replace(code, "Generated."+name+",", "Generated.NoSuchBodyIREvent,", 1)
 	if err := os.WriteFile(filepath.Join(assets, "Probe.fcg"), []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
 	b, err = generateBundle(mustIndex(t, assets), assets, bs, e, roles)
 	if err != nil || len(b.diagnostics) == 0 {
-		t.Fatalf("invalid EditorGen event payload escaped the binder: %v", err)
+		t.Fatalf("unresolved EditorGen event identity escaped the binder: %v", err)
 	}
 }

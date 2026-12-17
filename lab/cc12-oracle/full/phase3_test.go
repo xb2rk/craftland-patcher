@@ -121,6 +121,23 @@ func TestRejectInvalidCandidate(t *testing.T) {
 	}
 }
 
+func TestBuiltinPackageAmbiguityPrecedesArgumentMatching(t *testing.T) {
+	fi := &FileIndex{Imports: []Import{{Target: "List.fcc", Alias: "List"}, {Target: "Map.fcc", Alias: "Map"}}}
+	c := graphCtx{bs: &builtinSymbol{callables: map[string][]callable{
+		"Length": {
+			{file: "List.fcc", name: "Length", params: []Param{{Type: "List<object>"}}},
+			{file: "Map.fcc", name: "Length", params: []Param{{Type: "Map<object, object>"}}},
+		},
+	}}}
+	if got := c.visibleBuiltinCalls(fi, "Length"); len(got) != 0 {
+		t.Fatalf("ambiguous package resolved before qualification: %v", got)
+	}
+	fi.Imports = fi.Imports[:1]
+	if got := c.visibleBuiltinCalls(fi, "Length"); len(got) != 1 || got[0].file != "List.fcc" {
+		t.Fatalf("unique imported package was not selected: %v", got)
+	}
+}
+
 func TestLowerBoundCallFromSource(t *testing.T) {
 	dir := writeSynth(t, map[string]string{
 		"G.fcg": `import "Engine.fcc" as API

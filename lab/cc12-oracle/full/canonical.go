@@ -17,6 +17,7 @@ const (
 	propSpace  idSpace = "owner.property"
 	eventSpace idSpace = "event"
 	apiSpace   idSpace = "api"
+	tupleSpace idSpace = "tuple"
 )
 
 type bindings map[idSpace]map[uint64]string
@@ -48,6 +49,11 @@ func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
 			if name != "" {
 				if err := b.bind(typeSpace, id, name); err != nil {
 					return nil, err
+				}
+				if declare, _ := wire.MsgVar(ty, 1); declare == assemblyTupleDeclare {
+					if err := b.bind(tupleSpace, id, name); err != nil {
+						return nil, err
+					}
 				}
 			}
 		}
@@ -128,6 +134,25 @@ var unordered = map[fieldKey]bool{
 	{"Assembly", 2}: true, {"Assembly", 3}: true, {"Assembly", 4}: true,
 	{"TypeTree", 1}: true, {"TypeTree", 2}: true, {"TypeTree", 3}: true, {"TypeComp", 2}: true,
 	{"Graph", 3}: true, {"Graph", 4}: true,
+}
+
+// Stock serializes distinct event rules in varying order with identical
+// source and an identical EditorGen snapshot. Preserve the order if any
+// event ID is repeated or the rule key cannot be validated.
+func distinctEventRules(values []any) bool {
+	seen := map[uint64]bool{}
+	for _, item := range values {
+		rule, ok := item.(*wire.Msg)
+		if !ok {
+			return false
+		}
+		event, present := wire.MsgVar(rule, wire.RuleFieldEventType)
+		if !present || event == 0 || seen[event] {
+			return false
+		}
+		seen[event] = true
+	}
+	return true
 }
 
 type operandRole struct {
@@ -230,7 +255,12 @@ func (c canonicalizer) key(m *wire.Msg, schema string, inherited idSpace) (json.
 			}
 			fields[field] = append(fields[field], encoded)
 		}
-		if unordered[k] {
+		unorderedField := unordered[k]
+		if schema == "TypeComp" && field == wire.TypeCompFieldProps {
+			owner, _ := wire.MsgVar(m, wire.TypeCompFieldID)
+			unorderedField = c.ids[tupleSpace][owner] == ""
+		}
+		if unorderedField || (schema == "Graph" && field == wire.GraphFieldRules && distinctEventRules(values)) {
 			slices.SortFunc(fields[field], func(a, b json.RawMessage) int { return bytes.Compare(a, b) })
 		}
 	}

@@ -122,6 +122,11 @@ func TestReplayCompilerSchema(t *testing.T) {
 		if len(schema) != len(fields) {
 			t.Errorf("%s field count %d vs %d", local, len(schema), len(fields))
 		}
+		for n, f := range fields {
+			if _, ok := schema[n]; !ok {
+				t.Errorf("%s.%d has no reviewed wire field: %+v", local, n, f)
+			}
+		}
 		for n, spec := range schema {
 			f := fields[n]
 			var compatible bool

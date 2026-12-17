@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -92,6 +93,23 @@ func main() {
 	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "preview-pin":
+			if len(os.Args) != 3 {
+				os.Exit(2)
+			}
+			pin, err := previewSourcePin(os.Args[2])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(pin)
+			return
+		case "studio-preview":
+			exe, err := os.Executable()
+			if err != nil || len(os.Args) < 4 {
+				os.Exit(2)
+			}
+			os.Exit(studioPreview(filepath.Dir(exe), os.Args[2], os.Args[3:]))
 		case "index":
 			runIndex(os.Args[2])
 			return
@@ -132,11 +150,19 @@ func main() {
 			runEmit(os.Args[2], os.Args[3], os.Args[4], seed)
 			return
 		case "emit-bundle":
-			if len(os.Args) != 6 {
-				fmt.Fprintln(os.Stderr, "usage: emit-bundle <assets> <stock compiler> <editorGen> <output>")
+			if len(os.Args) < 6 {
+				fmt.Fprintln(os.Stderr, "usage: emit-bundle <assets> <stock compiler> <editorGen> <output> [--debug] [--parse-workers=N]")
 				os.Exit(2)
 			}
-			if err := runEmitBundle(os.Args[2], os.Args[3], os.Args[4], os.Args[5]); err != nil {
+			options := flag.NewFlagSet("emit-bundle", flag.ExitOnError)
+			debug := options.Bool("debug", false, "emit debug graphs")
+			workers := options.Int("parse-workers", 1, "maximum number of source parser workers")
+			_ = options.Parse(os.Args[6:])
+			if options.NArg() != 0 || *workers < 1 {
+				fmt.Fprintln(os.Stderr, "emit-bundle requires options only after output and a positive parse-worker count")
+				os.Exit(2)
+			}
+			if err := runEmitBundleWithWorkers(os.Args[2], os.Args[3], os.Args[4], os.Args[5], *debug, *workers); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}

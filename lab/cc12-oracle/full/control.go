@@ -22,6 +22,7 @@ type branchSyntax struct {
 
 type controlSyntax struct {
 	kind  controlKind
+	rule  string
 	pos   string
 	arms  []branchSyntax
 	args  []*gnode
@@ -33,13 +34,21 @@ type controlIR struct {
 	kind   controlKind
 	pos    string
 	values []typedOperand
-	arms   []branchSyntax
 	vars   []valueSymbol
-	body   *gnode
+	body   blockIR
+	arms   []branchIR
+	valid  bool
+}
+
+type branchIR struct {
+	condition typedOperand
+	body      blockIR
+	pos       string
+	valid     bool
 }
 
 func (c *graphCtx) controlAST(n *gnode) (controlSyntax, bool) {
-	s := controlSyntax{pos: c.pos(tokAt(n))}
+	s := controlSyntax{pos: c.pos(tokAt(n)), rule: n.Rule}
 	switch n.Rule {
 	case "ifStmt":
 		s.kind = branchControl
@@ -75,45 +84,35 @@ func (c *graphCtx) controlAST(n *gnode) (controlSyntax, bool) {
 	return s, s.body != nil && len(s.args) > 0
 }
 
-func (c *graphCtx) controlStmt(n *gnode) *wire.Msg {
-	s, ok := c.controlAST(n)
-	if !ok {
-		c.unres("control-syntax:" + n.Rule)
-		return nil
+func (c *graphCtx) bindControlStatement(s controlSyntax) *controlIR {
+	if s.kind == branchControl {
+		return c.bindBranches(s)
 	}
 	ir, ok := c.bindControl(s)
+	ir.valid = ok
 	if !ok {
-		c.unres("control-binding:" + n.Rule)
-		return nil
+		c.unres("control-binding:" + s.rule + ":" + s.pos)
+	} else {
+		c.commitOutputs(ir.values...)
 	}
-	return c.lowerControl(ir)
+	ir.body = c.bindLoopBody(ir.vars, s.body)
+	return &ir
 }
 
 func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
-	ir := controlIR{kind: s.kind, pos: s.pos, arms: s.arms, body: s.body}
+	ir := controlIR{kind: s.kind, pos: s.pos}
 	read := func(n *gnode, typ string) bool {
-		v, ok := c.bindOperand(n)
+		v, ok := c.bindAfter(ir.values, n, "")
 		if !ok || (typ != "" && v.typ != typ) {
 			return false
 		}
 		ir.values = append(ir.values, v)
 		return true
 	}
-	addVar := func(q *gnode, typ string) {
-		ir.vars = append(ir.vars, valueSymbol{kind: localSlot, name: identOf(q), typ: typ, position: c.pos(tokAt(q))})
+	addVar := func(q *gnode, typ sourceType) {
+		ir.vars = append(ir.vars, valueSymbol{kind: localSlot, name: identOf(q), source: typ, position: c.pos(tokAt(q))})
 	}
 	switch s.kind {
-	case branchControl:
-		for _, arm := range s.arms {
-			if arm.block == nil {
-				return ir, false
-			}
-			if arm.condition == nil {
-				ir.values = append(ir.values, typedOperand{literal: "true", typ: "bool"})
-			} else if !read(arm.condition, "bool") {
-				return ir, false
-			}
-		}
 	case whileControl:
 		if len(s.args) != 1 || !read(s.args[0], "bool") {
 			return ir, false
@@ -122,6 +121,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 		if len(s.names) != 1 || (len(s.args) != 2 && len(s.args) != 3) {
 			return ir, false
 		}
+		addVar(s.names[0], sourceType{text: "int", file: c.file})
 		for _, arg := range s.args {
 			if !read(arg, "int") {
 				return ir, false
@@ -139,25 +139,82 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 			}
 			ir.values = append(ir.values, typedOperand{literal: strconv.FormatInt(step, 10), typ: "int"})
 		}
-		addVar(s.names[0], "int")
 	case rangeControl:
 		if len(s.names) != 2 || len(s.args) != 1 {
 			return ir, false
 		}
-		typ := c.resultType(s.args[0])
-		_, key, element, ok := collectionTypes(typ)
-		if !ok || !read(s.args[0], "") {
-			return ir, false
+		bound := read(s.args[0], "")
+		var typ sourceType
+		if bound {
+			typ = ir.values[0].source
+			if typ.text == "" {
+				typ = sourceType{text: ir.values[0].typ, file: c.file}
+			}
 		}
+		_, key, element, iterable := typ.collection()
 		addVar(s.names[0], key)
 		addVar(s.names[1], element)
+		return ir, iterable
 	default:
 		return ir, false
 	}
 	return ir, true
 }
 
+func (c *graphCtx) bindBranches(s controlSyntax) *controlIR {
+	ir := &controlIR{kind: branchControl, pos: s.pos, valid: true}
+	for _, arm := range s.arms {
+		condition := typedOperand{typ: "bool", literal: "true"}
+		valid := arm.block != nil
+		if arm.condition != nil {
+			guard, ok := c.bindOperand(arm.condition)
+			if ok && guard.typ == "bool" {
+				condition = guard
+				c.commitOutputs(guard)
+			} else {
+				valid = false
+			}
+		}
+		if !valid {
+			c.unres("control-binding:ifStmt:" + arm.pos)
+			ir.valid = false
+		}
+		ir.arms = append(ir.arms, branchIR{condition, c.bindBlock(arm.block), arm.pos, valid})
+	}
+	return ir
+}
+
+func (c *graphCtx) lowerBranches(ir controlIR) *wire.Msg {
+	var values, bodies []*wire.Msg
+	valid := ir.valid
+	for _, arm := range ir.arms {
+		body := c.lowerBlock(arm.body)
+		if !arm.valid {
+			continue
+		}
+		condition := c.lowerOperand(arm.condition)
+		if condition == nil {
+			c.unres("control-operand:" + arm.pos)
+			valid = false
+			continue
+		}
+		values = append(values, condition)
+		bodies = append(bodies, caller(arm.pos, "CodeBlock", opCodeBlock, []*wire.Msg{listVal(nil)}, body))
+	}
+	if !valid {
+		return nil
+	}
+	return statementCaller(ir.pos, "Invoke ProcessCtlIf", opProcessCtlIf, values, bodies)
+}
+
 func (c *graphCtx) lowerControl(ir controlIR) *wire.Msg {
+	if ir.kind == branchControl {
+		return c.lowerBranches(ir)
+	}
+	body := c.lowerBlock(ir.body)
+	if !ir.valid {
+		return nil
+	}
 	var values []*wire.Msg
 	for _, op := range ir.values {
 		v := c.lowerOperand(op)
@@ -167,27 +224,11 @@ func (c *graphCtx) lowerControl(ir controlIR) *wire.Msg {
 		}
 		values = append(values, v)
 	}
-	if ir.kind == branchControl {
-		bodies := make([]*wire.Msg, 0, len(ir.arms))
-		for _, arm := range ir.arms {
-			bodies = append(bodies, caller(arm.pos, "CodeBlock", opCodeBlock, []*wire.Msg{listVal(nil)}, c.blockStatements(arm.block)))
-		}
-		return statementCaller(ir.pos, "Invoke ProcessCtlIf", opProcessCtlIf, values, bodies)
-	}
-	parent, slot := c.scope, c.nextSlot
-	c.scope = newValueScope(parent)
-	c.loopDepth++
-	defer func() {
-		c.loopDepth--
-		c.scope, c.nextSlot = parent, slot
-	}()
-	var operands []*wire.Msg
+	operands := make([]*wire.Msg, 0, len(ir.vars)+len(values))
 	for _, v := range ir.vars {
-		c.declareSlot(v.name, v.typ, v.position)
 		operands = append(operands, strVal(v.position))
 	}
 	operands = append(operands, values...)
-	body := c.blockStatements(ir.body)
 	switch ir.kind {
 	case whileControl:
 		return statementCaller(ir.pos, "Invoke ProcessCtlWhile", opProcessCtlWhile, operands, body)
@@ -197,6 +238,20 @@ func (c *graphCtx) lowerControl(ir controlIR) *wire.Msg {
 		return statementCaller(ir.pos, "Invoke ProcessCtlForLoopRange", opProcessCtlForRange, operands, body)
 	}
 	return nil
+}
+
+func (c *graphCtx) bindLoopBody(vars []valueSymbol, body *gnode) blockIR {
+	parent, slot := c.scope, c.nextSlot
+	c.scope = newValueScope(parent)
+	c.loopDepth++
+	defer func() {
+		c.loopDepth--
+		c.scope, c.nextSlot = parent, slot
+	}()
+	for _, v := range vars {
+		c.declareTypedSlot(v.name, v.source, v.position)
+	}
+	return c.bindBlockFrom(body, slot)
 }
 
 func statementCaller(pos, name string, op uint64, ops, body []*wire.Msg) *wire.Msg {

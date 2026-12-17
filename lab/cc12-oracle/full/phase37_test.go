@@ -86,19 +86,49 @@ func compileLabFixture(t *testing.T, assets string) string {
 	if exe == "" || editorGen == "" {
 		t.Skip("set FC_PHASE3_PROBE_DIR or configure FC_TEST_COMPILER and FC_TEST_PVZ_EDITORGEN")
 	}
+	_, stock, _ := compileStockSources(t, exe, assets, editorGen)
+	return stock
+}
+
+func compileStockSources(t *testing.T, exe, assets, editorGen string) (string, string, string) {
+	t.Helper()
 	root := t.TempDir()
 	const egen = "Temp/UGCLanguage/editorGen"
-	for from, to := range map[string]string{assets: "Assets", editorGen: egen} {
-		if err := os.CopyFS(filepath.Join(root, filepath.FromSlash(to)), os.DirFS(from)); err != nil {
-			t.Fatal(err)
+	staged := filepath.Join(root, "Assets")
+	if err := filepath.WalkDir(assets, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
+		switch filepath.Ext(path) {
+		case ".fcc", ".fcg", ".fcgt":
+		default:
+			return nil
+		}
+		rel, err := filepath.Rel(assets, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(staged, rel)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0644)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(filepath.Join(root, filepath.FromSlash(egen)), os.DirFS(editorGen)); err != nil {
+		t.Fatal(err)
 	}
 	cmd := exec.Command(exe, "-i", "Assets", "-o", "compiled", "-e", egen, "-s", egen+"/EditorGenSymbol.json", "-g", "-bnd", "-----------boundary-----------")
 	cmd.Dir = root
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("stock fixture compile: %v\n%s", err, output)
 	}
-	return filepath.Join(root, "compiled")
+	return staged, filepath.Join(root, "compiled"), filepath.Join(root, filepath.FromSlash(egen))
 }
 
 func emitControlFixture(t *testing.T, bs *builtinSymbol) (*wire.Msg, map[string]*wire.Msg, map[string]bool) {
@@ -160,20 +190,5 @@ func TestControlReplicationBinding(t *testing.T) {
 	writeID, _ := wire.MsgVar(wire.MsgList(ops[6], wire.FuncCallerFieldParams)[1], wire.VarValueFieldInt64Value)
 	if ids[propSpace][readID] != "FirstState.Count" || ids[propSpace][writeID] != "SecondState.Count" || readID == writeID {
 		t.Fatalf("owner mismatch: get %d, set %d, bindings %v", readID, writeID, ids[propSpace])
-	}
-}
-
-func TestRejectInvalidEventPayload(t *testing.T) {
-	f := callable{builtin: true, params: []Param{{Type: "EventID"}, {Type: "entity"}, {Type: "List<object>"}}}
-	event := typedOperand{event: 100010, eventParams: []Param{{Type: "int"}}}
-	valid := typedOperand{typ: "List<object>", list: []typedOperand{{typ: "int", literal: "1"}}}
-	bad := []typedOperand{{typ: "List<object>"}, {typ: "List<object>", list: []typedOperand{}}, {typ: "List<object>", list: []typedOperand{{typ: "bool", literal: "true"}}}}
-	if !eventPayloadMatches(f, []typedOperand{event, {}, valid}) {
-		t.Fatal("valid event payload rejected")
-	}
-	for _, v := range bad {
-		if eventPayloadMatches(f, []typedOperand{event, {}, v}) {
-			t.Fatalf("unproven event payload accepted: %+v", v)
-		}
 	}
 }
