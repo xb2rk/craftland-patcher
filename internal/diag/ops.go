@@ -87,12 +87,7 @@ func CollectStatus(root, studioDir, cacheRoot string) (*StatusReport, error) {
 		CacheRoot:    cacheRoot,
 	}
 	releaseDir := filepath.Join(studioDir, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
-	liveName := "fccompile_external.exe"
-	livePath := filepath.Join(releaseDir, liveName)
-	if _, err := os.Stat(filepath.Join(releaseDir, "fccompile.exe")); err == nil {
-		liveName = "fccompile.exe"
-		livePath = filepath.Join(releaseDir, liveName)
-	}
+	livePath := release.StudioCompilerPath(releaseDir)
 	wrapperLive := artifactState(livePath, man.Artifacts["fccompile_wrapper"].SHA256)
 	wrapperLive.Name = "fccompile_wrapper (live)"
 	rep.Artifacts = append(rep.Artifacts, wrapperLive)
@@ -107,7 +102,8 @@ func CollectStatus(root, studioDir, cacheRoot string) (*StatusReport, error) {
 		rep.RealExeState = "missing"
 	} else {
 		actual, err := release.SHA256File(rep.RealExePath)
-		if err == nil && man.Stock.FCCompileReal.SHA256 != "" && strings.EqualFold(actual, man.Stock.FCCompileReal.SHA256) {
+		stock, pinErr := man.Stock.CompilerSHA()
+		if err == nil && pinErr == nil && stock != "" && strings.EqualFold(actual, stock) {
 			rep.RealExeState = "stock-match"
 		} else {
 			rep.RealExeState = "present (hash differs from stock pin)"

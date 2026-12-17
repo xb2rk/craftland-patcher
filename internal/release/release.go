@@ -38,6 +38,15 @@ func StudioDir() string {
 	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio")
 }
 
+// StudioCompilerPath matches GetCompilerPath in the shipped editor chunk.
+func StudioCompilerPath(dir string) string {
+	external := filepath.Join(dir, "fccompile_external.exe")
+	if _, err := os.Stat(external); err == nil {
+		return external
+	}
+	return filepath.Join(dir, "fccompile.exe")
+}
+
 // DefaultCacheRoot mirrors the wrapper's cache-root resolution for
 // the common case: $FCC_CACHE_DIR (absolute, or joined to cwd when
 // relative), else UserCacheDir/craftland-fccompile-cache. Diagnostic
@@ -162,8 +171,20 @@ type Manifest struct {
 
 // ManifestStock pins the genuine stock artifacts the build targets.
 type ManifestStock struct {
-	AppASAR       ManifestArtifact `json:"app_asar"`
-	FCCompileReal ManifestArtifact `json:"fccompile_real"`
+	AppASAR           ManifestArtifact `json:"app_asar"`
+	FCCompileReal     ManifestArtifact `json:"fccompile_real"`
+	FCCompileRealLive ManifestArtifact `json:"fccompile_real_live"`
+}
+
+func (s ManifestStock) CompilerSHA() (string, error) {
+	parked, live := s.FCCompileReal.SHA256, s.FCCompileRealLive.SHA256
+	if parked != "" && live != "" && !strings.EqualFold(parked, live) {
+		return "", fmt.Errorf("conflicting genuine compiler pins")
+	}
+	if parked != "" {
+		return parked, nil
+	}
+	return live, nil
 }
 
 // ManifestArtifact is one pinned artifact entry.

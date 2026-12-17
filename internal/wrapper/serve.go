@@ -103,10 +103,10 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 			return res
 		}
 	}
-	// Defense in depth (1.0.20): a snapshot whose stored symbol is
-	// bad is never served, even if a caller bypassed the HIT gates.
-	// runCanonical already blocks this at hit:symbol-bad-snapshot.
-	if in.SnapEgen != "" && symbolBad(in.SnapEgen) {
+	// The sealed exact-only lane never restores or remaps an incomplete HUD
+	// generation. Recheck live inputs immediately before copying compiled files.
+	if in.SnapEgen != "" && symbolBad(in.SnapEgen) &&
+		(!in.exactHUDHit() || exactHUDDigest(in.SnapEgen, in.SnapCompiled) != in.Meta.ExactHUDInput) {
 		res.Reasons = append(res.Reasons, "hit:symbol-bad-snapshot")
 		return res
 	}

@@ -55,6 +55,9 @@ func Run() int {
 		fmt.Fprintln(os.Stderr, "[fcwrap2] real compiler missing: "+filepath.Join(inv.ExeDir, realExePrimaryName))
 		return 3
 	}
+	if phase310OnlyRequested(inv) {
+		return runPhase310Only(inv)
+	}
 	mode := wrapperMode()
 	if mode == "" {
 		return delegateForMode(inv, mode, defaultRunner())
@@ -227,12 +230,12 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		would := wouldVerdict(decision.Pass, hasPrev)
 		decision.WouldVerdict = would
 		decision.Verdict = would
-		logShadowV2(inv.CacheRoot, ShadowV2Record{
+		logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 			Key: key, Mode: mode, Verdict: would, WouldVerdict: would,
 			Path: decision.Path, Exit: -1, PlannerRoute: pred.Route, PlannerReason: pred.Reason, PlannerLate: pred.Late,
 			HashMs: hashMs, LockMs: lockMs, GateMs: gateMs, ServeMs: 0,
 			Reasons: decision.Reasons, Gates: decision.Gates,
-		})
+		}, pred))
 		// Release before delegating: the real compile that follows
 		// is not ours to serialize, and holding the cache lock
 		// across it would stall every other spawn of this project.
@@ -256,6 +259,10 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 	}
 	t0 := time.Now()
 	wasBad := bad
+	exactBefore := ""
+	if wasBad && hashesComplete {
+		exactBefore = exactHUDInput(inv.EgenAbs, inv.OutAbs)
+	}
 	code, outBuf, errBuf := fullCompileWithRunner(r, inv.RealExe, inv.Args, inv.Cwd, inv.EgenAbs)
 	fields := map[string]any{"key": key12(key), "projectWaitMs": wait.Milliseconds(), "concurrentFull": overlap, "compilerWallMs": time.Since(t0).Milliseconds()}
 	if slot != nil {
@@ -267,9 +274,9 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		changedDuringWait = !after.complete || after.key != key
 	}
 	if code == 0 {
-		// A complete but empty HUD table that survived both the entry
-		// wait and compilation cannot be cached. Skip only the extra
-		// store wait. Never admit a bad snapshot.
+		// A HUD table that remains empty after the entry wait gets no
+		// additional wait after compile. The exact graph-only contract
+		// below is the only cacheable incomplete symbol.
 		post := inspectSymbol(inv.EgenAbs)
 		bad = post.bad
 		if wasBad && post.emptyHUD > 0 && entry == post {
@@ -279,7 +286,14 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		}
 	}
 	var verdict string
-	if code == 0 && !bad && !changedDuringWait {
+	exactHUD := ""
+	if code == 0 && bad && exactBefore != "" && exactBefore == exactHUDInput(inv.EgenAbs, inv.OutAbs) && graphOnlyOutput(inv.OutAbs, hashes) {
+		after := fingerprintPhase(inv)
+		if after.complete && after.key == key {
+			exactHUD = exactBefore
+		}
+	}
+	if code == 0 && (!bad || exactHUD != "") && !changedDuringWait {
 		merge.RecordCost(inv.CacheRoot, inv.Cwd, "", t0, false)
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
@@ -288,11 +302,11 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 			CompilerHash:    generation.CompilerHashOf(inv.CompilerExe),
 			GenerationToken: generation.GenerationTokenOfEgen(inv.EgenAbs),
 			SymbolBad:       bad,
+			ExactHUDInput:   exactHUD,
 		}
 		// contracts-normalized.json is a merge-gate input for the NEXT
 		// spawn (v1 stores it on every successful full compile).
-		// SymbolBad is false here by construction (the !bad guard
-		// above); the field is written for v1 meta layout generation.Compatibility.
+		// Only a sealed graph-only output can use the exact HUD lane.
 		meta.fullCompile = hashesComplete
 		// Full-compile candidate is the live pair (plan 4.2: full route enters the same VerifiedPair contract with empty staged dirs).
 		pair := verifiedPair{}
@@ -331,13 +345,13 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		fields["reason"] = reason
 		fields["fullSec"] = round1(time.Since(t0).Seconds())
 	}
-	logShadowV2(inv.CacheRoot, ShadowV2Record{
+	logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 		Key: key, Mode: mode, Verdict: verdict, WouldVerdict: verdict,
 		Path: "full", Exit: code, PlannerRoute: pred.Route, PlannerReason: pred.Reason, PlannerLate: pred.Late,
 		HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 		ServeMs: time.Since(serveStart).Milliseconds(),
 		Reasons: decision.Reasons, Gates: decision.Gates,
-	})
+	}, pred))
 	obs.Emit(verdict, fields)
 	return code
 }
@@ -454,14 +468,14 @@ func servePhase(inp servePhaseInput) (bool, int) {
 	if decision.Pass {
 		res := serveHit(in, stdout, stderr)
 		if res.Served {
-			logShadowV2(inv.CacheRoot, ShadowV2Record{
+			logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 				Key: key, Mode: mode, Verdict: verdictHit, WouldVerdict: verdictHit,
 				Path: "hit", Exit: res.Exit,
 				HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 				ServeMs: time.Since(serveStart).Milliseconds(),
 				Reasons: decision.Reasons, Gates: decision.Gates,
 				RegTokenRestored: res.RegTokenRestored, PlannerRoute: inp.pred.Route, PlannerReason: inp.pred.Reason, PlannerLate: inp.pred.Late,
-			})
+			}, inp.pred))
 			obs.Emit(verdictHit, map[string]any{
 				"replication": res.Replication,
 				"key":         key12(key), "regRemapped": res.DoRemap, "regRemapFiles": res.RemapFiles,
@@ -587,13 +601,13 @@ func servePhase(inp servePhaseInput) (bool, int) {
 					mVerdict = verdictStoreFailed
 				}
 				_ = os.RemoveAll(mergedDir)
-				logShadowV2(inv.CacheRoot, ShadowV2Record{
+				logShadowV2(inv.CacheRoot, applyCC12Trial(ShadowV2Record{
 					Key: key, Mode: mode, Verdict: mVerdict, WouldVerdict: mVerdict,
 					Path: "merge", Exit: 0, PlannerRoute: inp.pred.Route, PlannerReason: inp.pred.Reason, PlannerLate: inp.pred.Late,
 					HashMs: hashMs, LockMs: lockMs, GateMs: gateMs,
 					ServeMs: time.Since(serveStart).Milliseconds(),
 					Reasons: gateReasons, Gates: decision.Gates,
-				})
+				}, inp.pred))
 				obs.Emit(mVerdict, mergeFields())
 				return true, 0
 			}

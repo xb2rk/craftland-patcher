@@ -190,10 +190,7 @@ func runBuild(args []string) int {
 
 	releaseDir := filepath.Join(release.StudioDir(), "resources", "LocalData", "Utilities", "UGCLanguage", "release")
 	real := filepath.Join(releaseDir, "fccompile_external.real.exe")
-	liveName := "fccompile_external.exe"
-	if pathutil.FileExists(filepath.Join(releaseDir, "fccompile.exe")) {
-		liveName = "fccompile.exe"
-	}
+	liveName := filepath.Base(release.StudioCompilerPath(releaseDir))
 	if _, err := os.Stat(real); err == nil {
 		sha, err := release.SHA256File(real)
 		if err != nil {

@@ -26,16 +26,16 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.5",
-  "built_at": "2026-12-17T07:00:07.812615Z",
+  "built_at": "2026-12-17T10:02:50.161744Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
-      "sha256": "e9a56dcfdf66f72460721b6adc5f90502acd308b3e227aed4570149b4f699032",
+      "sha256": "81d5d8ac666e4febaaf108d479418e2dadedfe42b5a67a5c0dd6a2c59d3eedc2",
       "mode": "serve"
     },
     "app_asar_candidate": {
       "file": "out/asar/app.candidate.asar",
-      "sha256": "14687b538c232fc683e0c0690decff71ebba56c9201b6b7942f96454166be1a7"
+      "sha256": "e4312fb6a8e8ad82f6ca1143034bf1a22a3137a102da388123f3df4095ee9325"
     },
     "app_asar_loader": {
       "file": "out/loader/app.loader-dedupe.asar",
@@ -60,8 +60,8 @@
     },
     {
       "path": "modules/compile-dedupe.js",
-      "sha256": "0e5a96174374b9ab6c829768d5e5b951c49cfda56b4165e7f6dc0e8503e602f5",
-      "size": 15052
+      "sha256": "5ca35ceab7ac981307bbbeaa366ddfb33fc60e227cc7c44360ff6a93dbf4d4be",
+      "size": 15359
     },
     {
       "path": "modules/freeze-guard.js",
@@ -95,12 +95,12 @@
       "sha256": "50f8678cf434c15d1019f937fc6942a03c2003a5b391c04149ab4a672b157c03"
     },
     "fccompile_real_live": {
-      "file": "fccompile.exe",
+      "file": "fccompile_external.exe",
       "sha256": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c"
     }
   },
   "rollback": {
-    "wrapper_park": "park live fccompile.exe before publish (see crafttool publish)",
+    "wrapper_park": "park live fccompile_external.exe before publish (see crafttool publish)",
     "asar_stock_backup": "app.asar",
     "loader_patchmods": "delete LocalData/Utilities/_patchmods to disable the loader"
   }

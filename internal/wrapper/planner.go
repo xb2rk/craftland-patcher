@@ -5,6 +5,7 @@ import (
 	"craftland/internal/generation"
 	"craftland/internal/merge"
 	"craftland/internal/store"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -30,6 +31,9 @@ type preflightPrediction struct {
 	// computed, so a suppressed merge emits the same v1 detail keys
 	// (changed/added) the real attempt would have.
 	Changed, Added []string
+	// Trial is the CC12 shadow-only delta/lex probe (cc12trial.go);
+	// nil unless FCC_CC12_TRIAL=1. It never affects Route/Late.
+	Trial *cc12TrialResult
 }
 
 // plannerSuppressEnv gates CERTAIN-class spawn suppression. It is on
@@ -66,23 +70,32 @@ const (
 // registration suffix remap), then merge eligibility, then full compile.
 // mergeEligibility reasons already carry the "merge:" prefix.
 func classifyPreflight(inv Invocation, in *GateInput, decision Decision, prevDir string, hasPrev, bad bool) preflightPrediction {
+	var pred preflightPrediction
 	if decision.Pass {
 		_, _, doRemap, _ := in.remapPair()
 		if doRemap || in.regTokenRestoreEligible() {
-			return preflightPrediction{Route: routeRebindHit, Reason: "hit:rebind"}
+			pred = preflightPrediction{Route: routeRebindHit, Reason: "hit:rebind"}
+		} else {
+			pred = preflightPrediction{Route: routeExactHit, Reason: "hit:exact"}
 		}
-		return preflightPrediction{Route: routeExactHit, Reason: "hit:exact"}
-	}
-	hitReason := "hit:fail"
-	if len(decision.Reasons) > 0 {
-		hitReason = decision.Reasons[0]
-	}
-	if why, eligible := mergeEligibility(inv, in, prevDir, hasPrev, bad); eligible {
-		late, changed, added := predictLateFailure(inv, in, prevDir)
-		return preflightPrediction{Route: routeMerge, Reason: "hit-fail:" + hitReason, Late: late, Changed: changed, Added: added}
 	} else {
-		return preflightPrediction{Route: routeFull, Reason: why}
+		hitReason := "hit:fail"
+		if len(decision.Reasons) > 0 {
+			hitReason = decision.Reasons[0]
+		}
+		if why, eligible := mergeEligibility(inv, in, prevDir, hasPrev, bad); eligible {
+			late, changed, added := predictLateFailure(inv, in, prevDir)
+			pred = preflightPrediction{Route: routeMerge, Reason: "hit-fail:" + hitReason, Late: late, Changed: changed, Added: added}
+		} else {
+			pred = preflightPrediction{Route: routeFull, Reason: why}
+		}
 	}
+	// CC12 shadow trial: observational facts only, attached after
+	// the route is fully decided so it cannot influence it.
+	if hasPrev && cc12TrialEnabled(os.Getenv(cc12TrialEnv)) {
+		pred.Trial = runCC12Trial(inv, in, prevDir)
+	}
+	return pred
 }
 
 // prevBlobPresent answers blob presence for a modified graph without

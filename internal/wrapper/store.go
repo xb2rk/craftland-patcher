@@ -37,20 +37,21 @@ const (
 )
 
 type Meta struct {
-	Generation   *generation.Record `json:",omitempty"`
-	parent       string
-	ArchiveSHA   string `json:",omitempty"`
-	Version      int    `json:"version,omitempty"`
-	fullCompile  bool
-	GraphSeal    string            `json:",omitempty"`
-	verified     *replicationProof // ephemeral input to staging, never serialized
-	Key          string
-	Cwd          string
-	ParentPID    int
-	Time         string
-	Exit         int
-	RegHash      string
-	CompilerHash string
+	Generation    *generation.Record `json:",omitempty"`
+	parent        string
+	ArchiveSHA    string `json:",omitempty"`
+	Version       int    `json:"version,omitempty"`
+	fullCompile   bool
+	ExactHUDInput string            `json:",omitempty"`
+	GraphSeal     string            `json:",omitempty"`
+	verified      *replicationProof // ephemeral input to staging, never serialized
+	Key           string
+	Cwd           string
+	ParentPID     int
+	Time          string
+	Exit          int
+	RegHash       string
+	CompilerHash  string
 	// GenerationToken is the volatile half of the symbol fingerprint
 	// (generation.SymbolFingerprintParts): sha256 over the sorted (Name, ID) pairs
 	// of every ERes*/EResKey*/Res entry in the symbol copy stored in

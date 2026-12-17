@@ -1,0 +1,3847 @@
+{
+ "file": "Client_PopupService.fcg",
+ "sourceSha256": "57cebe913fe091a171548f1783faa66ddb8ef05326b1656031621f76e10de362",
+ "sourceChars": 951,
+ "errors": [],
+ "parseErr": null,
+ "atEOF": true,
+ "tokens": [
+  {
+   "type": 16,
+   "name": "IMPORT",
+   "text": "import",
+   "channel": 0,
+   "start": 0,
+   "stop": 5,
+   "line": 1
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 6,
+   "stop": 6,
+   "line": 1
+  },
+  {
+   "type": 120,
+   "name": "INTERPRETED_STRING_LIT",
+   "text": "\"Hud.fcc\"",
+   "channel": 0,
+   "start": 7,
+   "stop": 15,
+   "line": 1
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 16,
+   "stop": 16,
+   "line": 1
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 17,
+   "stop": 16,
+   "line": 1
+  },
+  {
+   "type": 37,
+   "name": "AS",
+   "text": "as",
+   "channel": 0,
+   "start": 17,
+   "stop": 18,
+   "line": 1
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 19,
+   "stop": 19,
+   "line": 1
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "Hud",
+   "channel": 0,
+   "start": 20,
+   "stop": 22,
+   "line": 1
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 23,
+   "stop": 23,
+   "line": 1
+  },
+  {
+   "type": 16,
+   "name": "IMPORT",
+   "text": "import",
+   "channel": 0,
+   "start": 24,
+   "stop": 29,
+   "line": 2
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 30,
+   "stop": 30,
+   "line": 2
+  },
+  {
+   "type": 120,
+   "name": "INTERPRETED_STRING_LIT",
+   "text": "\"StdLibrary.fcc\"",
+   "channel": 0,
+   "start": 31,
+   "stop": 46,
+   "line": 2
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 47,
+   "stop": 47,
+   "line": 2
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 48,
+   "stop": 47,
+   "line": 2
+  },
+  {
+   "type": 37,
+   "name": "AS",
+   "text": "as",
+   "channel": 0,
+   "start": 48,
+   "stop": 49,
+   "line": 2
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 50,
+   "stop": 50,
+   "line": 2
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "StdLibrary",
+   "channel": 0,
+   "start": 51,
+   "stop": 60,
+   "line": 2
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n\n",
+   "channel": 0,
+   "start": 61,
+   "stop": 62,
+   "line": 2
+  },
+  {
+   "type": 16,
+   "name": "IMPORT",
+   "text": "import",
+   "channel": 0,
+   "start": 63,
+   "stop": 68,
+   "line": 4
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 69,
+   "stop": 69,
+   "line": 4
+  },
+  {
+   "type": 120,
+   "name": "INTERPRETED_STRING_LIT",
+   "text": "\"../Contracts/CustomEnum.fcc\"",
+   "channel": 0,
+   "start": 70,
+   "stop": 98,
+   "line": 4
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 99,
+   "stop": 99,
+   "line": 4
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 100,
+   "stop": 99,
+   "line": 4
+  },
+  {
+   "type": 37,
+   "name": "AS",
+   "text": "as",
+   "channel": 0,
+   "start": 100,
+   "stop": 101,
+   "line": 4
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 102,
+   "stop": 102,
+   "line": 4
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "CustomEnum",
+   "channel": 0,
+   "start": 103,
+   "stop": 112,
+   "line": 4
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n\n",
+   "channel": 0,
+   "start": 113,
+   "stop": 114,
+   "line": 4
+  },
+  {
+   "type": 16,
+   "name": "IMPORT",
+   "text": "import",
+   "channel": 0,
+   "start": 115,
+   "stop": 120,
+   "line": 6
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 121,
+   "stop": 121,
+   "line": 6
+  },
+  {
+   "type": 120,
+   "name": "INTERPRETED_STRING_LIT",
+   "text": "\"./Client_HudManager.fcg\"",
+   "channel": 0,
+   "start": 122,
+   "stop": 146,
+   "line": 6
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 147,
+   "stop": 147,
+   "line": 6
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 148,
+   "stop": 147,
+   "line": 6
+  },
+  {
+   "type": 37,
+   "name": "AS",
+   "text": "as",
+   "channel": 0,
+   "start": 148,
+   "stop": 149,
+   "line": 6
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 150,
+   "stop": 150,
+   "line": 6
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "HudManager",
+   "channel": 0,
+   "start": 151,
+   "stop": 160,
+   "line": 6
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 161,
+   "stop": 161,
+   "line": 6
+  },
+  {
+   "type": 16,
+   "name": "IMPORT",
+   "text": "import",
+   "channel": 0,
+   "start": 162,
+   "stop": 167,
+   "line": 7
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 168,
+   "stop": 168,
+   "line": 7
+  },
+  {
+   "type": 120,
+   "name": "INTERPRETED_STRING_LIT",
+   "text": "\"./Client_UIRewardPopup.fcg\"",
+   "channel": 0,
+   "start": 169,
+   "stop": 196,
+   "line": 7
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 197,
+   "stop": 197,
+   "line": 7
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 198,
+   "stop": 197,
+   "line": 7
+  },
+  {
+   "type": 37,
+   "name": "AS",
+   "text": "as",
+   "channel": 0,
+   "start": 198,
+   "stop": 199,
+   "line": 7
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 200,
+   "stop": 200,
+   "line": 7
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "UIRewardPopup",
+   "channel": 0,
+   "start": 201,
+   "stop": 213,
+   "line": 7
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n\n",
+   "channel": 0,
+   "start": 214,
+   "stop": 215,
+   "line": 7
+  },
+  {
+   "type": 122,
+   "name": "COMMENT",
+   "text": "/**\n  Routes local popup requests to their presentation graphs.\n*/",
+   "channel": 1,
+   "start": 216,
+   "stop": 281,
+   "line": 9
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 282,
+   "stop": 282,
+   "line": 11
+  },
+  {
+   "type": 65,
+   "name": "L_BRACKET",
+   "text": "[",
+   "channel": 0,
+   "start": 283,
+   "stop": 283,
+   "line": 12
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "platform_client",
+   "channel": 0,
+   "start": 284,
+   "stop": 298,
+   "line": 12
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 299,
+   "stop": 298,
+   "line": 12
+  },
+  {
+   "type": 66,
+   "name": "R_BRACKET",
+   "text": "]",
+   "channel": 0,
+   "start": 299,
+   "stop": 299,
+   "line": 12
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 300,
+   "stop": 300,
+   "line": 12
+  },
+  {
+   "type": 18,
+   "name": "STATIC",
+   "text": "static",
+   "channel": 0,
+   "start": 301,
+   "stop": 306,
+   "line": 13
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 307,
+   "stop": 307,
+   "line": 13
+  },
+  {
+   "type": 19,
+   "name": "GRAPH",
+   "text": "graph",
+   "channel": 0,
+   "start": 308,
+   "stop": 312,
+   "line": 13
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 313,
+   "stop": 313,
+   "line": 13
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "Client_PopupService",
+   "channel": 0,
+   "start": 314,
+   "stop": 332,
+   "line": 13
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 333,
+   "stop": 333,
+   "line": 13
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 334,
+   "stop": 333,
+   "line": 13
+  },
+  {
+   "type": 63,
+   "name": "L_CURLY",
+   "text": "{",
+   "channel": 0,
+   "start": 334,
+   "stop": 334,
+   "line": 13
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 335,
+   "stop": 335,
+   "line": 13
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "  ",
+   "channel": 1,
+   "start": 336,
+   "stop": 337,
+   "line": 14
+  },
+  {
+   "type": 124,
+   "name": "LINE_COMMENT",
+   "text": "// ==========================",
+   "channel": 1,
+   "start": 338,
+   "stop": 366,
+   "line": 14
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 367,
+   "stop": 367,
+   "line": 14
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "  ",
+   "channel": 1,
+   "start": 368,
+   "stop": 369,
+   "line": 15
+  },
+  {
+   "type": 124,
+   "name": "LINE_COMMENT",
+   "text": "// Reward Pills",
+   "channel": 1,
+   "start": 370,
+   "stop": 384,
+   "line": 15
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 385,
+   "stop": 385,
+   "line": 15
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "  ",
+   "channel": 1,
+   "start": 386,
+   "stop": 387,
+   "line": 16
+  },
+  {
+   "type": 124,
+   "name": "LINE_COMMENT",
+   "text": "// ==========================",
+   "channel": 1,
+   "start": 388,
+   "stop": 416,
+   "line": 16
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n\n",
+   "channel": 1,
+   "start": 417,
+   "stop": 418,
+   "line": 16
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "  ",
+   "channel": 1,
+   "start": 419,
+   "stop": 420,
+   "line": 18
+  },
+  {
+   "type": 122,
+   "name": "COMMENT",
+   "text": "/**\n    Enqueues a reward pill for the local player.\n\n    @param {entity<Player>} player\n      Local reward owner.\n    @param {int} itemId\n      Granted item catalog ID.\n    @param {int} quantity\n      Granted quantity.\n  */",
+   "channel": 1,
+   "start": 421,
+   "stop": 644,
+   "line": 18
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 645,
+   "stop": 645,
+   "line": 27
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "  ",
+   "channel": 1,
+   "start": 646,
+   "stop": 647,
+   "line": 28
+  },
+  {
+   "type": 22,
+   "name": "FUNC",
+   "text": "func",
+   "channel": 0,
+   "start": 648,
+   "stop": 651,
+   "line": 28
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 652,
+   "stop": 652,
+   "line": 28
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "ShowRewardPopup",
+   "channel": 0,
+   "start": 653,
+   "stop": 667,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 668,
+   "stop": 667,
+   "line": 28
+  },
+  {
+   "type": 61,
+   "name": "L_PAREN",
+   "text": "(",
+   "channel": 0,
+   "start": 668,
+   "stop": 668,
+   "line": 28
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "player",
+   "channel": 0,
+   "start": 669,
+   "stop": 674,
+   "line": 28
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 675,
+   "stop": 675,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 676,
+   "stop": 675,
+   "line": 28
+  },
+  {
+   "type": 56,
+   "name": "ENTITY",
+   "text": "entity",
+   "channel": 0,
+   "start": 676,
+   "stop": 681,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 682,
+   "stop": 681,
+   "line": 28
+  },
+  {
+   "type": 79,
+   "name": "LESS",
+   "text": "<",
+   "channel": 0,
+   "start": 682,
+   "stop": 682,
+   "line": 28
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "Player",
+   "channel": 0,
+   "start": 683,
+   "stop": 688,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 689,
+   "stop": 688,
+   "line": 28
+  },
+  {
+   "type": 81,
+   "name": "GREATER",
+   "text": ">",
+   "channel": 0,
+   "start": 689,
+   "stop": 689,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 690,
+   "stop": 689,
+   "line": 28
+  },
+  {
+   "type": 67,
+   "name": "COMMA",
+   "text": ",",
+   "channel": 0,
+   "start": 690,
+   "stop": 690,
+   "line": 28
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 691,
+   "stop": 691,
+   "line": 28
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "itemId",
+   "channel": 0,
+   "start": 692,
+   "stop": 697,
+   "line": 28
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 698,
+   "stop": 698,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 699,
+   "stop": 698,
+   "line": 28
+  },
+  {
+   "type": 45,
+   "name": "INT",
+   "text": "int",
+   "channel": 0,
+   "start": 699,
+   "stop": 701,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 702,
+   "stop": 701,
+   "line": 28
+  },
+  {
+   "type": 67,
+   "name": "COMMA",
+   "text": ",",
+   "channel": 0,
+   "start": 702,
+   "stop": 702,
+   "line": 28
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 703,
+   "stop": 703,
+   "line": 28
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "quantity",
+   "channel": 0,
+   "start": 704,
+   "stop": 711,
+   "line": 28
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 712,
+   "stop": 712,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 713,
+   "stop": 712,
+   "line": 28
+  },
+  {
+   "type": 45,
+   "name": "INT",
+   "text": "int",
+   "channel": 0,
+   "start": 713,
+   "stop": 715,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 716,
+   "stop": 715,
+   "line": 28
+  },
+  {
+   "type": 62,
+   "name": "R_PAREN",
+   "text": ")",
+   "channel": 0,
+   "start": 716,
+   "stop": 716,
+   "line": 28
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 717,
+   "stop": 717,
+   "line": 28
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 718,
+   "stop": 717,
+   "line": 28
+  },
+  {
+   "type": 63,
+   "name": "L_CURLY",
+   "text": "{",
+   "channel": 0,
+   "start": 718,
+   "stop": 718,
+   "line": 28
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 719,
+   "stop": 719,
+   "line": 28
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "    ",
+   "channel": 1,
+   "start": 720,
+   "stop": 723,
+   "line": 29
+  },
+  {
+   "type": 26,
+   "name": "IF",
+   "text": "if",
+   "channel": 0,
+   "start": 724,
+   "stop": 725,
+   "line": 29
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 726,
+   "stop": 726,
+   "line": 29
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "player",
+   "channel": 0,
+   "start": 727,
+   "stop": 732,
+   "line": 29
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 733,
+   "stop": 733,
+   "line": 29
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 734,
+   "stop": 733,
+   "line": 29
+  },
+  {
+   "type": 77,
+   "name": "EQUALS",
+   "text": "==",
+   "channel": 0,
+   "start": 734,
+   "stop": 735,
+   "line": 29
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 736,
+   "stop": 736,
+   "line": 29
+  },
+  {
+   "type": 59,
+   "name": "NIL_LIT",
+   "text": "nil",
+   "channel": 0,
+   "start": 737,
+   "stop": 739,
+   "line": 29
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 740,
+   "stop": 740,
+   "line": 29
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 741,
+   "stop": 740,
+   "line": 29
+  },
+  {
+   "type": 75,
+   "name": "LOGICAL_OR",
+   "text": "||",
+   "channel": 0,
+   "start": 741,
+   "stop": 742,
+   "line": 29
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 743,
+   "stop": 743,
+   "line": 29
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "quantity",
+   "channel": 0,
+   "start": 744,
+   "stop": 751,
+   "line": 29
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 752,
+   "stop": 752,
+   "line": 29
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 753,
+   "stop": 752,
+   "line": 29
+  },
+  {
+   "type": 80,
+   "name": "LESS_OR_EQUALS",
+   "text": "<=",
+   "channel": 0,
+   "start": 753,
+   "stop": 754,
+   "line": 29
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 755,
+   "stop": 755,
+   "line": 29
+  },
+  {
+   "type": 104,
+   "name": "DECIMAL_LIT",
+   "text": "0",
+   "channel": 0,
+   "start": 756,
+   "stop": 756,
+   "line": 29
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 757,
+   "stop": 757,
+   "line": 29
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 758,
+   "stop": 757,
+   "line": 29
+  },
+  {
+   "type": 63,
+   "name": "L_CURLY",
+   "text": "{",
+   "channel": 0,
+   "start": 758,
+   "stop": 758,
+   "line": 29
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 759,
+   "stop": 759,
+   "line": 29
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "      ",
+   "channel": 1,
+   "start": 760,
+   "stop": 765,
+   "line": 30
+  },
+  {
+   "type": 33,
+   "name": "RETURN",
+   "text": "return",
+   "channel": 0,
+   "start": 766,
+   "stop": 771,
+   "line": 30
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 772,
+   "stop": 772,
+   "line": 30
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "    ",
+   "channel": 1,
+   "start": 773,
+   "stop": 776,
+   "line": 31
+  },
+  {
+   "type": 64,
+   "name": "R_CURLY",
+   "text": "}",
+   "channel": 0,
+   "start": 777,
+   "stop": 777,
+   "line": 31
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 778,
+   "stop": 778,
+   "line": 31
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "    ",
+   "channel": 1,
+   "start": 779,
+   "stop": 782,
+   "line": 32
+  },
+  {
+   "type": 36,
+   "name": "VAR",
+   "text": "var",
+   "channel": 0,
+   "start": 783,
+   "stop": 785,
+   "line": 32
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 786,
+   "stop": 786,
+   "line": 32
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "ui",
+   "channel": 0,
+   "start": 787,
+   "stop": 788,
+   "line": 32
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 789,
+   "stop": 789,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 790,
+   "stop": 789,
+   "line": 32
+  },
+  {
+   "type": 56,
+   "name": "ENTITY",
+   "text": "entity",
+   "channel": 0,
+   "start": 790,
+   "stop": 795,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 796,
+   "stop": 795,
+   "line": 32
+  },
+  {
+   "type": 79,
+   "name": "LESS",
+   "text": "<",
+   "channel": 0,
+   "start": 796,
+   "stop": 796,
+   "line": 32
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "CustomUI",
+   "channel": 0,
+   "start": 797,
+   "stop": 804,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 805,
+   "stop": 804,
+   "line": 32
+  },
+  {
+   "type": 81,
+   "name": "GREATER",
+   "text": ">",
+   "channel": 0,
+   "start": 805,
+   "stop": 805,
+   "line": 32
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 806,
+   "stop": 806,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 807,
+   "stop": 806,
+   "line": 32
+  },
+  {
+   "type": 83,
+   "name": "ASSIGN",
+   "text": "=",
+   "channel": 0,
+   "start": 807,
+   "stop": 807,
+   "line": 32
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 808,
+   "stop": 808,
+   "line": 32
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "player",
+   "channel": 0,
+   "start": 809,
+   "stop": 814,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 815,
+   "stop": 814,
+   "line": 32
+  },
+  {
+   "type": 79,
+   "name": "LESS",
+   "text": "<",
+   "channel": 0,
+   "start": 815,
+   "stop": 815,
+   "line": 32
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "HudManager",
+   "channel": 0,
+   "start": 816,
+   "stop": 825,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 826,
+   "stop": 825,
+   "line": 32
+  },
+  {
+   "type": 81,
+   "name": "GREATER",
+   "text": ">",
+   "channel": 0,
+   "start": 826,
+   "stop": 826,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 827,
+   "stop": 826,
+   "line": 32
+  },
+  {
+   "type": 70,
+   "name": "DOT",
+   "text": ".",
+   "channel": 0,
+   "start": 827,
+   "stop": 827,
+   "line": 32
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "GetUI",
+   "channel": 0,
+   "start": 828,
+   "stop": 832,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 833,
+   "stop": 832,
+   "line": 32
+  },
+  {
+   "type": 61,
+   "name": "L_PAREN",
+   "text": "(",
+   "channel": 0,
+   "start": 833,
+   "stop": 833,
+   "line": 32
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "UIType",
+   "channel": 0,
+   "start": 834,
+   "stop": 839,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 840,
+   "stop": 839,
+   "line": 32
+  },
+  {
+   "type": 70,
+   "name": "DOT",
+   "text": ".",
+   "channel": 0,
+   "start": 840,
+   "stop": 840,
+   "line": 32
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "Reward",
+   "channel": 0,
+   "start": 841,
+   "stop": 846,
+   "line": 32
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 847,
+   "stop": 846,
+   "line": 32
+  },
+  {
+   "type": 62,
+   "name": "R_PAREN",
+   "text": ")",
+   "channel": 0,
+   "start": 847,
+   "stop": 847,
+   "line": 32
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 848,
+   "stop": 848,
+   "line": 32
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "    ",
+   "channel": 1,
+   "start": 849,
+   "stop": 852,
+   "line": 33
+  },
+  {
+   "type": 26,
+   "name": "IF",
+   "text": "if",
+   "channel": 0,
+   "start": 853,
+   "stop": 854,
+   "line": 33
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 855,
+   "stop": 855,
+   "line": 33
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "ui",
+   "channel": 0,
+   "start": 856,
+   "stop": 857,
+   "line": 33
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 858,
+   "stop": 858,
+   "line": 33
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 859,
+   "stop": 858,
+   "line": 33
+  },
+  {
+   "type": 77,
+   "name": "EQUALS",
+   "text": "==",
+   "channel": 0,
+   "start": 859,
+   "stop": 860,
+   "line": 33
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 861,
+   "stop": 861,
+   "line": 33
+  },
+  {
+   "type": 59,
+   "name": "NIL_LIT",
+   "text": "nil",
+   "channel": 0,
+   "start": 862,
+   "stop": 864,
+   "line": 33
+  },
+  {
+   "type": 125,
+   "name": "WS_NLSEMI",
+   "text": " ",
+   "channel": 1,
+   "start": 865,
+   "stop": 865,
+   "line": 33
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 866,
+   "stop": 865,
+   "line": 33
+  },
+  {
+   "type": 63,
+   "name": "L_CURLY",
+   "text": "{",
+   "channel": 0,
+   "start": 866,
+   "stop": 866,
+   "line": 33
+  },
+  {
+   "type": 123,
+   "name": "TERMINATOR",
+   "text": "\n",
+   "channel": 1,
+   "start": 867,
+   "stop": 867,
+   "line": 33
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "      ",
+   "channel": 1,
+   "start": 868,
+   "stop": 873,
+   "line": 34
+  },
+  {
+   "type": 33,
+   "name": "RETURN",
+   "text": "return",
+   "channel": 0,
+   "start": 874,
+   "stop": 879,
+   "line": 34
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 880,
+   "stop": 880,
+   "line": 34
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "    ",
+   "channel": 1,
+   "start": 881,
+   "stop": 884,
+   "line": 35
+  },
+  {
+   "type": 64,
+   "name": "R_CURLY",
+   "text": "}",
+   "channel": 0,
+   "start": 885,
+   "stop": 885,
+   "line": 35
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 886,
+   "stop": 886,
+   "line": 35
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "    ",
+   "channel": 1,
+   "start": 887,
+   "stop": 890,
+   "line": 36
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "ui",
+   "channel": 0,
+   "start": 891,
+   "stop": 892,
+   "line": 36
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 893,
+   "stop": 892,
+   "line": 36
+  },
+  {
+   "type": 79,
+   "name": "LESS",
+   "text": "<",
+   "channel": 0,
+   "start": 893,
+   "stop": 893,
+   "line": 36
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "UIRewardPopup",
+   "channel": 0,
+   "start": 894,
+   "stop": 906,
+   "line": 36
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 907,
+   "stop": 906,
+   "line": 36
+  },
+  {
+   "type": 81,
+   "name": "GREATER",
+   "text": ">",
+   "channel": 0,
+   "start": 907,
+   "stop": 907,
+   "line": 36
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 908,
+   "stop": 907,
+   "line": 36
+  },
+  {
+   "type": 70,
+   "name": "DOT",
+   "text": ".",
+   "channel": 0,
+   "start": 908,
+   "stop": 908,
+   "line": 36
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "AppendRewardPopup",
+   "channel": 0,
+   "start": 909,
+   "stop": 925,
+   "line": 36
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 926,
+   "stop": 925,
+   "line": 36
+  },
+  {
+   "type": 61,
+   "name": "L_PAREN",
+   "text": "(",
+   "channel": 0,
+   "start": 926,
+   "stop": 926,
+   "line": 36
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "itemId",
+   "channel": 0,
+   "start": 927,
+   "stop": 932,
+   "line": 36
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 933,
+   "stop": 932,
+   "line": 36
+  },
+  {
+   "type": 67,
+   "name": "COMMA",
+   "text": ",",
+   "channel": 0,
+   "start": 933,
+   "stop": 933,
+   "line": 36
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": " ",
+   "channel": 1,
+   "start": 934,
+   "stop": 934,
+   "line": 36
+  },
+  {
+   "type": 60,
+   "name": "IDENTIFIER",
+   "text": "quantity",
+   "channel": 0,
+   "start": 935,
+   "stop": 942,
+   "line": 36
+  },
+  {
+   "type": 129,
+   "name": "OTHER",
+   "text": "",
+   "channel": 1,
+   "start": 943,
+   "stop": 942,
+   "line": 36
+  },
+  {
+   "type": 62,
+   "name": "R_PAREN",
+   "text": ")",
+   "channel": 0,
+   "start": 943,
+   "stop": 943,
+   "line": 36
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 944,
+   "stop": 944,
+   "line": 36
+  },
+  {
+   "type": 121,
+   "name": "WS",
+   "text": "  ",
+   "channel": 1,
+   "start": 945,
+   "stop": 946,
+   "line": 37
+  },
+  {
+   "type": 64,
+   "name": "R_CURLY",
+   "text": "}",
+   "channel": 0,
+   "start": 947,
+   "stop": 947,
+   "line": 37
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 948,
+   "stop": 948,
+   "line": 37
+  },
+  {
+   "type": 64,
+   "name": "R_CURLY",
+   "text": "}",
+   "channel": 0,
+   "start": 949,
+   "stop": 949,
+   "line": 38
+  },
+  {
+   "type": 128,
+   "name": "EOS",
+   "text": "\n",
+   "channel": 0,
+   "start": 950,
+   "stop": 950,
+   "line": 38
+  },
+  {
+   "type": -1,
+   "name": "EOF",
+   "text": "<EOF>",
+   "channel": 0,
+   "start": 951,
+   "stop": 950,
+   "line": 39
+  }
+ ],
+ "tree": {
+  "rule": "sourceFile",
+  "children": [
+   {
+    "rule": "graphFile",
+    "children": [
+     {
+      "rule": "importDecl",
+      "children": [
+       {
+        "rule": "importFile",
+        "children": [
+         {
+          "token": "import",
+          "type": 16,
+          "name": "IMPORT",
+          "channel": 0,
+          "start": 0,
+          "stop": 5,
+          "error": false
+         },
+         {
+          "rule": "string_",
+          "children": [
+           {
+            "token": "\"Hud.fcc\"",
+            "type": 120,
+            "name": "INTERPRETED_STRING_LIT",
+            "channel": 0,
+            "start": 7,
+            "stop": 15,
+            "error": false
+           }
+          ]
+         },
+         {
+          "token": "as",
+          "type": 37,
+          "name": "AS",
+          "channel": 0,
+          "start": 17,
+          "stop": 18,
+          "error": false
+         },
+         {
+          "rule": "qualifiedIdent",
+          "children": [
+           {
+            "rule": "general_identifier_token",
+            "children": [
+             {
+              "token": "Hud",
+              "type": 60,
+              "name": "IDENTIFIER",
+              "channel": 0,
+              "start": 20,
+              "stop": 22,
+              "error": false
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "eos",
+      "children": [
+       {
+        "token": "\n",
+        "type": 128,
+        "name": "EOS",
+        "channel": 0,
+        "start": 23,
+        "stop": 23,
+        "error": false
+       }
+      ]
+     },
+     {
+      "rule": "importDecl",
+      "children": [
+       {
+        "rule": "importFile",
+        "children": [
+         {
+          "token": "import",
+          "type": 16,
+          "name": "IMPORT",
+          "channel": 0,
+          "start": 24,
+          "stop": 29,
+          "error": false
+         },
+         {
+          "rule": "string_",
+          "children": [
+           {
+            "token": "\"StdLibrary.fcc\"",
+            "type": 120,
+            "name": "INTERPRETED_STRING_LIT",
+            "channel": 0,
+            "start": 31,
+            "stop": 46,
+            "error": false
+           }
+          ]
+         },
+         {
+          "token": "as",
+          "type": 37,
+          "name": "AS",
+          "channel": 0,
+          "start": 48,
+          "stop": 49,
+          "error": false
+         },
+         {
+          "rule": "qualifiedIdent",
+          "children": [
+           {
+            "rule": "general_identifier_token",
+            "children": [
+             {
+              "token": "StdLibrary",
+              "type": 60,
+              "name": "IDENTIFIER",
+              "channel": 0,
+              "start": 51,
+              "stop": 60,
+              "error": false
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "eos",
+      "children": [
+       {
+        "token": "\n\n",
+        "type": 128,
+        "name": "EOS",
+        "channel": 0,
+        "start": 61,
+        "stop": 62,
+        "error": false
+       }
+      ]
+     },
+     {
+      "rule": "importDecl",
+      "children": [
+       {
+        "rule": "importFile",
+        "children": [
+         {
+          "token": "import",
+          "type": 16,
+          "name": "IMPORT",
+          "channel": 0,
+          "start": 63,
+          "stop": 68,
+          "error": false
+         },
+         {
+          "rule": "string_",
+          "children": [
+           {
+            "token": "\"../Contracts/CustomEnum.fcc\"",
+            "type": 120,
+            "name": "INTERPRETED_STRING_LIT",
+            "channel": 0,
+            "start": 70,
+            "stop": 98,
+            "error": false
+           }
+          ]
+         },
+         {
+          "token": "as",
+          "type": 37,
+          "name": "AS",
+          "channel": 0,
+          "start": 100,
+          "stop": 101,
+          "error": false
+         },
+         {
+          "rule": "qualifiedIdent",
+          "children": [
+           {
+            "rule": "general_identifier_token",
+            "children": [
+             {
+              "token": "CustomEnum",
+              "type": 60,
+              "name": "IDENTIFIER",
+              "channel": 0,
+              "start": 103,
+              "stop": 112,
+              "error": false
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "eos",
+      "children": [
+       {
+        "token": "\n\n",
+        "type": 128,
+        "name": "EOS",
+        "channel": 0,
+        "start": 113,
+        "stop": 114,
+        "error": false
+       }
+      ]
+     },
+     {
+      "rule": "importDecl",
+      "children": [
+       {
+        "rule": "importFile",
+        "children": [
+         {
+          "token": "import",
+          "type": 16,
+          "name": "IMPORT",
+          "channel": 0,
+          "start": 115,
+          "stop": 120,
+          "error": false
+         },
+         {
+          "rule": "string_",
+          "children": [
+           {
+            "token": "\"./Client_HudManager.fcg\"",
+            "type": 120,
+            "name": "INTERPRETED_STRING_LIT",
+            "channel": 0,
+            "start": 122,
+            "stop": 146,
+            "error": false
+           }
+          ]
+         },
+         {
+          "token": "as",
+          "type": 37,
+          "name": "AS",
+          "channel": 0,
+          "start": 148,
+          "stop": 149,
+          "error": false
+         },
+         {
+          "rule": "qualifiedIdent",
+          "children": [
+           {
+            "rule": "general_identifier_token",
+            "children": [
+             {
+              "token": "HudManager",
+              "type": 60,
+              "name": "IDENTIFIER",
+              "channel": 0,
+              "start": 151,
+              "stop": 160,
+              "error": false
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "eos",
+      "children": [
+       {
+        "token": "\n",
+        "type": 128,
+        "name": "EOS",
+        "channel": 0,
+        "start": 161,
+        "stop": 161,
+        "error": false
+       }
+      ]
+     },
+     {
+      "rule": "importDecl",
+      "children": [
+       {
+        "rule": "importFile",
+        "children": [
+         {
+          "token": "import",
+          "type": 16,
+          "name": "IMPORT",
+          "channel": 0,
+          "start": 162,
+          "stop": 167,
+          "error": false
+         },
+         {
+          "rule": "string_",
+          "children": [
+           {
+            "token": "\"./Client_UIRewardPopup.fcg\"",
+            "type": 120,
+            "name": "INTERPRETED_STRING_LIT",
+            "channel": 0,
+            "start": 169,
+            "stop": 196,
+            "error": false
+           }
+          ]
+         },
+         {
+          "token": "as",
+          "type": 37,
+          "name": "AS",
+          "channel": 0,
+          "start": 198,
+          "stop": 199,
+          "error": false
+         },
+         {
+          "rule": "qualifiedIdent",
+          "children": [
+           {
+            "rule": "general_identifier_token",
+            "children": [
+             {
+              "token": "UIRewardPopup",
+              "type": 60,
+              "name": "IDENTIFIER",
+              "channel": 0,
+              "start": 201,
+              "stop": 213,
+              "error": false
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "eos",
+      "children": [
+       {
+        "token": "\n\n",
+        "type": 128,
+        "name": "EOS",
+        "channel": 0,
+        "start": 214,
+        "stop": 215,
+        "error": false
+       }
+      ]
+     },
+     {
+      "rule": "graphDecl",
+      "children": [
+       {
+        "rule": "decoratorForGraph",
+        "children": [
+         {
+          "rule": "decoratorCustomDecl",
+          "children": [
+           {
+            "token": "[",
+            "type": 65,
+            "name": "L_BRACKET",
+            "channel": 0,
+            "start": 283,
+            "stop": 283,
+            "error": false
+           },
+           {
+            "token": "platform_client",
+            "type": 60,
+            "name": "IDENTIFIER",
+            "channel": 0,
+            "start": 284,
+            "stop": 298,
+            "error": false
+           },
+           {
+            "token": "]",
+            "type": 66,
+            "name": "R_BRACKET",
+            "channel": 0,
+            "start": 299,
+            "stop": 299,
+            "error": false
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "rule": "eos",
+        "children": [
+         {
+          "token": "\n",
+          "type": 128,
+          "name": "EOS",
+          "channel": 0,
+          "start": 300,
+          "stop": 300,
+          "error": false
+         }
+        ]
+       },
+       {
+        "token": "static",
+        "type": 18,
+        "name": "STATIC",
+        "channel": 0,
+        "start": 301,
+        "stop": 306,
+        "error": false
+       },
+       {
+        "token": "graph",
+        "type": 19,
+        "name": "GRAPH",
+        "channel": 0,
+        "start": 308,
+        "stop": 312,
+        "error": false
+       },
+       {
+        "token": "Client_PopupService",
+        "type": 60,
+        "name": "IDENTIFIER",
+        "channel": 0,
+        "start": 314,
+        "stop": 332,
+        "error": false
+       },
+       {
+        "rule": "graphBlock",
+        "children": [
+         {
+          "token": "{",
+          "type": 63,
+          "name": "L_CURLY",
+          "channel": 0,
+          "start": 334,
+          "stop": 334,
+          "error": false
+         },
+         {
+          "rule": "graphElementList",
+          "children": [
+           {
+            "rule": "funcDecl",
+            "children": [
+             {
+              "rule": "funcHeaderDecl",
+              "children": [
+               {
+                "token": "func",
+                "type": 22,
+                "name": "FUNC",
+                "channel": 0,
+                "start": 648,
+                "stop": 651,
+                "error": false
+               },
+               {
+                "rule": "qualifiedIdent",
+                "children": [
+                 {
+                  "rule": "general_identifier_token",
+                  "children": [
+                   {
+                    "token": "ShowRewardPopup",
+                    "type": 60,
+                    "name": "IDENTIFIER",
+                    "channel": 0,
+                    "start": 653,
+                    "stop": 667,
+                    "error": false
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "rule": "signature",
+                "children": [
+                 {
+                  "rule": "parametersWithOut",
+                  "children": [
+                   {
+                    "token": "(",
+                    "type": 61,
+                    "name": "L_PAREN",
+                    "channel": 0,
+                    "start": 668,
+                    "stop": 668,
+                    "error": false
+                   },
+                   {
+                    "rule": "parameterWithOutDecl",
+                    "children": [
+                     {
+                      "rule": "qualifiedIdent",
+                      "children": [
+                       {
+                        "rule": "general_identifier_token",
+                        "children": [
+                         {
+                          "token": "player",
+                          "type": 60,
+                          "name": "IDENTIFIER",
+                          "channel": 0,
+                          "start": 669,
+                          "stop": 674,
+                          "error": false
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "rule": "domainType",
+                      "children": [
+                       {
+                        "rule": "type_",
+                        "children": [
+                         {
+                          "rule": "typeReservedWord",
+                          "children": [
+                           {
+                            "rule": "entityT",
+                            "children": [
+                             {
+                              "token": "entity",
+                              "type": 56,
+                              "name": "ENTITY",
+                              "channel": 0,
+                              "start": 676,
+                              "stop": 681,
+                              "error": false
+                             },
+                             {
+                              "token": "<",
+                              "type": 79,
+                              "name": "LESS",
+                              "channel": 0,
+                              "start": 682,
+                              "stop": 682,
+                              "error": false
+                             },
+                             {
+                              "rule": "domainType",
+                              "children": [
+                               {
+                                "rule": "type_",
+                                "children": [
+                                 {
+                                  "rule": "typeNotReservedWord",
+                                  "children": [
+                                   {
+                                    "rule": "general_identifier_token",
+                                    "children": [
+                                     {
+                                      "token": "Player",
+                                      "type": 60,
+                                      "name": "IDENTIFIER",
+                                      "channel": 0,
+                                      "start": 683,
+                                      "stop": 688,
+                                      "error": false
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "token": ">",
+                              "type": 81,
+                              "name": "GREATER",
+                              "channel": 0,
+                              "start": 689,
+                              "stop": 689,
+                              "error": false
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "token": ",",
+                    "type": 67,
+                    "name": "COMMA",
+                    "channel": 0,
+                    "start": 690,
+                    "stop": 690,
+                    "error": false
+                   },
+                   {
+                    "rule": "parameterWithOutDecl",
+                    "children": [
+                     {
+                      "rule": "qualifiedIdent",
+                      "children": [
+                       {
+                        "rule": "general_identifier_token",
+                        "children": [
+                         {
+                          "token": "itemId",
+                          "type": 60,
+                          "name": "IDENTIFIER",
+                          "channel": 0,
+                          "start": 692,
+                          "stop": 697,
+                          "error": false
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "rule": "domainType",
+                      "children": [
+                       {
+                        "rule": "type_",
+                        "children": [
+                         {
+                          "rule": "typeReservedWord",
+                          "children": [
+                           {
+                            "token": "int",
+                            "type": 45,
+                            "name": "INT",
+                            "channel": 0,
+                            "start": 699,
+                            "stop": 701,
+                            "error": false
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "token": ",",
+                    "type": 67,
+                    "name": "COMMA",
+                    "channel": 0,
+                    "start": 702,
+                    "stop": 702,
+                    "error": false
+                   },
+                   {
+                    "rule": "parameterWithOutDecl",
+                    "children": [
+                     {
+                      "rule": "qualifiedIdent",
+                      "children": [
+                       {
+                        "rule": "general_identifier_token",
+                        "children": [
+                         {
+                          "token": "quantity",
+                          "type": 60,
+                          "name": "IDENTIFIER",
+                          "channel": 0,
+                          "start": 704,
+                          "stop": 711,
+                          "error": false
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "rule": "domainType",
+                      "children": [
+                       {
+                        "rule": "type_",
+                        "children": [
+                         {
+                          "rule": "typeReservedWord",
+                          "children": [
+                           {
+                            "token": "int",
+                            "type": 45,
+                            "name": "INT",
+                            "channel": 0,
+                            "start": 713,
+                            "stop": 715,
+                            "error": false
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "token": ")",
+                    "type": 62,
+                    "name": "R_PAREN",
+                    "channel": 0,
+                    "start": 716,
+                    "stop": 716,
+                    "error": false
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "rule": "codeBlock",
+              "children": [
+               {
+                "token": "{",
+                "type": 63,
+                "name": "L_CURLY",
+                "channel": 0,
+                "start": 718,
+                "stop": 718,
+                "error": false
+               },
+               {
+                "rule": "statementList",
+                "children": [
+                 {
+                  "rule": "statement",
+                  "children": [
+                   {
+                    "rule": "ifStmt",
+                    "children": [
+                     {
+                      "rule": "ifBranchStmt",
+                      "children": [
+                       {
+                        "token": "if",
+                        "type": 26,
+                        "name": "IF",
+                        "channel": 0,
+                        "start": 724,
+                        "stop": 725,
+                        "error": false
+                       },
+                       {
+                        "rule": "expressionStmt",
+                        "children": [
+                         {
+                          "rule": "expression",
+                          "children": [
+                           {
+                            "rule": "expression",
+                            "children": [
+                             {
+                              "rule": "expression",
+                              "children": [
+                               {
+                                "rule": "primaryExpr",
+                                "children": [
+                                 {
+                                  "rule": "operand",
+                                  "children": [
+                                   {
+                                    "rule": "qualifiedIdent",
+                                    "children": [
+                                     {
+                                      "rule": "general_identifier_token",
+                                      "children": [
+                                       {
+                                        "token": "player",
+                                        "type": 60,
+                                        "name": "IDENTIFIER",
+                                        "channel": 0,
+                                        "start": 727,
+                                        "stop": 732,
+                                        "error": false
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "token": "==",
+                              "type": 77,
+                              "name": "EQUALS",
+                              "channel": 0,
+                              "start": 734,
+                              "stop": 735,
+                              "error": false
+                             },
+                             {
+                              "rule": "expression",
+                              "children": [
+                               {
+                                "rule": "primaryExpr",
+                                "children": [
+                                 {
+                                  "rule": "operand",
+                                  "children": [
+                                   {
+                                    "rule": "basicLit",
+                                    "children": [
+                                     {
+                                      "rule": "nil_",
+                                      "children": [
+                                       {
+                                        "token": "nil",
+                                        "type": 59,
+                                        "name": "NIL_LIT",
+                                        "channel": 0,
+                                        "start": 737,
+                                        "stop": 739,
+                                        "error": false
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "token": "||",
+                            "type": 75,
+                            "name": "LOGICAL_OR",
+                            "channel": 0,
+                            "start": 741,
+                            "stop": 742,
+                            "error": false
+                           },
+                           {
+                            "rule": "expression",
+                            "children": [
+                             {
+                              "rule": "expression",
+                              "children": [
+                               {
+                                "rule": "primaryExpr",
+                                "children": [
+                                 {
+                                  "rule": "operand",
+                                  "children": [
+                                   {
+                                    "rule": "qualifiedIdent",
+                                    "children": [
+                                     {
+                                      "rule": "general_identifier_token",
+                                      "children": [
+                                       {
+                                        "token": "quantity",
+                                        "type": 60,
+                                        "name": "IDENTIFIER",
+                                        "channel": 0,
+                                        "start": 744,
+                                        "stop": 751,
+                                        "error": false
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "token": "<=",
+                              "type": 80,
+                              "name": "LESS_OR_EQUALS",
+                              "channel": 0,
+                              "start": 753,
+                              "stop": 754,
+                              "error": false
+                             },
+                             {
+                              "rule": "expression",
+                              "children": [
+                               {
+                                "rule": "primaryExpr",
+                                "children": [
+                                 {
+                                  "rule": "operand",
+                                  "children": [
+                                   {
+                                    "rule": "basicLit",
+                                    "children": [
+                                     {
+                                      "rule": "integer",
+                                      "children": [
+                                       {
+                                        "token": "0",
+                                        "type": 104,
+                                        "name": "DECIMAL_LIT",
+                                        "channel": 0,
+                                        "start": 756,
+                                        "stop": 756,
+                                        "error": false
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "rule": "codeBlock",
+                        "children": [
+                         {
+                          "token": "{",
+                          "type": 63,
+                          "name": "L_CURLY",
+                          "channel": 0,
+                          "start": 758,
+                          "stop": 758,
+                          "error": false
+                         },
+                         {
+                          "rule": "statementList",
+                          "children": [
+                           {
+                            "rule": "statement",
+                            "children": [
+                             {
+                              "rule": "returnStmt",
+                              "children": [
+                               {
+                                "token": "return",
+                                "type": 33,
+                                "name": "RETURN",
+                                "channel": 0,
+                                "start": 766,
+                                "stop": 771,
+                                "error": false
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "rule": "eos",
+                            "children": [
+                             {
+                              "token": "\n",
+                              "type": 128,
+                              "name": "EOS",
+                              "channel": 0,
+                              "start": 772,
+                              "stop": 772,
+                              "error": false
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "token": "}",
+                          "type": 64,
+                          "name": "R_CURLY",
+                          "channel": 0,
+                          "start": 777,
+                          "stop": 777,
+                          "error": false
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "rule": "eos",
+                  "children": [
+                   {
+                    "token": "\n",
+                    "type": 128,
+                    "name": "EOS",
+                    "channel": 0,
+                    "start": 778,
+                    "stop": 778,
+                    "error": false
+                   }
+                  ]
+                 },
+                 {
+                  "rule": "statement",
+                  "children": [
+                   {
+                    "rule": "localVarDecl",
+                    "children": [
+                     {
+                      "token": "var",
+                      "type": 36,
+                      "name": "VAR",
+                      "channel": 0,
+                      "start": 783,
+                      "stop": 785,
+                      "error": false
+                     },
+                     {
+                      "rule": "qualifiedIdent",
+                      "children": [
+                       {
+                        "rule": "general_identifier_token",
+                        "children": [
+                         {
+                          "token": "ui",
+                          "type": 60,
+                          "name": "IDENTIFIER",
+                          "channel": 0,
+                          "start": 787,
+                          "stop": 788,
+                          "error": false
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "rule": "domainType",
+                      "children": [
+                       {
+                        "rule": "type_",
+                        "children": [
+                         {
+                          "rule": "typeReservedWord",
+                          "children": [
+                           {
+                            "rule": "entityT",
+                            "children": [
+                             {
+                              "token": "entity",
+                              "type": 56,
+                              "name": "ENTITY",
+                              "channel": 0,
+                              "start": 790,
+                              "stop": 795,
+                              "error": false
+                             },
+                             {
+                              "token": "<",
+                              "type": 79,
+                              "name": "LESS",
+                              "channel": 0,
+                              "start": 796,
+                              "stop": 796,
+                              "error": false
+                             },
+                             {
+                              "rule": "domainType",
+                              "children": [
+                               {
+                                "rule": "type_",
+                                "children": [
+                                 {
+                                  "rule": "typeNotReservedWord",
+                                  "children": [
+                                   {
+                                    "rule": "general_identifier_token",
+                                    "children": [
+                                     {
+                                      "token": "CustomUI",
+                                      "type": 60,
+                                      "name": "IDENTIFIER",
+                                      "channel": 0,
+                                      "start": 797,
+                                      "stop": 804,
+                                      "error": false
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "token": ">",
+                              "type": 81,
+                              "name": "GREATER",
+                              "channel": 0,
+                              "start": 805,
+                              "stop": 805,
+                              "error": false
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "token": "=",
+                      "type": 83,
+                      "name": "ASSIGN",
+                      "channel": 0,
+                      "start": 807,
+                      "stop": 807,
+                      "error": false
+                     },
+                     {
+                      "rule": "expression",
+                      "children": [
+                       {
+                        "rule": "expression",
+                        "children": [
+                         {
+                          "rule": "expression",
+                          "children": [
+                           {
+                            "rule": "expression",
+                            "children": [
+                             {
+                              "rule": "primaryExpr",
+                              "children": [
+                               {
+                                "rule": "operand",
+                                "children": [
+                                 {
+                                  "rule": "qualifiedIdent",
+                                  "children": [
+                                   {
+                                    "rule": "general_identifier_token",
+                                    "children": [
+                                     {
+                                      "token": "player",
+                                      "type": 60,
+                                      "name": "IDENTIFIER",
+                                      "channel": 0,
+                                      "start": 809,
+                                      "stop": 814,
+                                      "error": false
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "token": "<",
+                            "type": 79,
+                            "name": "LESS",
+                            "channel": 0,
+                            "start": 815,
+                            "stop": 815,
+                            "error": false
+                           },
+                           {
+                            "rule": "domainType",
+                            "children": [
+                             {
+                              "rule": "type_",
+                              "children": [
+                               {
+                                "rule": "typeNotReservedWord",
+                                "children": [
+                                 {
+                                  "rule": "general_identifier_token",
+                                  "children": [
+                                   {
+                                    "token": "HudManager",
+                                    "type": 60,
+                                    "name": "IDENTIFIER",
+                                    "channel": 0,
+                                    "start": 816,
+                                    "stop": 825,
+                                    "error": false
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "token": ">",
+                            "type": 81,
+                            "name": "GREATER",
+                            "channel": 0,
+                            "start": 826,
+                            "stop": 826,
+                            "error": false
+                           }
+                          ]
+                         },
+                         {
+                          "token": ".",
+                          "type": 70,
+                          "name": "DOT",
+                          "channel": 0,
+                          "start": 827,
+                          "stop": 827,
+                          "error": false
+                         },
+                         {
+                          "rule": "qualifiedIdent",
+                          "children": [
+                           {
+                            "rule": "general_identifier_token",
+                            "children": [
+                             {
+                              "token": "GetUI",
+                              "type": 60,
+                              "name": "IDENTIFIER",
+                              "channel": 0,
+                              "start": 828,
+                              "stop": 832,
+                              "error": false
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "token": "(",
+                        "type": 61,
+                        "name": "L_PAREN",
+                        "channel": 0,
+                        "start": 833,
+                        "stop": 833,
+                        "error": false
+                       },
+                       {
+                        "rule": "expression",
+                        "children": [
+                         {
+                          "rule": "expression",
+                          "children": [
+                           {
+                            "rule": "primaryExpr",
+                            "children": [
+                             {
+                              "rule": "operand",
+                              "children": [
+                               {
+                                "rule": "qualifiedIdent",
+                                "children": [
+                                 {
+                                  "rule": "general_identifier_token",
+                                  "children": [
+                                   {
+                                    "token": "UIType",
+                                    "type": 60,
+                                    "name": "IDENTIFIER",
+                                    "channel": 0,
+                                    "start": 834,
+                                    "stop": 839,
+                                    "error": false
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "token": ".",
+                          "type": 70,
+                          "name": "DOT",
+                          "channel": 0,
+                          "start": 840,
+                          "stop": 840,
+                          "error": false
+                         },
+                         {
+                          "rule": "qualifiedIdent",
+                          "children": [
+                           {
+                            "rule": "general_identifier_token",
+                            "children": [
+                             {
+                              "token": "Reward",
+                              "type": 60,
+                              "name": "IDENTIFIER",
+                              "channel": 0,
+                              "start": 841,
+                              "stop": 846,
+                              "error": false
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "token": ")",
+                        "type": 62,
+                        "name": "R_PAREN",
+                        "channel": 0,
+                        "start": 847,
+                        "stop": 847,
+                        "error": false
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "rule": "eos",
+                  "children": [
+                   {
+                    "token": "\n",
+                    "type": 128,
+                    "name": "EOS",
+                    "channel": 0,
+                    "start": 848,
+                    "stop": 848,
+                    "error": false
+                   }
+                  ]
+                 },
+                 {
+                  "rule": "statement",
+                  "children": [
+                   {
+                    "rule": "ifStmt",
+                    "children": [
+                     {
+                      "rule": "ifBranchStmt",
+                      "children": [
+                       {
+                        "token": "if",
+                        "type": 26,
+                        "name": "IF",
+                        "channel": 0,
+                        "start": 853,
+                        "stop": 854,
+                        "error": false
+                       },
+                       {
+                        "rule": "expressionStmt",
+                        "children": [
+                         {
+                          "rule": "expression",
+                          "children": [
+                           {
+                            "rule": "expression",
+                            "children": [
+                             {
+                              "rule": "primaryExpr",
+                              "children": [
+                               {
+                                "rule": "operand",
+                                "children": [
+                                 {
+                                  "rule": "qualifiedIdent",
+                                  "children": [
+                                   {
+                                    "rule": "general_identifier_token",
+                                    "children": [
+                                     {
+                                      "token": "ui",
+                                      "type": 60,
+                                      "name": "IDENTIFIER",
+                                      "channel": 0,
+                                      "start": 856,
+                                      "stop": 857,
+                                      "error": false
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "token": "==",
+                            "type": 77,
+                            "name": "EQUALS",
+                            "channel": 0,
+                            "start": 859,
+                            "stop": 860,
+                            "error": false
+                           },
+                           {
+                            "rule": "expression",
+                            "children": [
+                             {
+                              "rule": "primaryExpr",
+                              "children": [
+                               {
+                                "rule": "operand",
+                                "children": [
+                                 {
+                                  "rule": "basicLit",
+                                  "children": [
+                                   {
+                                    "rule": "nil_",
+                                    "children": [
+                                     {
+                                      "token": "nil",
+                                      "type": 59,
+                                      "name": "NIL_LIT",
+                                      "channel": 0,
+                                      "start": 862,
+                                      "stop": 864,
+                                      "error": false
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "rule": "codeBlock",
+                        "children": [
+                         {
+                          "token": "{",
+                          "type": 63,
+                          "name": "L_CURLY",
+                          "channel": 0,
+                          "start": 866,
+                          "stop": 866,
+                          "error": false
+                         },
+                         {
+                          "rule": "statementList",
+                          "children": [
+                           {
+                            "rule": "statement",
+                            "children": [
+                             {
+                              "rule": "returnStmt",
+                              "children": [
+                               {
+                                "token": "return",
+                                "type": 33,
+                                "name": "RETURN",
+                                "channel": 0,
+                                "start": 874,
+                                "stop": 879,
+                                "error": false
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "rule": "eos",
+                            "children": [
+                             {
+                              "token": "\n",
+                              "type": 128,
+                              "name": "EOS",
+                              "channel": 0,
+                              "start": 880,
+                              "stop": 880,
+                              "error": false
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "token": "}",
+                          "type": 64,
+                          "name": "R_CURLY",
+                          "channel": 0,
+                          "start": 885,
+                          "stop": 885,
+                          "error": false
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "rule": "eos",
+                  "children": [
+                   {
+                    "token": "\n",
+                    "type": 128,
+                    "name": "EOS",
+                    "channel": 0,
+                    "start": 886,
+                    "stop": 886,
+                    "error": false
+                   }
+                  ]
+                 },
+                 {
+                  "rule": "statement",
+                  "children": [
+                   {
+                    "rule": "funcCallStatement",
+                    "children": [
+                     {
+                      "rule": "expression",
+                      "children": [
+                       {
+                        "rule": "expression",
+                        "children": [
+                         {
+                          "rule": "expression",
+                          "children": [
+                           {
+                            "rule": "primaryExpr",
+                            "children": [
+                             {
+                              "rule": "operand",
+                              "children": [
+                               {
+                                "rule": "qualifiedIdent",
+                                "children": [
+                                 {
+                                  "rule": "general_identifier_token",
+                                  "children": [
+                                   {
+                                    "token": "ui",
+                                    "type": 60,
+                                    "name": "IDENTIFIER",
+                                    "channel": 0,
+                                    "start": 891,
+                                    "stop": 892,
+                                    "error": false
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "token": "<",
+                          "type": 79,
+                          "name": "LESS",
+                          "channel": 0,
+                          "start": 893,
+                          "stop": 893,
+                          "error": false
+                         },
+                         {
+                          "rule": "domainType",
+                          "children": [
+                           {
+                            "rule": "type_",
+                            "children": [
+                             {
+                              "rule": "typeNotReservedWord",
+                              "children": [
+                               {
+                                "rule": "general_identifier_token",
+                                "children": [
+                                 {
+                                  "token": "UIRewardPopup",
+                                  "type": 60,
+                                  "name": "IDENTIFIER",
+                                  "channel": 0,
+                                  "start": 894,
+                                  "stop": 906,
+                                  "error": false
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "token": ">",
+                          "type": 81,
+                          "name": "GREATER",
+                          "channel": 0,
+                          "start": 907,
+                          "stop": 907,
+                          "error": false
+                         }
+                        ]
+                       },
+                       {
+                        "token": ".",
+                        "type": 70,
+                        "name": "DOT",
+                        "channel": 0,
+                        "start": 908,
+                        "stop": 908,
+                        "error": false
+                       },
+                       {
+                        "rule": "qualifiedIdent",
+                        "children": [
+                         {
+                          "rule": "general_identifier_token",
+                          "children": [
+                           {
+                            "token": "AppendRewardPopup",
+                            "type": 60,
+                            "name": "IDENTIFIER",
+                            "channel": 0,
+                            "start": 909,
+                            "stop": 925,
+                            "error": false
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "token": "(",
+                      "type": 61,
+                      "name": "L_PAREN",
+                      "channel": 0,
+                      "start": 926,
+                      "stop": 926,
+                      "error": false
+                     },
+                     {
+                      "rule": "expression",
+                      "children": [
+                       {
+                        "rule": "primaryExpr",
+                        "children": [
+                         {
+                          "rule": "operand",
+                          "children": [
+                           {
+                            "rule": "qualifiedIdent",
+                            "children": [
+                             {
+                              "rule": "general_identifier_token",
+                              "children": [
+                               {
+                                "token": "itemId",
+                                "type": 60,
+                                "name": "IDENTIFIER",
+                                "channel": 0,
+                                "start": 927,
+                                "stop": 932,
+                                "error": false
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "token": ",",
+                      "type": 67,
+                      "name": "COMMA",
+                      "channel": 0,
+                      "start": 933,
+                      "stop": 933,
+                      "error": false
+                     },
+                     {
+                      "rule": "expression",
+                      "children": [
+                       {
+                        "rule": "primaryExpr",
+                        "children": [
+                         {
+                          "rule": "operand",
+                          "children": [
+                           {
+                            "rule": "qualifiedIdent",
+                            "children": [
+                             {
+                              "rule": "general_identifier_token",
+                              "children": [
+                               {
+                                "token": "quantity",
+                                "type": 60,
+                                "name": "IDENTIFIER",
+                                "channel": 0,
+                                "start": 935,
+                                "stop": 942,
+                                "error": false
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "token": ")",
+                      "type": 62,
+                      "name": "R_PAREN",
+                      "channel": 0,
+                      "start": 943,
+                      "stop": 943,
+                      "error": false
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "rule": "eos",
+                  "children": [
+                   {
+                    "token": "\n",
+                    "type": 128,
+                    "name": "EOS",
+                    "channel": 0,
+                    "start": 944,
+                    "stop": 944,
+                    "error": false
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "token": "}",
+                "type": 64,
+                "name": "R_CURLY",
+                "channel": 0,
+                "start": 947,
+                "stop": 947,
+                "error": false
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "rule": "eos",
+            "children": [
+             {
+              "token": "\n",
+              "type": 128,
+              "name": "EOS",
+              "channel": 0,
+              "start": 948,
+              "stop": 948,
+              "error": false
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "token": "}",
+          "type": 64,
+          "name": "R_CURLY",
+          "channel": 0,
+          "start": 949,
+          "stop": 949,
+          "error": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "eos",
+      "children": [
+       {
+        "token": "\n",
+        "type": 128,
+        "name": "EOS",
+        "channel": 0,
+        "start": 950,
+        "stop": 950,
+        "error": false
+       }
+      ]
+     },
+     {
+      "token": "<EOF>",
+      "type": -1,
+      "name": "EOF",
+      "channel": 0,
+      "start": 951,
+      "stop": 950,
+      "error": false
+     }
+    ]
+   }
+  ]
+ }
+}

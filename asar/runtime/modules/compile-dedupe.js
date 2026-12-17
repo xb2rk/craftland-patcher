@@ -190,10 +190,15 @@ module.exports = function (api) {
             await regenP;
           } catch (_) {}
         }
-        var kind = args[2] && args[2].env && args[2].env.FCC_BUILD_KIND;
+        var childOptions = args[2];
+        var kind = childOptions?.env?.FCC_BUILD_KIND;
+        var project = childOptions?.cwd?.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase();
+        var strictPreview = kind === "preview" && childOptions?.env?.FCC_PHASE310_ONLY === "1" &&
+          (project === "plantsvszombiesfcc" || project === "digapet");
         if (
           kind === "publish" ||
           kind === "build" ||
+          strictPreview ||
           (Array.isArray(args[1]) && args[1].includes("-c"))
         ) {
           lastGood = null;

@@ -123,7 +123,12 @@ func findSiblingCompiler(exeDir string) (string, bool) {
 		return found, true
 	}
 	fallback := filepath.Join(exeDir, realExeFallbackName)
-	if _, err := os.Stat(fallback); err == nil {
+	if info, err := os.Stat(fallback); err == nil {
+		if exe, err := os.Executable(); err == nil {
+			if self, err := os.Stat(exe); err == nil && os.SameFile(self, info) {
+				return primary, false
+			}
+		}
 		return fallback, true
 	}
 	return primary, false

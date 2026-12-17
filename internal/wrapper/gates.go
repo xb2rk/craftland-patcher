@@ -50,7 +50,7 @@ var hitGateDefs = []gateDef{
 	// restore-eligible (serveHit restores it over the live editorGen
 	// before serving, curing a mid-regeneration bad live symbol).
 	{"hit.symbol-bad", "hit:symbol-bad", func(in *GateInput) bool {
-		return !in.Bad || in.regTokenRestoreEligible()
+		return !in.Bad || in.regTokenRestoreEligible() || in.exactHUDHit()
 	}},
 	{"hit.compiler-hash", "hit:compiler-hash", func(in *GateInput) bool {
 		return compilerHashGateOK(in.Meta, in.CompilerExe)
@@ -64,7 +64,7 @@ var hitGateDefs = []gateDef{
 	}},
 	// 1.0.20: bad snapshot always blocks (no allowance); see snapSymbolServeOK.
 	{"hit.symbol-bad-snapshot", "hit:symbol-bad-snapshot", func(in *GateInput) bool {
-		return snapSymbolServeOK(in.snapBadNow())
+		return snapSymbolServeOK(in.snapBadNow()) || in.exactHUDHit()
 	}},
 	{"hit.egen-fingerprint", "hit:egen-fingerprint", func(in *GateInput) bool {
 		if in.sameGenNow() {

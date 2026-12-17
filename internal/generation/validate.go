@@ -70,6 +70,21 @@ func manifestID(v any) (uint64, bool) {
 // Anonymous compiler types have no assembly declaration. Their numbered
 // fields are covered by the remap plan and byte provenance.
 func ValidateGenerationBindings(dir, editorGen string, ctx *Context) error {
+	return ValidateGenerationBindingsWithEditor(dir, editorGen, ctx, EditorDeclarations{})
+}
+
+// EditorDeclarations are IDs paired against the input EditorGen library.
+// They can appear in the output without an accompanying assembly.
+type EditorDeclarations struct {
+	Components map[uint64]string
+	Enums      map[uint64]string
+	Events     map[uint64]string
+	Properties PartialFields
+}
+
+// ValidateGenerationBindingsWithEditor validates a full emitted generation
+// using the declarations already paired by its frontend.
+func ValidateGenerationBindingsWithEditor(dir, editorGen string, ctx *Context, editor EditorDeclarations) error {
 	manifest, err := LoadManifestTyped(filepath.Join(dir, ScriptManifestName))
 	if err != nil {
 		return err
@@ -81,6 +96,9 @@ func ValidateGenerationBindings(dir, editorGen string, ctx *Context) error {
 	types := BuildGenMaps(dir)
 	events, props := EventIndexByID(dir), PropNameIndex(dir)
 	keys, partial := ResourceKeyIDs(editorGen), ReadPartialFields(editorGen)
+	if err := editor.addTo(types, events, props, partial); err != nil {
+		return err
+	}
 	types = WithResourceEnums(types, keys)
 	seen := make(map[string]bool, len(paths))
 	for gid, rel := range paths {
@@ -132,6 +150,41 @@ func ValidateGenerationBindings(dir, editorGen string, ctx *Context) error {
 		if err := ValidateDependencyRow(entry, paths, dir, types, events, keys, props, partial, ctx); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (e EditorDeclarations) addTo(types GenMaps, events, props map[uint64]string, partial PartialFields) error {
+	for id, name := range e.Components {
+		if old := types.TypeByID[id]; old != "" && old != name {
+			return fmt.Errorf("EditorGen component %d conflicts with assembly type %q", id, old)
+		}
+		types.TypeByID[id] = name
+	}
+	for id, name := range e.Enums {
+		if old := types.EnumByTID[id]; old.Name != "" {
+			if old.Name != name {
+				return fmt.Errorf("EditorGen enum %d conflicts with assembly enum %q", id, old.Name)
+			}
+			continue
+		}
+		types.EnumByTID[id] = EnumInfo{Name: name}
+	}
+	for id, name := range e.Events {
+		if old := events[id]; old != "" && old != name {
+			return fmt.Errorf("EditorGen event %d conflicts with assembly event %q", id, old)
+		}
+		events[id] = name
+	}
+	for id, field := range e.Properties {
+		if partial[id] != field || types.TypeByID[field.Owner] != field.Component {
+			return fmt.Errorf("EditorGen property %d has unpaired owner %d", id, field.Owner)
+		}
+		name := field.Component + "." + field.Name
+		if old := props[id]; old != "" && old != name {
+			return fmt.Errorf("EditorGen property %d conflicts with assembly property %q", id, old)
+		}
+		props[id] = name
 	}
 	return nil
 }

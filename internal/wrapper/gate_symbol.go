@@ -13,17 +13,18 @@ import (
 // symbolBad reports whether an editorGen generation cannot be trusted
 // for cache/serve paths: EditorGenSymbol.json is missing/unparseable,
 // or some ERes* group has Items but every item Value is empty (the
-// editor wrote a half-generated resource table). A bad generation
-// must never be served from a snapshot. Gate name: symbolBad
-// ("hit.symbol-bad" for the current generation).
+// editor wrote a half-generated resource table). The normal cache route
+// rejects bad generations. Only a sealed graph-only exact hit may use an
+// unchanged empty HUD group.
 func symbolBad(egenAbs string) bool {
 	return inspectSymbol(egenAbs).bad
 }
 
 type symbolState struct {
-	bad      bool
-	emptyHUD int
-	digest   [sha256.Size]byte
+	bad        bool
+	emptyHUD   int
+	otherEmpty bool
+	digest     [sha256.Size]byte
 }
 
 func inspectSymbol(egenAbs string) symbolState {
@@ -56,6 +57,8 @@ func inspectSymbol(egenAbs string) symbolState {
 						state.bad = true
 						if name == "EResUI" {
 							state.emptyHUD += len(items)
+						} else {
+							state.otherEmpty = true
 						}
 					}
 				}
@@ -75,6 +78,8 @@ func inspectSymbol(egenAbs string) symbolState {
 	}
 	return state
 }
+
+func (s symbolState) onlyEmptyHUD() bool { return s.bad && s.emptyHUD > 0 && !s.otherEmpty }
 
 // snapSymbolServeOK reports whether a snapshot may be HIT-served
 // with respect to its symbol. Since the v1.0.20 safety revert

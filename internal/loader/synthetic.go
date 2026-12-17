@@ -111,7 +111,7 @@ func GenerateSyntheticStock(specsDir string) ([]byte, error) {
 		// fixture cannot represent.
 		sim := &syntheticSim{}
 		for idx, seq := range leaves[path] {
-			if err := sim.ensureFind(seq, path, idx); err != nil {
+			if err := sim.ensureFind(seq, path, leaves[path][:idx]); err != nil {
 				return nil, err
 			}
 			if err := sim.applySeq(seq, path, idx); err != nil {
@@ -366,97 +366,76 @@ func (s *syntheticSim) applySeq(seq leafSeq, path string, idx int) error {
 	return nil
 }
 
-// ensureFind appends whatever the builder text still needs for
-// seq.find to occur seq.count times: the missing suffix after an
-// existing prefix occurrence when one exists (chained specs), else
-// a separator-delimited whole copy at the end.
-func (s *syntheticSim) ensureFind(seq leafSeq, path string, idx int) error {
+// ensureFind completes partial anchors introduced by earlier patches. Replay
+// each proposed stock change against the previous exact counts before using it.
+func (s *syntheticSim) ensureFind(seq leafSeq, path string, prior []leafSeq) error {
+	idx := len(prior)
 	if seq.find == "" {
 		return fmt.Errorf("synthetic stock %s: spec %s replacement %d has empty find", path, seq.specID, idx)
 	}
-	appends := 0
-	for iter := 0; strings.Count(s.joined(), seq.find) < seq.count; iter++ {
-		if iter > seq.count+4 {
-			return fmt.Errorf("synthetic stock %s: spec %s replacement %d completion did not converge", path, seq.specID, idx)
-		}
-		text := s.joined()
-		if strings.Count(text, seq.find) > seq.count {
-			return fmt.Errorf("synthetic stock %s: spec %s replacement %d find occurs %d times (want %d) before application", path, seq.specID, idx, strings.Count(text, seq.find), seq.count)
-		}
-		// Completion site: the longest prefix of find occurring in
-		// text at a spot NOT already completed by the following text
-		// (a prefix inside an already-complete occurrence would loop
-		// forever inserting its next byte). Scan occurrences of each
-		// prefix from last to first until an incomplete one is found.
-		// Only completions ending exactly at the end of a
-		// replace-inserted piece are valid: inserting the suffix
-		// there in the builder text corresponds to inserting it
-		// right after that piece's stock anchor, which is what keeps
-		// stock and simulation in lockstep. Sites ending inside
-		// appended stock pieces or fragments have no builder-side
-		// counterpart (their following text is replaced wholesale
-		// when their own spec applies) and must be rejected.
-		bounds := make(map[int]bool, len(s.pieces))
-		pos := 0
-		for _, pc := range s.pieces {
-			pos += len(pc.text)
-			if pc.stockID < 0 {
-				bounds[pos] = true
-			}
-		}
-		// Only majority prefixes are trustworthy completion sites:
-		// a short prefix matching at some piece end by chance (even
-		// a single trailing byte) creates a simulation-only
-		// occurrence the builder cannot reproduce. Genuine chained
-		// finds are created by an earlier replace whose tail is most
-		// of the find (trial-export -> trial-r16), so they pass.
-		bestP, bestEnd := 0, -1
-		maxP := min(len(text), len(seq.find)-1)
-		for p := maxP; p > 0 && bestP == 0; p-- {
-			if p*2 < len(seq.find) {
-				break
-			}
-			for start := len(text); start > 0; {
-				at := strings.LastIndex(text[:start], seq.find[:p])
-				if at < 0 {
-					break
-				}
-				end := at + p
-				if bounds[end] && !strings.HasPrefix(text[end:], seq.find[p:]) {
-					bestP, bestEnd = p, end
-					break
-				}
-				start = at + p - 1
-			}
-		}
-		if bestP == 0 {
-			sep := fmt.Sprintf("\n/*__synthetic_stock_sep_%s_%d_%d__*/\n", path, idx, appends)
-			appends++
-			if strings.Contains(seq.find, sep) || strings.Contains(seq.replace, sep) {
-				return fmt.Errorf("synthetic stock %s: separator collision at replacement %d", path, idx)
-			}
-			pieceText := sep + seq.find
-			id := s.nextID
-			s.nextID++
-			s.stock = append(s.stock, stockPiece{id: id, text: pieceText})
-			s.pieces = append(s.pieces, segPiece{text: pieceText, stockID: id, originID: -1})
+	for count := strings.Count(s.joined(), seq.find); count < seq.count; count++ {
+		if s.completeFind(seq.find, prior, count+1) {
 			continue
 		}
-		suffix := seq.find[bestP:]
-		anchor := s.anchorAt(bestEnd)
-		if anchor < 0 {
-			return fmt.Errorf("synthetic stock %s: spec %s replacement %d completion has no stock anchor", path, seq.specID, idx)
+		sep := fmt.Sprintf("\n/*__synthetic_stock_sep_%s_%d_%d__*/\n", path, idx, count)
+		if strings.Contains(seq.find, sep) || strings.Contains(seq.replace, sep) {
+			return fmt.Errorf("synthetic stock %s: separator collision at replacement %d", path, idx)
 		}
+		piece := sep + seq.find
 		id := s.nextID
 		s.nextID++
-		at := s.stockIndexOf(anchor)
-		if at < 0 {
-			return fmt.Errorf("synthetic stock %s: spec %s replacement %d completion anchor %d missing from stock", path, seq.specID, idx, anchor)
-		}
-		s.stock = append(s.stock, stockPiece{})
-		copy(s.stock[at+2:], s.stock[at+1:])
-		s.stock[at+1] = stockPiece{id: id, text: suffix}
-		s.insertPieceAt(bestEnd, segPiece{text: suffix, stockID: id, originID: -1})
+		s.stock = append(s.stock, stockPiece{id, piece})
+		s.pieces = append(s.pieces, segPiece{text: piece, stockID: id, originID: -1})
 	}
 	return nil
+}
+
+func (s *syntheticSim) completeFind(find string, prior []leafSeq, expected int) bool {
+	text := s.joined()
+	type boundary struct{ end, anchor int }
+	var ends []boundary
+	pos := 0
+	for _, pc := range s.pieces {
+		pos += len(pc.text)
+		if pc.stockID < 0 && pc.originID >= 0 {
+			ends = append(ends, boundary{pos, pc.originID})
+		}
+	}
+	// Prefer the longest partial match. A short prefix can be legitimate when
+	// a later patch includes a long suffix of existing stock source.
+	for n := min(len(text), len(find)-1); n > 0; n-- {
+		for _, b := range ends {
+			if b.end < n || text[b.end-n:b.end] != find[:n] || strings.HasPrefix(text[b.end:], find[n:]) {
+				continue
+			}
+			at := s.stockIndexOf(b.anchor)
+			if at < 0 {
+				continue
+			}
+			trial := *s
+			trial.stock = append([]stockPiece{}, s.stock[:at+1]...)
+			trial.stock = append(trial.stock, stockPiece{s.nextID, find[n:]})
+			trial.stock = append(trial.stock, s.stock[at+1:]...)
+			trial.pieces = append([]segPiece{}, s.pieces...)
+			trial.insertPieceAt(b.end, segPiece{text: find[n:], stockID: s.nextID, originID: -1})
+			if result := trial.joined(); strings.Count(result, find) != expected || !trial.replays(prior, result) {
+				continue
+			}
+			trial.nextID++
+			*s = trial
+			return true
+		}
+	}
+	return false
+}
+
+func (s *syntheticSim) replays(prior []leafSeq, simulated string) bool {
+	text := s.stockText()
+	for _, seq := range prior {
+		if strings.Count(text, seq.find) != seq.count {
+			return false
+		}
+		text = strings.Replace(text, seq.find, seq.replace, seq.count)
+	}
+	return text == simulated
 }

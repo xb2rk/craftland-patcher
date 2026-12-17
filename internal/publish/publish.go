@@ -40,26 +40,8 @@ type Options struct {
 	Out     io.Writer
 }
 
-// compilerExeNames lists the live compiler filenames across Studio
-// generations, newest first. OB56 ships only fccompile.exe; older
-// installs used fccompile_external.exe with a parked
-// fccompile_external.real.exe sibling.
-var compilerExeNames = []string{"fccompile.exe", "fccompile_external.exe"}
-
-// resolveWrapperTarget picks the live wrapper target and its genuine
-// sibling in releaseDir. OB56 layout (fccompile.exe present) parks
-// the genuine copy as fccompile_external.real.exe beside it, which
-// the wrapper resolver already prefers; legacy layout keeps the
-// historical pair. When neither live name exists it defaults to the
-// legacy target so the not-found error stays stable for tests.
 func resolveWrapperTarget(releaseDir string) (target, realSibling string) {
-	for _, name := range compilerExeNames {
-		p := filepath.Join(releaseDir, name)
-		if _, err := os.Stat(p); err == nil {
-			return p, filepath.Join(releaseDir, "fccompile_external.real.exe")
-		}
-	}
-	return filepath.Join(releaseDir, "fccompile_external.exe"), filepath.Join(releaseDir, "fccompile_external.real.exe")
+	return release.StudioCompilerPath(releaseDir), filepath.Join(releaseDir, "fccompile_external.real.exe")
 }
 
 // graduatedParkName names the parked copy of the previous live exe.
@@ -110,7 +92,10 @@ func Publish(opts Options) error {
 	}
 	// Genuine-compiler pin: manifest first (bumps with the release),
 	// legacy literal only for manifests without stock.fccompile_real.
-	realSHA := man.Stock.FCCompileReal.SHA256
+	realSHA, err := man.Stock.CompilerSHA()
+	if err != nil {
+		return err
+	}
 	if realSHA == "" {
 		realSHA = realCompilerSHA256
 	}

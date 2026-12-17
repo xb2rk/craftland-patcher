@@ -121,12 +121,6 @@ function checkTrace() {
     asm["fc_n_" + k] = { value: 0 };
     asm["fc_ms_" + k] = { value: 0 };
   }
-  // OB56 profile subset: wrap() in ui-zz-wasm reads counters for every
-  // label in its spec list; provide zero globals for labels not retargeted.
-  for (const k of "forceLayout layout textEnable jsonWrite jsonObject cachedTransform rectInit widgetInit labelInit panelInit spriteInit scene selector unload clearEntities depth callback buttonEntity listEntity uiEntity imageEntity widgetEntity labelEntity layoutEntity panelEntity scrollEntity textureEntity initUI initWidget groupInit addComponent jsonRead createObject load entityInit baseInit userData destroy localPosition localEuler localScale resourceLoad".split(" ")) {
-    asm["fc_n_" + k] ??= { value: 0 };
-    asm["fc_ms_" + k] ??= { value: 0 };
-  }
   const source = cut(
     read(wasm.files[0]),
     "globalThis.__fcU4=",
@@ -145,15 +139,15 @@ function checkTrace() {
   assert.equal(box.__fcU4.wrap({}, trace), trace);
   assert.equal(result.wasmProfile, false);
   const wrapped = box.__fcU4.wrap({ Module: { asm } }, trace);
-  asm.fc_n_load.value = 1;
-  asm.fc_ms_load.value = 42;
+  asm.fc_n_localPosition.value = 1;
+  asm.fc_ms_localPosition.value = 42;
   wrapped.info({ nativeMs: 44 });
-  assert.deepEqual(result.wasm.load, { calls: 1, ms: 42 });
-  asm.fc_n_layout.value = 1;
-  asm.fc_ms_layout.value = 2;
+  assert.deepEqual(result.wasm.localPosition, { calls: 1, ms: 42 });
+  asm.fc_n_scene.value = 1;
+  asm.fc_ms_scene.value = 2;
   frames.shift()();
   assert.equal(asm.fc_active.value, 0);
-  assert.deepEqual(result.wasmToFrame.layout, { calls: 1, ms: 2 });
+  assert.deepEqual(result.wasmToFrame.scene, { calls: 1, ms: 2 });
 }
 for (const file of [...auto.files, ...wasm.files]) {
   const code = read(file);

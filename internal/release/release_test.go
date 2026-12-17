@@ -58,3 +58,35 @@ func TestFindStockAsar(t *testing.T) {
 		t.Fatalf("env patched live must fall through to backup: got %q err %v, want %q", got, err, absBackup)
 	}
 }
+
+func TestStudioCompilerPath(t *testing.T) {
+	dir := t.TempDir()
+	fallback := filepath.Join(dir, "fccompile.exe")
+	external := filepath.Join(dir, "fccompile_external.exe")
+	if got := StudioCompilerPath(dir); got != fallback {
+		t.Fatalf("default path: %q", got)
+	}
+	for _, name := range []string{fallback, external} {
+		if err := os.WriteFile(name, []byte("compiler"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := StudioCompilerPath(dir); got != name {
+			t.Fatalf("compiler path: %q, want %q", got, name)
+		}
+	}
+}
+
+func TestManifestCompilerSHA(t *testing.T) {
+	const digest = "aabbcc"
+	for _, tc := range []struct {
+		real, live string
+		want       string
+		conflict   bool
+	}{{"", "", "", false}, {digest, "", digest, false}, {"", digest, digest, false}, {digest, "AABBCC", digest, false}, {digest, "ddeeff", "", true}} {
+		stock := ManifestStock{FCCompileReal: ManifestArtifact{SHA256: tc.real}, FCCompileRealLive: ManifestArtifact{SHA256: tc.live}}
+		got, err := stock.CompilerSHA()
+		if got != tc.want || (err != nil) != tc.conflict {
+			t.Fatalf("compiler pin %+v returned %q, %v", tc, got, err)
+		}
+	}
+}

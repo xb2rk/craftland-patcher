@@ -39,9 +39,13 @@ func graphOnlyOutput(dir string, hashes map[string]string) bool {
 // Bind the complete compiled and editorGen trees, including the manifest,
 // to the full compile key. Recheck before restoring any live files.
 func graphSeal(key, compiled, egen string) (string, error) {
+	return graphTreeDigest("graph-only-v1", key, compiled, egen)
+}
+
+func graphTreeDigest(scope, key string, dirs ...string) (string, error) {
 	h := sha256.New()
-	fmt.Fprintf(h, "graph-only-v1:%q;", key)
-	for i, dir := range []string{compiled, egen} {
+	fmt.Fprintf(h, "%s:%q;", scope, key)
+	for i, dir := range dirs {
 		err := filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -68,6 +72,25 @@ func graphSeal(key, compiled, egen string) (string, error) {
 		}
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+func exactHUDInput(egen, out string) string {
+	if os.Getenv("FCC_EDITORGEN_READY") != "1" || os.Getenv("FCC_BUILD_KIND") != "preview" || !inspectSymbol(egen).onlyEmptyHUD() {
+		return ""
+	}
+	return exactHUDDigest(egen, out)
+}
+
+func exactHUDDigest(egen, out string) string {
+	digest, err := graphTreeDigest("graph-only-exact-hud-v1", "", egen)
+	if err != nil {
+		return ""
+	}
+	collection, err := generation.HashFileHex(filepath.Join(out, generation.StringCollectionName))
+	if err != nil && !os.IsNotExist(err) {
+		return ""
+	}
+	return digest + ":" + collection
 }
 
 func checkGraphOnly(ctx *generation.Context, dir, original string, remap *store.CopyRemap) (replicationStats, error) {

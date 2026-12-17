@@ -184,6 +184,14 @@ func (in *GateInput) currentEgenFP() string {
 	return in.egenFPCurrent
 }
 
+func (in *GateInput) exactHUDHit() bool {
+	if in.Meta.ExactHUDInput == "" || in.Meta.GraphSeal == "" || !in.Meta.SymbolBad || !in.snapBadNow() {
+		return false
+	}
+	_, _, remap, blocked := in.remapPair()
+	return !remap && !blocked && !in.regTokenRestoreEligible() && in.Meta.ExactHUDInput == exactHUDInput(in.EgenAbs, in.OutAbs)
+}
+
 func (in *GateInput) snapBadNow() bool {
 	if !in.snapBadDone {
 		in.snapBad = symbolBad(in.SnapEgen)

@@ -250,6 +250,21 @@ const h = new Host();
     await hw.CallCompiler();
     check("S10 arbitrary-value-not-memoized calls=4", hw.calls === 4);
   }
+  // A strict preview always spawns, including for an unchanged editor key.
+  for (const project of ["PlantsVsZombiesFCC", "DigAPet", "Other"]) {
+    const strict = new Host();
+    currentKey = "strict-" + project;
+    const cwd = "D:\\Craftland Projects\\" + project;
+    const env = { FCC_BUILD_KIND: "preview", FCC_PHASE310_ONLY: "1" };
+    await strict.CallCompiler("fccompile_external.exe", ["-g"], { cwd, env });
+    await strict.CallCompiler("fccompile_external.exe", ["-g"], { cwd, env });
+    check("strict preview scope for " + project, strict.calls === (project === "Other" ? 1 : 2));
+    env.FCC_BUILD_KIND = "publish";
+    const before = strict.calls;
+    await strict.CallCompiler("fccompile_external.exe", ["-g", "-c"], { cwd, env });
+    await strict.CallCompiler("fccompile_external.exe", ["-g", "-c"], { cwd, env });
+    check("Publish bypasses dedupe for " + project, strict.calls === before + 2);
+  }
   if (failures.length) {
     console.error("HARNESS FAILURES: " + failures.join(", "));
     process.exit(1);

@@ -1,0 +1,1458 @@
+[
+  {
+    "text": "_savedTops == nil",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "_savedTops"
+      },
+      "right": {
+        "atom": "nil"
+      }
+    }
+  },
+  {
+    "text": "List.New(0, 32) as List<int>",
+    "shape": {
+      "op": "as",
+      "left": {
+        "op": "(",
+        "left": {
+          "op": ".",
+          "left": {
+            "atom": "List"
+          },
+          "right": {
+            "atom": "New"
+          }
+        },
+        "right": {
+          "atom": "0 , 32 )"
+        }
+      },
+      "right": {
+        "atom": "List < int >"
+      }
+    }
+  },
+  {
+    "text": "topIndex >= 0",
+    "shape": {
+      "op": ">=",
+      "left": {
+        "atom": "topIndex"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "List.New(_WS_SIZE, _WS_SIZE) as List<object>",
+    "shape": {
+      "op": "as",
+      "left": {
+        "op": "(",
+        "left": {
+          "op": ".",
+          "left": {
+            "atom": "List"
+          },
+          "right": {
+            "atom": "New"
+          }
+        },
+        "right": {
+          "atom": "_WS_SIZE , _WS_SIZE )"
+        }
+      },
+      "right": {
+        "atom": "List < object >"
+      }
+    }
+  },
+  {
+    "text": "value[_HDR + limbIndex]",
+    "shape": {
+      "op": "[",
+      "left": {
+        "atom": "value"
+      },
+      "right": {
+        "op": "+",
+        "left": {
+          "atom": "_HDR"
+        },
+        "right": {
+          "atom": "limbIndex"
+        }
+      }
+    }
+  },
+  {
+    "text": "value[0] >> 1",
+    "shape": {
+      "seq": [
+        {
+          "op": "[",
+          "left": {
+            "atom": "value"
+          },
+          "right": {
+            "atom": "0"
+          }
+        },
+        {
+          "atom": "> >"
+        },
+        {
+          "atom": "1"
+        }
+      ]
+    }
+  },
+  {
+    "text": "value[0] & 1 == 1",
+    "shape": {
+      "op": "==",
+      "left": {
+        "op": "&",
+        "left": {
+          "op": "[",
+          "left": {
+            "atom": "value"
+          },
+          "right": {
+            "atom": "0"
+          }
+        },
+        "right": {
+          "atom": "1"
+        }
+      },
+      "right": {
+        "atom": "1"
+      }
+    }
+  },
+  {
+    "text": "value[0] + 1",
+    "shape": {
+      "op": "+",
+      "left": {
+        "op": "[",
+        "left": {
+          "atom": "value"
+        },
+        "right": {
+          "atom": "0"
+        }
+      },
+      "right": {
+        "atom": "1"
+      }
+    }
+  },
+  {
+    "text": "_wsBuffers == nil",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "_wsBuffers"
+      },
+      "right": {
+        "atom": "nil"
+      }
+    }
+  },
+  {
+    "text": "_wsTop % _WS_SIZE",
+    "shape": {
+      "op": "%",
+      "left": {
+        "atom": "_wsTop"
+      },
+      "right": {
+        "atom": "_WS_SIZE"
+      }
+    }
+  },
+  {
+    "text": "_wsBuffers[bufferIndex] as List<int>",
+    "shape": {
+      "op": "as",
+      "left": {
+        "op": "[",
+        "left": {
+          "atom": "_wsBuffers"
+        },
+        "right": {
+          "atom": "bufferIndex"
+        }
+      },
+      "right": {
+        "atom": "List < int >"
+      }
+    }
+  },
+  {
+    "text": "buffer == nil",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "buffer"
+      },
+      "right": {
+        "atom": "nil"
+      }
+    }
+  },
+  {
+    "text": "List.New(0, _WS_CAP) as List<int>",
+    "shape": {
+      "op": "as",
+      "left": {
+        "op": "(",
+        "left": {
+          "op": ".",
+          "left": {
+            "atom": "List"
+          },
+          "right": {
+            "atom": "New"
+          }
+        },
+        "right": {
+          "atom": "0 , _WS_CAP )"
+        }
+      },
+      "right": {
+        "atom": "List < int >"
+      }
+    }
+  },
+  {
+    "text": "_BlockCount(value) > 1 && value[List.Length(value) - 1] == 0",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": ">",
+        "left": {
+          "op": "(",
+          "left": {
+            "atom": "_BlockCount"
+          },
+          "right": {
+            "atom": "value )"
+          }
+        },
+        "right": {
+          "atom": "1"
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "[",
+          "left": {
+            "atom": "value"
+          },
+          "right": {
+            "op": "-",
+            "left": {
+              "op": "(",
+              "left": {
+                "op": ".",
+                "left": {
+                  "atom": "List"
+                },
+                "right": {
+                  "atom": "Length"
+                }
+              },
+              "right": {
+                "atom": "value )"
+              }
+            },
+            "right": {
+              "atom": "1"
+            }
+          }
+        },
+        "right": {
+          "atom": "0"
+        }
+      }
+    }
+  },
+  {
+    "text": "List.Length(limbs) > 1 && limbs[List.Length(limbs) - 1] == 0",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": ">",
+        "left": {
+          "op": "(",
+          "left": {
+            "op": ".",
+            "left": {
+              "atom": "List"
+            },
+            "right": {
+              "atom": "Length"
+            }
+          },
+          "right": {
+            "atom": "limbs )"
+          }
+        },
+        "right": {
+          "atom": "1"
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "[",
+          "left": {
+            "atom": "limbs"
+          },
+          "right": {
+            "op": "-",
+            "left": {
+              "op": "(",
+              "left": {
+                "op": ".",
+                "left": {
+                  "atom": "List"
+                },
+                "right": {
+                  "atom": "Length"
+                }
+              },
+              "right": {
+                "atom": "limbs )"
+              }
+            },
+            "right": {
+              "atom": "1"
+            }
+          }
+        },
+        "right": {
+          "atom": "0"
+        }
+      }
+    }
+  },
+  {
+    "text": "List.Clone(value) as List<int>",
+    "shape": {
+      "op": "as",
+      "left": {
+        "op": "(",
+        "left": {
+          "op": ".",
+          "left": {
+            "atom": "List"
+          },
+          "right": {
+            "atom": "Clone"
+          }
+        },
+        "right": {
+          "atom": "value )"
+        }
+      },
+      "right": {
+        "atom": "List < int >"
+      }
+    }
+  },
+  {
+    "text": "decPos < 0",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "decPos"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "count == 1 && trimmed[0] == 0",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": "==",
+        "left": {
+          "atom": "count"
+        },
+        "right": {
+          "atom": "1"
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "[",
+          "left": {
+            "atom": "trimmed"
+          },
+          "right": {
+            "atom": "0"
+          }
+        },
+        "right": {
+          "atom": "0"
+        }
+      }
+    }
+  },
+  {
+    "text": "decPos > 0 && startIdx < count - 1 && trimmed[startIdx] == 0",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": "&&",
+        "left": {
+          "op": ">",
+          "left": {
+            "atom": "decPos"
+          },
+          "right": {
+            "atom": "0"
+          }
+        },
+        "right": {
+          "op": "<",
+          "left": {
+            "atom": "startIdx"
+          },
+          "right": {
+            "op": "-",
+            "left": {
+              "atom": "count"
+            },
+            "right": {
+              "atom": "1"
+            }
+          }
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "[",
+          "left": {
+            "atom": "trimmed"
+          },
+          "right": {
+            "atom": "startIdx"
+          }
+        },
+        "right": {
+          "atom": "0"
+        }
+      }
+    }
+  },
+  {
+    "text": "keptCount > MaxBlocks",
+    "shape": {
+      "op": ">",
+      "left": {
+        "atom": "keptCount"
+      },
+      "right": {
+        "atom": "MaxBlocks"
+      }
+    }
+  },
+  {
+    "text": "List.New(1, keptCount + 1)",
+    "shape": {
+      "op": "(",
+      "left": {
+        "op": ".",
+        "left": {
+          "atom": "List"
+        },
+        "right": {
+          "atom": "New"
+        }
+      },
+      "right": {
+        "atom": "1 , keptCount + 1 )"
+      }
+    }
+  },
+  {
+    "text": "limbIndex < keptCount",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "limbIndex"
+      },
+      "right": {
+        "atom": "keptCount"
+      }
+    }
+  },
+  {
+    "text": "trimmed[startIdx + limbIndex]",
+    "shape": {
+      "op": "[",
+      "left": {
+        "atom": "trimmed"
+      },
+      "right": {
+        "op": "+",
+        "left": {
+          "atom": "startIdx"
+        },
+        "right": {
+          "atom": "limbIndex"
+        }
+      }
+    }
+  },
+  {
+    "text": "_BlockCount(result) == 0",
+    "shape": {
+      "op": "==",
+      "left": {
+        "op": "(",
+        "left": {
+          "atom": "_BlockCount"
+        },
+        "right": {
+          "atom": "result )"
+        }
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "count == 1 && _BlockAt(result, 0) == 0",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": "==",
+        "left": {
+          "atom": "count"
+        },
+        "right": {
+          "atom": "1"
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "(",
+          "left": {
+            "atom": "_BlockAt"
+          },
+          "right": {
+            "atom": "result , 0 )"
+          }
+        },
+        "right": {
+          "atom": "0"
+        }
+      }
+    }
+  },
+  {
+    "text": "drop < scale && drop < count - 1 && _BlockAt(result, drop) == 0",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": "&&",
+        "left": {
+          "op": "<",
+          "left": {
+            "atom": "drop"
+          },
+          "right": {
+            "atom": "scale"
+          }
+        },
+        "right": {
+          "op": "<",
+          "left": {
+            "atom": "drop"
+          },
+          "right": {
+            "op": "-",
+            "left": {
+              "atom": "count"
+            },
+            "right": {
+              "atom": "1"
+            }
+          }
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "(",
+          "left": {
+            "atom": "_BlockAt"
+          },
+          "right": {
+            "atom": "result , drop )"
+          }
+        },
+        "right": {
+          "atom": "0"
+        }
+      }
+    }
+  },
+  {
+    "text": "drop > 0",
+    "shape": {
+      "op": ">",
+      "left": {
+        "atom": "drop"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "index < kept",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "index"
+      },
+      "right": {
+        "atom": "kept"
+      }
+    }
+  },
+  {
+    "text": "result[_HDR + index]",
+    "shape": {
+      "op": "[",
+      "left": {
+        "atom": "result"
+      },
+      "right": {
+        "op": "+",
+        "left": {
+          "atom": "_HDR"
+        },
+        "right": {
+          "atom": "index"
+        }
+      }
+    }
+  },
+  {
+    "text": "result[_HDR + index + drop]",
+    "shape": {
+      "op": "[",
+      "left": {
+        "atom": "result"
+      },
+      "right": {
+        "op": "+",
+        "left": {
+          "op": "+",
+          "left": {
+            "atom": "_HDR"
+          },
+          "right": {
+            "atom": "index"
+          }
+        },
+        "right": {
+          "atom": "drop"
+        }
+      }
+    }
+  },
+  {
+    "text": "_BlockCount(result) > kept",
+    "shape": {
+      "op": ">",
+      "left": {
+        "op": "(",
+        "left": {
+          "atom": "_BlockCount"
+        },
+        "right": {
+          "atom": "result )"
+        }
+      },
+      "right": {
+        "atom": "kept"
+      }
+    }
+  },
+  {
+    "text": "count > MaxBlocks",
+    "shape": {
+      "op": ">",
+      "left": {
+        "atom": "count"
+      },
+      "right": {
+        "atom": "MaxBlocks"
+      }
+    }
+  },
+  {
+    "text": "List.New(0, Math.Min(capacity, _WS_CAP) as int) as List<int>",
+    "shape": {
+      "op": "as",
+      "left": {
+        "op": "(",
+        "left": {
+          "op": ".",
+          "left": {
+            "atom": "List"
+          },
+          "right": {
+            "atom": "New"
+          }
+        },
+        "right": {
+          "atom": "0 , Math . Min ( capacity , _WS_CAP ) as int )"
+        }
+      },
+      "right": {
+        "atom": "List < int >"
+      }
+    }
+  },
+  {
+    "text": "_DecPos(value) + padCount",
+    "shape": {
+      "op": "+",
+      "left": {
+        "op": "(",
+        "left": {
+          "atom": "_DecPos"
+        },
+        "right": {
+          "atom": "value )"
+        }
+      },
+      "right": {
+        "atom": "padCount"
+      }
+    }
+  },
+  {
+    "text": "padIndex < padCount",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "padIndex"
+      },
+      "right": {
+        "atom": "padCount"
+      }
+    }
+  },
+  {
+    "text": "limbIndex < limbCount",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "limbIndex"
+      },
+      "right": {
+        "atom": "limbCount"
+      }
+    }
+  },
+  {
+    "text": "leftScale == rightScale",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "leftScale"
+      },
+      "right": {
+        "atom": "rightScale"
+      }
+    }
+  },
+  {
+    "text": "leftScale < rightScale",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "leftScale"
+      },
+      "right": {
+        "atom": "rightScale"
+      }
+    }
+  },
+  {
+    "text": "rightCount > maxCount",
+    "shape": {
+      "op": ">",
+      "left": {
+        "atom": "rightCount"
+      },
+      "right": {
+        "atom": "maxCount"
+      }
+    }
+  },
+  {
+    "text": "limbIndex < maxCount",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "limbIndex"
+      },
+      "right": {
+        "atom": "maxCount"
+      }
+    }
+  },
+  {
+    "text": "limbIndex < leftCount",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "limbIndex"
+      },
+      "right": {
+        "atom": "leftCount"
+      }
+    }
+  },
+  {
+    "text": "limbIndex < rightCount",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "limbIndex"
+      },
+      "right": {
+        "atom": "rightCount"
+      }
+    }
+  },
+  {
+    "text": "leftLimb + rightLimb + carry",
+    "shape": {
+      "op": "+",
+      "left": {
+        "op": "+",
+        "left": {
+          "atom": "leftLimb"
+        },
+        "right": {
+          "atom": "rightLimb"
+        }
+      },
+      "right": {
+        "atom": "carry"
+      }
+    }
+  },
+  {
+    "text": "limbSum % BlockBase",
+    "shape": {
+      "op": "%",
+      "left": {
+        "atom": "limbSum"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "limbSum / BlockBase",
+    "shape": {
+      "op": "/",
+      "left": {
+        "atom": "limbSum"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "carry > 0",
+    "shape": {
+      "op": ">",
+      "left": {
+        "atom": "carry"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "difference < 0",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "difference"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "difference + BlockBase",
+    "shape": {
+      "op": "+",
+      "left": {
+        "atom": "difference"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "targetScale < 0",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "targetScale"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "targetScale >= scale",
+    "shape": {
+      "op": ">=",
+      "left": {
+        "atom": "targetScale"
+      },
+      "right": {
+        "atom": "scale"
+      }
+    }
+  },
+  {
+    "text": "dropCount > limbCount",
+    "shape": {
+      "op": ">",
+      "left": {
+        "atom": "dropCount"
+      },
+      "right": {
+        "atom": "limbCount"
+      }
+    }
+  },
+  {
+    "text": "BlockBase / 2",
+    "shape": {
+      "op": "/",
+      "left": {
+        "atom": "BlockBase"
+      },
+      "right": {
+        "atom": "2"
+      }
+    }
+  },
+  {
+    "text": "_roundMode != 2",
+    "shape": {
+      "op": "!=",
+      "left": {
+        "atom": "_roundMode"
+      },
+      "right": {
+        "atom": "2"
+      }
+    }
+  },
+  {
+    "text": "firstDropped > half",
+    "shape": {
+      "op": ">",
+      "left": {
+        "atom": "firstDropped"
+      },
+      "right": {
+        "atom": "half"
+      }
+    }
+  },
+  {
+    "text": "firstDropped == half",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "firstDropped"
+      },
+      "right": {
+        "atom": "half"
+      }
+    }
+  },
+  {
+    "text": "lowerIndex < dropCount - 1",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "lowerIndex"
+      },
+      "right": {
+        "op": "-",
+        "left": {
+          "atom": "dropCount"
+        },
+        "right": {
+          "atom": "1"
+        }
+      }
+    }
+  },
+  {
+    "text": "_BlockAt(value, lowerIndex) != 0",
+    "shape": {
+      "op": "!=",
+      "left": {
+        "op": "(",
+        "left": {
+          "atom": "_BlockAt"
+        },
+        "right": {
+          "atom": "value , lowerIndex )"
+        }
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "_roundMode == 1",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "_roundMode"
+      },
+      "right": {
+        "atom": "1"
+      }
+    }
+  },
+  {
+    "text": "dropCount < limbCount && _BlockAt(value, dropCount) % 2 == 1",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": "<",
+        "left": {
+          "atom": "dropCount"
+        },
+        "right": {
+          "atom": "limbCount"
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "%",
+          "left": {
+            "op": "(",
+            "left": {
+              "atom": "_BlockAt"
+            },
+            "right": {
+              "atom": "value , dropCount )"
+            }
+          },
+          "right": {
+            "atom": "2"
+          }
+        },
+        "right": {
+          "atom": "1"
+        }
+      }
+    }
+  },
+  {
+    "text": "_newFlatBuffer(limbCount - dropCount + 2)",
+    "shape": {
+      "op": "(",
+      "left": {
+        "atom": "_newFlatBuffer"
+      },
+      "right": {
+        "atom": "limbCount - dropCount + 2 )"
+      }
+    }
+  },
+  {
+    "text": "keptIndex < limbCount",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "keptIndex"
+      },
+      "right": {
+        "atom": "limbCount"
+      }
+    }
+  },
+  {
+    "text": "_BlockAt(value, keptIndex) + carry",
+    "shape": {
+      "op": "+",
+      "left": {
+        "op": "(",
+        "left": {
+          "atom": "_BlockAt"
+        },
+        "right": {
+          "atom": "value , keptIndex )"
+        }
+      },
+      "right": {
+        "atom": "carry"
+      }
+    }
+  },
+  {
+    "text": "limb >= BlockBase",
+    "shape": {
+      "op": ">=",
+      "left": {
+        "atom": "limb"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "value == nil",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "value"
+      },
+      "right": {
+        "atom": "nil"
+      }
+    }
+  },
+  {
+    "text": "List.Length(value) < _HDR + 1",
+    "shape": {
+      "op": "<",
+      "left": {
+        "op": "(",
+        "left": {
+          "op": ".",
+          "left": {
+            "atom": "List"
+          },
+          "right": {
+            "atom": "Length"
+          }
+        },
+        "right": {
+          "atom": "value )"
+        }
+      },
+      "right": {
+        "op": "+",
+        "left": {
+          "atom": "_HDR"
+        },
+        "right": {
+          "atom": "1"
+        }
+      }
+    }
+  },
+  {
+    "text": "value[0] < 0",
+    "shape": {
+      "op": "<",
+      "left": {
+        "op": "[",
+        "left": {
+          "atom": "value"
+        },
+        "right": {
+          "atom": "0"
+        }
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "_DecPos(value) > MaxBlocks",
+    "shape": {
+      "op": ">",
+      "left": {
+        "op": "(",
+        "left": {
+          "atom": "_DecPos"
+        },
+        "right": {
+          "atom": "value )"
+        }
+      },
+      "right": {
+        "atom": "MaxBlocks"
+      }
+    }
+  },
+  {
+    "text": "limb < 0 || limb >= BlockBase",
+    "shape": {
+      "op": "||",
+      "left": {
+        "op": "<",
+        "left": {
+          "atom": "limb"
+        },
+        "right": {
+          "atom": "0"
+        }
+      },
+      "right": {
+        "op": ">=",
+        "left": {
+          "atom": "limb"
+        },
+        "right": {
+          "atom": "BlockBase"
+        }
+      }
+    }
+  },
+  {
+    "text": "limbCount > 1 && _BlockAt(value, limbCount - 1) == 0",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": ">",
+        "left": {
+          "atom": "limbCount"
+        },
+        "right": {
+          "atom": "1"
+        }
+      },
+      "right": {
+        "op": "==",
+        "left": {
+          "op": "(",
+          "left": {
+            "atom": "_BlockAt"
+          },
+          "right": {
+            "atom": "value , limbCount - 1 )"
+          }
+        },
+        "right": {
+          "atom": "0"
+        }
+      }
+    }
+  },
+  {
+    "text": "limbCount == 1 && _BlockAt(value, 0) == 0 && _IsNeg(value)",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": "&&",
+        "left": {
+          "op": "==",
+          "left": {
+            "atom": "limbCount"
+          },
+          "right": {
+            "atom": "1"
+          }
+        },
+        "right": {
+          "op": "==",
+          "left": {
+            "op": "(",
+            "left": {
+              "atom": "_BlockAt"
+            },
+            "right": {
+              "atom": "value , 0 )"
+            }
+          },
+          "right": {
+            "atom": "0"
+          }
+        }
+      },
+      "right": {
+        "op": "(",
+        "left": {
+          "atom": "_IsNeg"
+        },
+        "right": {
+          "atom": "value )"
+        }
+      }
+    }
+  },
+  {
+    "text": "value < 0",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "value"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "value == -2147483648",
+    "shape": {
+      "op": "==",
+      "left": {
+        "atom": "value"
+      },
+      "right": {
+        "atom": "- 2147483648"
+      }
+    }
+  },
+  {
+    "text": "magnitude < BlockBase",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "magnitude"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "magnitude % BlockBase",
+    "shape": {
+      "op": "%",
+      "left": {
+        "atom": "magnitude"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "magnitude / BlockBase",
+    "shape": {
+      "op": "/",
+      "left": {
+        "atom": "magnitude"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "upper < BlockBase",
+    "shape": {
+      "op": "<",
+      "left": {
+        "atom": "upper"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "upper % BlockBase",
+    "shape": {
+      "op": "%",
+      "left": {
+        "atom": "upper"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "upper / BlockBase",
+    "shape": {
+      "op": "/",
+      "left": {
+        "atom": "upper"
+      },
+      "right": {
+        "atom": "BlockBase"
+      }
+    }
+  },
+  {
+    "text": "count <= 0",
+    "shape": {
+      "op": "<=",
+      "left": {
+        "atom": "count"
+      },
+      "right": {
+        "atom": "0"
+      }
+    }
+  },
+  {
+    "text": "index < scale && index < count",
+    "shape": {
+      "op": "&&",
+      "left": {
+        "op": "<",
+        "left": {
+          "atom": "index"
+        },
+        "right": {
+          "atom": "scale"
+        }
+      },
+      "right": {
+        "op": "<",
+        "left": {
+          "atom": "index"
+        },
+        "right": {
+          "atom": "count"
+        }
+      }
+    }
+  }
+]

@@ -18,7 +18,7 @@
         },
         {
           "find": "this.LogComplierVersion.bind(this));if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),this.cachedFccDataAssembly=null",
-          "replace": "this.LogComplierVersion.bind(this));globalThis.__fcCompilerMark?.(fcTrace,'resolved',{success:g===Ha.rW});if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),globalThis.__fcCompilerMark?.(fcTrace,'ready'),this.cachedFccDataAssembly=null",
+          "replace": "this.LogComplierVersion.bind(this));globalThis.__fcCompilerMark?.(fcTrace,'resolved',{success:m===Ha.rW});if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),globalThis.__fcCompilerMark?.(fcTrace,'ready'),this.cachedFccDataAssembly=null",
           "count": 1
         },
         {

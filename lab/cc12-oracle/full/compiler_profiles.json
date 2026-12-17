@@ -1,0 +1,12 @@
+[
+  {
+    "Toolchain": {
+      "Compiler": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c",
+      "Libraries": "d2074b18045071e9351b67b92c21eb2bf6c32c2cd9f8f520d8db0d2886bbd0c2",
+      "Mirror": "655e0099ad23ad1131ec72f846e4d4797bc2848196a2f93fb40a0acd8e1898ba"
+    },
+    "TupleAssembly": true,
+    "EnforcePlatform": true,
+    "IndexedUpdate": true
+  }
+]

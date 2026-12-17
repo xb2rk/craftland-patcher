@@ -148,6 +148,22 @@ type ShadowV2Record struct {
 	PlannerReason string `json:"plannerReason,omitempty"`
 	// PlannerLate is the CERTAIN-class late-failure prediction (planner.go).
 	PlannerLate string `json:"plannerLate,omitempty"`
+	// CC12 trial fields (cc12trial.go): present only when
+	// FCC_CC12_TRIAL=1 ran for this spawn. All omitempty.
+	PlannerDeltaKind     string `json:"plannerDeltaKind,omitempty"`
+	PlannerDeltaModified int    `json:"plannerDeltaModified,omitempty"`
+	PlannerDeltaAdded    int    `json:"plannerDeltaAdded,omitempty"`
+	PlannerDeltaDeleted  int    `json:"plannerDeltaDeleted,omitempty"`
+	PlannerDeltaMeta     int    `json:"plannerDeltaMeta,omitempty"`
+	PlannerDeltaFCG      int    `json:"plannerDeltaFCG,omitempty"`
+	PlannerDeltaOther    int    `json:"plannerDeltaOther,omitempty"`
+	PlannerLexFiles      int    `json:"plannerLexFiles,omitempty"`
+	PlannerLexErrs       int    `json:"plannerLexErrs,omitempty"`
+	PlannerLexWorkers    int    `json:"plannerLexWorkers,omitempty"`
+	PlannerLexMs         int64  `json:"plannerLexMs,omitempty"`
+	PlannerLexMsSeq      int64  `json:"plannerLexMsSeq,omitempty"`
+	PlannerLexMatch      string `json:"plannerLexMatch,omitempty"` // "match" | "MISMATCH"
+	PlannerLexTrunc      bool   `json:"plannerLexTrunc,omitempty"`
 }
 
 // appendShadowV2 fills default fields (ts, wrapper, key12) and appends

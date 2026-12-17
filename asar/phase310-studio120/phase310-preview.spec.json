@@ -1,0 +1,72 @@
+{
+  "id": "phase310-preview",
+  "title": "Phase 3.10 opt-in for Run Game on Studio 1.20.4813431",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/common~.070a6b7d.js",
+      "replacements": [
+        {
+          "find": "i.WrapSpan(this.rungame_span,\"build\",(()=>r.V.Get(a.g).Build(t)))",
+          "replace": "i.WrapSpan(this.rungame_span,\"build\",(()=>r.V.Get(a.g).Build({...t,phase310RunGame:true})))",
+          "count": 1
+        },
+        {
+          "find": "async _OnBuild(e,t){this.isCanceled=!1;const i=a.V.Get(y.$u);",
+          "replace": "async _OnBuild(e,t){const phase310Run=e?.phase310RunGame===true&&e?.buildSource==null;this.isCanceled=!1;const i=a.V.Get(y.$u);",
+          "count": 1
+        },
+        {
+          "find": "i.WrapSpan(t,\"exportFCG\",(()=>_e.Export(e,n)))",
+          "replace": "i.WrapSpan(t,\"exportFCG\",(()=>_e.Export(e,n,phase310Run&&v&&!n)))",
+          "count": 1
+        },
+        {
+          "find": "async Export(e,t){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t);",
+          "replace": "async Export(e,t,phase310Preview=false){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t,phase310Preview);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/debugView.736d5621.js",
+      "replacements": [
+        {
+          "find": "i.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t)))",
+          "replace": "i.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build({...t,phase310RunGame:true})))",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/editorview.31a63902.js",
+      "replacements": [
+        {
+          "find": "async CompileForBuild(e,t){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t)}",
+          "replace": "async CompileForBuild(e,t,phase310Preview=false){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t,phase310Preview)}",
+          "count": 1
+        },
+        {
+          "find": "async runCompile(e,t){const a=this.runCompileInternal(e,t);this.compilingPromise=a;",
+          "replace": "async runCompile(e,t,phase310Preview=false){const a=this.runCompileInternal(e,t,phase310Preview);this.compilingPromise=a;",
+          "count": 1
+        },
+        {
+          "find": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t)}",
+          "replace": "async runCompileInternal(e,t,phase310Preview=false){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t,phase310Preview)}",
+          "count": 1
+        },
+        {
+          "find": "async CompileInternal(e=!1,t=!1){this.refreshFcProjFile();",
+          "replace": "async CompileInternal(e=!1,t=!1,phase310Preview=false){this.refreshFcProjFile();",
+          "count": 1
+        },
+        {
+          "find": "_={cwd:this.projectModule.CurrentProjectFolder},m=await this.CallCompiler(s,h,_,this.compiledOutputPath,this.LogComplierVersion.bind(this));",
+          "replace": "_={cwd:this.projectModule.CurrentProjectFolder},phase310Exe=phase310Preview&&!t&&!p[\"beta\"]&&!h.includes(\"-c\")?s.replace(/[^\\\\/]+$/,\"fcphase310-preview.exe\"):\"\",phase310Use=phase310Exe!==\"\"&&rV.existsSync(phase310Exe),m=await this.CallCompiler(phase310Use?phase310Exe:s,phase310Use?[\"studio-preview\",s,...h]:h,_,this.compiledOutputPath,this.LogComplierVersion.bind(this));",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
