@@ -14,10 +14,10 @@ for (const file of [...rg.files, ...hud.files]) {
   const src = readExtracted(file);
   for (const p of file.replacements) assert(src.includes(p.replace), p.find);
 }
-// OB56 zz-release-route caller passes fcMode positionally:
-// (()=>_e.Export(e,n,k||f?"publish":n?"build":"preview")) returns a handler fn.
-const expr = rg.files[0].replacements[0].replace;
-for (const [k, f, n, want] of [
+const [route, compile, resource] = rg.files[0].replacements;
+const mode = route.replace.match(/fcBuildMode=([^;]+)/)[1];
+const resourceGate = resource.replace.match(/,(fcBuildMode==="preview"&&!be)\)/)[1];
+for (const [k, f, prebuild, want] of [
   [true, true, true, "publish"],
   [true, false, false, "publish"],
   [false, true, true, "publish"],
@@ -25,8 +25,16 @@ for (const [k, f, n, want] of [
   [false, false, true, "build"],
   [false, false, false, "preview"],
 ]) {
-  const call = new Function("k", "f", "n", "e", "_e", "return (" + expr + ")();");
-  assert.deepEqual(call(k, f, n, "scene", { Export: (...a) => a.slice(1) }), [n, want]);
+  const call = new Function(
+    "k", "f", "K", "n", "e", "_e", "be",
+    "const fcBuildMode=" + mode + "; return [(" + compile.replace + ")()," + resourceGate + "];",
+  );
+  for (const be of [true, false]) {
+    assert.deepEqual(
+      call(k, f, prebuild ? "prebuild" : "FERuntime", f || prebuild, "scene", { Export: (...a) => a.slice(1) }, be),
+      [[f || prebuild, want], want === "preview" && !be],
+    );
+  }
 }
 const code = hud.files[0].replacements[0].replace.split("window.UnityLoader={instantiate:(i,r,n)=>{")[0];
 const box = {},

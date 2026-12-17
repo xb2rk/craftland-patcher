@@ -754,13 +754,7 @@ func runEmitBundleWithWorkers(assets, compiler, editorGen, output string, debug 
 		return err
 	}
 	if len(b.diagnostics) != 0 {
-		var issues []string
-		for s := range b.diagnostics {
-			issues = append(issues, s)
-		}
-		slices.Sort(issues)
-		sample := issues[:min(10, len(issues))]
-		return fmt.Errorf("%d unresolved diagnostics: %s", len(issues), strings.Join(sample, "; "))
+		return newPreviewDiagnostics(b.diagnostics)
 	}
 	start = profile.start()
 	err = b.writeBundle(output, editorGen)

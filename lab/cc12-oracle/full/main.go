@@ -169,6 +169,9 @@ func main() {
 			}
 			if err := runEmitBundleWithWorkers(os.Args[2], os.Args[3], os.Args[4], os.Args[5], *debug, *workers); err != nil {
 				fmt.Fprintln(os.Stderr, err)
+				if report, ok := err.(*previewDiagnostics); ok {
+					report.write(os.Stderr, "")
+				}
 				os.Exit(1)
 			}
 			return

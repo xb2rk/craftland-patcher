@@ -4,6 +4,7 @@
 
 - [Audit toàn codebase và đồ thị phụ thuộc](../history/audits/codebase-audit-2026-12-15.md)
 - [Thiết kế compiler theo profile và generation](RC4-GENERIC-COMPILER-DESIGN.md)
+- [Lộ trình sau khi tích hợp Phase 3.10](cc12/PRODUCTION-INTEGRATION.md)
 - [Nghiệm thu G3/G4 và paired generation](../acceptance/RC4-G3-G4.md)
 - [Audit REA app.asar](../history/audits/rea-app-asar-2026-12-15.md) ghi bằng chứng về spec và loader. Bản nháp `APP-ASAR-REFACTOR-PLAN.md` trong working tree còn có các thử nghiệm đổi cơ chế patch. Đợt 3 bên dưới chỉ nhận phần tổ chức lại builder và bộ kiểm tra, với parity byte trên cùng stock.
 

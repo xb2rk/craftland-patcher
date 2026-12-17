@@ -92,8 +92,18 @@
           "count": 1
         },
         {
+          "find": "loadPacItemInternal(e,t,i,a){if(!He.ExistsSync(e))",
+          "replace": "loadPacItemInternal(e,t,i,a,fcBytes){if(fcBytes===void 0&&!He.ExistsSync(e))",
+          "count": 1
+        },
+        {
+          "find": "let o=He.ReadFileSync(e);if(null==o)return console.error(",
+          "replace": "let o=fcBytes??He.ReadFileSync(e);if(null==o)return console.error(",
+          "count": 1
+        },
+        {
           "find": "await(0,T.ot)(s,a,e.fileId+\".pvr\",Ke.GetFullPath(e.path),e.mipmap,e.noAlpha,e.maxsize,o);const l=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",e.fileId,a,e.fileId+\".pvr\");return this.loadPacItem(l,e,r.i.EUGCResourceType.Texture2D)",
-          "replace": "const start=performance.now(),ok=await(0,T.ot)(s,a,e.fileId+\".pvr\",Ke.GetFullPath(e.path),e.mipmap,e.noAlpha,e.maxsize,o,void 0,probe),ready=performance.now();const l=He.JoinPath(s,a,e.fileId+\".pvr\"),item=this.loadPacItem(l,e,r.i.EUGCResourceType.Texture2D);if(fc){fc.platforms++;fc.pvrMs+=ready-start;fc.readMs+=performance.now()-ready;if(ok===false||item==null)fc.failures++}return item",
+          "replace": "const start=performance.now(),ok=await(0,T.ot)(s,a,e.fileId+\".pvr\",Ke.GetFullPath(e.path),e.mipmap,e.noAlpha,e.maxsize,o,void 0,probe),ready=performance.now();const l=He.JoinPath(s,a,e.fileId+\".pvr\");let bytes;if(this.__fcPreviewResource&&process.env?.FCC_TEXTURE_PREVIEW_SYNC!==\"1\"){try{bytes=await require(\"fs\").promises.readFile(l)}catch{}}const loaded=performance.now(),item=this.loadPacItemInternal(l,e.nsResourceId,e.path,r.i.EUGCResourceType.Texture2D,bytes);if(fc){fc.platforms++;fc.pvrMs+=ready-start;fc.readMs+=loaded-ready;fc.packMs=(fc.packMs||0)+performance.now()-loaded;fc.asyncReads=(fc.asyncReads||0)+(bytes===void 0?0:1);if(ok===false||item==null)fc.failures++}return item",
           "count": 1
         },
         {
@@ -114,6 +124,11 @@
         {
           "find": "Fe.nh.RESOURCE})}}}async buildAtlas(){",
           "replace": "Fe.nh.RESOURCE})}}fcDone=true}finally{await Promise.all(pending.values());fc.packMs=performance.now()-fcParsed;globalThis.__fcTrialTime?.('mesh.stats',Date.now(),fcDone,fc)}}async buildAtlas(){",
+          "count": 1
+        },
+        {
+          "find": "s.Data=\"string\"===typeof o?(new TextEncoder).encode(o):new Uint8Array(o),s",
+          "replace": "s.Data=\"string\"===typeof o?(new TextEncoder).encode(o):fcBytes===void 0?new Uint8Array(o):new Uint8Array(fcBytes.buffer,fcBytes.byteOffset,fcBytes.byteLength),s",
           "count": 1
         }
       ]

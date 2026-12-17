@@ -233,7 +233,7 @@ func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 			return id
 		}
 	}
-	c.unres(text)
+	c.unres("unresolved-type:" + text)
 	return 0
 }
 

@@ -13,7 +13,7 @@
         },
         {
           "find": "try{await this.GenerateEditorLib()}catch(b){return console.error(b),Promise.resolve(b)}",
-          "replace": "const fcTrace=globalThis.__fcFocusProbe?.(fcMode);const fcStart=Date.now();try{await this.GenerateEditorLib()}catch(b){globalThis.__fcTrialTime('EditorGen',fcStart,false,{traceId:fcTrace});return console.error(b),Promise.resolve(b)}globalThis.__fcTrialTime('EditorGen',fcStart,true,{traceId:fcTrace});",
+          "replace": "const fcTrace=globalThis.__fcFocusProbe?.(fcMode);const fcStart=Date.now();try{await this.GenerateEditorLib(fcMode)}catch(b){globalThis.__fcTrialTime('EditorGen',fcStart,false,{traceId:fcTrace});return console.error(b),Promise.resolve(b)}globalThis.__fcTrialTime('EditorGen',fcStart,true,{traceId:fcTrace});",
           "count": 1
         },
         {
@@ -24,6 +24,16 @@
         {
           "find": "let o;try{o=(0,iN.spawn)(e,t,a)}catch(l){return console.error(l),Promise.resolve(Ha.zj)}if(!o)return Promise.resolve(Ha.zj);o.stdout.setEncoding(\"utf8\")",
           "replace": "const fcKind=a?.env?.FCC_BUILD_KIND,fcId=(fcKind==='preview'||fcKind==='editor')&&!t.includes('-c')?a.env.FCC_TRACE_ID:undefined,fcMark=(event,extra)=>globalThis.__fcCompilerMark?.(fcId,event,extra);let o,fcFirst=false;fcMark('request');try{o=(0,iN.spawn)(e,t,a)}catch(l){fcMark('spawnFailed');return console.error(l),Promise.resolve(Ha.zj)}if(!o){fcMark('spawnFailed');return Promise.resolve(Ha.zj)}fcMark('spawn',{wrapperPid:o.pid});o.stdout.setEncoding(\"utf8\")",
+          "count": 1
+        },
+        {
+          "find": "o.stderr.on(\"data\",(e=>{s(e,ji.FY.ERROR)})),new Promise",
+          "replace": "o.stderr.on(\"data\",(e=>{if(!fcStrict)return s(e,ji.FY.ERROR);fcStderr+=e;const cut=fcStderr.lastIndexOf(vV.ComplierLogBoundary);if(cut<0)return;const end=cut+vV.ComplierLogBoundary.length;s(fcStderr.slice(0,end),ji.FY.ERROR);fcStderr=fcStderr.slice(end)})),o.stderr.on(\"end\",(()=>{if(fcStrict&&fcStderr.trim())s(fcStderr,ji.FY.ERROR)})),new Promise",
+          "count": 1
+        },
+        {
+          "find": "o.stdout.setEncoding(\"utf8\"),o.stderr.setEncoding(\"utf8\");const s=(e,t)=>{",
+          "replace": "o.stdout.setEncoding(\"utf8\"),o.stderr.setEncoding(\"utf8\");const fcStrict=fcKind===\"preview\"&&a?.env?.FCC_PHASE310_ONLY===\"1\"&&!t.includes(\"-c\")&&/(?:^|[\\\\/])(?:PlantsVsZombiesFCC|DigAPet)[\\\\/]?$/i.test(a?.cwd||\"\");let fcStderr=\"\";const s=(e,t)=>{",
           "count": 1
         },
         {

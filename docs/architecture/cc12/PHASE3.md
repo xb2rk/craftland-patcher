@@ -671,13 +671,23 @@ The opt-in trial places the sidecar beside the wrapper and its genuine
 compiler sibling. Launch Studio with FCC_PHASE310_ONLY=1 in its environment.
 The OB56 EditorGen hook passes it to the compiler with FCC_BUILD_KIND=preview.
 Only directories named PlantsVsZombiesFCC and DigAPet opt in. The loader
-starts the wrapper for each such Run Game request, and the wrapper runs
-the emitter with four parsing workers. The wrapper and sidecar use the same
-reviewed native toolchain profile. The emitter retains its source consistency,
-EditorGen pairing and output validation gates. A changed source is compiled
-from the current input. Failures surface as a compile error and
+starts the wrapper for each such Run Game request. The sidecar uses four
+parsing workers on a miss and can restore a previous emitter bundle on an
+exact match. The cache keeps one archive under Temp/UGCLanguage in each
+project. It binds the source bytes and paths, complete raw EditorGen tree,
+toolchain, emitter binary and debug flag. The sidecar verifies the archive
+and revalidates generation bindings before installing a hit. Studio's live
+StringCollection is carried separately. Source or generation changes force
+a fresh emitter run. FCC_PHASE310_CACHE=0 forces emission on every request.
+Failures surface as a compile error and
 phase310-only-error in phase310-preview.jsonl. Publish and release flags
 continue to invoke the genuine compiler.
+
+OB56 Run Game reads each verified PVR asynchronously after the existing
+conversion step. It keeps the same package bytes, platform order and PVR
+invalidation. Resource traversal yields to the renderer between batches.
+The profiler reports visit.yields and texture.stats.asyncReads. Publish
+keeps the existing resource-read and progress path.
 
 Normal wrapper preview can reuse a stock-built graph-only snapshot when
 EResUI is the only empty resource group. It requires the post-EditorGen

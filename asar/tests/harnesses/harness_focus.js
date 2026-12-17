@@ -87,23 +87,27 @@ const method = cut(
   "async _CallCompilerInternal(e,t,a,r,i){",
   "GetGraphIdFromScriptGfile(e)",
 );
-async function checkChild(kind, code, flags = []) {
+async function checkChild(kind, code, flags = [], strict = false) {
   const child = Object.assign(new EventEmitter(), {
     pid: 1234,
     stdout: new PassThrough(),
     stderr: new PassThrough(),
   });
   const log = [];
+  const opened = [];
   // OB56 renames the OB55 sandbox globals: iN.spawn, vV.ComplierLogBoundary,
   // Oo.CI; oG/AV/co no longer exist in the editorview method span.
   const sandbox = {
     ...context,
     console: { userLog() {}, error() {} },
-    f: { V: { Get: () => ({ AddLog: (msg) => log.push(msg) }) } },
+    f: { V: { Get: () => ({ AddLog: (msg, level, options) => {
+      log.push(msg);
+      options.onDbClick?.();
+    } }) } },
     _: { g: "log-host" },
     iN: { spawn: () => child },
     vV: { ComplierLogBoundary: "----" },
-    Oo: { CI: /never-matches/ },
+    Oo: { CI: /(\.\/Assets\/[^\n]+\.fcg):\d+:\d+\s*$/ },
     mi: { FY: {} },
     ji: { FY: {} },
     Z: { $t: () => "compile error" },
@@ -117,16 +121,34 @@ async function checkChild(kind, code, flags = []) {
   };
   helper.HandleWrapped = () => {};
   helper.GetLicense = () => "";
-  helper.TryOpenFileFromComplierMessage = () => {};
-  const env = { FCC_BUILD_KIND: kind, FCC_TRACE_ID: traceId };
+  helper.TryOpenFileFromComplierMessage = (location, file) => opened.push([location, file]);
+  const env = { FCC_BUILD_KIND: kind, FCC_TRACE_ID: traceId, FCC_PHASE310_ONLY: strict ? "1" : "0" };
   events.length = 0;
-  const result = helper._CallCompilerInternal("fc", flags, { env: { ...env } }, "dir", () => {});
+  const result = helper._CallCompilerInternal("fc", flags, { env, cwd: "D:\\Projects\\PlantsVsZombiesFCC" }, "dir", () => {});
   child.stdout.write("one");
-  child.stderr.write("two");
+  if (strict) {
+    child.stderr.write("two\n\t./Assets/Scripts/Foo.");
+    child.stderr.write("fcg:10:3\n--");
+    assert.deepEqual(log, ["one"]);
+    child.stderr.write("--\nthree\n\t./Assets/Scripts/Bar.fcg:5:2\n----");
+    const ended = new Promise((resolve) => child.stderr.once("end", resolve));
+    child.stderr.end();
+    await ended;
+  } else {
+    child.stderr.write("two");
+  }
   child.emit("exit", code);
   const answer = await result;
   assert.equal(answer === "ok", code === 0);
-  assert.deepEqual(log, code === 0 ? ["one", "two", "read"] : ["one", "two"]);
+  if (strict) {
+    assert.deepEqual(log, ["one", "two\n\t./Assets/Scripts/Foo.fcg:10:3", "three\n\t./Assets/Scripts/Bar.fcg:5:2"]);
+    assert.deepEqual(opened, [
+      ["./Assets/Scripts/Foo.fcg:10:3", "./Assets/Scripts/Foo.fcg"],
+      ["./Assets/Scripts/Bar.fcg:5:2", "./Assets/Scripts/Bar.fcg"],
+    ]);
+  } else {
+    assert.deepEqual(log, code === 0 ? ["one", "two", "read"] : ["one", "two"]);
+  }
   const phases = ["request", "spawn", "firstOutput", "exit"];
   if (!code) phases.push("manifest");
   const traced = (kind === "preview" || kind === "editor") && !flags.includes("-c");
@@ -138,6 +160,7 @@ async function checkChild(kind, code, flags = []) {
 }
 (async () => {
   await checkChild("preview", 0);
+  await checkChild("preview", 1, [], true);
   await checkChild("editor", 1);
   await checkChild("build", 0);
   await checkChild("publish", 0);

@@ -14,10 +14,12 @@ import (
 	"craftland/internal/generation"
 )
 
-// A proof covers the exact assemblies, graph bytes and manifest dependencies.
+// A proof covers the compiler contract, paired EditorGen symbol, assemblies,
+// graph bytes and manifest dependencies.
 // Never trust mtime or size. Missing or damaged proof requires a fresh scan.
 type replicationProof struct {
 	Assemblies string
+	Bindings   string
 	Graphs     map[string]string
 }
 type replicationStats struct {
@@ -25,7 +27,7 @@ type replicationStats struct {
 	Ms              int64
 }
 
-const proofFile = "replication-v2.json"
+const proofFile = "replication-v3.json"
 
 func readProof(dir string) *replicationProof {
 	b, err := os.ReadFile(filepath.Join(dir, proofFile))
@@ -58,9 +60,21 @@ func saveProof(dir string, p *replicationProof) {
 		_ = os.Rename(f.Name(), filepath.Join(dir, proofFile))
 	}
 }
-func verifyReplication(ctx *generation.Context, dir string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
+func verifyReplication(ctx *generation.Context, dir, editorGen string, prior *replicationProof) (result *replicationProof, stats replicationStats, err error) {
 	start := time.Now()
 	defer func() { stats.Ms = time.Since(start).Milliseconds() }()
+	var symbol []byte
+	if editorGen != "" {
+		symbol, err = os.ReadFile(filepath.Join(editorGen, generation.EditorGenSymbolName))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, stats, fmt.Errorf("read paired EditorGen symbol: %w", err)
+		}
+	}
+	symbolDigest := sha256.Sum256(symbol)
+	profile, registry := "", ""
+	if ctx != nil {
+		profile, registry = ctx.ProfileHash, ctx.RegistryHash
+	}
 	manifest, err := generation.LoadManifest(filepath.Join(dir, scriptManifestName))
 	if err != nil {
 		return nil, stats, err
@@ -81,8 +95,13 @@ func verifyReplication(ctx *generation.Context, dir string, prior *replicationPr
 		}
 		fmt.Fprintf(h, "%q:%x;", e.Name(), sha256.Sum256(b))
 	}
-	proof := &replicationProof{fmt.Sprintf("%x", h.Sum(nil)), map[string]string{}}
+	proof := &replicationProof{
+		Assemblies: fmt.Sprintf("%x", h.Sum(nil)),
+		Bindings:   generation.JsonDigest([]any{profile, registry, symbolDigest}),
+		Graphs:     map[string]string{},
+	}
 	var props, types map[uint64]string
+	var editor generation.PartialFields
 	for gid, rel := range generation.GraphID2Path(manifest) {
 		if !strings.HasSuffix(rel, ".fcg") {
 			continue
@@ -104,7 +123,7 @@ func verifyReplication(ctx *generation.Context, dir string, prior *replicationPr
 		}
 		key := fmt.Sprintf("%x:%x", sha256.Sum256(b), sha256.Sum256(dep))
 		proof.Graphs[gid] = key
-		if prior != nil && prior.Assemblies == proof.Assemblies && prior.Graphs[gid] == key {
+		if prior != nil && prior.Bindings == proof.Bindings && prior.Assemblies == proof.Assemblies && prior.Graphs[gid] == key {
 			stats.Reused++
 			continue
 		}
@@ -112,8 +131,9 @@ func verifyReplication(ctx *generation.Context, dir string, prior *replicationPr
 		if props == nil {
 			props = generation.PropNameIndex(dir)
 			types = generation.BuildGenMaps(dir).TypeByID
+			editor = generation.ParsePartialFields(symbol)
 		}
-		if err := generation.ValidateGraphProps(ctx, rel, b, entry, props, types); err != nil {
+		if err := generation.ValidateGraphProps(ctx, rel, b, entry, props, types, editor); err != nil {
 			return nil, stats, err
 		}
 	}

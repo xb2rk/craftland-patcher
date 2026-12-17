@@ -195,7 +195,7 @@ func serveHit(in *GateInput, stdout, stderr io.Writer) ServeResult {
 		store.ClearCompiledDir(in.OutAbs, scriptManifestName)
 		return res
 	}
-	if prior == nil && !doRemap && in.CacheDir != "" {
+	if (prior == nil || stats.Checked != 0) && !doRemap && in.CacheDir != "" {
 		saveProof(in.CacheDir, proof)
 	}
 	if b, err := os.ReadFile(filepath.Join(in.CacheDir, snapshotStdoutName)); err == nil {

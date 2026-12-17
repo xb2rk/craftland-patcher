@@ -294,6 +294,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		}
 	}
 	if code == 0 && (!bad || exactHUD != "") && !changedDuringWait {
+		editorSymbol, _ := generation.HashFileHex(filepath.Join(inv.EgenAbs, generation.EditorGenSymbolName))
 		merge.RecordCost(inv.CacheRoot, inv.Cwd, "", t0, false)
 		meta := Meta{
 			Key: key, Cwd: inv.Cwd, ParentPID: os.Getppid(),
@@ -308,6 +309,7 @@ func runCanonical(inv Invocation, mode string, r Runner, stdout, stderr io.Write
 		// spawn (v1 stores it on every successful full compile).
 		// Only a sealed graph-only output can use the exact HUD lane.
 		meta.fullCompile = hashesComplete
+		meta.editorSymbol = editorSymbol
 		// Full-compile candidate is the live pair (plan 4.2: full route enters the same VerifiedPair contract with empty staged dirs).
 		pair := verifiedPair{}
 		storeErr := storeWithRetry(compactPath(inv.CacheRoot, key), meta, hashes, pair.compiledOr(inv.OutAbs), pair.symbolOr(inv.EgenAbs), outBuf, errBuf, merge.NormalizedContractHashes(inv.Cwd))
@@ -529,7 +531,7 @@ func servePhase(inp servePhaseInput) (bool, int) {
 		}
 		var verified *replicationProof
 		if mergedDir != "" {
-			proof, stats, err := verifyReplication(ctx, mergedDir, readProof(prevDir))
+			proof, stats, err := verifyReplication(ctx, mergedDir, filepath.Join(prevDir, editorGenDirName), readProof(prevDir))
 			detail.SetExtra("replication", stats)
 			verified = proof
 			if err != nil {

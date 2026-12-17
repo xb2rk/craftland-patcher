@@ -108,6 +108,50 @@ async function textures(serial, fail) {
   assert.equal(probes.size, 1);
 }
 
+async function textureReads() {
+  const payload = Buffer.from([0x50, 0x56, 0x52, 0x00, 0xff]);
+  let synchronous = 0;
+  let asynchronous = 0;
+  let failRead = false;
+  const h = host(
+    part("async pacTexture(e,t,fc,probe)", "async pacAudio(") +
+      part("loadPacItemInternal(e,t,i,a,fcBytes)", "Prepare(e,t,i,a)"),
+    {
+      He: {
+        JoinPath: (...args) => args.join("/"),
+        ExistsSync: () => true,
+        ReadFileSync() { synchronous++; return payload; },
+      },
+      Ke: { CurrentProjectFolder: "project", GetFullPath: (p) => p },
+      T: { ot: async () => true },
+      r: { i: { EUGCResourceType: { Texture2D: 3 }, UGCResourcePackageItem: class {} } },
+      require: () => ({ promises: { async readFile() {
+        asynchronous++;
+        if (failRead) throw new Error("read");
+        return payload;
+      } } }),
+    },
+  );
+  h.addCustomRsource = () => {};
+  h.readableTexture = new Set();
+  const tex = { fileId: "a", nsResourceId: "p:a", path: "a.png" };
+  const previewStats = { platforms: 0, pvrMs: 0, readMs: 0, failures: 0 };
+  h.__fcPreviewResource = false;
+  const published = await h.pacTexture(tex, "Android");
+  assert.equal(synchronous, 1);
+  assert.equal(asynchronous, 0);
+  h.__fcPreviewResource = true;
+  const preview = await h.pacTexture(tex, "Android", previewStats);
+  assert.deepEqual(preview, published);
+  assert.equal(asynchronous, 1);
+  assert.equal(synchronous, 1);
+  assert.equal(previewStats.asyncReads, 1);
+  failRead = true;
+  assert.deepEqual(await h.pacTexture(tex, "Android"), published);
+  assert.equal(asynchronous, 2);
+  assert.equal(synchronous, 2);
+}
+
 // OB56 dropped the editorview/GD G-probe entries (G writes a unique
 // tmp suffix per call and already Ensures the cache dir), so there is
 // no fcProbe path-suffix mechanism left to exercise here.
@@ -205,6 +249,7 @@ async function meshes(serial, duplicate, fail) {
       assert(s.includes(patch.replace) || sNorm.includes(patch.replace), patch.find);
   }
   await prefab();
+  await textureReads();
   for (const serial of [true, false]) {
     await textures(serial, false);
     await textures(serial, true);

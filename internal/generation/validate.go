@@ -128,14 +128,15 @@ func ValidateGenerationBindingsWithEditor(dir, editorGen string, ctx *Context, e
 		if err := ValidateDependencyRow(entry, paths, dir, types, events, keys, props, partial, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
-		if err := validateGraphEvents(data, events, ctx); err != nil {
+		graph := compwire.DecodeMsg(compwire.UnwrapBlob(data), "Graph")
+		if err := validateGraphEvents(graph, events, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
-		if err := ValidateGraphSignatures(data, types, ctx); err != nil {
+		if err := validateGraphSignatures(graph, types, ctx); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
 		if HasPropertyCall(ctx, data) {
-			if err := ValidateGraphProps(ctx, rel, data, entry, props, types.TypeByID); err != nil {
+			if err := validateBindings(ctx, rel, graph, entry, props, types.TypeByID, partial, false); err != nil {
 				return err
 			}
 		}
@@ -243,6 +244,16 @@ func ValidateGraphSignatures(data []byte, types GenMaps, ctx *Context) error {
 	if ctx == nil {
 		return nil
 	}
+	return validateGraphSignatures(compwire.DecodeMsg(compwire.UnwrapBlob(data), "Graph"), types, ctx)
+}
+
+func validateGraphSignatures(g *compwire.Msg, types GenMaps, ctx *Context) error {
+	if ctx == nil {
+		return nil
+	}
+	if g == nil {
+		return fmt.Errorf("unreadable graph")
+	}
 	// Return/parameter types: a name is required only inside the
 	// reserved stable range. Custom-range IDs without names are the
 	// compiler's anonymous logic types and are legitimate; their
@@ -297,10 +308,6 @@ func ValidateGraphSignatures(data []byte, types GenMaps, ctx *Context) error {
 		}
 		return nil
 	}
-	g := compwire.DecodeMsg(compwire.UnwrapBlob(data), "Graph")
-	if g == nil {
-		return fmt.Errorf("unreadable graph")
-	}
 	for _, fn := range compwire.MsgList(g, graphFieldFunctions) {
 		if err := WalkFuncTree(fn, true, check); err != nil {
 			return err
@@ -313,8 +320,7 @@ func ValidateGraphSignatures(data []byte, types GenMaps, ctx *Context) error {
 	}
 	return nil
 }
-func validateGraphEvents(data []byte, events map[uint64]string, ctx *Context) error {
-	g := compwire.DecodeMsg(compwire.UnwrapBlob(data), "Graph")
+func validateGraphEvents(g *compwire.Msg, events map[uint64]string, ctx *Context) error {
 	check := func(id uint64) error {
 		if events[id] == "" && !ctx.StableOperand("event", id) {
 			return fmt.Errorf("unresolved event %d", id)
@@ -403,7 +409,7 @@ func ValidateDependencyRow(entry map[string]any, paths map[string]string, dir st
 
 func propertyOwnedBy(owner, id uint64, types, props map[uint64]string, partial PartialFields, ctx *Context) bool {
 	if p, ok := partial[id]; ok {
-		return p.Owner == owner && (p.Component == types[owner] || ctx.OwnerMatches(owner, p.Component))
+		return editorPropertyMatches(ctx, owner, p, types[owner], props[id])
 	}
 	if p := props[id]; p != "" && types[owner] != "" {
 		dot := strings.LastIndexByte(p, '.')
@@ -420,16 +426,34 @@ func propertyOwnedBy(owner, id uint64, types, props map[uint64]string, partial P
 	return false
 }
 
+func editorPropertyMatches(ctx *Context, owner uint64, field PartialField, assemblyType, assemblyProp string) bool {
+	matchesOwner := func(name string) bool {
+		return name == field.Component || (ctx.OwnerMatches(owner, name) && ctx.OwnerMatches(owner, field.Component))
+	}
+	if field.Owner != owner || (assemblyType != "" && !matchesOwner(assemblyType)) {
+		return false
+	}
+	if assemblyProp == "" {
+		return true
+	}
+	component, ok := strings.CutSuffix(assemblyProp, "."+field.Name)
+	return ok && matchesOwner(component)
+}
+
 // ValidateGraphProps, ValidateBindings, CheckReplicationGraph, and
 // HasPropertyCall moved here from internal/wrapper/replication.go
 // with ValidateGenerationBindings, which depends on them; the
 // wrapper aliases them back for its replication checks. The proof
 // cache and verifyReplication entry point stay in the wrapper.
-func ValidateGraphProps(ctx *Context, rel string, b []byte, entry map[string]any, props, types map[uint64]string) error {
-	return ValidateBindings(ctx, rel, b, entry, props, types, false)
+func ValidateGraphProps(ctx *Context, rel string, b []byte, entry map[string]any, props, types map[uint64]string, editor PartialFields) error {
+	return validateBindings(ctx, rel, compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph"), entry, props, types, editor, false)
 }
 
 func ValidateBindings(ctx *Context, rel string, b []byte, entry map[string]any, props, types map[uint64]string, numericOnly bool) error {
+	return validateBindings(ctx, rel, compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph"), entry, props, types, nil, numericOnly)
+}
+
+func validateBindings(ctx *Context, rel string, g *compwire.Msg, entry map[string]any, props, types map[uint64]string, editor PartialFields, numericOnly bool) error {
 	partial, valid := entry["PartialPropItems"].(map[string]any)
 	if !valid && entry["PartialPropItems"] != nil {
 		return fmt.Errorf("%s: invalid partial property table", rel)
@@ -449,8 +473,16 @@ func ValidateBindings(ctx *Context, rel string, b []byte, entry map[string]any, 
 				if allowed[uint64(id)] && !ctx.ReservedID(uint64(id)) {
 					return fmt.Errorf("%s: duplicate partial property %.0f", rel, id)
 				}
-				if !numericOnly && !ctx.ReservedID(uint64(cid)) && (types[uint64(cid)] == "" || !strings.HasPrefix(props[uint64(id)], types[uint64(cid)]+".")) {
-					return fmt.Errorf("%s: undefined custom property %.0f", rel, id)
+				if !numericOnly {
+					ownerID, propID := uint64(cid), uint64(id)
+					assemblyType, assemblyProp := types[ownerID], props[propID]
+					if field, found := editor[propID]; found {
+						if !editorPropertyMatches(ctx, ownerID, field, assemblyType, assemblyProp) {
+							return fmt.Errorf("%s: EditorGen property %d does not bind to owner %d", rel, propID, ownerID)
+						}
+					} else if !ctx.ReservedID(ownerID) && (assemblyType == "" || !strings.HasPrefix(assemblyProp, assemblyType+".")) {
+						return fmt.Errorf("%s: undefined custom property %d", rel, propID)
+					}
 				}
 				allowed[uint64(id)] = true
 			} else {
@@ -458,7 +490,6 @@ func ValidateBindings(ctx *Context, rel string, b []byte, entry map[string]any, 
 			}
 		}
 	}
-	g := compwire.DecodeMsg(compwire.UnwrapBlob(b), "Graph")
 	if g == nil {
 		return fmt.Errorf("%s: unreadable graph", rel)
 	}
@@ -512,6 +543,10 @@ type PartialField struct {
 type PartialFields map[uint64]PartialField
 
 func ReadPartialFields(dir string) PartialFields {
+	return ParsePartialFields(pathutil.ReadFileBytes(filepath.Join(dir, EditorGenSymbolName)))
+}
+
+func ParsePartialFields(data []byte) PartialFields {
 	var doc struct {
 		FileSpaces []struct {
 			Path   string
@@ -527,7 +562,7 @@ func ReadPartialFields(dir string) PartialFields {
 			}
 		}
 	}
-	if json.Unmarshal(pathutil.ReadFileBytes(filepath.Join(dir, EditorGenSymbolName)), &doc) != nil {
+	if json.Unmarshal(data, &doc) != nil {
 		return nil
 	}
 	fields := PartialFields{}

@@ -61,6 +61,6 @@ func TestReplicationProperty(t *testing.T) {
 }
 
 func validateReplication(dir string) error {
-	_, _, err := verifyReplication(generation.ProcessGeneration.Load(), dir, nil)
+	_, _, err := verifyReplication(generation.ProcessGeneration.Load(), dir, filepath.Join(filepath.Dir(dir), editorGenDirName), nil)
 	return err
 }

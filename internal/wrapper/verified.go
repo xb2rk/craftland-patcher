@@ -113,7 +113,7 @@ func publishVerifiedPair(p verifiedPair, outAbs, egenAbs string) (pairStage, *re
 		if p.graphOnly {
 			stats, err = checkGraphOnly(ctx, outAbs, p.graphOnlyBase, p.regRemap)
 		} else {
-			proof, stats, err = verifyReplication(ctx, outAbs, p.prior)
+			proof, stats, err = verifyReplication(ctx, outAbs, egenAbs, p.prior)
 		}
 		if err != nil {
 			return pairReplication, proof, stats, err

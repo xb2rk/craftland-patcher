@@ -33,6 +33,7 @@ type previewManifest struct {
 
 type previewInvocation struct {
 	assets, editor, output string
+	boundary               string
 	debug                  bool
 }
 
@@ -63,7 +64,7 @@ func parsePreviewInvocation(args []string) (previewInvocation, bool) {
 		!strings.EqualFold(filepath.Clean(symbol), filepath.Join(editor, generation.EditorGenSymbolName)) {
 		return previewInvocation{}, false
 	}
-	return previewInvocation{assets: assets, editor: editor, output: output, debug: flags["-d"]}, true
+	return previewInvocation{assets: assets, editor: editor, output: output, boundary: values["-bnd"], debug: flags["-d"]}, true
 }
 
 // Hash source names and bytes so the Studio trial uses only corpus inputs
@@ -186,7 +187,7 @@ func studioPreview(dir, fallback string, args []string) int {
 		return runStudioCompiler(fallback, args)
 	}
 	workers := max(1, manifest.ParseWorkers)
-	if err := publishPreview(in, stock, pin, workers); err != nil {
+	if _, err := publishPreview(in, stock, pin, workers, false); err != nil {
 		if errors.Is(err, errPreviewRestore) {
 			previewLog("error", err.Error(), started, workers)
 			fmt.Fprintln(os.Stderr, err)
@@ -202,16 +203,23 @@ func studioPreview(dir, fallback string, args []string) int {
 func studioPreviewOnly(stock string, args []string) int {
 	started := time.Now()
 	const workers = 4
+	in, ok := parsePreviewInvocation(args)
 	fail := func(err error) int {
 		previewLog("phase310-only-error", err.Error(), started, workers)
 		fmt.Fprintln(os.Stderr, "Phase 3.10-only:", err)
+		var report *previewDiagnostics
+		if errors.As(err, &report) {
+			if in.boundary != "" {
+				fmt.Fprintln(os.Stderr, in.boundary)
+			}
+			report.write(os.Stderr, in.boundary)
+		}
 		return 1
 	}
 	cwd, err := os.Getwd()
 	if err != nil || !phase310trial.Requested(cwd) || !filepath.IsAbs(stock) {
 		return fail(errors.New("unreviewed project, build mode or compiler path"))
 	}
-	in, ok := parsePreviewInvocation(args)
 	if !ok {
 		return fail(errors.New("unsupported invocation"))
 	}
@@ -219,35 +227,36 @@ func studioPreviewOnly(stock string, args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	if err := publishPreview(in, stock, pin, workers); err != nil {
+	cache, err := publishPreview(in, stock, pin, workers, true)
+	if err != nil {
 		return fail(err)
 	}
-	previewLog("phase310-only", "verified preview bundle", started, workers)
+	previewLog("phase310-only", "verified preview bundle, cache "+cache, started, workers)
 	return 0
 }
 
-func publishPreview(in previewInvocation, stock, pin string, workers int) error {
+func publishPreview(in previewInvocation, stock, pin string, workers int, warm bool) (status string, err error) {
 	cwd, err := os.Getwd()
 	if err != nil {
-		return err
+		return "", err
 	}
 	project, err := filepath.EvalSymlinks(cwd)
 	if err != nil {
-		return err
+		return "", err
 	}
 	for _, path := range []string{in.assets, in.editor, in.output} {
 		direct := filepath.Join(project, path)
 		actual, err := filepath.EvalSymlinks(direct)
 		if err != nil || !strings.EqualFold(actual, direct) {
-			return errors.New("linked Studio paths are outside the preview contract")
+			return "", errors.New("linked Studio paths are outside the preview contract")
 		}
 	}
 	if _, err := studioPreviewCollection(in.output); err != nil {
-		return err
+		return "", err
 	}
 	dir, err := os.MkdirTemp(filepath.Dir(in.output), ".phase310-preview-")
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer func() {
 		if !errors.Is(err, errPreviewRestore) {
@@ -255,18 +264,53 @@ func publishPreview(in previewInvocation, stock, pin string, workers int) error 
 		}
 	}()
 	candidate := filepath.Join(dir, "compiled")
-	if err := runEmitBundleWithWorkers(in.assets, stock, in.editor, candidate, in.debug, workers); err != nil {
-		return fmt.Errorf("emitter rejected Preview: %w", err)
+	var cache *previewCache
+	if warm {
+		cache = previewCacheFor(in, stock, pin)
+	}
+	status = "off"
+	hit := false
+	if cache != nil {
+		var detail string
+		hit, detail = cache.restore(in, stock, candidate)
+		if !hit {
+			status = "miss (" + detail + ")"
+		}
+	}
+	if hit {
+		status = "hit"
+	} else {
+		if err := os.RemoveAll(candidate); err != nil {
+			return status, err
+		}
+		if err := runEmitBundleWithWorkers(in.assets, stock, in.editor, candidate, in.debug, workers); err != nil {
+			return status, fmt.Errorf("emitter rejected Preview: %w", err)
+		}
+		if err := os.Remove(filepath.Join(candidate, "LabGeneration.json")); err != nil {
+			return status, err
+		}
 	}
 	after, err := previewSourcePin(in.assets)
 	if err != nil || after != pin {
-		return errors.New("source changed during Preview")
+		return status, errors.New("source changed during Preview")
 	}
-	if err := os.Remove(filepath.Join(candidate, "LabGeneration.json")); err != nil {
-		return err
+	if cache != nil {
+		if cache.inputKey(in, stock, after) != cache.key {
+			return status, errors.New("generation changed during Preview")
+		}
+		if !hit {
+			if err := cache.save(candidate); err != nil {
+				status += ", store unavailable"
+			}
+			// Storing can take time. Recheck before publishing the candidate.
+			latest, err := previewSourcePin(in.assets)
+			if err != nil || latest != pin || cache.inputKey(in, stock, latest) != cache.key {
+				return status, errors.New("generation changed during Preview cache store")
+			}
+		}
 	}
 	err = installStudioPreviewBundle(in.output, candidate)
-	return err
+	return status, err
 }
 
 // Studio preserves its string collection between Run Game compiles. All

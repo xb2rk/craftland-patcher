@@ -45,6 +45,7 @@ type Meta struct {
 	ExactHUDInput string            `json:",omitempty"`
 	GraphSeal     string            `json:",omitempty"`
 	verified      *replicationProof // ephemeral input to staging, never serialized
+	editorSymbol  string            // hash of native compilation's resulting symbol
 	Key           string
 	Cwd           string
 	ParentPID     int
@@ -202,6 +203,12 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		return fmt.Errorf("copy editorGen: %w", err)
 	}
 	dir := filepath.Join(stageDir, compiledDirName)
+	if meta.editorSymbol != "" {
+		paired, err := generation.HashFileHex(filepath.Join(stageDir, editorGenDirName, generation.EditorGenSymbolName))
+		if err != nil || paired != meta.editorSymbol {
+			return fmt.Errorf("EditorGen symbol changed before snapshot")
+		}
+	}
 	meta.GraphSeal = ""
 	// Single pin read for this store attempt, shared by the replication
 	// branches below and the generation seal at the end of staging.
@@ -216,7 +223,7 @@ func storeSnapshotOnce(cacheDir string, meta Meta, hashes map[string]string, out
 		}
 		meta.GraphSeal = seal
 	} else {
-		proof, _, err := verifyReplication(c, dir, meta.verified)
+		proof, _, err := verifyReplication(c, dir, filepath.Join(stageDir, editorGenDirName), meta.verified)
 		if err != nil {
 			return fmt.Errorf("assembly replication: %w", err)
 		}

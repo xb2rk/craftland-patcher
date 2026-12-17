@@ -7,8 +7,18 @@
       "path": "chunk:2650",
       "replacements": [
         {
+          "find": "];if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+          "replace": "];const fcBuildMode=k||f?\"publish\":\"prebuild\"===K?\"build\":\"preview\";if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+          "count": 1
+        },
+        {
           "find": "(()=>_e.Export(e,n))",
-          "replace": "(()=>_e.Export(e,n,k||f?\"publish\":n?\"build\":\"preview\"))",
+          "replace": "(()=>_e.Export(e,n,fcBuildMode))",
+          "count": 1
+        },
+        {
+          "find": "(t=>de.Export(ee,K,e,t,be))),se!=c.rW)return se;",
+          "replace": "(t=>de.Export(ee,K,e,t,be,fcBuildMode===\"preview\"&&!be))),se!=c.rW)return se;",
           "count": 1
         },
         {
