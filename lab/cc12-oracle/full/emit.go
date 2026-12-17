@@ -17,6 +17,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -24,7 +25,7 @@ import (
 	"strconv"
 	"strings"
 
-	wire "cc12full/wire"
+	wire "craftland/lab/cc12-oracle/full/wire"
 )
 
 type builtinSymbol struct {
@@ -32,16 +33,11 @@ type builtinSymbol struct {
 	EnumsByName  map[string]uint64
 	APIsByFile   map[string]map[string]uint64 // basename(.fcc) -> api name -> ID
 	EventsByFile map[string]map[string]uint64
-	apiByName    map[string]uint64
-	apiAmbiguous map[string]bool
-}
-
-func (bs *builtinSymbol) APIsByName(name string) (uint64, bool) {
-	if bs == nil || bs.apiAmbiguous[name] {
-		return 0, false
-	}
-	id, ok := bs.apiByName[name]
-	return id, ok
+	callables    map[string][]callable
+	libraries    map[string]bool
+	components   map[string]bool
+	listeners    map[string][]listenerSignature
+	enumDecls    map[string][]builtinEnum
 }
 
 type builtinFile struct {
@@ -82,8 +78,6 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 		EnumsByName:  map[string]uint64{},
 		APIsByFile:   map[string]map[string]uint64{},
 		EventsByFile: map[string]map[string]uint64{},
-		apiByName:    map[string]uint64{},
-		apiAmbiguous: map[string]bool{},
 	}
 	for _, fs := range doc.FileSpaces {
 		for _, c := range fs.Symbol.Components {
@@ -98,13 +92,20 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 		}
 		base := filepath.Base(fs.Path)
 		if len(fs.Symbol.APIs) > 0 {
-			m := map[string]uint64{}
+			m, exists := bs.APIsByFile[base]
+			if exists {
+				return nil, fmt.Errorf("duplicate builtin API library basename %q", base)
+			}
+			m = map[string]uint64{}
+			ambiguous := map[string]bool{}
 			for _, a := range fs.Symbol.APIs {
-				m[a.Name] = a.ID
-				if prev, dup := bs.apiByName[a.Name]; dup && prev != a.ID {
-					bs.apiAmbiguous[a.Name] = true
+				if old, dup := m[a.Name]; dup && old != a.ID {
+					ambiguous[a.Name] = true
+				}
+				if !ambiguous[a.Name] {
+					m[a.Name] = a.ID
 				} else {
-					bs.apiByName[a.Name] = a.ID
+					delete(m, a.Name)
 				}
 			}
 			bs.APIsByFile[base] = m
@@ -134,6 +135,7 @@ const (
 
 type emitCtx struct {
 	alloc      *allocResult
+	idx        *ProjectIndex
 	bs         *builtinSymbol
 	unresolved map[string]bool
 	file       string
@@ -155,6 +157,13 @@ func (c *emitCtx) unres(what string) {
 //   - project type names         -> allocator ID
 //   - anything else              -> 0 + unresolved recorded (never guessed)
 func (c *emitCtx) typeIDOf(text string) uint64 {
+	if id, ok := c.derivedTypeOf(text, map[string]bool{}); ok {
+		return id
+	}
+	return c.baseTypeIDOf(text)
+}
+
+func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		c.unres("<empty-type>")
@@ -163,8 +172,16 @@ func (c *emitCtx) typeIDOf(text string) uint64 {
 	if id, ok := c.bs.TypesByName[text]; ok {
 		return id
 	}
+	if id, ok := c.bs.EnumsByName[text]; ok {
+		return id
+	}
 	if id, ok := c.alloc.Types[text]; ok {
 		return id
+	}
+	if c.alloc.editor != nil {
+		if id, ok := c.alloc.editor.types[text]; ok {
+			return id
+		}
 	}
 	if strings.HasPrefix(text, "entity<") && strings.HasSuffix(text, ">") {
 		return c.typeIDOf(strings.TrimSpace(text[len("entity<") : len(text)-1]))
@@ -208,7 +225,10 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 		switch d.Kind {
 		case "enum":
 			tid := ctx.alloc.Types[d.Name]
-			items, itemType := enumItems(d)
+			items, itemType, valid := enumItems(d)
+			if !valid {
+				ctx.unres("enum-value:" + d.Name)
+			}
 			enums = append(enums, &wire.Msg{V: map[int][]any{
 				wire.EnumTypeFieldTypeID:   {tid},
 				2:                          {itemType},
@@ -248,10 +268,21 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 				wire.TypeCompFieldProps: {propIDs},
 			}})
 		case "event":
-			events = append(events, &wire.Msg{V: map[int][]any{
+			ev := &wire.Msg{V: map[int][]any{
 				wire.CustomEventFieldID:   {ctx.alloc.Events[d.Name]},
 				wire.CustomEventFieldName: {d.Name},
-			}})
+			}}
+			var types []uint64
+			var names []any
+			for _, p := range d.Params {
+				types = append(types, ctx.typeIDOf(p.Type))
+				names = append(names, p.Name)
+			}
+			if len(types) != 0 {
+				ev.V[wire.CustomEventFieldArgsType] = []any{types}
+				ev.V[5] = names
+			}
+			events = append(events, ev)
 		}
 	}
 	// Stock emits an (often empty) assembly for every header file,
@@ -301,52 +332,18 @@ func ugcTypeMsg(declare uint64, base []uint64, id uint64, name string) *wire.Msg
 // Missing values auto-increment from the previous explicit value
 // (stock behaviour verified on ResultCode: UnknownError=-1 explicit,
 // following items continue from it).
-func enumItems(d Decl) ([]*wire.Msg, uint64) {
-	itemType := uint64(enumBaseInt)
-	for _, m := range d.Members {
-		t := strings.TrimSpace(m.InitText)
-		if strings.HasPrefix(t, "\"") || strings.HasPrefix(t, "`") {
-			itemType = scalarString
-			break
-		}
-	}
+func enumItems(d Decl) ([]*wire.Msg, uint64, bool) {
+	values, kind, valid := enumValues(d)
 	var items []*wire.Msg
-	var nextInt int64
-	strNext := 0
-	_ = strNext
-	for _, m := range d.Members {
-		t := strings.TrimSpace(m.InitText)
-		var val *wire.Msg
-		if t == "" {
-			if itemType == scalarString {
-				val = strValue("")
-			} else {
-				val = intValue(nextInt)
-				nextInt++
-			}
-		} else if itemType == scalarString || strings.HasPrefix(t, "\"") || strings.HasPrefix(t, "`") {
-			s := strings.Trim(t, "\"`")
-			val = strValue(s)
-		} else {
-			if n, err := strconv.ParseInt(t, 0, 64); err == nil {
-				val = intValue(n)
-				nextInt = n + 1
-			} else {
-				val = intValue(nextInt)
-				nextInt++
-			}
+	for _, item := range values {
+		val := intValue(item.integer)
+		if item.isString {
+			val = strValue(item.str)
 		}
-		items = append(items, &wire.Msg{V: map[int][]any{
-			wire.EnumItemFieldName:  {m.Name},
-			wire.EnumItemFieldValue: {val},
-		}})
-		if itemType != scalarString && t == "" {
-			// auto value already advanced above
-		}
+		items = append(items, msg(map[int][]any{wire.EnumItemFieldName: s1(item.name), wire.EnumItemFieldValue: sub(val)}))
 	}
-	return items, itemType
+	return items, kind, valid
 }
-
 func intValue(n int64) *wire.Msg {
 	return &wire.Msg{V: map[int][]any{wire.VarValueFieldIntValue: {uint64(n)}}}
 }

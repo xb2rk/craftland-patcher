@@ -27,8 +27,8 @@ import (
 
 	"github.com/antlr/antlr4/runtime/Go/antlr"
 
-	gen "cc12full/gen"
-	lex "cc12full/lexer"
+	gen "craftland/lab/cc12-oracle/full/gen"
+	lex "craftland/lab/cc12-oracle/full/lexer"
 )
 
 // ---- positioned tokens (resolve phase needs order; gnode keeps only

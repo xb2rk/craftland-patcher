@@ -118,6 +118,7 @@ const (
 	VarValueFieldListValue   = 2
 	VarValueFieldFuncValue   = 3
 	VarValueFieldStringValue = 7
+	VarValueFieldIsMap       = 13
 	VarValueFieldMapValue    = 14
 	VarValueFieldIsInt64     = 16
 	VarValueFieldInt64Value  = 17

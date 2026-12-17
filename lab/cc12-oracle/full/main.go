@@ -21,8 +21,8 @@ import (
 
 	"github.com/antlr/antlr4/runtime/Go/antlr"
 
-	gen "cc12full/gen"
-	lex "cc12full/lexer"
+	gen "craftland/lab/cc12-oracle/full/gen"
+	lex "craftland/lab/cc12-oracle/full/lexer"
 )
 
 type errListener struct{ msgs []string }
@@ -130,6 +130,16 @@ func main() {
 				fmt.Sscan(os.Args[5], &seed)
 			}
 			runEmit(os.Args[2], os.Args[3], os.Args[4], seed)
+			return
+		case "emit-bundle":
+			if len(os.Args) != 6 {
+				fmt.Fprintln(os.Stderr, "usage: emit-bundle <assets> <stock compiler> <editorGen> <output>")
+				os.Exit(2)
+			}
+			if err := runEmitBundle(os.Args[2], os.Args[3], os.Args[4], os.Args[5]); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
 			return
 		case "emit-graph":
 			var seed uint64 = 100010

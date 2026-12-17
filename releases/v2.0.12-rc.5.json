@@ -27,42 +27,42 @@
     "zz-release-route"
   ],
   "version": "2.0.12-rc.5",
-  "built_at": "2026-12-15T12:56:53.777342Z",
+  "built_at": "2026-12-16T03:53:19.785428Z",
   "artifacts": {
     "fccompile_wrapper": {
       "file": "out/bin/fccompile_wrapper.exe",
-      "sha256": "aad3be43573902b7e30b1a5cb9ba56d13027f1c99e7ff73fd897901ea9d03f2d",
+      "sha256": "90d77105eefc2eea8ae6bacab830466dcf8f2ad43a3d42db2f34bd60d0a17c18",
       "mode": "serve"
     },
     "app_asar_candidate": {
       "file": "out/asar/app.candidate.asar",
-      "sha256": "f0a721908c62565e82550c933b4bb4b47eaa5e57b4a05ac7c3ea981f0fdf344d"
+      "sha256": "6dc8ca72dab993bc8fe0f6483c46c34edf0493d583052cc19505227ae2b0fa95"
     },
     "app_asar_loader": {
       "file": "out/loader/app.loader-dedupe.asar",
-      "sha256": "310ba7460d9aa13349d3b4af0acc66a148418338300cf3b6306e711cc879995c"
+      "sha256": "33e30711b411c87a1d815d3c74639defc574045650d68d1260e790ddc989986d"
     }
   },
   "runtime": [
     {
       "path": "manifest.json",
-      "sha256": "3cdf2f034a690405720997235a2d3769862ba12a606f3d8da737a60c6165c911",
-      "size": 1111
+      "sha256": "23b285a2468cb24c92da405f3f9fbb0c02af6ec9944258217e045e9784d1aaa6",
+      "size": 977
     },
     {
       "path": "modules/_proto-scan.js",
-      "sha256": "dc8b6ef7183897bd0879b3a5147bca9630abfca90587023d4ab25687fa5085eb",
-      "size": 3204
+      "sha256": "6f6ef51a500fa09f0329f872a6eedded861dacd0dcd0ee18ce701b7b194b7c3d",
+      "size": 3274
     },
     {
       "path": "modules/cache-uptodate.js",
-      "sha256": "4cd9ffa673420e6d3a585cbf696b98fdff43697cc48f3c717f0adb74e5624ca2",
-      "size": 5449
+      "sha256": "f844c6deb71df7af93657e5da016ec486ab27398f3b188908d592f1aaac9c36f",
+      "size": 5673
     },
     {
       "path": "modules/compile-dedupe.js",
-      "sha256": "74ada8354e409177db5ef824f3a2cc5b201ed3d2cb8d473a08d0bbe5b3bf680d",
-      "size": 14781
+      "sha256": "0e5a96174374b9ab6c829768d5e5b951c49cfda56b4165e7f6dc0e8503e602f5",
+      "size": 15052
     },
     {
       "path": "modules/freeze-guard.js",
@@ -71,8 +71,8 @@
     },
     {
       "path": "modules/log-method-filters.js",
-      "sha256": "abdfa4c69fd0764464dc9fe2122414455c3eb0b4fdb26641bb4602100e9976a0",
-      "size": 3554
+      "sha256": "481f79db9c8b9efaa7401f58739fd9e964af1368f6120174b5516eb666d71042",
+      "size": 3709
     },
     {
       "path": "modules/read-probe.js",
@@ -81,8 +81,8 @@
     },
     {
       "path": "modules/startup-cache.js",
-      "sha256": "125e286b597e7c8100447dff211f979ebf275a39710fc1f294500af2c88fd2e9",
-      "size": 3963
+      "sha256": "4585b1e4c8172d701686917f33f90190b05f23c12b4f0cf5f0628cb63cacd5e5",
+      "size": 4031
     },
     {
       "path": "modules/warn-off.js",

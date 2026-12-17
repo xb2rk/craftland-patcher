@@ -51,12 +51,19 @@ func readGroundTruth(path string) groundTruth {
 }
 
 type allocResult struct {
-	SeedEff  uint64
-	Types    map[string]uint64
-	Props    map[string]uint64
-	Events   map[string]uint64
-	Order    []string // allocation trace, for audit/debugging
-	Exceeded bool
+	SeedEff        uint64
+	Types          map[string]uint64
+	Props          map[string]uint64
+	Events         map[string]uint64
+	Order          []string // allocation trace, for audit/debugging
+	Exceeded       bool
+	next           uint64
+	reserved       map[uint64]bool
+	derived        map[string]derivedType
+	editor         *editorSnapshot
+	facts          map[string]*graphFacts
+	elements       map[string]enumValue
+	elementStorage map[string]uint64
 }
 
 const allocFloor = 100000
@@ -65,24 +72,41 @@ const allocFloor = 100000
 // seed is the raw UIDSeed from the symbol mirror; effective seed is
 // max(seed, allocFloor) per generation context semantics.
 func allocate(idx *ProjectIndex, seed uint64) *allocResult {
+	return allocateWithEditor(idx, seed, nil)
+}
+
+func allocateWithEditor(idx *ProjectIndex, seed uint64, e *editorSnapshot) *allocResult {
 	eff := seed
-	if eff < allocFloor {
-		eff = allocFloor
+	floor := uint64(allocFloor)
+	if e != nil && e.profile != nil && e.profile.Profile.Floor != 0 {
+		floor = e.profile.Profile.Floor
+	}
+	if eff < floor {
+		eff = floor
 	}
 	res := &allocResult{
-		SeedEff: eff,
-		Types:   map[string]uint64{},
-		Props:   map[string]uint64{},
-		Events:  map[string]uint64{},
+		SeedEff:  eff,
+		Types:    map[string]uint64{},
+		Props:    map[string]uint64{},
+		Events:   map[string]uint64{},
+		next:     eff,
+		editor:   e,
+		reserved: map[uint64]bool{},
 	}
-	next := eff + 1 // stock counter pre-increments (GenCustomUID: ++counter)
+	if e != nil {
+		res.derived = map[string]derivedType{}
+		res.facts = map[string]*graphFacts{}
+		for id := range e.reserved {
+			res.reserved[id] = true
+		}
+	}
 	alloc := func(space map[string]uint64, key, why string) {
 		if _, dup := space[key]; dup {
 			return
 		}
-		space[key] = next
-		res.Order = append(res.Order, fmt.Sprintf("%s=%d (%s)", key, next, why))
-		next++
+		id := res.freshID()
+		space[key] = id
+		res.Order = append(res.Order, fmt.Sprintf("%s=%d (%s)", key, id, why))
 	}
 
 	for _, file := range topoOrder(idx) {
@@ -121,6 +145,17 @@ func allocate(idx *ProjectIndex, seed uint64) *allocResult {
 		}
 	}
 	return res
+}
+
+func (a *allocResult) freshID() uint64 {
+	for a.next < (1<<53)-1 {
+		a.next++
+		if !a.reserved[a.next] {
+			return a.next
+		}
+	}
+	a.Exceeded = true
+	return 0
 }
 
 // topoOrder returns project files in import-topological order:

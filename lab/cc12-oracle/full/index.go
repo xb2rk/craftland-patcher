@@ -25,8 +25,8 @@ import (
 
 	"github.com/antlr/antlr4/runtime/Go/antlr"
 
-	gen "cc12full/gen"
-	lex "cc12full/lexer"
+	gen "craftland/lab/cc12-oracle/full/gen"
+	lex "craftland/lab/cc12-oracle/full/lexer"
 )
 
 type gnode struct {
@@ -69,11 +69,12 @@ type Member struct {
 	InitText string `json:"initText,omitempty"`
 	TypeText string `json:"typeText,omitempty"`
 	// func/event members only:
-	Params []Param `json:"params,omitempty"`
-	Result string  `json:"result,omitempty"`
-	Line   int     `json:"line,omitempty"`
-	Col    int     `json:"col,omitempty"`
-	Owner  string  `json:"owner,omitempty"`
+	Params  []Param `json:"params,omitempty"`
+	Result  string  `json:"result,omitempty"`
+	Line    int     `json:"line,omitempty"`
+	Col     int     `json:"col,omitempty"`
+	Owner   string  `json:"owner,omitempty"`
+	IsAsync bool    `json:"isAsync,omitempty"`
 }
 
 type Param struct {
@@ -85,13 +86,15 @@ type Param struct {
 }
 
 type Decl struct {
-	Name       string   `json:"name"`
-	Kind       string   `json:"kind"` // type|enum|tuple|alias|funcpoint|component|graph|func|event
-	SigHash    string   `json:"sigHash,omitempty"`
-	TargetText string   `json:"targetText,omitempty"`
-	IsStatic   bool     `json:"isStatic,omitempty"`
-	Platform   string   `json:"platform,omitempty"` // client|server from [platform_*] decorator
-	Members    []Member `json:"members,omitempty"`
+	Name        string   `json:"name"`
+	Kind        string   `json:"kind"` // type|enum|tuple|alias|funcpoint|component|graph|func|event
+	SigHash     string   `json:"sigHash,omitempty"`
+	TargetText  string   `json:"targetText,omitempty"`
+	IsStatic    bool     `json:"isStatic,omitempty"`
+	Platform    string   `json:"platform,omitempty"` // client|server from [platform_*] decorator
+	Members     []Member `json:"members,omitempty"`
+	Params      []Param  `json:"params,omitempty"`
+	ElementType string   `json:"elementType,omitempty"`
 }
 
 type Import struct {
@@ -101,12 +104,13 @@ type Import struct {
 }
 
 type FileIndex struct {
-	Path      string   `json:"path"`
-	Imports   []Import `json:"imports,omitempty"`
-	Decls     []Decl   `json:"decls,omitempty"`
-	RefNames  []string `json:"refNames,omitempty"`
-	RefChains []string `json:"refChains,omitempty"`
-	ParseErrs int      `json:"parseErrs"`
+	Path         string   `json:"path"`
+	Imports      []Import `json:"imports,omitempty"`
+	Decls        []Decl   `json:"decls,omitempty"`
+	RefNames     []string `json:"refNames,omitempty"`
+	RefChains    []string `json:"refChains,omitempty"`
+	ParseErrs    int      `json:"parseErrs"`
+	sourceDigest string
 }
 
 type ProjectIndex struct {
@@ -295,7 +299,12 @@ func paramsOf(sig *gnode) []Param {
 			if dt := findChild(pd, "domainType"); dt != nil {
 				p.Type = tokTextJoined(dt)
 			}
-			p.IsOut = findChild(pd, "outVar") != nil
+			if out := findChild(pd, "outVar"); out != nil {
+				p.IsOut = true
+				if t := firstTok(out); t != nil {
+					p.Line, p.Col = t.Line, t.Col
+				}
+			}
 			out = append(out, p)
 		}
 	}
@@ -305,6 +314,9 @@ func paramsOf(sig *gnode) []Param {
 func memberFromFunc(fd *gnode) Member {
 	m := Member{Name: "", Kind: "func"}
 	if h := findChild(fd, "funcHeaderDecl"); h != nil {
+		if t := firstTok(h); t != nil {
+			m.IsAsync = t.Tok == "async"
+		}
 		m.Name = identOf(findChild(h, "qualifiedIdent"))
 		if q := findChild(h, "qualifiedIdent"); q != nil {
 			if t := firstTok(q); t != nil {
@@ -409,7 +421,7 @@ func indexFile(rel string, src string) *FileIndex {
 	lexer.AddErrorListener(lexErrs)
 	tree := parser.SourceFile()
 	root := dumpTree(tree)
-	fi := &FileIndex{Path: rel, ParseErrs: len(el.msgs) + len(lexErrs.msgs)}
+	fi := &FileIndex{Path: rel, ParseErrs: len(el.msgs) + len(lexErrs.msgs), sourceDigest: digestHex([]byte(src))}
 
 	var visit func(n *gnode)
 	visit = func(n *gnode) {
@@ -464,38 +476,7 @@ func indexFile(rel string, src string) *FileIndex {
 			fi.Decls = append(fi.Decls, d)
 			return
 		case "defineEnum":
-			h := findChild(n, "defineEnumHeader")
-			d := Decl{Kind: "enum"}
-			if h != nil {
-				d.Name = domainTypeName(findChild(h, "domainType"))
-			}
-			var blk *gnode
-			if h != nil {
-				blk = findChild(h, "enumBlock")
-			}
-			if blk == nil {
-				blk = findChild(n, "enumBlock")
-			}
-			if blk != nil {
-				var walkM func(x *gnode)
-				walkM = func(x *gnode) {
-					if x.Rule == "enumStmt" {
-						m := Member{Kind: "enum-member", Name: identOf(findChild(x, "qualifiedIdent"))}
-						if bl := findChild(x, "basicLit"); bl != nil {
-							m.SigHash = hashNode(bl)
-							m.InitHash = hashNode(bl)
-							m.InitText = tokTextJoined(bl)
-						}
-						d.Members = append(d.Members, m)
-						return
-					}
-					for _, c := range x.Children {
-						walkM(c)
-					}
-				}
-				walkM(blk)
-			}
-			fi.Decls = append(fi.Decls, d)
+			fi.Decls = append(fi.Decls, enumDecl(n))
 			return
 		case "defineTuple":
 			d := Decl{Kind: "tuple"}
@@ -607,6 +588,7 @@ func indexFile(rel string, src string) *FileIndex {
 				d.Name = identOf(findChild(hdr, "qualifiedIdent"))
 				if p := findChild(hdr, "parameters"); p != nil {
 					d.SigHash = hashNode(p)
+					d.Params = memberFromEvent(n).Params
 				}
 			}
 			fi.Decls = append(fi.Decls, d)
