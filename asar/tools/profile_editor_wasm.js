@@ -7,50 +7,14 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const assert = require("node:assert/strict");
 const hash = (b) => crypto.createHash("sha256").update(b).digest("hex");
-const sourceHash = "998fd2adcef5d173b35b16b38680bfb27b9ae9263ad43f6c101e56008eef8197";
+const sourceHash = "8e069aa3b6be5f35ebbd8e3794cee11ccbc22c980707da737def195d97fd2758";
+// OB56 retarget (2026-12-16): subset of OB55 labels re-identified by name in OB56 symbols; remaining OB55 labels were not re-identifiable by name in the OB56 symbol tables (trial worktree, pending full re-derivation).
 const targets = {
-  13473: "cachedTransform",
-  59772: "localPosition",
-  59779: "localEuler",
-  59791: "localScale",
-  57425: "baseInit",
-  57426: "userData",
-  12656: "jsonObject",
-  28210: "groupInit",
-  25421: "uiEntity",
-  25498: "widgetEntity",
-  25447: "imageEntity",
-  25566: "labelEntity",
-  25302: "buttonEntity",
-  25620: "layoutEntity",
-  25656: "panelEntity",
-  25736: "scrollEntity",
-  25370: "listEntity",
-  25773: "textureEntity",
-  21783: "rectInit",
-  21873: "widgetInit",
-  22129: "labelInit",
-  22251: "panelInit",
-  22595: "spriteInit",
-  57091: "load",
-  43659: "jsonRead",
-  24774: "scene",
-  27208: "initUI",
-  27209: "initWidget",
-  24811: "callback",
-  24783: "unload",
-  24784: "clearEntities",
-  12650: "jsonWrite",
-  57421: "entityInit",
-  24798: "depth",
-  24778: "selector",
-  9765: "forceLayout",
-  9766: "layout",
-  10107: "textEnable",
-  77347: "resourceLoad",
-  59630: "destroy",
-  56728: "createObject",
-  43562: "addComponent",
+  65599: "localPosition",
+  65606: "localEuler",
+  65618: "localScale",
+  73229: "userData",
+  57000: "scene",
 };
 const cat = (...pieces) => Buffer.concat(pieces.map((x) => Buffer.from(x)));
 function u(n) {

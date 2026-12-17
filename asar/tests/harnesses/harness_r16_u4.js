@@ -121,6 +121,12 @@ function checkTrace() {
     asm["fc_n_" + k] = { value: 0 };
     asm["fc_ms_" + k] = { value: 0 };
   }
+  // OB56 profile subset: wrap() in ui-zz-wasm reads counters for every
+  // label in its spec list; provide zero globals for labels not retargeted.
+  for (const k of "forceLayout layout textEnable jsonWrite jsonObject cachedTransform rectInit widgetInit labelInit panelInit spriteInit scene selector unload clearEntities depth callback buttonEntity listEntity uiEntity imageEntity widgetEntity labelEntity layoutEntity panelEntity scrollEntity textureEntity initUI initWidget groupInit addComponent jsonRead createObject load entityInit baseInit userData destroy localPosition localEuler localScale resourceLoad".split(" ")) {
+    asm["fc_n_" + k] ??= { value: 0 };
+    asm["fc_ms_" + k] ??= { value: 0 };
+  }
   const source = cut(
     read(wasm.files[0]),
     "globalThis.__fcU4=",

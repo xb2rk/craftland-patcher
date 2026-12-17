@@ -145,7 +145,7 @@ async function meshes(serial, duplicate, fail) {
     },
     process: { env: { FCC_COLLIDER_BATCH: serial ? "1" : "4" } },
     v: { Reader: { create: (rows) => ({ uint32() {}, string: () => JSON.stringify(rows) }) } },
-    x: {
+    M: {
       async mK(input, output) {
         assert.equal(output, input + "-mc");
         peak = Math.max(peak, ++active);
